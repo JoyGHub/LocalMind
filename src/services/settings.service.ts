@@ -25,6 +25,7 @@ const defaultSettings: LocalMindSettings = {
   transcriptionDevice: 'auto',
   transcriptionComputeType: 'auto',
   keepWhisperLoaded: true,
+  defaultTtsVoice: '',
 };
 
 const { state: settingsState } = createStore<LocalMindSettings>(defaultSettings);
@@ -68,6 +69,8 @@ class SettingsService {
       : defaultSettings.transcriptionComputeType;
     settingsState.keepWhisperLoaded =
       typeof settingsState.keepWhisperLoaded === 'boolean' ? settingsState.keepWhisperLoaded : defaultSettings.keepWhisperLoaded;
+    settingsState.defaultTtsVoice =
+      typeof settingsState.defaultTtsVoice === 'string' ? settingsState.defaultTtsVoice : defaultSettings.defaultTtsVoice;
   }
 
   loadSettings() {

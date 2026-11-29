@@ -195,6 +195,12 @@
   white-space: nowrap;
 }
 
+.voice-id-subtext {
+  color: #9ca3af;
+  font-size: 11px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
 .voice-meta {
   color: #6b7280;
   font-size: 12px;
@@ -244,9 +250,52 @@
   transition: opacity 0.15s ease;
 }
 
-.voice-row:hover .voice-row-actions {
+.voice-row:hover .voice-row-actions,
+.voice-row-actions--visible {
   opacity: 1;
   pointer-events: auto;
+}
+
+.voice-progress-cell {
+  min-width: 0;
+}
+
+.voice-download-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.voice-download-progress sl-progress-bar {
+  --height: 6px;
+}
+
+.voice-progress-text {
+  color: #4b5563;
+  font-size: 11px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.voice-empty-state {
+  padding: 24px 20px;
+  text-align: center;
+  color: #6b7280;
+  font-size: 13px;
+}
+
+.backend-error-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  border-radius: 8px;
+  border: 1px solid #fecaca;
+  background: #fef2f2;
+  color: #991b1b;
+  font-size: 12px;
 }
 
 .delete-button::part(base) {

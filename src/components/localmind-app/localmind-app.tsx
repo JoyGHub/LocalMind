@@ -12,6 +12,7 @@ import { settingsService, settingsState } from '../../services/settings.service'
 import type { MapWidgetEventDetail } from '../../utils/utility';
 import { imageGenService } from '../../services/image-gen.service';
 import { audioRecorderService } from '../../services/speech-recognition.service';
+import { toImageDataUri } from '../../utils/conversation-images';
 
 @Component({
   tag: 'localmind-app',
@@ -35,6 +36,7 @@ export class LocalMindApp {
   @State() sidebarCollapsed: boolean = false;
 
   requestId = 0;
+  directImageController: AbortController | null = null;
   ollamaRunning!: boolean;
   pollInterval: any;
   listenCardEl: any;
@@ -85,11 +87,25 @@ export class LocalMindApp {
       this.isWritingAnswer = true;
 
       if (imageMode && !this.selectedModel.capabilities?.includes('tools')) {
+        const imageController = new AbortController();
+        this.directImageController = imageController;
         try {
-          const result = await imageGenService.generateImage({
-            prompt: finalPrompt,
-            ollama_model: this.selectedModel.model,
-          });
+          const attachedImageFiles = attachedFilesData.filter(file => file.type?.startsWith('image/'));
+          const attachedImageUris = attachedImages.map((img, index) => toImageDataUri(img, attachedImageFiles[index]?.type));
+          const result = await imageGenService.generateImage(
+            {
+              prompt: finalPrompt,
+              ollama_model: this.selectedModel.model,
+              ...(attachedImageUris.length > 0
+                ? {
+                    input_image: attachedImageUris[0],
+                    ...(attachedImageUris.length > 1 ? { reference_images: attachedImageUris.slice(1) } : {}),
+                  }
+                : {}),
+            },
+            imageController.signal,
+          );
+          if (requestId !== this.requestId || imageController.signal.aborted) return;
           await chatService.addMessage(
             `Created with ${result.modelName} (${result.width}x${result.height}).`,
             false,
@@ -104,14 +120,25 @@ export class LocalMindApp {
                 width: result.width,
                 height: result.height,
                 seed: result.seed,
+                ...(result.mode ? { mode: result.mode } : {}),
+                ...(result.strength !== undefined ? { strength: result.strength } : {}),
               },
             },
           );
-        } catch (error) {
+        } catch (error: any) {
+          if (imageController.signal.aborted || error?.name === 'AbortError') {
+            return;
+          }
           throw error;
+        } finally {
+          if (this.directImageController === imageController) {
+            this.directImageController = null;
+          }
         }
-        this.requestIsPending = false;
-        this.isWritingAnswer = false;
+        if (requestId === this.requestId) {
+          this.requestIsPending = false;
+          this.isWritingAnswer = false;
+        }
         return;
       }
 
@@ -146,8 +173,15 @@ export class LocalMindApp {
     }
   }
 
+  cancelDirectImageRequest() {
+    const imageController = this.directImageController;
+    this.directImageController = null;
+    imageController?.abort();
+  }
+
   cancelActiveRequest() {
     this.requestId++;
+    this.cancelDirectImageRequest();
     chatService.cancelWorkflow();
     this.requestIsPending = false;
     this.isWritingAnswer = false;
@@ -273,6 +307,7 @@ export class LocalMindApp {
 
     const requestId = ++this.requestId;
     if (this.requestIsPending || this.isWritingAnswer) {
+      this.cancelDirectImageRequest();
       chatService.cancelWorkflow();
     }
 
@@ -290,11 +325,18 @@ export class LocalMindApp {
     this.requestIsPending = true;
     this.isWritingAnswer = true;
 
-    await chatService.retryAssistantResponse(messageId, this.selectedModel, this.thinkingLevel, this.useWebSearch, () => {
-      if (requestId !== this.requestId) return;
-      this.requestIsPending = false;
-      this.isWritingAnswer = false;
-    });
+    await chatService.retryAssistantResponse(
+      messageId,
+      this.selectedModel,
+      this.thinkingLevel,
+      this.useWebSearch,
+      () => {
+        if (requestId !== this.requestId) return;
+        this.requestIsPending = false;
+        this.isWritingAnswer = false;
+      },
+      this.useImageGeneration,
+    );
   }
 
   async initializeLocalMind() {
@@ -407,7 +449,15 @@ export class LocalMindApp {
         }
       }
 
-      if (message.content.trim() !== '' || message.thinking || message.parts?.length || message.attachment || (message.tool_calls && message.tool_calls.length > 0) || (message.attachedFiles && message.attachedFiles.length > 0)) {
+      if (
+        message.content.trim() !== '' ||
+        message.thinking ||
+        message.parts?.length ||
+        message.attachment ||
+        (message.tool_calls && message.tool_calls.length > 0) ||
+        (message.attachedFiles && message.attachedFiles.length > 0) ||
+        (message.images && message.images.length > 0)
+      ) {
         displayMessages.push({ ...message });
       }
     }

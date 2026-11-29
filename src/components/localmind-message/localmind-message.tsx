@@ -3,6 +3,7 @@ import { Message, MessagePart, ToolCall } from '../../types/interfaces';
 import { MarkdownService } from '../../services/markdown.service';
 import { getMessageParts } from '../../utils/message-parts';
 import { downloadImageAsFormat, ImageDownloadFormat } from '../../utils/image-download';
+import { toImageDataUri } from '../../utils/conversation-images';
 
 type ToolStatusPart = { text: string; emphasis?: boolean };
 type ToolStatus = { icon: string; parts: ToolStatusPart[] };
@@ -32,7 +33,7 @@ export class LocalMindMessage {
 
   @State() isHovered = false;
   @State() isExecutionOutputOpen = true;
-  @State() isImageFullscreen = false;
+  @State() fullscreenImage: { src: string; alt: string; fileName?: string } | null = null;
 
   downloadMenuEl!: HTMLElement;
   previousResponseText: string | null = null;
@@ -60,8 +61,14 @@ export class LocalMindMessage {
     downloadImageAsFormat(generatedImage.url, format, generatedImage.name);
   };
 
+  openFullscreenImage = (src: string, alt: string, fileName?: string) => {
+    this.fullscreenImage = { src, alt, fileName };
+  };
+
   handleImageClick = () => {
-    this.isImageFullscreen = true;
+    const generatedImage = this.message?.attachment?.type === 'generated-image' ? this.message.attachment : null;
+    if (!generatedImage) return;
+    this.openFullscreenImage(generatedImage.url, generatedImage.prompt || 'Generated image', generatedImage.name);
   };
 
   handleDownloadControlClick = (event: MouseEvent) => {
@@ -69,7 +76,7 @@ export class LocalMindMessage {
   };
 
   handleCloseFullscreen = () => {
-    this.isImageFullscreen = false;
+    this.fullscreenImage = null;
   };
 
   componentDidRender() {
@@ -160,8 +167,13 @@ export class LocalMindMessage {
         return withDetail('journal-text', 'Searching your memories for ', getText('query'), 'relevant details');
       case 'generate_pdf_report':
         return withDetail('file-earmark-pdf', 'Generating a PDF about ', getText('title'), 'your topic');
-      case 'generate_image':
+      case 'generate_image': {
+        const inputImage = getText('input_image');
+        if (inputImage) {
+          return withDetail('image', `Editing ${inputImage}: `, getText('prompt'), 'your image');
+        }
         return withDetail('image', 'Generating an image of ', getText('prompt'), 'your description');
+      }
       case 'calculator':
         return { icon: 'calculator', parts: [{ text: 'Calculating...' }] };
       case 'convert_units': {
@@ -280,6 +292,14 @@ export class LocalMindMessage {
     const messageParts = getMessageParts(this.message);
     let codeExecutionIndex = 0;
     const generatedImage = this.message.attachment?.type === 'generated-image' ? this.message.attachment : null;
+    const attachedImageFiles = (this.message.attachedFiles ?? []).filter(file => file.type?.startsWith('image/'));
+    const attachedImageUris = (this.message.images ?? []).map((img, idx) => ({
+      src: toImageDataUri(img, attachedImageFiles[idx]?.type),
+      name: attachedImageFiles[idx]?.name || `image-${idx + 1}.png`,
+    }));
+    const nonImageAttachedFiles = this.message.images?.length
+      ? (this.message.attachedFiles ?? []).filter(file => !file.type?.startsWith('image/'))
+      : (this.message.attachedFiles ?? []);
     return (
       <div
         class={{
@@ -319,10 +339,26 @@ export class LocalMindMessage {
           </sl-details>
         )}
 
+        {/* User Attached Images */}
+        {attachedImageUris.length > 0 && (
+          <div class="user-attached-images">
+            {attachedImageUris.map((img, idx) => (
+              <img
+                key={idx}
+                class="user-attached-image"
+                src={img.src}
+                alt={img.name}
+                title={img.name}
+                onClick={() => this.openFullscreenImage(img.src, img.name, img.name)}
+              />
+            ))}
+          </div>
+        )}
+
         {/* User Attached Files (Read-Only) */}
-        {this.message.attachedFiles && this.message.attachedFiles.length > 0 && (
+        {nonImageAttachedFiles.length > 0 && (
           <div class="attached-files-container">
-            {this.message.attachedFiles.map(file => {
+            {nonImageAttachedFiles.map(file => {
               const extension = file.name.split('.').pop()?.toLowerCase();
 
               let iconName = 'file-earmark';
@@ -368,6 +404,9 @@ export class LocalMindMessage {
             <div class="generated-image-footer">
               <div class="generated-image-meta">
                 {generatedImage.modelName && <span class="generated-image-badge">{generatedImage.modelName}</span>}
+                {(generatedImage.mode === 'img2img' || generatedImage.mode === 'ref_edit') && (
+                  <span class="generated-image-badge generated-image-mode-badge">Image-to-Image</span>
+                )}
                 {generatedImage.width && generatedImage.height && (
                   <span class="generated-image-resolution">
                     {generatedImage.width}x{generatedImage.height}
@@ -375,16 +414,17 @@ export class LocalMindMessage {
                 )}
               </div>
             </div>
-            {this.isImageFullscreen && (
-              <localmind-fullscreen-image
-                src={generatedImage.url}
-                alt={generatedImage.prompt || 'Generated image'}
-                fileName={generatedImage.name}
-                onCloseFullscreen={this.handleCloseFullscreen}
-              ></localmind-fullscreen-image>
-            )}
           </div>
         ) : null}
+
+        {this.fullscreenImage && (
+          <localmind-fullscreen-image
+            src={this.fullscreenImage.src}
+            alt={this.fullscreenImage.alt}
+            fileName={this.fullscreenImage.fileName}
+            onCloseFullscreen={this.handleCloseFullscreen}
+          ></localmind-fullscreen-image>
+        )}
 
         {/* Actions: Hidden while streaming is active, and only visible if actual content exists */}
         {this.message.role === 'assistant' && !this.isWritingAnswer && this.message.content && (

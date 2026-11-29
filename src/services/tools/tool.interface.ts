@@ -1,3 +1,5 @@
+import type { ConversationImageEntry } from '../../utils/conversation-images';
+
 export interface ToolDefinition {
   name: string;
   description: string;
@@ -17,4 +19,5 @@ export interface ToolExecutionContext {
   signal?: AbortSignal;
   onProgress?: (progress: unknown) => void;
   ollamaModelName?: string;
+  conversationImages?: ConversationImageEntry[];
 }

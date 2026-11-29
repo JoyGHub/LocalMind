@@ -1,11 +1,15 @@
 import os
+import shutil
+from pathlib import Path
 from typing import Dict, Iterable
 from urllib.request import Request, urlopen
 
 if __package__:
-    from .catalog import CATALOG_MODELS, MODELS_DIR
+    from .catalog import CATALOG_MODELS, _active_models_dir
+    from .storage import _format_gb_label, _remove_empty_dirs, operation_guard, shared_operation
 else:
-    from catalog import CATALOG_MODELS, MODELS_DIR
+    from catalog import CATALOG_MODELS, _active_models_dir
+    from storage import _format_gb_label, _remove_empty_dirs, operation_guard, shared_operation
 
 
 def find_catalog_model(model_id: str) -> Dict | None:
@@ -38,115 +42,152 @@ def download_model(model_id: str) -> Iterable[Dict]:
 
     artifacts = model["files"]
     total_files = len(artifacts)
-    MODELS_DIR.mkdir(parents=True, exist_ok=True)
 
-    for file_index, artifact in enumerate(artifacts, start=1):
-        subdir = artifact["subdir"]
-        filename = artifact["filename"]
-        url = artifact["url"]
-        target_dir = MODELS_DIR / subdir
-        target_dir.mkdir(parents=True, exist_ok=True)
-        target = target_dir / filename
-        part = target.with_name(target.name + ".part")
+    with shared_operation(f"downloading {model_id}"):
+        models_dir = _active_models_dir()
+        models_dir.mkdir(parents=True, exist_ok=True)
 
-        if target.is_file() and target.stat().st_size > 0:
-            yield download_progress(
-                model_id, "downloading", file_index, total_files, filename, 100,
-                target.stat().st_size, target.stat().st_size,
-                f"{filename} already downloaded",
-            )
-            continue
+        for file_index, artifact in enumerate(artifacts, start=1):
+            subdir = artifact["subdir"]
+            filename = artifact["filename"]
+            url = artifact["url"]
+            target_dir = models_dir / subdir
+            target_dir.mkdir(parents=True, exist_ok=True)
+            target = target_dir / filename
+            part = target.with_name(target.name + ".part")
 
-        downloaded = 0
-        total_bytes = 0
-        try:
-            part.unlink(missing_ok=True)
-            request = Request(url, headers={"User-Agent": "LocalMind"})
-            with urlopen(request, timeout=60) as response, part.open("wb") as handle:
-                content_length = response.headers.get("Content-Length")
-                if content_length:
-                    try:
-                        total_bytes = int(content_length)
-                    except ValueError:
-                        total_bytes = 0
-
+            if target.is_file() and target.stat().st_size > 0:
                 yield download_progress(
-                    model_id, "downloading", file_index, total_files, filename, 0,
-                    0, total_bytes, f"Downloading {filename}",
+                    model_id, "downloading", file_index, total_files, filename, 100,
+                    target.stat().st_size, target.stat().st_size,
+                    f"{filename} already downloaded",
                 )
+                continue
 
-                while True:
-                    chunk = response.read(1024 * 1024)
-                    if not chunk:
-                        break
-                    handle.write(chunk)
-                    downloaded += len(chunk)
-                    percent = int((downloaded / total_bytes) * 100) if total_bytes else 0
-                    yield download_progress(
-                        model_id, "downloading", file_index, total_files, filename,
-                        percent, downloaded, total_bytes, f"Downloading {filename}",
-                    )
-
-            if downloaded <= 0:
-                raise RuntimeError(f"Downloaded file is empty: {filename}")
-            os.replace(part, target)
-        except Exception as error:
+            downloaded = 0
+            total_bytes = 0
             try:
                 part.unlink(missing_ok=True)
-            except OSError:
-                pass
-            message = str(error) or f"Failed to download {filename}"
-            yield download_progress(
-                model_id, "error", file_index, total_files, filename, 100,
-                downloaded, total_bytes, message, message,
-            )
-            return
+                request = Request(url, headers={"User-Agent": "LocalMind"})
+                with urlopen(request, timeout=60) as response, part.open("wb") as handle:
+                    content_length = response.headers.get("Content-Length")
+                    if content_length:
+                        try:
+                            total_bytes = int(content_length)
+                        except ValueError:
+                            total_bytes = 0
 
-    yield download_progress(
-        model_id, "completed", total_files, total_files, "",
-        100, 0, 0, f"{model['name']} download completed",
-    )
+                    if total_bytes > 0:
+                        try:
+                            free_bytes = shutil.disk_usage(target_dir).free
+                            if free_bytes < total_bytes:
+                                raise RuntimeError(
+                                    f"Not enough free disk space in {models_dir} for {filename} "
+                                    f"(need {_format_gb_label(total_bytes)}, {_format_gb_label(free_bytes)} available)."
+                                )
+                        except OSError:
+                            pass
+
+                    yield download_progress(
+                        model_id, "downloading", file_index, total_files, filename, 0,
+                        0, total_bytes, f"Downloading {filename}",
+                    )
+
+                    while True:
+                        chunk = response.read(1024 * 1024)
+                        if not chunk:
+                            break
+                        handle.write(chunk)
+                        downloaded += len(chunk)
+                        percent = int((downloaded / total_bytes) * 100) if total_bytes else 0
+                        yield download_progress(
+                            model_id, "downloading", file_index, total_files, filename,
+                            percent, downloaded, total_bytes, f"Downloading {filename}",
+                        )
+
+                if downloaded <= 0:
+                    raise RuntimeError(f"Downloaded file is empty: {filename}")
+                os.replace(part, target)
+            except Exception as error:
+                try:
+                    part.unlink(missing_ok=True)
+                except OSError:
+                    pass
+                detail = str(error).strip()
+                if not detail:
+                    message = f"Failed to download {filename}"
+                elif filename in detail:
+                    message = detail
+                else:
+                    message = f"Failed to download {filename}: {detail}"
+                yield download_progress(
+                    model_id, "error", file_index, total_files, filename, 100,
+                    downloaded, total_bytes, message, message,
+                )
+                return
+
+        yield download_progress(
+            model_id, "completed", total_files, total_files, "",
+            100, 0, 0, f"{model['name']} download completed",
+        )
 
 
-def _catalog_model_installed(model: Dict) -> bool:
+def _catalog_model_installed(model: Dict, models_dir: Path) -> bool:
     return all(
-        (MODELS_DIR / artifact["subdir"] / artifact["filename"]).is_file()
-        and (MODELS_DIR / artifact["subdir"] / artifact["filename"]).stat().st_size > 0
+        (models_dir / artifact["subdir"] / artifact["filename"]).is_file()
+        and (models_dir / artifact["subdir"] / artifact["filename"]).stat().st_size > 0
         for artifact in model["files"]
     )
 
 
 def delete_model(model_id: str) -> bool:
-    model = find_catalog_model(model_id)
-    if model:
-        preserved = set()
-        for other in CATALOG_MODELS:
-            if other["id"] == model_id or not _catalog_model_installed(other):
-                continue
-            for artifact in other["files"]:
-                preserved.add((artifact["subdir"], artifact["filename"]))
+    with operation_guard("deleting model"):
+        models_dir = _active_models_dir()
+        model = find_catalog_model(model_id)
+        if model:
+            preserved = set()
+            for other in CATALOG_MODELS:
+                if other["id"] == model_id or not _catalog_model_installed(other, models_dir):
+                    continue
+                for artifact in other["files"]:
+                    preserved.add((artifact["subdir"], artifact["filename"]))
 
-        for artifact in model["files"]:
-            key = (artifact["subdir"], artifact["filename"])
-            if key in preserved:
-                continue
-            target = MODELS_DIR / artifact["subdir"] / artifact["filename"]
-            if target.is_file():
-                target.unlink()
-        return True
-
-    if model_id.startswith("custom:"):
-        filename = model_id[len("custom:"):].replace("/", "_").replace("\\", "_")
-        target = (MODELS_DIR / filename).resolve()
-        models_root = MODELS_DIR.resolve()
-        if target.parent == models_root and target.is_file():
-            target.unlink()
+            for artifact in model["files"]:
+                key = (artifact["subdir"], artifact["filename"])
+                if key in preserved:
+                    continue
+                target = models_dir / artifact["subdir"] / artifact["filename"]
+                if target.is_file():
+                    target.unlink()
             return True
-        for candidate in MODELS_DIR.rglob(filename):
-            resolved = candidate.resolve()
-            if resolved.is_file() and models_root in resolved.parents:
-                resolved.unlink()
+
+        if model_id.startswith("custom:"):
+            filename = model_id[len("custom:"):].replace("/", "_").replace("\\", "_")
+            target = (models_dir / filename).resolve()
+            models_root = models_dir.resolve()
+            if target.parent == models_root and target.is_file():
+                target.unlink()
                 return True
+            if models_dir.is_dir():
+                for candidate in models_dir.rglob(filename):
+                    resolved = candidate.resolve()
+                    if resolved.is_file() and models_root in resolved.parents:
+                        resolved.unlink()
+                        return True
+            return False
+
         return False
 
-    return False
+
+def delete_all_models() -> int:
+    with operation_guard("deleting all models"):
+        models_dir = _active_models_dir()
+        if not models_dir.is_dir():
+            return 0
+        deleted_files = 0
+        for path in list(models_dir.rglob("*")):
+            if path.is_file():
+                path.unlink()
+                deleted_files += 1
+        _remove_empty_dirs(models_dir, preserve_root=False)
+        return deleted_files

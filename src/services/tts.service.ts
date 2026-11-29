@@ -1,12 +1,18 @@
+import { TtsVoice, TtsVoiceDownloadProgress, TtsVoicesResponse } from '../types/interfaces';
 import { Alert } from './alert.service';
+import { settingsState } from './settings.service';
 
 export class TtsService {
+  static readonly baseUrl = 'http://localhost:8000';
+  static readonly apiUrl = `${TtsService.baseUrl}/api/tts`;
+
   static currentAudio: HTMLAudioElement | null = null;
   static currentUtterance: SpeechSynthesisUtterance | null = null;
   static abortController: AbortController | null = null;
   static animationFrameId: number | null = null;
 
   static cachedText = '';
+  static cachedCacheKey = '';
   static cachedUrl: string | null = null;
 
   static onStateChange: (state: { isGenerating: boolean; isPlaying: boolean; currentTime: number; duration: number }) => void = () => { };
@@ -58,14 +64,18 @@ export class TtsService {
     this.stop();
     this.updateUI(true);
 
-    if (formattedText === this.cachedText && this.cachedUrl) {
+    const activeVoice = settingsState.defaultTtsVoice || '';
+    const cacheKey = `${activeVoice || 'default'}:${formattedText}`;
+
+    if (cacheKey === this.cachedCacheKey && this.cachedUrl) {
       this.playAudioUrl(this.cachedUrl);
       return;
     }
 
     if (await this.isPiperAvailable()) {
       this.cachedText = formattedText;
-      await this.generateAndPlayPiperAudio(formattedText);
+      this.cachedCacheKey = cacheKey;
+      await this.generateAndPlayPiperAudio(formattedText, activeVoice);
       return;
     }
 
@@ -78,28 +88,124 @@ export class TtsService {
     Alert.error('No TTS options available.');
   }
 
+  static async previewVoice(voiceId: string, sampleText = 'The quick brown fox jumps over the lazy dog.') {
+    const formattedText = this.formatText(sampleText);
+    if (!formattedText) {
+      return;
+    }
+
+    this.stop();
+    this.updateUI(true);
+
+    const cacheKey = `${voiceId}:${formattedText}`;
+    if (cacheKey === this.cachedCacheKey && this.cachedUrl) {
+      this.playAudioUrl(this.cachedUrl);
+      return;
+    }
+
+    if (await this.isPiperAvailable()) {
+      this.cachedText = formattedText;
+      this.cachedCacheKey = cacheKey;
+      await this.generateAndPlayPiperAudio(formattedText, voiceId);
+      return;
+    }
+
+    this.updateUI(false);
+    Alert.error('TTS backend is unavailable.');
+  }
+
   static async isPiperAvailable(): Promise<boolean> {
     try {
-      const response = await fetch('http://localhost:8000/health');
+      const response = await fetch(`${this.baseUrl}/health`);
       return response.ok;
     } catch {
       return false;
     }
   }
 
-  static async getPiperTtsVoices() {
-    try {
-      const response = await fetch(`http://localhost:8000/voices`);
-      console.log(response);
-    } catch (error) {
-      Alert.error('TTS get voices Error:');
+  static async getVoices(): Promise<{ voices: TtsVoice[]; builtInVoiceId: string }> {
+    const response = await fetch(`${this.apiUrl}/voices`);
+    if (!response.ok) {
+      const body = await response.text();
+      throw new Error(body || `Failed to load TTS voices (${response.status}).`);
+    }
+    const data = (await response.json()) as TtsVoicesResponse;
+    return {
+      voices: Array.isArray(data.voices) ? data.voices : [],
+      builtInVoiceId: data.builtInVoiceId || 'en_US-hfc_female-medium',
+    };
+  }
+
+  static async downloadVoice(voiceId: string, onProgress?: (progress: TtsVoiceDownloadProgress) => void): Promise<void> {
+    const response = await fetch(`${this.apiUrl}/voices/${encodeURIComponent(voiceId)}/download`, {
+      method: 'POST',
+    });
+
+    if (!response.ok) {
+      const body = await response.text();
+      throw new Error(body || `Voice download failed (${response.status}).`);
+    }
+
+    if (response.body) {
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = '';
+
+      const processEvent = (eventText: string) => {
+        const dataLines = eventText
+          .split('\n')
+          .filter(line => line.startsWith('data:'))
+          .map(line => line.slice(5).trim())
+          .filter(Boolean);
+        if (!dataLines.length) return;
+        try {
+          const progress = JSON.parse(dataLines.join('\n')) as TtsVoiceDownloadProgress;
+          onProgress?.(progress);
+        } catch {
+          // Ignore malformed SSE frames and keep the stream alive.
+        }
+      };
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true }).replace(/\r\n/g, '\n');
+        let boundary = buffer.indexOf('\n\n');
+        while (boundary >= 0) {
+          processEvent(buffer.slice(0, boundary));
+          buffer = buffer.slice(boundary + 2);
+          boundary = buffer.indexOf('\n\n');
+        }
+      }
+      if (buffer.trim()) processEvent(buffer);
     }
   }
 
-  static async generateAndPlayPiperAudio(text: string, voice = 'en_US-hfc_female-medium') {
+  static async deleteVoice(voiceId: string): Promise<void> {
+    const response = await fetch(`${this.apiUrl}/voices/${encodeURIComponent(voiceId)}`, {
+      method: 'DELETE',
+    });
+    if (!response.ok) {
+      let detail = '';
+      try {
+        const payload = await response.json();
+        detail = payload?.detail || '';
+      } catch {
+        detail = await response.text();
+      }
+      throw new Error(detail || `Failed to delete voice (${response.status}).`);
+    }
+  }
+
+  static async generateAndPlayPiperAudio(text: string, voice?: string) {
     try {
       this.abortController = new AbortController();
-      const response = await fetch(`http://localhost:8000/tts?text=${encodeURIComponent(text)}&voice=${voice}`, {
+      const activeVoice = voice ?? settingsState.defaultTtsVoice ?? '';
+      const params = new URLSearchParams({ text });
+      if (activeVoice) {
+        params.set('voice', activeVoice);
+      }
+      const response = await fetch(`${this.baseUrl}/tts?${params.toString()}`, {
         signal: this.abortController.signal,
       });
 

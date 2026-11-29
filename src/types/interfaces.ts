@@ -22,6 +22,8 @@ export interface Message {
     width?: number;
     height?: number;
     seed?: number;
+    mode?: 'txt2img' | 'img2img' | 'ref_edit';
+    strength?: number;
   };
   images?: string[];
   attachedFiles?: {
@@ -182,6 +184,38 @@ export interface LocalMindSettings {
   transcriptionDevice: TranscriptionDeviceType;
   transcriptionComputeType: TranscriptionComputeType;
   keepWhisperLoaded: boolean;
+  defaultTtsVoice: string;
+}
+
+export interface TtsVoice {
+  id: string;
+  name: string;
+  language: string;
+  locale: string;
+  gender: string;
+  quality: string;
+  sizeLabel: string;
+  builtIn: boolean;
+  installed: boolean;
+}
+
+export interface TtsVoicesResponse {
+  voices: TtsVoice[];
+  builtInVoiceId: string;
+  voicesDir?: string;
+}
+
+export interface TtsVoiceDownloadProgress {
+  voiceId: string;
+  stage: 'downloading' | 'completed' | 'error';
+  fileIndex: number;
+  totalFiles: number;
+  fileName: string;
+  percent: number;
+  downloadedBytes: number;
+  totalBytes: number;
+  message: string;
+  error?: string;
 }
 
 export type TranscriptionDeviceType = 'auto' | 'cuda' | 'cpu';
@@ -243,6 +277,48 @@ export interface ImageGenModelDownloadProgress {
   error?: string;
 }
 
+export interface ImageGenDriveInfo {
+  id: string;
+  label: string;
+  volumeName: string;
+  driveType: string;
+  isAppDrive: boolean;
+  writable?: boolean;
+  storageRoot: string;
+  freeBytes: number;
+  totalBytes: number;
+}
+
+export interface ImageGenStorageStatus {
+  selectedDrive: string;
+  storageMode: 'default' | 'custom';
+  storageRoot: string;
+  installDir: string;
+  modelsDir: string;
+  generatedImagesDir: string;
+  driveAvailable: boolean;
+  driveFreeBytes: number;
+  driveTotalBytes: number;
+  engineSizeBytes: number;
+  modelsSizeBytes: number;
+  generatedImagesSizeBytes: number;
+  totalUsedBytes: number;
+  installedModelCount: number;
+  hasInstalledData: boolean;
+  drives: ImageGenDriveInfo[];
+}
+
+export interface ImageGenMoveProgress {
+  status: 'moving' | 'completed' | 'error';
+  stage: 'preparing' | 'copying' | 'verifying' | 'cleaning_up' | 'completed' | 'error';
+  percent: number;
+  currentItem: string;
+  copiedBytes: number;
+  totalBytes: number;
+  message: string;
+  error?: string | null;
+}
+
 export interface ImageGenEngineStatus {
   backendOnline: boolean;
   installed: boolean;
@@ -253,6 +329,7 @@ export interface ImageGenEngineStatus {
   platform: string;
   installPath: string;
   repoUrl: string;
+  storage?: ImageGenStorageStatus;
   installState: ImageGenInstallProgress;
 }
 
@@ -265,6 +342,8 @@ export interface ImageGenModel {
   sizeLabel: string;
   estimatedSizeBytes: number;
   tags: string[];
+  supportsImg2Img?: boolean;
+  supportsRefEdit?: boolean;
   defaultSteps: number;
   defaultCfg: number;
   defaultResolution: string;
@@ -278,6 +357,8 @@ export interface ImageGenModelsResponse {
   installedCount: number;
 }
 
+export type ImageGenEditMode = 'auto' | 'img2img' | 'ref';
+
 export interface ImageGenRequest {
   prompt: string;
   negative_prompt?: string;
@@ -287,8 +368,13 @@ export interface ImageGenRequest {
   steps?: number;
   cfg_scale?: number;
   seed?: number;
+  input_image?: string;
+  reference_images?: string[];
+  strength?: number;
+  edit_mode?: ImageGenEditMode;
   unload_ollama?: boolean;
   ollama_model?: string;
+  request_id?: string;
 }
 
 export interface ImageGenResult {
@@ -302,4 +388,6 @@ export interface ImageGenResult {
   height: number;
   steps: number;
   seed: number;
+  mode?: 'txt2img' | 'img2img' | 'ref_edit';
+  strength?: number;
 }

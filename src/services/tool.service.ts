@@ -3,6 +3,7 @@ import { Message, ToolCall } from '../types/interfaces';
 import { toolRegistry } from './tools';
 import state, { storeService } from '../store/store';
 import { llmAttachmentService } from './llm-attachment.service';
+import { collectConversationImages } from '../utils/conversation-images';
 
 export class ToolService {
   async executeToolCalls(toolCalls: ToolCall[], conversationId: string, workflowId?: string, signal?: AbortSignal, ollamaModelName?: string): Promise<any> {
@@ -35,11 +36,13 @@ export class ToolService {
           };
           storeService.pushMessageToUI(toolMessage);
         };
+        const conversationImages = collectConversationImages(state.activeMessages).entries;
         const toolResult = await targetTool.execute(call.function.arguments, {
           messageId: callingMessage?.id,
           signal,
           ollamaModelName,
           onProgress: publishProgress,
+          conversationImages,
         });
         if (signal?.aborted) return detectedAttachment;
 

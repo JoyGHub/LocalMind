@@ -324,6 +324,11 @@
   font-weight: 700;
 }
 
+.generated-image-mode-badge {
+  background: #eaf4ff;
+  color: #2463a6;
+}
+
 .generated-image-resolution {
   color: #777;
 }
@@ -331,6 +336,23 @@
 /* ==========================================================================
    Attached files 
    ========================================================================== */
+
+.user-attached-images {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.user-attached-image {
+  display: block;
+  max-width: 240px;
+  max-height: 220px;
+  border-radius: 12px;
+  object-fit: cover;
+  cursor: pointer;
+  border: 1px solid rgba(0, 0, 0, 0.08);
+}
 
 .attached-files-container {
   display: flex;

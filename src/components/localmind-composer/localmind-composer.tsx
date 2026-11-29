@@ -378,13 +378,25 @@ export class LocalMindComposer {
     this.attachedFiles = this.attachedFiles.filter(file => file !== fileToRemove);
   }
 
+  handlePaste(event: ClipboardEvent) {
+    const files = Array.from(event.clipboardData?.files || []).filter(file => file.type.startsWith('image/'));
+    if (files.length === 0) return;
+
+    const hasVision = this.selectedModel?.capabilities?.includes('vision');
+    if (!hasVision && !settingsState.imageGenEnabled) return;
+
+    event.preventDefault();
+    this.processDroppedFiles(files);
+  }
+
   //#endregion
 
   render() {
     const hasHistory = this.chatHistory && this.chatHistory.length > 0;
     const hasVision = this.selectedModel?.capabilities?.includes('vision');
+    const canAttachImages = Boolean(hasVision || settingsState.imageGenEnabled);
     const baseString = ACCEPTED_FILE_EXTENSIONS.map(ext => `.${ext}`).join(',');
-    const acceptedFileTypes = hasVision ? `image/*,${baseString}` : baseString;
+    const acceptedFileTypes = canAttachImages ? `image/*,${baseString}` : baseString;
     const isRecordingOrTranscribing = this.isListening || this.isTranscribing;
 
     return (
@@ -408,6 +420,7 @@ export class LocalMindComposer {
               rows={1}
               onInput={e => this.handleInputChange(e)}
               onKeyPress={e => this.sendPromptViaEnter(e)}
+              onPaste={e => this.handlePaste(e)}
             ></textarea>
           )}
 

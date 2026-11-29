@@ -30,4 +30,5 @@ __pycache__/
 *.py[cod]
 modules/
 models/image/
+models/tts/
 data/

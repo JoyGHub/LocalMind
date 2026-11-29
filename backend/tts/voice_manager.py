@@ -1,0 +1,204 @@
+import os
+import threading
+from pathlib import Path
+from typing import Dict, Iterable
+from urllib.request import Request, urlopen
+
+from piper import PiperVoice
+
+if __package__:
+    from .catalog import CATALOG_VOICES, MODELS_DIR, ensure_models_dir, get_built_in_voice_id
+else:
+    from catalog import CATALOG_VOICES, MODELS_DIR, ensure_models_dir, get_built_in_voice_id
+
+
+_voice_cache: Dict[str, PiperVoice] = {}
+_voice_cache_lock = threading.Lock()
+
+
+def find_catalog_voice(voice_id: str) -> Dict | None:
+    return next((voice for voice in CATALOG_VOICES if voice["id"] == voice_id), None)
+
+
+def get_piper_voice(voice_id: str, model_path: Path) -> PiperVoice:
+    """Return a cached PiperVoice instance, loading it from disk on first use."""
+    with _voice_cache_lock:
+        cached = _voice_cache.get(voice_id)
+        if cached is not None:
+            return cached
+
+    loaded = PiperVoice.load(str(model_path))
+    with _voice_cache_lock:
+        existing = _voice_cache.get(voice_id)
+        if existing is not None:
+            return existing
+        _voice_cache[voice_id] = loaded
+        return loaded
+
+
+def evict_cached_voice(voice_id: str) -> None:
+    with _voice_cache_lock:
+        _voice_cache.pop(voice_id, None)
+
+
+def download_progress(
+    voice_id: str,
+    stage: str,
+    file_index: int,
+    total_files: int,
+    file_name: str,
+    percent: int,
+    downloaded_bytes: int,
+    total_bytes: int,
+    message: str,
+    error: str | None = None,
+) -> Dict:
+    event: Dict = {
+        "voiceId": voice_id,
+        "stage": stage,
+        "fileIndex": file_index,
+        "totalFiles": total_files,
+        "fileName": file_name,
+        "percent": max(0, min(100, percent)),
+        "downloadedBytes": downloaded_bytes,
+        "totalBytes": total_bytes,
+        "message": message,
+    }
+    if error:
+        event["error"] = error
+    return event
+
+
+def download_voice(voice_id: str) -> Iterable[Dict]:
+    voice = find_catalog_voice(voice_id)
+    if not voice:
+        raise ValueError(f"Unknown TTS voice: {voice_id}")
+
+    artifacts = voice["files"]
+    total_files = len(artifacts)
+    ensure_models_dir()
+
+    for file_index, artifact in enumerate(artifacts, start=1):
+        filename = artifact["filename"]
+        url = artifact["url"]
+        target = MODELS_DIR / filename
+        part = target.with_name(target.name + ".part")
+
+        if target.is_file() and target.stat().st_size > 0:
+            size = target.stat().st_size
+            yield download_progress(
+                voice_id,
+                "downloading",
+                file_index,
+                total_files,
+                filename,
+                100,
+                size,
+                size,
+                f"{filename} already downloaded",
+            )
+            continue
+
+        downloaded = 0
+        total_bytes = 0
+        try:
+            part.unlink(missing_ok=True)
+            request = Request(url, headers={"User-Agent": "LocalMind"})
+            with urlopen(request, timeout=60) as response, part.open("wb") as handle:
+                content_length = response.headers.get("Content-Length")
+                if content_length:
+                    try:
+                        total_bytes = int(content_length)
+                    except ValueError:
+                        total_bytes = 0
+
+                yield download_progress(
+                    voice_id,
+                    "downloading",
+                    file_index,
+                    total_files,
+                    filename,
+                    0,
+                    0,
+                    total_bytes,
+                    f"Downloading {filename}",
+                )
+
+                while True:
+                    chunk = response.read(256 * 1024)
+                    if not chunk:
+                        break
+                    handle.write(chunk)
+                    downloaded += len(chunk)
+                    percent = int((downloaded / total_bytes) * 100) if total_bytes else 0
+                    yield download_progress(
+                        voice_id,
+                        "downloading",
+                        file_index,
+                        total_files,
+                        filename,
+                        percent,
+                        downloaded,
+                        total_bytes,
+                        f"Downloading {filename}",
+                    )
+
+            if downloaded <= 0:
+                raise RuntimeError(f"Downloaded file is empty: {filename}")
+            os.replace(part, target)
+        except Exception as error:
+            try:
+                part.unlink(missing_ok=True)
+            except OSError:
+                pass
+            message = str(error) or f"Failed to download {filename}"
+            yield download_progress(
+                voice_id,
+                "error",
+                file_index,
+                total_files,
+                filename,
+                100,
+                downloaded,
+                total_bytes,
+                message,
+                message,
+            )
+            return
+
+    yield download_progress(
+        voice_id,
+        "completed",
+        total_files,
+        total_files,
+        "",
+        100,
+        0,
+        0,
+        f"{voice['name']} download completed",
+    )
+
+
+def delete_voice(voice_id: str) -> bool:
+    if voice_id == get_built_in_voice_id():
+        raise ValueError("Built-in voice cannot be deleted.")
+
+    if not voice_id or "/" in voice_id or "\\" in voice_id or ".." in voice_id:
+        raise ValueError("Invalid voice ID.")
+
+    ensure_models_dir()
+    onnx_path = (MODELS_DIR / f"{voice_id}.onnx").resolve()
+    json_path = (MODELS_DIR / f"{voice_id}.onnx.json").resolve()
+    models_root = MODELS_DIR.resolve()
+
+    if onnx_path.parent != models_root or json_path.parent != models_root:
+        raise ValueError("Invalid voice path.")
+
+    deleted_any = False
+    for path in (onnx_path, json_path):
+        if path.is_file():
+            path.unlink()
+            deleted_any = True
+
+    evict_cached_voice(voice_id)
+    return deleted_any

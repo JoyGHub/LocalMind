@@ -142,4 +142,54 @@ describe('localmind-message', () => {
     expect(codeExecution?.textContent).toContain('hello world');
     expect(codeExecution?.textContent).toContain('Exit code: 0');
   });
+
+  it('renders user-uploaded images as previews and shows Image-to-Image badge on edited results', async () => {
+    const page = await newSpecPage({
+      components: [LocalMindMessage],
+      html: '<localmind-message></localmind-message>',
+    });
+    page.rootInstance.message = {
+      id: 'user-msg',
+      role: 'user',
+      content: 'Make this watercolor',
+      timestamp: 0,
+      images: ['iVBORw0KGgo='],
+      attachedFiles: [
+        { name: 'cat.png', size: 1024, type: 'image/png' },
+        { name: 'notes.txt', size: 256, type: 'text/plain' },
+      ],
+    };
+    await page.waitForChanges();
+
+    const userImgs = page.root!.shadowRoot!.querySelectorAll('.user-attached-image');
+    expect(userImgs).toHaveLength(1);
+    expect(userImgs[0].getAttribute('src')).toBe('data:image/png;base64,iVBORw0KGgo=');
+    const fileCards = page.root!.shadowRoot!.querySelectorAll('.file-card.read-only');
+    expect(fileCards).toHaveLength(1);
+    expect(fileCards[0].textContent).toContain('notes.txt');
+
+    page.rootInstance.message = {
+      id: 'assistant-msg',
+      role: 'assistant',
+      content: 'Done.',
+      timestamp: 1,
+      tool_calls: [{ function: { name: 'generate_image', arguments: { prompt: 'watercolor cat', input_image: 'img_1' } } }],
+      attachment: {
+        type: 'generated-image',
+        name: 'out.png',
+        url: 'http://localhost:5000/api/image-gen/images/out.png',
+        prompt: 'watercolor cat',
+        modelName: 'SD Turbo',
+        width: 512,
+        height: 512,
+        mode: 'img2img',
+      },
+    };
+    await page.waitForChanges();
+
+    const indicator = page.root!.shadowRoot!.querySelector('.tool-indicator');
+    expect(indicator?.textContent).toContain('Editing img_1: watercolor cat...');
+    const modeBadge = page.root!.shadowRoot!.querySelector('.generated-image-mode-badge');
+    expect(modeBadge?.textContent).toBe('Image-to-Image');
+  });
 });

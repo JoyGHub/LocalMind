@@ -184,6 +184,8 @@ export namespace Components {
     interface LocalmindSettingsVoice {
         "commitCurrentValues": () => Promise<void>;
     }
+    interface LocalmindSettingsWebSearch {
+    }
     interface LocalmindSidebar {
         "collapsed": boolean;
         "models": any[];
@@ -667,6 +669,12 @@ declare global {
         prototype: HTMLLocalmindSettingsVoiceElement;
         new (): HTMLLocalmindSettingsVoiceElement;
     };
+    interface HTMLLocalmindSettingsWebSearchElement extends Components.LocalmindSettingsWebSearch, HTMLStencilElement {
+    }
+    var HTMLLocalmindSettingsWebSearchElement: {
+        prototype: HTMLLocalmindSettingsWebSearchElement;
+        new (): HTMLLocalmindSettingsWebSearchElement;
+    };
     interface HTMLLocalmindSidebarElementEventMap {
         "modelsCardEvent": void;
         "newChatEvent": void;
@@ -743,6 +751,7 @@ declare global {
         "localmind-settings-model": HTMLLocalmindSettingsModelElement;
         "localmind-settings-tts": HTMLLocalmindSettingsTtsElement;
         "localmind-settings-voice": HTMLLocalmindSettingsVoiceElement;
+        "localmind-settings-web-search": HTMLLocalmindSettingsWebSearchElement;
         "localmind-sidebar": HTMLLocalmindSidebarElement;
         "localmind-splash": HTMLLocalmindSplashElement;
         "localmind-temp-conv-card": HTMLLocalmindTempConvCardElement;
@@ -927,6 +936,8 @@ declare namespace LocalJSX {
     }
     interface LocalmindSettingsVoice {
     }
+    interface LocalmindSettingsWebSearch {
+    }
     interface LocalmindSidebar {
         "collapsed"?: boolean;
         "models": any[];
@@ -984,6 +995,7 @@ declare namespace LocalJSX {
         "localmind-settings-model": LocalmindSettingsModel;
         "localmind-settings-tts": LocalmindSettingsTts;
         "localmind-settings-voice": LocalmindSettingsVoice;
+        "localmind-settings-web-search": LocalmindSettingsWebSearch;
         "localmind-sidebar": LocalmindSidebar;
         "localmind-splash": LocalmindSplash;
         "localmind-temp-conv-card": LocalmindTempConvCard;
@@ -1031,6 +1043,7 @@ declare module "@stencil/core" {
             "localmind-settings-model": LocalJSX.LocalmindSettingsModel & JSXBase.HTMLAttributes<HTMLLocalmindSettingsModelElement>;
             "localmind-settings-tts": LocalJSX.LocalmindSettingsTts & JSXBase.HTMLAttributes<HTMLLocalmindSettingsTtsElement>;
             "localmind-settings-voice": LocalJSX.LocalmindSettingsVoice & JSXBase.HTMLAttributes<HTMLLocalmindSettingsVoiceElement>;
+            "localmind-settings-web-search": LocalJSX.LocalmindSettingsWebSearch & JSXBase.HTMLAttributes<HTMLLocalmindSettingsWebSearchElement>;
             "localmind-sidebar": LocalJSX.LocalmindSidebar & JSXBase.HTMLAttributes<HTMLLocalmindSidebarElement>;
             "localmind-splash": LocalJSX.LocalmindSplash & JSXBase.HTMLAttributes<HTMLLocalmindSplashElement>;
             "localmind-temp-conv-card": LocalJSX.LocalmindTempConvCard & JSXBase.HTMLAttributes<HTMLLocalmindTempConvCardElement>;

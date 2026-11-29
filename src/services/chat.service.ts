@@ -8,6 +8,7 @@ import { NotificationService } from './notification.service';
 import { Alert } from './alert.service';
 import { settingsState } from './settings.service';
 import { appendMessagePart, getMessageParts } from '../utils/message-parts';
+import { collectConversationImages, formatConversationImagesContext } from '../utils/conversation-images';
 
 interface ChatStreamResult {
   toolCalls: ToolCall[];
@@ -28,19 +29,28 @@ export class ChatService {
     controller?.abort();
   }
 
-  async retryAssistantResponse(_messageId: string, model: OllamaModel, thinkingLevel: ThinkingLevel, useWebSearch: boolean, onComplete: () => void): Promise<void> {
+  async retryAssistantResponse(
+    _messageId: string,
+    model: OllamaModel,
+    thinkingLevel: ThinkingLevel,
+    useWebSearch: boolean,
+    onComplete: () => void,
+    imageMode: boolean = false,
+  ): Promise<void> {
     if (this.chatController) {
       this.chatController.abort();
       this.chatController = null;
     }
 
-    await this.executeWorkflow(model, thinkingLevel, useWebSearch, onComplete);
+    await this.executeWorkflow(model, thinkingLevel, useWebSearch, onComplete, imageMode);
   }
 
   async executeWorkflow(model: OllamaModel, thinkingLevel: ThinkingLevel, useWebSearch: boolean, onComplete: () => void, imageMode: boolean = false): Promise<void> {
     const workflowStartedAt = performance.now();
     const hasThinking = model.capabilities?.includes('thinking');
     const hasTools = model.capabilities?.includes('tools');
+    const hasVision = Boolean(model.capabilities?.includes('vision'));
+    const imageGenActive = Boolean(hasTools && settingsState.imageGenEnabled);
 
     const activeThinkSetting = hasThinking && thinkingLevel !== 'off' ? thinkingLevel : false;
     const activeToolsSchema = hasTools
@@ -116,9 +126,24 @@ export class ChatService {
       while (true) {
         if (controller.signal.aborted) return;
 
+        const { entries: conversationImages, byMessageId: imagesByMessageId } = collectConversationImages(state.activeMessages);
+        const visionNote = hasVision
+          ? ''
+          : '\nNote: This chat model cannot inspect image pixels directly; rely on the user request and pass the image ID (e.g. "img_1") to `generate_image` when editing or transforming an image.';
+        const imageContextMessage: Message | undefined =
+          imageGenActive && conversationImages.length > 0
+            ? {
+                id: nanoid(),
+                role: 'system',
+                content: `${formatConversationImagesContext(conversationImages)}${visionNote}`,
+                timestamp: Date.now(),
+              }
+            : undefined;
+
         const mappedMessages: Message[] = [
           ...(instructionMessage ? [instructionMessage] : []),
           ...(projectSourceMessage ? [projectSourceMessage] : []),
+          ...(imageContextMessage ? [imageContextMessage] : []),
           ...state.activeMessages.map(msg => {
             let payloadContent = msg.content;
 
@@ -126,7 +151,19 @@ export class ChatService {
               payloadContent = `Context:\n${msg.hiddenContext}\n\nUser Question:\n${payloadContent || 'Please analyze the attached files.'}`;
             }
 
-            return { ...msg, content: payloadContent };
+            if (imageGenActive) {
+              const msgImages = imagesByMessageId.get(msg.id);
+              if (msgImages && msgImages.length > 0) {
+                const labels = msgImages.map(entry => (entry.fileName ? `${entry.id} (${entry.fileName})` : entry.id)).join(', ');
+                payloadContent = `${payloadContent ? `${payloadContent}\n\n` : ''}[Images in this message: ${labels}]`;
+              }
+            }
+
+            return {
+              ...msg,
+              content: payloadContent,
+              ...(hasVision ? {} : { images: undefined }),
+            };
           }),
         ];
 
@@ -146,12 +183,15 @@ export class ChatService {
           if (lastMsg.role === 'user') {
             lastMsg.content += 'The user has enabled Web Search for this prompt. If you think its needed, use search tools to gather up-to-date information before answering.';
           }
+        }
 
-          if (imageMode && !isContinuation && mappedMessages.length > 0) {
-            const lastMsg = mappedMessages[mappedMessages.length - 1];
-            if (lastMsg.role === 'user') {
-              lastMsg.content += '\n\n[SYSTEM NOTE: Image Generation mode is active. Use the generate_image tool to create the requested image.]';
-            }
+        if (imageMode && !isContinuation && mappedMessages.length > 0) {
+          const lastMsg = mappedMessages[mappedMessages.length - 1];
+          if (lastMsg.role === 'user') {
+            const lastMsgImages = imagesByMessageId.get(lastMsg.id);
+            lastMsg.content += lastMsgImages?.length
+              ? `\n\n[SYSTEM NOTE: Image Generation mode is active and the user attached ${lastMsgImages.map(entry => entry.id).join(', ')}. Use the generate_image tool with input_image set to "${lastMsgImages[0].id}" to generate an edited/transformed image based on the user's request.]`
+              : '\n\n[SYSTEM NOTE: Image Generation mode is active. Use the generate_image tool to create or edit the requested image.]';
           }
         }
 

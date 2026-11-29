@@ -1,10 +1,28 @@
 from pathlib import Path
 from typing import Dict, Iterable, List
 
+if __package__:
+    from .storage import DEFAULT_MODELS_DIR, PROJECT_ROOT, get_models_dir
+else:
+    from storage import DEFAULT_MODELS_DIR, PROJECT_ROOT, get_models_dir
 
-PROJECT_ROOT = Path(__file__).resolve().parents[2]
-MODELS_DIR = PROJECT_ROOT / "models" / "image"
+
+MODELS_DIR = DEFAULT_MODELS_DIR
 MODEL_EXTENSIONS = {".safetensors", ".gguf", ".ckpt"}
+
+
+def _active_models_dir() -> Path:
+    if MODELS_DIR != DEFAULT_MODELS_DIR:
+        return MODELS_DIR
+    return get_models_dir()
+
+
+REF_EDIT_NAME_TOKENS = ("kontext", "klein", "flux2", "flux-2", "image-edit", "qwen-image-edit")
+
+
+def supports_ref_edit_name(name: str) -> bool:
+    lower = name.lower()
+    return any(token in lower for token in REF_EDIT_NAME_TOKENS)
 
 
 CATALOG_MODELS: List[Dict] = [
@@ -17,6 +35,8 @@ CATALOG_MODELS: List[Dict] = [
         "sizeLabel": "2-4 GB",
         "estimatedSizeBytes": 3_500_000_000,
         "tags": ["Turbo", "Fast"],
+        "supportsImg2Img": True,
+        "supportsRefEdit": False,
         "defaultSteps": 4,
         "defaultCfg": 1.0,
         "defaultResolution": "512x512",
@@ -37,6 +57,8 @@ CATALOG_MODELS: List[Dict] = [
         "sizeLabel": "6-7 GB",
         "estimatedSizeBytes": 7_000_000_000,
         "tags": ["Turbo", "SDXL"],
+        "supportsImg2Img": True,
+        "supportsRefEdit": False,
         "defaultSteps": 4,
         "defaultCfg": 1.0,
         "defaultResolution": "1024x1024",
@@ -52,29 +74,31 @@ CATALOG_MODELS: List[Dict] = [
         "id": "flux2-klein-4b",
         "name": "FLUX.2 Klein 4B",
         "family": "FLUX.2",
-        "description": "Compact FLUX.2 Klein model for efficient text-to-image generation.",
+        "description": "Compact FLUX.2 Klein model for efficient text-to-image and reference-image editing.",
         "minVramGb": 8,
-        "sizeLabel": "4-8 GB",
-        "estimatedSizeBytes": 8_000_000_000,
-        "tags": ["FLUX", "Klein", "Text-to-Image"],
+        "sizeLabel": "10-11 GB",
+        "estimatedSizeBytes": 10_850_000_000,
+        "tags": ["FLUX", "Klein", "Text-to-Image", "Image Editing"],
+        "supportsImg2Img": True,
+        "supportsRefEdit": True,
         "defaultSteps": 20,
         "defaultCfg": 3.5,
         "defaultResolution": "1024x1024",
         "files": [
             {
                 "subdir": "diffusion_models",
-                "filename": "flux-2-klein-4b-Q4_K_M.gguf",
-                "url": "https://huggingface.co/leejet/FLUX.2-klein-4B-GGUF/resolve/main/flux-2-klein-4b-Q4_K_M.gguf",
+                "filename": "flux-2-klein-4b-Q4_0.gguf",
+                "url": "https://huggingface.co/leejet/FLUX.2-klein-4B-GGUF/resolve/main/flux-2-klein-4b-Q4_0.gguf",
             },
             {
                 "subdir": "vae",
-                "filename": "flux2-ae.safetensors",
-                "url": "https://huggingface.co/Comfy-Org/vae-text-encorder-for-flux-klein-4b/resolve/main/split_files/vae/flux2-ae.safetensors",
+                "filename": "flux2-vae.safetensors",
+                "url": "https://huggingface.co/Comfy-Org/Flux-2-Klein-4B/resolve/main/split_files/vae/flux2-vae.safetensors",
             },
             {
                 "subdir": "text_encoders",
                 "filename": "qwen_3_4b.safetensors",
-                "url": "https://huggingface.co/Comfy-Org/vae-text-encorder-for-flux-klein-4b/resolve/main/split_files/text_encoders/qwen_3_4b.safetensors",
+                "url": "https://huggingface.co/Comfy-Org/Flux-2-Klein-4B/resolve/main/split_files/text_encoders/qwen_3_4b.safetensors",
             },
         ],
     },
@@ -84,17 +108,19 @@ CATALOG_MODELS: List[Dict] = [
         "family": "Z-Image",
         "description": "Turbo image generation with strong prompt adherence.",
         "minVramGb": 8,
-        "sizeLabel": "6-10 GB",
-        "estimatedSizeBytes": 10_000_000_000,
+        "sizeLabel": "11-12 GB",
+        "estimatedSizeBytes": 12_250_000_000,
         "tags": ["Turbo", "Photorealistic"],
+        "supportsImg2Img": True,
+        "supportsRefEdit": False,
         "defaultSteps": 9,
         "defaultCfg": 1.0,
         "defaultResolution": "1024x1024",
         "files": [
             {
                 "subdir": "diffusion_models",
-                "filename": "z_image_turbo-Q4_K_M.gguf",
-                "url": "https://huggingface.co/leejet/Z-Image-Turbo-GGUF/resolve/main/z_image_turbo-Q4_K_M.gguf",
+                "filename": "z_image_turbo-Q4_K.gguf",
+                "url": "https://huggingface.co/leejet/Z-Image-Turbo-GGUF/resolve/main/z_image_turbo-Q4_K.gguf",
             },
             {
                 "subdir": "vae",
@@ -117,6 +143,8 @@ CATALOG_MODELS: List[Dict] = [
         "sizeLabel": "12 GB",
         "estimatedSizeBytes": 12_000_000_000,
         "tags": ["FLUX", "Schnell", "Fast"],
+        "supportsImg2Img": True,
+        "supportsRefEdit": False,
         "defaultSteps": 4,
         "defaultCfg": 1.0,
         "defaultResolution": "1024x1024",
@@ -152,6 +180,8 @@ CATALOG_MODELS: List[Dict] = [
         "sizeLabel": "20 GB",
         "estimatedSizeBytes": 20_000_000_000,
         "tags": ["Qwen", "High Quality"],
+        "supportsImg2Img": True,
+        "supportsRefEdit": False,
         "defaultSteps": 20,
         "defaultCfg": 4.0,
         "defaultResolution": "1024x1024",
@@ -177,15 +207,18 @@ CATALOG_MODELS: List[Dict] = [
 
 
 def ensure_model_dirs() -> Path:
+    models_dir = _active_models_dir()
     for directory in ("checkpoints", "diffusion_models", "text_encoders", "vae"):
-        (MODELS_DIR / directory).mkdir(parents=True, exist_ok=True)
-    MODELS_DIR.mkdir(parents=True, exist_ok=True)
-    return MODELS_DIR
+        (models_dir / directory).mkdir(parents=True, exist_ok=True)
+    models_dir.mkdir(parents=True, exist_ok=True)
+    return models_dir
 
 
-def iter_weight_files() -> Iterable[Path]:
-    ensure_model_dirs()
-    for path in MODELS_DIR.rglob("*"):
+def iter_weight_files(create_dirs: bool = True) -> Iterable[Path]:
+    models_dir = ensure_model_dirs() if create_dirs else _active_models_dir()
+    if not models_dir.is_dir():
+        return
+    for path in models_dir.rglob("*"):
         if path.is_file() and path.suffix.lower() in MODEL_EXTENSIONS:
             yield path
 
@@ -197,16 +230,22 @@ def format_size(size_bytes: int) -> str:
         size_bytes /= 1024
 
 
-def catalog_with_disk_status() -> List[Dict]:
-    ensure_model_dirs()
-    weight_files = list(iter_weight_files())
+def _format_weight_ref(path: Path) -> str:
+    try:
+        return str(path.relative_to(PROJECT_ROOT).as_posix())
+    except ValueError:
+        return str(path.as_posix())
+
+
+def catalog_with_disk_status(create_dirs: bool = True) -> List[Dict]:
+    models_dir = ensure_model_dirs() if create_dirs else _active_models_dir()
+    weight_files = list(iter_weight_files(create_dirs=create_dirs))
     model_entries: List[Dict] = []
 
     for catalog_model in CATALOG_MODELS:
-        model_id = catalog_model["id"].lower()
         installed = all(
-            (MODELS_DIR / artifact["subdir"] / artifact["filename"]).is_file()
-            and (MODELS_DIR / artifact["subdir"] / artifact["filename"]).stat().st_size > 0
+            (models_dir / artifact["subdir"] / artifact["filename"]).is_file()
+            and (models_dir / artifact["subdir"] / artifact["filename"]).stat().st_size > 0
             for artifact in catalog_model["files"]
         )
         model_entries.append({
@@ -218,7 +257,7 @@ def catalog_with_disk_status() -> List[Dict]:
     for path in weight_files:
         stem = path.stem
         if any(
-            path == MODELS_DIR / artifact["subdir"] / artifact["filename"]
+            path == models_dir / artifact["subdir"] / artifact["filename"]
             for model in CATALOG_MODELS
             for artifact in model["files"]
         ):
@@ -233,10 +272,12 @@ def catalog_with_disk_status() -> List[Dict]:
             "sizeLabel": format_size(size_bytes),
             "estimatedSizeBytes": size_bytes,
             "tags": ["Custom", "Local"],
+            "supportsImg2Img": True,
+            "supportsRefEdit": supports_ref_edit_name(stem),
             "defaultSteps": 20,
             "defaultCfg": 7.0,
             "defaultResolution": "1024x1024",
-            "files": [str(path.relative_to(PROJECT_ROOT).as_posix())],
+            "files": [_format_weight_ref(path)],
             "installed": True,
             "isCustom": True,
         })
