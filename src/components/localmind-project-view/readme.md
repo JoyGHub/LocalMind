@@ -46,6 +46,7 @@ graph TD;
   localmind-project-view --> localmind-project-sources-modal
   localmind-composer --> localmind-welcome
   localmind-composer --> localmind-attached-files
+  localmind-composer --> localmind-audio-visualizer
   localmind-project-sources-modal --> localmind-project-source-entry-modal
   localmind-app --> localmind-project-view
   style localmind-project-view fill:#f9f,stroke:#333,stroke-width:4px

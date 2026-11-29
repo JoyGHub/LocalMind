@@ -58,6 +58,7 @@ graph TD;
   localmind-settings --> localmind-settings-appearance
   localmind-settings --> localmind-settings-memories
   localmind-settings --> localmind-settings-tts
+  localmind-settings --> localmind-settings-image-gen
   localmind-app --> localmind-sidebar
   style localmind-sidebar fill:#f9f,stroke:#333,stroke-width:4px
 ```

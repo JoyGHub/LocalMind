@@ -1,7 +1,7 @@
 import { Component, EventEmitter, State, h, Event, Prop, Listen } from '@stencil/core';
 import { Message, OllamaModel, ThinkingLevel } from '../../types/interfaces';
 import { Alert } from '../../services/alert.service';
-import { speechRecognitionService } from '../../services/speech-recognition.service';
+import { audioRecorderService } from '../../services/speech-recognition.service';
 import { ACCEPTED_FILE_EXTENSIONS, MAX_FILE_SIZE_BYTES, MAX_FILE_SIZE_MB, MAX_FILES_LIMIT } from '../../constants/constants';
 import { settingsState } from '../../services/settings.service';
 
@@ -25,7 +25,9 @@ export class LocalMindComposer {
   @State() useWebSearch!: boolean;
   @State() attachedFiles!: File[];
   @State() isListening: boolean = false;
+  @State() isTranscribing: boolean = false;
   @State() useImageGeneration: boolean = false;
+  @State() elapsedRecordingTime: string = '0:00';
 
   @Event() promptEvent!: EventEmitter<{ text: string; files: File[]; imageMode: boolean }>;
   @Event() cancelGenerationEvent!: EventEmitter<void>;
@@ -39,6 +41,8 @@ export class LocalMindComposer {
   modelsSelectEl!: HTMLSelectElement;
   thinkingMenuEl?: HTMLElement;
   basePromptText!: string;
+  elapsedTimerInterval!: ReturnType<typeof setInterval> | null;
+  pendingSendAfterTranscribe!: boolean;
   boundHandleSelectionChange = (event: any) => this.handleSelectionChange(event);
   boundHandleThinkingLevelChange = (event: Event) => this.handleThinkingLevelChange(event);
 
@@ -55,7 +59,16 @@ export class LocalMindComposer {
     if (this.thinkingMenuEl) {
       this.thinkingMenuEl.removeEventListener('sl-select', this.boundHandleThinkingLevelChange);
     }
-    this.stopListening();
+    this.cancelRecording();
+    this.clearElapsedTimer();
+  }
+
+  setModelsSelectElement(selectEl: HTMLSelectElement | undefined) {
+    if (this.modelsSelectEl === selectEl) return;
+
+    this.modelsSelectEl?.removeEventListener('sl-change', this.boundHandleSelectionChange);
+    this.modelsSelectEl = selectEl as HTMLSelectElement;
+    this.modelsSelectEl?.addEventListener('sl-change', this.boundHandleSelectionChange);
   }
 
   setThinkingMenuElement(menu: HTMLElement | undefined) {
@@ -89,9 +102,13 @@ export class LocalMindComposer {
   }
 
   submitPrompt() {
-    if (this.requestIsPending || this.isWritingAnswer) return;
+    if (this.requestIsPending || this.isWritingAnswer || this.isTranscribing) return;
 
-    this.stopListening();
+    // If currently recording, stop + transcribe + auto-send
+    if (this.isListening) {
+      this.handleSendWhileRecording();
+      return;
+    }
 
     const hasText = this.promptText.trim().length > 0;
     const hasFiles = this.attachedFiles && this.attachedFiles.length > 0;
@@ -148,42 +165,111 @@ export class LocalMindComposer {
     this.textAreaEl.style.height = `${this.textAreaEl.scrollHeight}px`;
   }
 
-  //#region Speech Recognition Functions
+  //#region Dictation / Recording Functions
 
-  stopListening() {
-    speechRecognitionService.stopListening();
+  formatElapsedTime(ms: number): string {
+    const totalSeconds = Math.floor(ms / 1000);
+    const minutes = Math.floor(totalSeconds / 60);
+    const seconds = totalSeconds % 60;
+    return `${minutes}:${seconds.toString().padStart(2, '0')}`;
+  }
+
+  startElapsedTimer() {
+    this.clearElapsedTimer();
+    this.elapsedRecordingTime = '0:00';
+    this.elapsedTimerInterval = setInterval(() => {
+      this.elapsedRecordingTime = this.formatElapsedTime(audioRecorderService.getElapsedTime());
+    }, 500);
+  }
+
+  clearElapsedTimer() {
+    if (this.elapsedTimerInterval) {
+      clearInterval(this.elapsedTimerInterval);
+      this.elapsedTimerInterval = null;
+    }
+  }
+
+  cancelRecording() {
+    audioRecorderService.cancelRecording();
     this.isListening = false;
+    this.isTranscribing = false;
+    this.clearElapsedTimer();
   }
 
-  handleSpeechResult(transcript: string, _isFinal: boolean) {
-    if (!this.isListening) return;
-
-    const cleanTranscript = transcript.trim();
-    if (!cleanTranscript) return;
-
-    this.promptText = this.basePromptText ? `${this.basePromptText} ${cleanTranscript}` : cleanTranscript;
-  }
-
-  toggleMicrophone() {
-    if (!speechRecognitionService.isSupported()) {
-      Alert.error('Speech recognition is not supported by this browser.');
-      return;
+  @Listen('keydown', { target: 'document' })
+  handleDocumentKeyDown(event: KeyboardEvent) {
+    if (this.isListening && event.key === 'Enter' && !event.shiftKey) {
+      event.preventDefault();
+      this.handleSendWhileRecording();
     }
+  }
 
+  async toggleMicrophone() {
     if (this.isListening) {
-      this.stopListening();
+      // Stop recording, transcribe, and insert text for review
+      await this.finishRecordingAndTranscribe(false);
       return;
     }
 
+    // Save any existing text in the textarea
     this.basePromptText = this.promptText ? this.promptText.trim() : '';
-    this.isListening = true;
 
-    speechRecognitionService.startListening(
-      (transcript: string, isFinal: boolean) => this.handleSpeechResult(transcript, isFinal),
-      () => {
-        this.isListening = false;
-      },
-    );
+    try {
+      await audioRecorderService.startRecording();
+      if (audioRecorderService.isRecording) {
+        this.isListening = true;
+        this.startElapsedTimer();
+      }
+    } catch (_err) {
+      // Error is already shown via Alert.error in the service
+      this.isListening = false;
+    }
+  }
+
+  handleCancelRecording() {
+    this.cancelRecording();
+    // Restore any text that was typed before clicking mic
+    this.promptText = this.basePromptText || '';
+  }
+
+  async handleSendWhileRecording() {
+    // Stop recording, transcribe, and auto-submit
+    await this.finishRecordingAndTranscribe(true);
+  }
+
+  async finishRecordingAndTranscribe(autoSend: boolean) {
+    if (!audioRecorderService.isRecording) return;
+
+    this.pendingSendAfterTranscribe = autoSend;
+    this.isListening = false;
+    this.isTranscribing = true;
+    this.clearElapsedTimer();
+
+    try {
+      const audioBlob = await audioRecorderService.stopRecording();
+      const transcript = await audioRecorderService.transcribeAudio(audioBlob);
+      const cleanTranscript = transcript.trim();
+
+      // Merge with any pre-existing text
+      if (this.basePromptText && cleanTranscript) {
+        this.promptText = `${this.basePromptText} ${cleanTranscript}`;
+      } else if (cleanTranscript) {
+        this.promptText = cleanTranscript;
+      }
+
+      this.isTranscribing = false;
+
+      if (this.pendingSendAfterTranscribe && (this.promptText.trim() || (this.attachedFiles && this.attachedFiles.length > 0))) {
+        this.submitPrompt();
+      } else {
+        requestAnimationFrame(() => this.resizeTextarea());
+      }
+    } catch (err: any) {
+      Alert.error(`Transcription failed: ${err?.message || 'Unknown error'}`);
+      this.isTranscribing = false;
+    }
+
+    this.pendingSendAfterTranscribe = false;
   }
 
   //#endregion
@@ -299,6 +385,7 @@ export class LocalMindComposer {
     const hasVision = this.selectedModel?.capabilities?.includes('vision');
     const baseString = ACCEPTED_FILE_EXTENSIONS.map(ext => `.${ext}`).join(',');
     const acceptedFileTypes = hasVision ? `image/*,${baseString}` : baseString;
+    const isRecordingOrTranscribing = this.isListening || this.isTranscribing;
 
     return (
       <div
@@ -311,91 +398,143 @@ export class LocalMindComposer {
         {!this.inline && <localmind-welcome chatHistory={this.chatHistory} attachedFiles={this.attachedFiles}></localmind-welcome>}
         <localmind-attached-files files={this.attachedFiles} onRemoveFileEvent={e => this.handleRemoveFile(e)}></localmind-attached-files>
         <div class="input-wrapper">
-          <textarea
-            ref={el => (this.textAreaEl = el as HTMLTextAreaElement)}
-            class="input-header"
-            placeholder="Ask anything"
-            value={this.promptText}
-            rows={1}
-            onInput={e => this.handleInputChange(e)}
-            onKeyPress={e => this.sendPromptViaEnter(e)}
-          ></textarea>
+          {/* Idle / Normal State: Show textarea */}
+          {!isRecordingOrTranscribing && (
+            <textarea
+              ref={el => (this.textAreaEl = el as HTMLTextAreaElement)}
+              class="input-header"
+              placeholder="Ask anything"
+              value={this.promptText}
+              rows={1}
+              onInput={e => this.handleInputChange(e)}
+              onKeyPress={e => this.sendPromptViaEnter(e)}
+            ></textarea>
+          )}
+
+          {/* Listening State: Show waveform visualizer + timer */}
+          {this.isListening && (
+            <div class="recording-area">
+              <localmind-audio-visualizer
+                analyser={audioRecorderService.getAnalyserNode()}
+                isActive={this.isListening}
+              ></localmind-audio-visualizer>
+              <span class="recording-timer">{this.elapsedRecordingTime}</span>
+            </div>
+          )}
+
+          {/* Transcribing State: Show spinner */}
+          {this.isTranscribing && (
+            <div class="transcribing-area">
+              <sl-spinner class="transcribing-spinner"></sl-spinner>
+              <span class="transcribing-label">Transcribing...</span>
+            </div>
+          )}
 
           <div class="input-footer">
             <div class="input-footer-left">
-              <sl-tooltip content="Attach file" placement="top">
-                <sl-icon-button name="paperclip" label="Attach file" onClick={this.onAttachFiles}></sl-icon-button>
-              </sl-tooltip>
-              <div class={this.useWebSearch ? 'search-toggle-wrapper active' : 'search-toggle-wrapper'}>
-                <sl-tooltip content={this.useWebSearch ? 'Disable Web Search' : 'Web Search'} placement="top">
-                  <sl-icon-button name="globe" onClick={() => this.toggleWebSearch()}></sl-icon-button>
-                </sl-tooltip>
-              </div>
-              {settingsState.imageGenEnabled && (
-                <div class={this.useImageGeneration ? 'search-toggle-wrapper active' : 'search-toggle-wrapper'}>
-                  <sl-tooltip content={this.useImageGeneration ? 'Disable Image Generation' : 'Image Generation'} placement="top">
-                    <sl-icon-button name="image" onClick={() => this.toggleImageGeneration()}></sl-icon-button>
-                  </sl-tooltip>
-                </div>
+              {!isRecordingOrTranscribing && (
+                [
+                  <sl-tooltip content="Attach file" placement="top">
+                    <sl-icon-button name="paperclip" label="Attach file" onClick={this.onAttachFiles}></sl-icon-button>
+                  </sl-tooltip>,
+                  <div class={this.useWebSearch ? 'search-toggle-wrapper active' : 'search-toggle-wrapper'}>
+                    <sl-tooltip content={this.useWebSearch ? 'Disable Web Search' : 'Web Search'} placement="top">
+                      <sl-icon-button name="globe" onClick={() => this.toggleWebSearch()}></sl-icon-button>
+                    </sl-tooltip>
+                  </div>,
+                  settingsState.imageGenEnabled && (
+                    <div class={this.useImageGeneration ? 'search-toggle-wrapper active' : 'search-toggle-wrapper'}>
+                      <sl-tooltip content={this.useImageGeneration ? 'Disable Image Generation' : 'Image Generation'} placement="top">
+                        <sl-icon-button name="image" onClick={() => this.toggleImageGeneration()}></sl-icon-button>
+                      </sl-tooltip>
+                    </div>
+                  ),
+                  this.selectedModel?.capabilities?.includes('thinking') && (
+                    <sl-dropdown class="thinking-level-dropdown" placement="top-start" hoist>
+                      <button
+                        slot="trigger"
+                        type="button"
+                        class="thinking-level-trigger"
+                        aria-label={`Thinking level: ${this.thinkingLevel}`}
+                        aria-haspopup="menu"
+                      >
+                        <sl-icon name="mortarboard-fill" aria-hidden="true"></sl-icon>
+                        <span>{this.thinkingLevel.charAt(0).toUpperCase() + this.thinkingLevel.slice(1)}</span>
+                        <sl-icon class="thinking-level-chevron" name="chevron-down" aria-hidden="true"></sl-icon>
+                      </button>
+                      <sl-menu ref={(el: HTMLElement | undefined) => this.setThinkingMenuElement(el as HTMLElement | undefined)}>
+                        {(['off', 'low', 'medium', 'high'] as ThinkingLevel[]).map(level => (
+                          <sl-menu-item value={level}>
+                            {level.charAt(0).toUpperCase() + level.slice(1)}
+                            {this.thinkingLevel === level && <sl-icon slot="suffix" name="check2"></sl-icon>}
+                          </sl-menu-item>
+                        ))}
+                      </sl-menu>
+                    </sl-dropdown>
+                  ),
+                  <input type="file" accept={acceptedFileTypes} multiple hidden ref={el => (this.fileInputEl = el as HTMLInputElement)} onChange={this.onFilesSelected} />,
+                ]
               )}
-              {this.selectedModel?.capabilities?.includes('thinking') && (
-                <sl-dropdown class="thinking-level-dropdown" placement="top-start" hoist>
-                  <button
-                    slot="trigger"
-                    type="button"
-                    class="thinking-level-trigger"
-                    aria-label={`Thinking level: ${this.thinkingLevel}`}
-                    aria-haspopup="menu"
-                  >
-                    <sl-icon name="mortarboard-fill" aria-hidden="true"></sl-icon>
-                    <span>{this.thinkingLevel.charAt(0).toUpperCase() + this.thinkingLevel.slice(1)}</span>
-                    <sl-icon class="thinking-level-chevron" name="chevron-down" aria-hidden="true"></sl-icon>
-                  </button>
-                  <sl-menu ref={(el: HTMLElement | undefined) => this.setThinkingMenuElement(el as HTMLElement | undefined)}>
-                    {(['off', 'low', 'medium', 'high'] as ThinkingLevel[]).map(level => (
-                      <sl-menu-item value={level}>
-                        {level.charAt(0).toUpperCase() + level.slice(1)}
-                        {this.thinkingLevel === level && <sl-icon slot="suffix" name="check2"></sl-icon>}
-                      </sl-menu-item>
-                    ))}
-                  </sl-menu>
-                </sl-dropdown>
-              )}
-              <input type="file" accept={acceptedFileTypes} multiple hidden ref={el => (this.fileInputEl = el as HTMLInputElement)} onChange={this.onFilesSelected} />
             </div>
             <div class="input-footer-right">
-              <sl-select filled class="models-dropdown" disabled={!this.ollamaRunning} value={this.selectedModel?.model} ref={(el: any) => (this.modelsSelectEl = el as any)} placement="top" hoist>
-                <div slot="prefix" class="selected-value-display">
-                  <span class="selected-name">{this.selectedModel?.model || 'Choose a model'}</span>
-                  {this.selectedModel && <span class="selected-divider">|</span>}
-                  <span class="selected-size">{this.selectedModel?.formattedSize}</span>
-                </div>
+              {!isRecordingOrTranscribing && (
+                <sl-select filled class="models-dropdown" disabled={!this.ollamaRunning} value={this.selectedModel?.model} ref={(el: any) => this.setModelsSelectElement(el as HTMLSelectElement | undefined)} placement="top" hoist>
+                  <div slot="prefix" class="selected-value-display">
+                    <span class="selected-name">{this.selectedModel?.model || 'Choose a model'}</span>
+                    {this.selectedModel && <span class="selected-divider">|</span>}
+                    <span class="selected-size">{this.selectedModel?.formattedSize}</span>
+                  </div>
 
-                {this.models.map((model: OllamaModel) => (
-                  <sl-option key={model.model} value={model.model}>
-                    <div class="dropdown-option">
-                      <span>{model.model}</span>
-                      <span class="dropdown-option-size">{model.formattedSize}</span>
-                    </div>
-                  </sl-option>
-                ))}
-              </sl-select>
+                  {this.models.map((model: OllamaModel) => (
+                    <sl-option key={model.model} value={model.model}>
+                      <div class="dropdown-option">
+                        <span>{model.model}</span>
+                        <span class="dropdown-option-size">{model.formattedSize}</span>
+                      </div>
+                    </sl-option>
+                  ))}
+                </sl-select>
+              )}
 
-              <sl-tooltip content={this.isListening ? 'Stop microphone' : 'Use Microphone'} placement="top">
-                <div class={this.isListening ? 'search-toggle-wrapper active' : 'search-toggle-wrapper'}>
+              {/* Listening State: Cancel + Check (stop & transcribe) buttons */}
+              {this.isListening && [
+                <sl-tooltip content="Cancel recording" placement="top">
                   <sl-icon-button
-                    disabled={this.requestIsPending || this.isWritingAnswer}
-                    name="mic"
-                    label="Use Microphone"
+                    class="cancel-recording-button"
+                    name="x-lg"
+                    label="Cancel recording"
+                    onClick={() => this.handleCancelRecording()}
+                  ></sl-icon-button>
+                </sl-tooltip>,
+                <sl-tooltip content="Done — transcribe" placement="top">
+                  <sl-icon-button
+                    class="done-recording-button"
+                    name="check-lg"
+                    label="Done recording"
                     onClick={() => this.toggleMicrophone()}
                   ></sl-icon-button>
-                </div>
-              </sl-tooltip>
+                </sl-tooltip>,
+              ]}
 
-              <sl-tooltip content={this.isWritingAnswer ? 'Cancel response' : 'Send'} placement="top">
+              {/* Mic button: shown when idle or transcribing (disabled while transcribing) */}
+              {!this.isListening && (
+                <sl-tooltip content="Use Microphone" placement="top">
+                  <div class="search-toggle-wrapper">
+                    <sl-icon-button
+                      disabled={this.requestIsPending || this.isWritingAnswer || this.isTranscribing}
+                      name="mic"
+                      label="Use Microphone"
+                      onClick={() => this.toggleMicrophone()}
+                    ></sl-icon-button>
+                  </div>
+                </sl-tooltip>
+              )}
+
+              {/* Send button */}
+              <sl-tooltip content={this.isWritingAnswer ? 'Cancel response' : this.isListening ? 'Send recording' : 'Send'} placement="top">
                 <sl-icon-button
                   class="send-button"
-                  disabled={this.isWritingAnswer ? false : this.requestIsPending || !this.ollamaRunning}
+                  disabled={this.isTranscribing || (this.isWritingAnswer ? false : this.requestIsPending || !this.ollamaRunning)}
                   name={this.isWritingAnswer ? 'stop-fill' : 'send'}
                   label={this.isWritingAnswer ? 'Cancel response' : 'Send'}
                   onClick={() => (this.isWritingAnswer ? this.cancelGeneration() : this.sendPromptViaButton())}

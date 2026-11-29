@@ -1,58 +1,122 @@
 import { Alert } from './alert.service';
 
-export class SpeechRecognitionService {
-  recognition!: any;
+export class AudioRecorderService {
+  mediaRecorder!: MediaRecorder | null;
+  audioContext!: AudioContext | null;
+  analyserNode!: AnalyserNode | null;
+  mediaStream!: MediaStream | null;
+  chunks!: Blob[];
+  isRecording: boolean = false;
+  startTime: number = 0;
 
-  isSupported(): boolean {
-    return !!((window as any).SpeechRecognition || (window as any).webkitSpeechRecognition);
-  }
+  async startRecording(): Promise<void> {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      this.mediaStream = stream;
 
-  startListening(onResult: (transcript: string, isFinal: boolean) => void, onEnd: () => void) {
-    const SpeechRecognitionClass = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+      this.audioContext = new AudioContext();
+      this.analyserNode = this.audioContext.createAnalyser();
+      this.analyserNode.fftSize = 256;
+      this.analyserNode.smoothingTimeConstant = 0.8;
 
-    if (!SpeechRecognitionClass) {
-      Alert.error('Speech recognition is not supported by this browser.');
-      return;
-    }
+      const source = this.audioContext.createMediaStreamSource(stream);
+      source.connect(this.analyserNode);
 
-    this.stopListening();
-
-    this.recognition = new SpeechRecognitionClass();
-    this.recognition.continuous = true;
-    this.recognition.interimResults = true;
-    this.recognition.lang = navigator.language || 'en-US';
-
-    this.recognition.onresult = (event: any) => {
-      let transcript = '';
-
-      for (let i = 0; i < event.results.length; i++) {
-        transcript += event.results[i][0].transcript;
+      let mimeType = '';
+      if (MediaRecorder.isTypeSupported('audio/webm;codecs=opus')) {
+        mimeType = 'audio/webm;codecs=opus';
+      } else if (MediaRecorder.isTypeSupported('audio/webm')) {
+        mimeType = 'audio/webm';
       }
 
-      const isFinal = event.results[event.results.length - 1]?.isFinal || false;
-      onResult(transcript, isFinal);
-    };
+      this.mediaRecorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
 
-    this.recognition.onerror = (event: any) => {
-      if (event.error !== 'no-speech' && event.error !== 'aborted') {
-        Alert.error(`Speech recognition error: ${event.error}`);
-      }
-    };
+      this.mediaRecorder.ondataavailable = (event: BlobEvent) => {
+        if (event.data.size > 0) {
+          this.chunks.push(event.data);
+        }
+      };
 
-    this.recognition.onend = () => {
-      this.recognition = null;
-      onEnd();
-    };
+      this.isRecording = true;
+      this.startTime = Date.now();
+      this.chunks = [];
 
-    this.recognition.start();
+      this.mediaRecorder.start(250);
+    } catch (err: any) {
+      const message = err?.message || 'Could not access microphone';
+      Alert.error(`Recording error: ${message}`);
+      this.cleanup();
+    }
   }
 
-  stopListening() {
-    if (this.recognition) {
-      this.recognition.stop();
-      this.recognition = null;
+  stopRecording(): Promise<Blob> {
+    return new Promise((resolve, reject) => {
+      if (!this.mediaRecorder || this.mediaRecorder.state === 'inactive') {
+        reject(new Error('No active recording'));
+        return;
+      }
+
+      this.mediaRecorder.onstop = () => {
+        const blob = new Blob(this.chunks, { type: this.mediaRecorder?.mimeType || 'audio/webm' });
+        this.cleanup();
+        this.isRecording = false;
+        resolve(blob);
+      };
+
+      this.mediaRecorder.stop();
+    });
+  }
+
+  cancelRecording(): void {
+    if (this.mediaRecorder && this.mediaRecorder.state !== 'inactive') {
+      this.mediaRecorder.stop();
     }
+    this.cleanup();
+    this.isRecording = false;
+    this.chunks = [];
+  }
+
+  cleanup(): void {
+    if (this.mediaStream) {
+      this.mediaStream.getTracks().forEach(track => track.stop());
+    }
+    if (this.audioContext && this.audioContext.state !== 'closed') {
+      this.audioContext.close();
+    }
+    this.mediaRecorder = null;
+    this.audioContext = null;
+    this.analyserNode = null;
+    this.mediaStream = null;
+  }
+
+  getAnalyserNode(): AnalyserNode | null {
+    return this.analyserNode;
+  }
+
+  getElapsedTime(): number {
+    if (!this.isRecording) {
+      return 0;
+    }
+    return Date.now() - this.startTime;
+  }
+
+  async transcribeAudio(audioBlob: Blob): Promise<string> {
+    const formData = new FormData();
+    formData.append('file', audioBlob, 'recording.webm');
+
+    const response = await fetch('http://localhost:8000/api/transcribe', {
+      method: 'POST',
+      body: formData,
+    });
+
+    if (!response.ok) {
+      const errorData = await response.json().catch(() => ({ detail: 'Transcription failed' }));
+      throw new Error(errorData.detail || 'Transcription failed');
+    }
+
+    const data = await response.json();
+    return data.text;
   }
 }
 
-export const speechRecognitionService = new SpeechRecognitionService();
+export const audioRecorderService = new AudioRecorderService();

@@ -48,14 +48,17 @@ graph TD;
   localmind-settings --> localmind-settings-appearance
   localmind-settings --> localmind-settings-memories
   localmind-settings --> localmind-settings-tts
+  localmind-settings --> localmind-settings-image-gen
   localmind-project-view --> localmind-composer
   localmind-project-view --> localmind-rename-modal
   localmind-project-view --> localmind-delete-modal
   localmind-project-view --> localmind-project-sources-modal
   localmind-composer --> localmind-welcome
   localmind-composer --> localmind-attached-files
+  localmind-composer --> localmind-audio-visualizer
   localmind-project-sources-modal --> localmind-project-source-entry-modal
   localmind-message --> localmind-map
+  localmind-message --> localmind-fullscreen-image
   localmind-message --> localmind-message-actions
   localmind-message-actions --> localmind-message-stats
   localmind-message-actions --> localmind-message-share-card

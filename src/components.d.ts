@@ -24,6 +24,16 @@ export namespace Components {
     }
     interface LocalmindAttachmentOverlay {
     }
+    interface LocalmindAudioVisualizer {
+        /**
+          * The Web Audio AnalyserNode to read frequency data from.
+         */
+        "analyser": AnalyserNode | null;
+        /**
+          * Whether the visualizer is actively animating.
+         */
+        "isActive": boolean;
+    }
     interface LocalmindCodeDownload {
         "code": string;
         "extension": string;
@@ -286,6 +296,12 @@ declare global {
     var HTMLLocalmindAttachmentOverlayElement: {
         prototype: HTMLLocalmindAttachmentOverlayElement;
         new (): HTMLLocalmindAttachmentOverlayElement;
+    };
+    interface HTMLLocalmindAudioVisualizerElement extends Components.LocalmindAudioVisualizer, HTMLStencilElement {
+    }
+    var HTMLLocalmindAudioVisualizerElement: {
+        prototype: HTMLLocalmindAudioVisualizerElement;
+        new (): HTMLLocalmindAudioVisualizerElement;
     };
     interface HTMLLocalmindCodeDownloadElement extends Components.LocalmindCodeDownload, HTMLStencilElement {
     }
@@ -685,6 +701,7 @@ declare global {
         "localmind-app": HTMLLocalmindAppElement;
         "localmind-attached-files": HTMLLocalmindAttachedFilesElement;
         "localmind-attachment-overlay": HTMLLocalmindAttachmentOverlayElement;
+        "localmind-audio-visualizer": HTMLLocalmindAudioVisualizerElement;
         "localmind-code-download": HTMLLocalmindCodeDownloadElement;
         "localmind-composer": HTMLLocalmindComposerElement;
         "localmind-create-project-modal": HTMLLocalmindCreateProjectModalElement;
@@ -733,6 +750,16 @@ declare namespace LocalJSX {
         "onRemoveFileEvent"?: (event: LocalmindAttachedFilesCustomEvent<File>) => void;
     }
     interface LocalmindAttachmentOverlay {
+    }
+    interface LocalmindAudioVisualizer {
+        /**
+          * The Web Audio AnalyserNode to read frequency data from.
+         */
+        "analyser": AnalyserNode | null;
+        /**
+          * Whether the visualizer is actively animating.
+         */
+        "isActive"?: boolean;
     }
     interface LocalmindCodeDownload {
         "code": string;
@@ -912,6 +939,7 @@ declare namespace LocalJSX {
         "localmind-app": LocalmindApp;
         "localmind-attached-files": LocalmindAttachedFiles;
         "localmind-attachment-overlay": LocalmindAttachmentOverlay;
+        "localmind-audio-visualizer": LocalmindAudioVisualizer;
         "localmind-code-download": LocalmindCodeDownload;
         "localmind-composer": LocalmindComposer;
         "localmind-create-project-modal": LocalmindCreateProjectModal;
@@ -957,6 +985,7 @@ declare module "@stencil/core" {
             "localmind-app": LocalJSX.LocalmindApp & JSXBase.HTMLAttributes<HTMLLocalmindAppElement>;
             "localmind-attached-files": LocalJSX.LocalmindAttachedFiles & JSXBase.HTMLAttributes<HTMLLocalmindAttachedFilesElement>;
             "localmind-attachment-overlay": LocalJSX.LocalmindAttachmentOverlay & JSXBase.HTMLAttributes<HTMLLocalmindAttachmentOverlayElement>;
+            "localmind-audio-visualizer": LocalJSX.LocalmindAudioVisualizer & JSXBase.HTMLAttributes<HTMLLocalmindAudioVisualizerElement>;
             "localmind-code-download": LocalJSX.LocalmindCodeDownload & JSXBase.HTMLAttributes<HTMLLocalmindCodeDownloadElement>;
             "localmind-composer": LocalJSX.LocalmindComposer & JSXBase.HTMLAttributes<HTMLLocalmindComposerElement>;
             "localmind-create-project-modal": LocalJSX.LocalmindCreateProjectModal & JSXBase.HTMLAttributes<HTMLLocalmindCreateProjectModalElement>;

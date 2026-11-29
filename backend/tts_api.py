@@ -1,14 +1,18 @@
+import asyncio
 import hashlib
 import os
+import logging
 import httpx
 import wave
 import time
+import uuid
 from pathlib import Path
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, HTTPException, Query, UploadFile, File
 from fastapi.responses import FileResponse
 from fastapi.middleware.cors import CORSMiddleware
 from piper import PiperVoice
 from contextlib import asynccontextmanager
+from faster_whisper import WhisperModel
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -34,6 +38,30 @@ MAX_CHARS = 5000
 
 for d in [DEFAULT_MODEL_DIR, USER_MODEL_DIR, CACHE_DIR, TMP_DIR]:
     d.mkdir(parents=True, exist_ok=True)
+
+# --- WHISPER STT ---
+
+logger = logging.getLogger(__name__)
+_whisper_model = None
+
+def get_whisper_model() -> WhisperModel:
+    """Lazily initialize and cache a WhisperModel singleton."""
+    global _whisper_model
+    if _whisper_model is None:
+        model_size = os.environ.get("WHISPER_MODEL", "large-v3-turbo")
+        # Auto-detect CUDA via ctranslate2 (faster-whisper's inference backend)
+        try:
+            import ctranslate2
+            cuda_available = "cuda" in ctranslate2.get_supported_compute_types("cuda")
+        except Exception:
+            cuda_available = False
+        if cuda_available:
+            device, compute_type = "cuda", "float16"
+        else:
+            device, compute_type = "cpu", "int8"
+        logger.info("Loading Whisper model %s on %s (%s)", model_size, device, compute_type)
+        _whisper_model = WhisperModel(model_size, device=device, compute_type=compute_type)
+    return _whisper_model
 
 # TODO: this returns "404 Sorry, we can't find the page you are looking for."
 HUGGINGFACE_REPO = "https://huggingface.co/rhasspy/piper-voices/resolve/v1.0.0"
@@ -137,6 +165,38 @@ async def tts_endpoint(text: str = Query(...), voice: str = Query(...)):
         return FileResponse(wav_path, media_type="audio/wav")
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
+
+@app.post("/api/transcribe")
+async def transcribe_audio(file: UploadFile = File(...)):
+    """Transcribe an uploaded audio file using faster-whisper."""
+    if not file.filename:
+        raise HTTPException(status_code=400, detail="No file uploaded.")
+
+    suffix = Path(file.filename).suffix or ".wav"
+    tmp_path = TMP_DIR / f"{uuid.uuid4().hex}{suffix}"
+    try:
+        contents = await file.read()
+        tmp_path.write_bytes(contents)
+
+        loop = asyncio.get_event_loop()
+
+        def _run_transcription():
+            segments, _info = get_whisper_model().transcribe(
+                str(tmp_path), vad_filter=True, beam_size=1
+            )
+            # segments is a lazy generator — materialise it here so all
+            # CPU-bound work stays inside the executor thread.
+            return " ".join(seg.text.strip() for seg in segments if seg.text.strip())
+
+        text = await loop.run_in_executor(None, _run_transcription)
+        return {"text": text}
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.exception("Transcription failed")
+        raise HTTPException(status_code=500, detail=str(e))
+    finally:
+        tmp_path.unlink(missing_ok=True)
 
 @app.get("/voices")
 async def list_voices():

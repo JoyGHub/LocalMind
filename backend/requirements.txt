@@ -1,7 +1,10 @@
+av>=12,<17
+faster-whisper
 fastapi
 Flask
 flask-cors
 httpx
 ollama
 piper-tts
+python-multipart
 uvicorn

@@ -21,13 +21,14 @@
 
 ## Events
 
-| Event                   | Description | Type                                                |
-| ----------------------- | ----------- | --------------------------------------------------- |
-| `cancelGenerationEvent` |             | `CustomEvent<void>`                                 |
-| `modelSelectedEvent`    |             | `CustomEvent<OllamaModel>`                          |
-| `promptEvent`           |             | `CustomEvent<{ text: string; files: File[]; }>`     |
-| `thinkLevelEvent`       |             | `CustomEvent<"high" \| "low" \| "medium" \| "off">` |
-| `webSearchToggleEvent`  |             | `CustomEvent<boolean>`                              |
+| Event                   | Description | Type                                                                |
+| ----------------------- | ----------- | ------------------------------------------------------------------- |
+| `cancelGenerationEvent` |             | `CustomEvent<void>`                                                 |
+| `imageToggleEvent`      |             | `CustomEvent<boolean>`                                              |
+| `modelSelectedEvent`    |             | `CustomEvent<OllamaModel>`                                          |
+| `promptEvent`           |             | `CustomEvent<{ text: string; files: File[]; imageMode: boolean; }>` |
+| `thinkLevelEvent`       |             | `CustomEvent<"high" \| "low" \| "medium" \| "off">`                 |
+| `webSearchToggleEvent`  |             | `CustomEvent<boolean>`                                              |
 
 
 ## Dependencies
@@ -41,12 +42,14 @@
 
 - [localmind-welcome](../localmind-welcome)
 - [localmind-attached-files](../localmind-attached-files)
+- [localmind-audio-visualizer](../localmind-audio-visualizer)
 
 ### Graph
 ```mermaid
 graph TD;
   localmind-composer --> localmind-welcome
   localmind-composer --> localmind-attached-files
+  localmind-composer --> localmind-audio-visualizer
   localmind-app --> localmind-composer
   localmind-project-view --> localmind-composer
   style localmind-composer fill:#f9f,stroke:#333,stroke-width:4px

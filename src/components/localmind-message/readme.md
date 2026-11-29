@@ -24,12 +24,14 @@
 ### Depends on
 
 - [localmind-map](../localmind-map)
+- [localmind-fullscreen-image](../localmind-fullscreen-image)
 - [localmind-message-actions](../localmind-message-actions)
 
 ### Graph
 ```mermaid
 graph TD;
   localmind-message --> localmind-map
+  localmind-message --> localmind-fullscreen-image
   localmind-message --> localmind-message-actions
   localmind-message-actions --> localmind-message-stats
   localmind-message-actions --> localmind-message-share-card

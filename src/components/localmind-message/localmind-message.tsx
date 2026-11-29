@@ -299,6 +299,7 @@ export class LocalMindMessage {
               return this.renderPart(part, index, callResult);
             })}
 
+        {/* Code Execution */}
         {executionResult && (
           <sl-details
             open={this.isExecutionOutputOpen}
