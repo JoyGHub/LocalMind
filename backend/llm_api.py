@@ -9,9 +9,13 @@ from urllib.parse import urlsplit
 if __package__:
   from .code_execution import normalize_code_execution_request, stream_code_execution
   from .geo_tools import DEFAULT_SEARCH_RADIUS_METERS, search_nearby_places, search_place_by_query, stream_tool_result
+  from .system_info import normalize_system_info_request, stream_system_info
+  from .web_fetch import fetch_web_page
 else:
   from code_execution import normalize_code_execution_request, stream_code_execution
   from geo_tools import DEFAULT_SEARCH_RADIUS_METERS, search_nearby_places, search_place_by_query, stream_tool_result
+  from system_info import normalize_system_info_request, stream_system_info
+  from web_fetch import fetch_web_page
 
 if __package__:
   from .image_gen.routes import register_image_gen_routes
@@ -57,6 +61,67 @@ def execute_code_route():
     mimetype="text/event-stream",
     headers={"Cache-Control": "no-cache, no-transform"},
   )
+
+@app.route("/api/tools/get_system_info", methods=["POST"])
+def get_system_info_route():
+  data = request.get_json(silent=True)
+  if not isinstance(data, dict):
+    return jsonify({"error": "A JSON request body is required"}), 400
+
+  origin = request.headers.get("Origin")
+  if origin:
+    try:
+      origin_host = urlsplit(origin).hostname
+    except ValueError:
+      origin_host = None
+    if origin_host not in {"localhost", "127.0.0.1", "::1"}:
+      return jsonify({"error": "System info inspection is available only to the local application."}), 403
+
+  try:
+    categories, include_software_versions = normalize_system_info_request(
+      data.get("categories"), data.get("include_software_versions")
+    )
+  except ValueError as error:
+    return jsonify({"error": str(error)}), 400
+  except Exception as error:
+    app.logger.exception("System info request failed")
+    return jsonify({"error": f"System info lookup failed: {error}"}), 500
+
+  return Response(
+    (
+      f"data: {json.dumps(event)}\n\n"
+      for event in stream_system_info(categories, include_software_versions)
+    ),
+    mimetype="text/event-stream",
+    headers={"Cache-Control": "no-cache, no-transform"},
+  )
+
+@app.route("/api/tools/fetch_web_page", methods=["POST"])
+def fetch_web_page_route():
+  data = request.get_json(silent=True)
+  if not isinstance(data, dict):
+    return jsonify({"error": "A JSON request body is required"}), 400
+
+  origin = request.headers.get("Origin")
+  if origin:
+    try:
+      origin_host = urlsplit(origin).hostname
+    except ValueError:
+      origin_host = None
+    if origin_host not in {"localhost", "127.0.0.1", "::1"}:
+      return jsonify({"error": "Web page fetching is available only to the local application."}), 403
+
+  url = data.get("url")
+  if not isinstance(url, str):
+    return jsonify({"error": "url must be a string"}), 400
+
+  result = fetch_web_page(
+    url=url,
+    output_format=data.get("format", "markdown"),
+    max_length=data.get("max_length", 12000),
+    start_index=data.get("start_index", 0),
+  )
+  return jsonify(result)
 
 @app.route("/api/chat", methods=["POST"])
 def chat():

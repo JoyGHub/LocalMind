@@ -18,6 +18,8 @@ import { executeCodeTool } from './execute-code.tool';
 import { settingsState } from '../settings.service';
 import { generateImageTool } from './generate-image.tool';
 import { upscaleImageTool } from './upscale-image.tool';
+import { getSystemInfoTool } from './system-info.tool';
+import { fetchWebPageTool } from './fetch-web-page.tool';
 
 export const AVAILABLE_TOOLS: ToolDefinition[] = [
   getUserLatitudeAndLongitude,
@@ -39,6 +41,13 @@ export const AVAILABLE_TOOLS: ToolDefinition[] = [
   getAllMemoriesTool,
   generateImageTool,
   upscaleImageTool,
+  getSystemInfoTool,
+  fetchWebPageTool,
+  // Planned / suggested tools:
+  // searchConversationsTool, // Search past conversations & messages in IndexedDB
+  // searchProjectSourcesTool,// Search/read attached project sources in IndexedDB
+  // ocrImageTool,            // Extract text from an image (useful for non-vision models)
+  // readLocalFileTool,       // Read files from a user-allowed local directory via backend
 ];
 
 export const toolRegistry = new Map<string, ToolDefinition>(AVAILABLE_TOOLS.map(tool => [tool.name, tool]));

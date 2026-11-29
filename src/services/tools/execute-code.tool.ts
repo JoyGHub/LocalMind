@@ -12,10 +12,7 @@ interface CodeExecutionResult {
   running?: boolean;
 }
 
-const executeCode = async (
-  args: Record<string, unknown>,
-  context?: ToolExecutionContext,
-): Promise<CodeExecutionResult> => {
+const executeCode = async (args: Record<string, unknown>, context?: ToolExecutionContext): Promise<CodeExecutionResult> => {
   const response = await fetch(`${ollamaService.proxyUrl}/tools/execute_code`, {
     method: 'POST',
     signal: context?.signal,
@@ -50,7 +47,8 @@ const executeCode = async (
     if (event.type === 'started') {
       context?.onProgress?.({ ...output });
     } else if (event.type === 'output' && (event.stream === 'stdout' || event.stream === 'stderr')) {
-      output[event.stream] += String(event.text || '');
+      const streamKey: 'stdout' | 'stderr' = event.stream;
+      output[streamKey] += String(event.text || '');
       context?.onProgress?.({ ...output });
     } else if (event.type === 'complete' && event.result && typeof event.result === 'object') {
       result = { ...event.result, running: false } as CodeExecutionResult;

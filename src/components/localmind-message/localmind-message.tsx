@@ -149,6 +149,8 @@ export class LocalMindMessage {
     switch (call.function.name) {
       case 'search_web':
         return withDetail('search', 'Searching for ', getText('query'), 'information');
+      case 'fetch_web_page':
+        return withDetail('globe', 'Reading ', getText('url'), 'the requested web page');
       case 'search_place_by_query':
         return withDetail('geo-alt', 'Finding places matching ', getText('query'), 'your search');
       case 'search_nearby_places':
