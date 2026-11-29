@@ -177,6 +177,45 @@ export interface LocalMindSettings {
   defaultImageModel: string;
   unloadLlmBeforeImageGen: boolean;
   imageGenBackend: ImageGenBackendType;
+  transcriptionModel: string;
+  transcriptionLanguage: string;
+  transcriptionDevice: TranscriptionDeviceType;
+  transcriptionComputeType: TranscriptionComputeType;
+  keepWhisperLoaded: boolean;
+}
+
+export type TranscriptionDeviceType = 'auto' | 'cuda' | 'cpu';
+
+export type TranscriptionComputeType = 'auto' | 'int8_float16' | 'int8' | 'float16';
+
+export interface WhisperStatus {
+  backendOnline: boolean;
+  activeModel: string;
+  actualDevice: 'cuda' | 'cpu';
+  gpuName: string | null;
+  computeType: string | null;
+  fallbackReason: string | null;
+  isLoaded: boolean;
+}
+
+export interface WhisperModelInfo {
+  id: string;
+  repoId: string;
+  name: string;
+  description: string;
+  sizeLabel: string;
+  vramLabel: string;
+  speedTier: string;
+  languages: string;
+  recommended: boolean;
+  installed: boolean;
+}
+
+export interface TranscribeResult {
+  text: string;
+  durationMs?: number;
+  device?: string;
+  model?: string;
 }
 
 export type ImageGenBackendType = 'auto' | 'cuda' | 'vulkan' | 'metal' | 'cpu';

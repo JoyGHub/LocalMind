@@ -49,6 +49,7 @@ graph TD;
   localmind-settings --> localmind-settings-memories
   localmind-settings --> localmind-settings-tts
   localmind-settings --> localmind-settings-image-gen
+  localmind-settings --> localmind-settings-voice
   localmind-project-view --> localmind-composer
   localmind-project-view --> localmind-rename-modal
   localmind-project-view --> localmind-delete-modal

@@ -181,6 +181,9 @@ export namespace Components {
     interface LocalmindSettingsTts {
         "commitCurrentValues": () => Promise<Partial<LocalMindSettings>>;
     }
+    interface LocalmindSettingsVoice {
+        "commitCurrentValues": () => Promise<void>;
+    }
     interface LocalmindSidebar {
         "collapsed": boolean;
         "models": any[];
@@ -658,6 +661,12 @@ declare global {
         prototype: HTMLLocalmindSettingsTtsElement;
         new (): HTMLLocalmindSettingsTtsElement;
     };
+    interface HTMLLocalmindSettingsVoiceElement extends Components.LocalmindSettingsVoice, HTMLStencilElement {
+    }
+    var HTMLLocalmindSettingsVoiceElement: {
+        prototype: HTMLLocalmindSettingsVoiceElement;
+        new (): HTMLLocalmindSettingsVoiceElement;
+    };
     interface HTMLLocalmindSidebarElementEventMap {
         "modelsCardEvent": void;
         "newChatEvent": void;
@@ -733,6 +742,7 @@ declare global {
         "localmind-settings-memories": HTMLLocalmindSettingsMemoriesElement;
         "localmind-settings-model": HTMLLocalmindSettingsModelElement;
         "localmind-settings-tts": HTMLLocalmindSettingsTtsElement;
+        "localmind-settings-voice": HTMLLocalmindSettingsVoiceElement;
         "localmind-sidebar": HTMLLocalmindSidebarElement;
         "localmind-splash": HTMLLocalmindSplashElement;
         "localmind-temp-conv-card": HTMLLocalmindTempConvCardElement;
@@ -915,6 +925,8 @@ declare namespace LocalJSX {
     }
     interface LocalmindSettingsTts {
     }
+    interface LocalmindSettingsVoice {
+    }
     interface LocalmindSidebar {
         "collapsed"?: boolean;
         "models": any[];
@@ -971,6 +983,7 @@ declare namespace LocalJSX {
         "localmind-settings-memories": LocalmindSettingsMemories;
         "localmind-settings-model": LocalmindSettingsModel;
         "localmind-settings-tts": LocalmindSettingsTts;
+        "localmind-settings-voice": LocalmindSettingsVoice;
         "localmind-sidebar": LocalmindSidebar;
         "localmind-splash": LocalmindSplash;
         "localmind-temp-conv-card": LocalmindTempConvCard;
@@ -1017,6 +1030,7 @@ declare module "@stencil/core" {
             "localmind-settings-memories": LocalJSX.LocalmindSettingsMemories & JSXBase.HTMLAttributes<HTMLLocalmindSettingsMemoriesElement>;
             "localmind-settings-model": LocalJSX.LocalmindSettingsModel & JSXBase.HTMLAttributes<HTMLLocalmindSettingsModelElement>;
             "localmind-settings-tts": LocalJSX.LocalmindSettingsTts & JSXBase.HTMLAttributes<HTMLLocalmindSettingsTtsElement>;
+            "localmind-settings-voice": LocalJSX.LocalmindSettingsVoice & JSXBase.HTMLAttributes<HTMLLocalmindSettingsVoiceElement>;
             "localmind-sidebar": LocalJSX.LocalmindSidebar & JSXBase.HTMLAttributes<HTMLLocalmindSidebarElement>;
             "localmind-splash": LocalJSX.LocalmindSplash & JSXBase.HTMLAttributes<HTMLLocalmindSplashElement>;
             "localmind-temp-conv-card": LocalJSX.LocalmindTempConvCard & JSXBase.HTMLAttributes<HTMLLocalmindTempConvCardElement>;

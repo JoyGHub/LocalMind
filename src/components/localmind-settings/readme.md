@@ -52,6 +52,7 @@ Type: `Promise<void>`
 - [localmind-settings-memories](localmind-settings-memories)
 - [localmind-settings-tts](localmind-settings-tts)
 - [localmind-settings-image-gen](localmind-settings-image-gen)
+- [localmind-settings-voice](localmind-settings-voice)
 
 ### Graph
 ```mermaid
@@ -63,6 +64,7 @@ graph TD;
   localmind-settings --> localmind-settings-memories
   localmind-settings --> localmind-settings-tts
   localmind-settings --> localmind-settings-image-gen
+  localmind-settings --> localmind-settings-voice
   localmind-sidebar --> localmind-settings
   style localmind-settings fill:#f9f,stroke:#333,stroke-width:4px
 ```

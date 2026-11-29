@@ -11,6 +11,7 @@ import { chatService } from '../../services/chat.service';
 import { settingsService, settingsState } from '../../services/settings.service';
 import type { MapWidgetEventDetail } from '../../utils/utility';
 import { imageGenService } from '../../services/image-gen.service';
+import { audioRecorderService } from '../../services/speech-recognition.service';
 
 @Component({
   tag: 'localmind-app',
@@ -303,6 +304,10 @@ export class LocalMindApp {
     await NotificationService.requestPermission();
 
     this.applyDefaultModel();
+
+    if (settingsState.keepWhisperLoaded) {
+      audioRecorderService.preloadModel().catch(() => {});
+    }
 
     setTimeout(() => {
       this.isAppReady = true;

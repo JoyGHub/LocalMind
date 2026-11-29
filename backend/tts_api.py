@@ -7,12 +7,18 @@ import wave
 import time
 import uuid
 from pathlib import Path
-from fastapi import FastAPI, HTTPException, Query, UploadFile, File
+from typing import Optional
+from fastapi import Body, FastAPI, File, Form, HTTPException, Query, UploadFile
 from fastapi.responses import FileResponse
 from fastapi.middleware.cors import CORSMiddleware
 from piper import PiperVoice
+from pydantic import BaseModel
 from contextlib import asynccontextmanager
-from faster_whisper import WhisperModel
+
+if __package__:
+    from .whisper_stt import whisper_manager
+else:
+    from whisper_stt import whisper_manager
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -42,26 +48,16 @@ for d in [DEFAULT_MODEL_DIR, USER_MODEL_DIR, CACHE_DIR, TMP_DIR]:
 # --- WHISPER STT ---
 
 logger = logging.getLogger(__name__)
-_whisper_model = None
 
-def get_whisper_model() -> WhisperModel:
-    """Lazily initialize and cache a WhisperModel singleton."""
-    global _whisper_model
-    if _whisper_model is None:
-        model_size = os.environ.get("WHISPER_MODEL", "large-v3-turbo")
-        # Auto-detect CUDA via ctranslate2 (faster-whisper's inference backend)
-        try:
-            import ctranslate2
-            cuda_available = "cuda" in ctranslate2.get_supported_compute_types("cuda")
-        except Exception:
-            cuda_available = False
-        if cuda_available:
-            device, compute_type = "cuda", "float16"
-        else:
-            device, compute_type = "cpu", "int8"
-        logger.info("Loading Whisper model %s on %s (%s)", model_size, device, compute_type)
-        _whisper_model = WhisperModel(model_size, device=device, compute_type=compute_type)
-    return _whisper_model
+
+class DownloadWhisperModelRequest(BaseModel):
+    modelId: str
+
+
+class PreloadWhisperRequest(BaseModel):
+    model: Optional[str] = None
+    device: Optional[str] = None
+    computeType: Optional[str] = None
 
 # TODO: this returns "404 Sorry, we can't find the page you are looking for."
 HUGGINGFACE_REPO = "https://huggingface.co/rhasspy/piper-voices/resolve/v1.0.0"
@@ -167,7 +163,13 @@ async def tts_endpoint(text: str = Query(...), voice: str = Query(...)):
         raise HTTPException(status_code=500, detail=str(e))
 
 @app.post("/api/transcribe")
-async def transcribe_audio(file: UploadFile = File(...)):
+async def transcribe_audio(
+    file: UploadFile = File(...),
+    model: Optional[str] = Form(None),
+    language: Optional[str] = Form(None),
+    device: Optional[str] = Form(None),
+    compute_type: Optional[str] = Form(None),
+):
     """Transcribe an uploaded audio file using faster-whisper."""
     if not file.filename:
         raise HTTPException(status_code=400, detail="No file uploaded.")
@@ -179,17 +181,17 @@ async def transcribe_audio(file: UploadFile = File(...)):
         tmp_path.write_bytes(contents)
 
         loop = asyncio.get_event_loop()
-
-        def _run_transcription():
-            segments, _info = get_whisper_model().transcribe(
-                str(tmp_path), vad_filter=True, beam_size=1
-            )
-            # segments is a lazy generator — materialise it here so all
-            # CPU-bound work stays inside the executor thread.
-            return " ".join(seg.text.strip() for seg in segments if seg.text.strip())
-
-        text = await loop.run_in_executor(None, _run_transcription)
-        return {"text": text}
+        result = await loop.run_in_executor(
+            None,
+            lambda: whisper_manager.transcribe_file(
+                str(tmp_path),
+                model_id=model,
+                language=language,
+                device=device,
+                compute_type=compute_type,
+            ),
+        )
+        return result
     except HTTPException:
         raise
     except Exception as e:
@@ -197,6 +199,71 @@ async def transcribe_audio(file: UploadFile = File(...)):
         raise HTTPException(status_code=500, detail=str(e))
     finally:
         tmp_path.unlink(missing_ok=True)
+
+
+@app.get("/api/transcribe/status")
+async def transcribe_status():
+    """Return current faster-whisper runtime, GPU, and model status."""
+    return whisper_manager.get_status()
+
+
+@app.get("/api/transcribe/models")
+async def list_transcribe_models():
+    """Return curated Whisper models with local installation status."""
+    return {"models": whisper_manager.get_models()}
+
+
+@app.post("/api/transcribe/models/download")
+async def download_transcribe_model(payload: DownloadWhisperModelRequest):
+    """Download and cache a Whisper model from Hugging Face."""
+    try:
+        loop = asyncio.get_event_loop()
+        status = await loop.run_in_executor(
+            None, lambda: whisper_manager.download_model_by_id(payload.modelId)
+        )
+        return status
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
+        logger.exception("Failed to download Whisper model %s", payload.modelId)
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.delete("/api/transcribe/models/{model_id}")
+async def delete_transcribe_model(model_id: str):
+    """Delete a cached Whisper model from the Hugging Face cache."""
+    try:
+        return whisper_manager.delete_model_by_id(model_id)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
+        logger.exception("Failed to delete Whisper model %s", model_id)
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.post("/api/transcribe/preload")
+async def preload_transcribe_model(payload: Optional[PreloadWhisperRequest] = Body(default=None)):
+    """Preload/warm up a Whisper model in memory."""
+    try:
+        loop = asyncio.get_event_loop()
+        req = payload or PreloadWhisperRequest()
+        return await loop.run_in_executor(
+            None,
+            lambda: whisper_manager.preload(
+                model_id=req.model,
+                device=req.device,
+                compute_type=req.computeType,
+            ),
+        )
+    except Exception as e:
+        logger.exception("Failed to preload Whisper model")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.post("/api/transcribe/unload")
+async def unload_transcribe_model():
+    """Unload the active Whisper model from memory to free VRAM."""
+    return whisper_manager.unload()
 
 @app.get("/voices")
 async def list_voices():

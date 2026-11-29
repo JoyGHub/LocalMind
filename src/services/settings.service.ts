@@ -1,6 +1,6 @@
 import { createStore } from '@stencil/store';
 import { DEFAULT_SYSTEM_INSTRUCTIONS, SYSTEM_INSTRUCTION } from '../constants/prompts';
-import { ImageGenBackendType, LocalMindSettings, ThinkingLevel } from '../types/interfaces';
+import { ImageGenBackendType, LocalMindSettings, ThinkingLevel, TranscriptionComputeType, TranscriptionDeviceType } from '../types/interfaces';
 
 const defaultSettings: LocalMindSettings = {
   language: 'English',
@@ -20,6 +20,11 @@ const defaultSettings: LocalMindSettings = {
   defaultImageModel: '',
   unloadLlmBeforeImageGen: false,
   imageGenBackend: 'auto',
+  transcriptionModel: 'small',
+  transcriptionLanguage: 'auto',
+  transcriptionDevice: 'auto',
+  transcriptionComputeType: 'auto',
+  keepWhisperLoaded: true,
 };
 
 const { state: settingsState } = createStore<LocalMindSettings>(defaultSettings);
@@ -44,6 +49,25 @@ class SettingsService {
       typeof settingsState.unloadLlmBeforeImageGen === 'boolean' ? settingsState.unloadLlmBeforeImageGen : defaultSettings.unloadLlmBeforeImageGen;
     const validBackends: ImageGenBackendType[] = ['auto', 'cuda', 'vulkan', 'metal', 'cpu'];
     settingsState.imageGenBackend = validBackends.includes(settingsState.imageGenBackend) ? settingsState.imageGenBackend : defaultSettings.imageGenBackend;
+
+    settingsState.transcriptionModel =
+      typeof settingsState.transcriptionModel === 'string' && settingsState.transcriptionModel.trim()
+        ? settingsState.transcriptionModel
+        : defaultSettings.transcriptionModel;
+    settingsState.transcriptionLanguage =
+      typeof settingsState.transcriptionLanguage === 'string' && settingsState.transcriptionLanguage.trim()
+        ? settingsState.transcriptionLanguage
+        : defaultSettings.transcriptionLanguage;
+    const validDevices: TranscriptionDeviceType[] = ['auto', 'cuda', 'cpu'];
+    settingsState.transcriptionDevice = validDevices.includes(settingsState.transcriptionDevice)
+      ? settingsState.transcriptionDevice
+      : defaultSettings.transcriptionDevice;
+    const validComputeTypes: TranscriptionComputeType[] = ['auto', 'int8_float16', 'int8', 'float16'];
+    settingsState.transcriptionComputeType = validComputeTypes.includes(settingsState.transcriptionComputeType)
+      ? settingsState.transcriptionComputeType
+      : defaultSettings.transcriptionComputeType;
+    settingsState.keepWhisperLoaded =
+      typeof settingsState.keepWhisperLoaded === 'boolean' ? settingsState.keepWhisperLoaded : defaultSettings.keepWhisperLoaded;
   }
 
   loadSettings() {

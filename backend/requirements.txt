@@ -1,5 +1,7 @@
 av>=12,<17
 faster-whisper
+nvidia-cublas-cu12; sys_platform == "win32" or sys_platform == "linux"
+nvidia-cudnn-cu12; sys_platform == "win32" or sys_platform == "linux"
 fastapi
 Flask
 flask-cors

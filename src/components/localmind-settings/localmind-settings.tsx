@@ -53,7 +53,7 @@ export class LocalMindSettings {
 
     try {
       const settingsPanels = this.el.shadowRoot?.querySelectorAll(
-        'localmind-settings-general, localmind-settings-model, localmind-settings-appearance, localmind-settings-image-gen',
+        'localmind-settings-general, localmind-settings-model, localmind-settings-appearance, localmind-settings-image-gen, localmind-settings-voice',
       );
       for (const panel of Array.from(settingsPanels ?? []) as any[]) {
         if (panel.commitCurrentValues) {
@@ -102,6 +102,7 @@ export class LocalMindSettings {
         icon: 'journal-bookmark',
       },
       { id: 'tts', title: 'Text to Speech', subtitle: 'Voice models settings', icon: 'volume-up' },
+      { id: 'voice', title: 'Voice & Dictation', subtitle: 'Whisper models & speech speed', icon: 'mic' },
     ];
 
     return (
@@ -142,6 +143,8 @@ export class LocalMindSettings {
             <localmind-settings-tts></localmind-settings-tts>
           ) : this.activeTab === 'image-gen' ? (
             <localmind-settings-image-gen></localmind-settings-image-gen>
+          ) : this.activeTab === 'voice' ? (
+            <localmind-settings-voice></localmind-settings-voice>
           ) : (
             <div class="empty-state">
               <p>Settings for {this.activeTab} will be rendered here.</p>

@@ -1,4 +1,8 @@
 import { Alert } from './alert.service';
+import { settingsState } from './settings.service';
+import { WhisperModelInfo, WhisperStatus } from '../types/interfaces';
+
+const TRANSCRIBE_BASE_URL = 'http://localhost:8000/api/transcribe';
 
 export class AudioRecorderService {
   mediaRecorder!: MediaRecorder | null;
@@ -103,8 +107,12 @@ export class AudioRecorderService {
   async transcribeAudio(audioBlob: Blob): Promise<string> {
     const formData = new FormData();
     formData.append('file', audioBlob, 'recording.webm');
+    formData.append('model', settingsState.transcriptionModel || 'small');
+    formData.append('language', settingsState.transcriptionLanguage || 'auto');
+    formData.append('device', settingsState.transcriptionDevice || 'auto');
+    formData.append('compute_type', settingsState.transcriptionComputeType || 'auto');
 
-    const response = await fetch('http://localhost:8000/api/transcribe', {
+    const response = await fetch(TRANSCRIBE_BASE_URL, {
       method: 'POST',
       body: formData,
     });
@@ -116,6 +124,86 @@ export class AudioRecorderService {
 
     const data = await response.json();
     return data.text;
+  }
+
+  async getStatus(): Promise<WhisperStatus> {
+    try {
+      const response = await fetch(`${TRANSCRIBE_BASE_URL}/status`);
+      if (!response.ok) {
+        throw new Error('Failed to fetch Whisper status');
+      }
+      return await response.json();
+    } catch {
+      return {
+        backendOnline: false,
+        activeModel: settingsState.transcriptionModel || 'small',
+        actualDevice: 'cpu',
+        gpuName: null,
+        computeType: null,
+        fallbackReason: null,
+        isLoaded: false,
+      };
+    }
+  }
+
+  async getModels(): Promise<WhisperModelInfo[]> {
+    const response = await fetch(`${TRANSCRIBE_BASE_URL}/models`);
+    if (!response.ok) {
+      throw new Error('Failed to fetch Whisper models');
+    }
+    const data = await response.json();
+    return data.models || [];
+  }
+
+  async downloadModel(modelId: string): Promise<WhisperStatus> {
+    const response = await fetch(`${TRANSCRIBE_BASE_URL}/models/download`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ modelId }),
+    });
+    if (!response.ok) {
+      const errorData = await response.json().catch(() => ({ detail: 'Download failed' }));
+      throw new Error(errorData.detail || 'Download failed');
+    }
+    return await response.json();
+  }
+
+  async deleteModel(modelId: string): Promise<void> {
+    const response = await fetch(`${TRANSCRIBE_BASE_URL}/models/${encodeURIComponent(modelId)}`, {
+      method: 'DELETE',
+    });
+    if (!response.ok) {
+      const errorData = await response.json().catch(() => ({ detail: 'Delete failed' }));
+      throw new Error(errorData.detail || 'Delete failed');
+    }
+  }
+
+  async preloadModel(model?: string): Promise<WhisperStatus> {
+    const response = await fetch(`${TRANSCRIBE_BASE_URL}/preload`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: model || settingsState.transcriptionModel || 'small',
+        device: settingsState.transcriptionDevice || 'auto',
+        computeType: settingsState.transcriptionComputeType || 'auto',
+      }),
+    });
+    if (!response.ok) {
+      const errorData = await response.json().catch(() => ({ detail: 'Preload failed' }));
+      throw new Error(errorData.detail || 'Preload failed');
+    }
+    return await response.json();
+  }
+
+  async unloadModel(): Promise<WhisperStatus> {
+    const response = await fetch(`${TRANSCRIBE_BASE_URL}/unload`, {
+      method: 'POST',
+    });
+    if (!response.ok) {
+      const errorData = await response.json().catch(() => ({ detail: 'Unload failed' }));
+      throw new Error(errorData.detail || 'Unload failed');
+    }
+    return await response.json();
   }
 }
 
