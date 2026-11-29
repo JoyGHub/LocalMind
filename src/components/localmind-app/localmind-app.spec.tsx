@@ -36,6 +36,7 @@ jest.mock('../../services/settings.service', () => ({
     defaultModel: 'llava:latest',
     keepWhisperLoaded: false,
     imageGenEnabled: true,
+    upscalerEnabled: true,
     unloadLlmBeforeImageGen: false,
     defaultImageModel: 'sd-turbo',
   },
@@ -78,8 +79,10 @@ jest.mock('../../services/alert.service', () => ({
 }));
 
 import { Alert } from '../../services/alert.service';
+import { attachmentService } from '../../services/attachment.service';
 import { chatService } from '../../services/chat.service';
 import { imageGenService } from '../../services/image-gen.service';
+import { upscalerService } from '../../services/upscaler.service';
 import { LocalMindApp } from './localmind-app';
 
 describe('LocalMindApp image generation cancellation', () => {
@@ -93,6 +96,8 @@ describe('LocalMindApp image generation cancellation', () => {
       components: [LocalMindApp],
       html: '<localmind-app></localmind-app>',
     });
+    await new Promise(resolve => setTimeout(resolve, 50));
+    await page.waitForChanges();
     const app = page.rootInstance as LocalMindApp;
     app.selectedModel = {
       model: 'llava:latest',
@@ -149,5 +154,65 @@ describe('LocalMindApp image generation cancellation', () => {
     expect(app.requestIsPending).toBe(false);
     expect(addMessageSpy).toHaveBeenCalledTimes(1); // Only the user prompt message
     expect(alertSpy).not.toHaveBeenCalled();
+  });
+
+  it('stages attached image files via upscalerService.uploadImage when sending a message', async () => {
+    const page = await newSpecPage({
+      components: [LocalMindApp],
+      html: '<localmind-app></localmind-app>',
+    });
+    await new Promise(resolve => setTimeout(resolve, 50));
+    await page.waitForChanges();
+    const app = page.rootInstance as LocalMindApp;
+    app.selectedModel = {
+      model: 'qwen3:8b',
+      label: 'qwen3:8b | 5 GB',
+      size: 1,
+      formattedSize: '5 GB',
+      digest: 'd',
+      modified_at: '',
+      details: {},
+      capabilities: ['tools'],
+    };
+
+    const sampleFile = new File(['png-data'], 'portrait.png', { type: 'image/png' });
+    jest.spyOn(attachmentService, 'processAttachments').mockResolvedValue({
+      images: ['iVBORw0KGgo='],
+      textContext: '',
+    });
+    const uploadSpy = jest.spyOn(upscalerService, 'uploadImage').mockResolvedValue({
+      imageId: 'staged-img-99',
+      fileName: 'staged-img-99.png',
+      imageUrl: 'http://localhost:5000/api/upscale/uploads/staged-img-99.png',
+      width: 512,
+      height: 512,
+    });
+    const addMessageSpy = jest.spyOn(chatService, 'addMessage').mockResolvedValue();
+    const execSpy = jest.spyOn(chatService, 'executeWorkflow').mockImplementation(async (_m, _t, _w, onComplete) => {
+      onComplete();
+    });
+
+    await app.handlePromptEvent(
+      new CustomEvent('promptEvent', {
+        detail: { text: 'upscale 2x', files: [sampleFile], imageMode: false },
+      }),
+    );
+
+    expect(uploadSpy).toHaveBeenCalledWith(sampleFile);
+    expect(addMessageSpy).toHaveBeenCalledWith('upscale 2x', true, undefined, {
+      images: ['iVBORw0KGgo='],
+      stagedImages: [
+        {
+          imageId: 'staged-img-99',
+          fileName: 'staged-img-99.png',
+          imageUrl: 'http://localhost:5000/api/upscale/uploads/staged-img-99.png',
+          width: 512,
+          height: 512,
+        },
+      ],
+      attachedFiles: [{ name: 'portrait.png', size: sampleFile.size, type: 'image/png' }],
+      hiddenContext: undefined,
+    });
+    expect(execSpy).toHaveBeenCalledTimes(1);
   });
 });

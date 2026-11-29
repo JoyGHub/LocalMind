@@ -59,6 +59,7 @@ graph TD;
   localmind-settings --> localmind-settings-memories
   localmind-settings --> localmind-settings-tts
   localmind-settings --> localmind-settings-image-gen
+  localmind-settings --> localmind-settings-upscaler
   localmind-settings --> localmind-settings-web-search
   localmind-settings --> localmind-settings-voice
   localmind-app --> localmind-sidebar

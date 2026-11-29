@@ -153,8 +153,26 @@ def _read_config() -> Dict:
         return {}
 
 
+def ensure_data_gitignore(path: Path) -> None:
+    """Ensure local data/ has a defense-in-depth .gitignore so generated images are never tracked."""
+    try:
+        resolved_target = path.resolve()
+        data_dir = (PROJECT_ROOT / "data").resolve()
+        if resolved_target == data_dir or data_dir in resolved_target.parents:
+            data_dir.mkdir(parents=True, exist_ok=True)
+            gitignore_path = data_dir / ".gitignore"
+            if not gitignore_path.exists():
+                gitignore_path.write_text(
+                    "# Local user data, generated/edited/upscaled images, and uploads must never be committed or pushed to GitHub.\n*\n",
+                    encoding="utf-8",
+                )
+    except OSError:
+        pass
+
+
 def _write_config(config: Dict) -> None:
     CONFIG_FILE.parent.mkdir(parents=True, exist_ok=True)
+    ensure_data_gitignore(CONFIG_FILE)
     tmp_path = CONFIG_FILE.with_name(CONFIG_FILE.name + ".tmp")
     with tmp_path.open("w", encoding="utf-8") as handle:
         json.dump(config, handle, indent=2)

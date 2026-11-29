@@ -10,6 +10,13 @@ import {
 } from '../types/interfaces';
 import { settingsState } from './settings.service';
 import { normalizeImageDataUriForGeneration } from '../utils/image-normalize';
+import {
+  createAbortError,
+  createClientRequestId,
+  parseApiErrorResponse,
+  raceWithAbort,
+  readSseStream,
+} from '../utils/sse-client';
 
 const IDLE_INSTALL_STATE: ImageGenInstallProgress = {
   status: 'idle',
@@ -23,89 +30,24 @@ class ImageGenService {
   readonly baseUrl = 'http://localhost:5000';
   private proxyUrl = `${this.baseUrl}/api/image-gen`;
 
-  private async parseErrorResponse(response: Response, fallback: string): Promise<Error> {
-    const body = await response.text();
-    try {
-      const parsed = body ? JSON.parse(body) : null;
-      if (parsed?.error) return new Error(String(parsed.error));
-    } catch {
-      // Ignore invalid JSON and fall back to raw body.
-    }
-    return new Error(body || fallback);
+  private parseErrorResponse(response: Response, fallback: string): Promise<Error> {
+    return parseApiErrorResponse(response, fallback);
   }
 
-  private async readSseStream<T>(response: Response, onEvent: (payload: T) => void): Promise<void> {
-    if (!response.body) return;
-    const reader = response.body.getReader();
-    const decoder = new TextDecoder();
-    let buffer = '';
-
-    const processEvent = (eventText: string) => {
-      const dataLines = eventText
-        .split('\n')
-        .filter(line => line.startsWith('data:'))
-        .map(line => line.slice(5).trim())
-        .filter(Boolean);
-      if (!dataLines.length) return;
-
-      try {
-        const payload = JSON.parse(dataLines.join('\n')) as T;
-        onEvent(payload);
-      } catch {
-        // Ignore malformed SSE frames and keep the stream alive.
-      }
-    };
-
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      buffer += decoder.decode(value, { stream: true }).replace(/\r\n/g, '\n');
-      let boundary = buffer.indexOf('\n\n');
-      while (boundary >= 0) {
-        processEvent(buffer.slice(0, boundary));
-        buffer = buffer.slice(boundary + 2);
-        boundary = buffer.indexOf('\n\n');
-      }
-    }
-    if (buffer.trim()) processEvent(buffer);
+  private readSseStream<T>(response: Response, onEvent: (payload: T) => void): Promise<void> {
+    return readSseStream(response, onEvent);
   }
 
   private createAbortError(): Error {
-    const error = new Error('The operation was aborted.');
-    error.name = 'AbortError';
-    return error;
+    return createAbortError();
   }
 
   private createRequestId(): string {
-    if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
-      return crypto.randomUUID();
-    }
-    return `img-req-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+    return createClientRequestId('img-req');
   }
 
   private raceWithAbort<T>(promise: Promise<T>, signal?: AbortSignal): Promise<T> {
-    if (!signal) return promise;
-    if (signal.aborted) {
-      promise.catch(() => {});
-      return Promise.reject(this.createAbortError());
-    }
-    return new Promise<T>((resolve, reject) => {
-      const onAbort = () => {
-        promise.catch(() => {});
-        reject(this.createAbortError());
-      };
-      signal.addEventListener('abort', onAbort, { once: true });
-      promise.then(
-        value => {
-          signal.removeEventListener('abort', onAbort);
-          resolve(value);
-        },
-        error => {
-          signal.removeEventListener('abort', onAbort);
-          reject(error);
-        },
-      );
-    });
+    return raceWithAbort(promise, signal);
   }
 
   async cancelGeneration(requestId?: string): Promise<void> {
@@ -237,7 +179,7 @@ class ImageGenService {
       throw await this.parseErrorResponse(response, `Image engine install failed (${response.status}).`);
     }
 
-    let lastProgress: ImageGenInstallProgress | null = null;
+    let lastProgress = null as ImageGenInstallProgress | null;
     const contentType = response.headers.get('content-type') || '';
     if (contentType.includes('text/event-stream') && response.body) {
       await this.readSseStream<Partial<ImageGenInstallProgress> & { installState?: ImageGenInstallProgress }>(response, payload => {
@@ -307,7 +249,7 @@ class ImageGenService {
       throw await this.parseErrorResponse(response, `Failed to move storage (${response.status}).`);
     }
 
-    let lastProgress: ImageGenMoveProgress | null = null;
+    let lastProgress = null as ImageGenMoveProgress | null;
     await this.readSseStream<ImageGenMoveProgress>(response, progress => {
       if (progress && typeof progress === 'object') {
         lastProgress = progress;

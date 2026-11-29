@@ -2,7 +2,9 @@ import { describe, expect, it } from '@jest/globals';
 import { Message } from '../types/interfaces';
 import {
   collectConversationImages,
+  extractServerImagePathsFromMessages,
   formatConversationImagesContext,
+  normalizeLocalServerImagePath,
   resolveConversationImage,
   toImageDataUri,
 } from './conversation-images';
@@ -69,5 +71,62 @@ describe('conversation-images', () => {
     const summary = formatConversationImagesContext(index.entries);
     expect(summary).toContain('img_1: uploaded image (file: "cat.png")');
     expect(summary).toContain('img_2: generated image (file: "gen-1.png", prompt: "watercolor cat") [most recent]');
+  });
+
+  it('normalizes local server image paths and extracts all deletable refs from messages', () => {
+    expect(normalizeLocalServerImagePath('http://localhost:5000/api/image-gen/images/gen-1.png?v=1')).toBe('/api/image-gen/images/gen-1.png');
+    expect(normalizeLocalServerImagePath('http://127.0.0.1:5000/api/upscale/uploads/up-1.png')).toBe('/api/upscale/uploads/up-1.png');
+    expect(normalizeLocalServerImagePath('/api/upscale/images/out-2.webp')).toBe('/api/upscale/images/out-2.webp');
+    expect(normalizeLocalServerImagePath('https://example.com/api/image-gen/images/gen-1.png')).toBeUndefined();
+    expect(normalizeLocalServerImagePath('data:image/png;base64,abc')).toBeUndefined();
+
+    const messages: Message[] = [
+      {
+        id: 'u1',
+        role: 'user',
+        content: 'Make and upscale',
+        timestamp: 1,
+        stagedImages: [
+          {
+            imageId: 'staged-1',
+            fileName: 'staged-1.png',
+            imageUrl: 'http://localhost:5000/api/upscale/uploads/staged-1.png',
+            width: 512,
+            height: 512,
+          },
+        ],
+      },
+      {
+        id: 't1',
+        role: 'tool',
+        name: 'generate_image',
+        content: JSON.stringify({
+          status: 'success',
+          attachment: {
+            type: 'generated-image',
+            url: 'http://localhost:5000/api/image-gen/images/intermediate.png',
+            name: 'intermediate.png',
+          },
+        }),
+        timestamp: 2,
+      },
+      {
+        id: 'a1',
+        role: 'assistant',
+        content: 'Done',
+        timestamp: 3,
+        attachment: {
+          type: 'generated-image',
+          name: 'upscaled.png',
+          url: 'http://localhost:5000/api/upscale/images/upscaled.png',
+        },
+      },
+    ];
+
+    expect(extractServerImagePathsFromMessages(messages)).toEqual([
+      '/api/upscale/uploads/staged-1.png',
+      '/api/image-gen/images/intermediate.png',
+      '/api/upscale/images/upscaled.png',
+    ]);
   });
 });

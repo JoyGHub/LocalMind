@@ -15,14 +15,17 @@ else:
 
 if __package__:
   from .image_gen.routes import register_image_gen_routes
+  from .upscaler.routes import register_upscaler_routes
 else:
   from image_gen.routes import register_image_gen_routes
+  from upscaler.routes import register_upscaler_routes
 
 # TODO: Decide between Fask and FastAPI, or maybe another one.
 
 app = Flask(__name__)
 CORS(app)
 register_image_gen_routes(app)
+register_upscaler_routes(app)
 
 @app.route("/api/tools/execute_code", methods=["POST"])
 def execute_code_route():

@@ -52,6 +52,7 @@ Type: `Promise<void>`
 - [localmind-settings-memories](localmind-settings-memories)
 - [localmind-settings-tts](localmind-settings-tts)
 - [localmind-settings-image-gen](localmind-settings-image-gen)
+- [localmind-settings-upscaler](localmind-settings-upscaler)
 - [localmind-settings-web-search](localmind-settings-web-search)
 - [localmind-settings-voice](localmind-settings-voice)
 
@@ -65,6 +66,7 @@ graph TD;
   localmind-settings --> localmind-settings-memories
   localmind-settings --> localmind-settings-tts
   localmind-settings --> localmind-settings-image-gen
+  localmind-settings --> localmind-settings-upscaler
   localmind-settings --> localmind-settings-web-search
   localmind-settings --> localmind-settings-voice
   localmind-sidebar --> localmind-settings

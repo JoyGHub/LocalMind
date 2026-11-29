@@ -1,6 +1,13 @@
 import { createStore } from '@stencil/store';
 import { DEFAULT_SYSTEM_INSTRUCTIONS, SYSTEM_INSTRUCTION } from '../constants/prompts';
-import { ImageGenBackendType, LocalMindSettings, ThinkingLevel, TranscriptionComputeType, TranscriptionDeviceType } from '../types/interfaces';
+import {
+  ImageGenBackendType,
+  LocalMindSettings,
+  ThinkingLevel,
+  TranscriptionComputeType,
+  TranscriptionDeviceType,
+  UpscalerOutputFormat,
+} from '../types/interfaces';
 
 const defaultSettings: LocalMindSettings = {
   language: 'English',
@@ -20,6 +27,13 @@ const defaultSettings: LocalMindSettings = {
   defaultImageModel: '',
   unloadLlmBeforeImageGen: false,
   imageGenBackend: 'auto',
+  upscalerEnabled: true,
+  defaultUpscaleScale: 2,
+  defaultUpscalerModel: 'realesrgan-x4plus',
+  upscalerTileSize: 128,
+  upscalerGpuId: 'auto',
+  upscalerOutputFormat: 'png',
+  autoInstallUpscaler: true,
   transcriptionModel: 'small',
   transcriptionLanguage: 'auto',
   transcriptionDevice: 'auto',
@@ -50,6 +64,35 @@ class SettingsService {
       typeof settingsState.unloadLlmBeforeImageGen === 'boolean' ? settingsState.unloadLlmBeforeImageGen : defaultSettings.unloadLlmBeforeImageGen;
     const validBackends: ImageGenBackendType[] = ['auto', 'cuda', 'vulkan', 'metal', 'cpu'];
     settingsState.imageGenBackend = validBackends.includes(settingsState.imageGenBackend) ? settingsState.imageGenBackend : defaultSettings.imageGenBackend;
+
+    settingsState.upscalerEnabled = typeof settingsState.upscalerEnabled === 'boolean' ? settingsState.upscalerEnabled : defaultSettings.upscalerEnabled;
+    settingsState.defaultUpscaleScale =
+      typeof settingsState.defaultUpscaleScale === 'number' &&
+      Number.isFinite(settingsState.defaultUpscaleScale) &&
+      settingsState.defaultUpscaleScale >= 1.5 &&
+      settingsState.defaultUpscaleScale <= 8
+        ? settingsState.defaultUpscaleScale
+        : defaultSettings.defaultUpscaleScale;
+    settingsState.defaultUpscalerModel =
+      typeof settingsState.defaultUpscalerModel === 'string' && settingsState.defaultUpscalerModel.trim()
+        ? settingsState.defaultUpscalerModel.trim()
+        : defaultSettings.defaultUpscalerModel;
+    settingsState.upscalerTileSize =
+      typeof settingsState.upscalerTileSize === 'number' &&
+      Number.isInteger(settingsState.upscalerTileSize) &&
+      (settingsState.upscalerTileSize === 0 || settingsState.upscalerTileSize >= 32)
+        ? settingsState.upscalerTileSize
+        : defaultSettings.upscalerTileSize;
+    settingsState.upscalerGpuId =
+      typeof settingsState.upscalerGpuId === 'string' && settingsState.upscalerGpuId.trim()
+        ? settingsState.upscalerGpuId.trim()
+        : defaultSettings.upscalerGpuId;
+    const validFormats: UpscalerOutputFormat[] = ['png', 'jpg', 'webp'];
+    settingsState.upscalerOutputFormat = validFormats.includes(settingsState.upscalerOutputFormat)
+      ? settingsState.upscalerOutputFormat
+      : defaultSettings.upscalerOutputFormat;
+    settingsState.autoInstallUpscaler =
+      typeof settingsState.autoInstallUpscaler === 'boolean' ? settingsState.autoInstallUpscaler : defaultSettings.autoInstallUpscaler;
 
     settingsState.transcriptionModel =
       typeof settingsState.transcriptionModel === 'string' && settingsState.transcriptionModel.trim()

@@ -9,6 +9,9 @@ export interface ConversationImageEntry {
   mimeType?: string;
   prompt?: string;
   imageData: string;
+  stagedImageId?: string;
+  width?: number;
+  height?: number;
 }
 
 export interface ConversationImageIndex {
@@ -43,6 +46,96 @@ export function toImageDataUri(base64OrDataUri: string, preferredMime?: string):
   return `data:${mime};base64,${trimmed}`;
 }
 
+export function extractServerImageId(urlOrName?: string): string | undefined {
+  if (!urlOrName) return undefined;
+  const trimmed = urlOrName.trim();
+  const match = trimmed.match(/\/api\/(?:upscale|image-gen)\/(?:uploads|images)\/([^/?#]+)$/i);
+  if (match?.[1]) {
+    return match[1];
+  }
+  if (!trimmed.includes('/') && !trimmed.includes('\\') && !trimmed.startsWith('data:')) {
+    return trimmed;
+  }
+  return undefined;
+}
+
+const LOCAL_SERVER_IMAGE_PATH_RE =
+  /^(?:https?:\/\/(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?)?(\/api\/(?:image-gen\/images|upscale\/(?:images|uploads))\/[^/?#]+)(?:[?#].*)?$/i;
+
+/**
+ * Extracts a normalized local backend image path (`/api/image-gen/images/...`,
+ * `/api/upscale/images/...`, or `/api/upscale/uploads/...`) if the input points to one.
+ */
+export function normalizeLocalServerImagePath(urlOrPath?: string): string | undefined {
+  if (!urlOrPath || typeof urlOrPath !== 'string') return undefined;
+  const trimmed = urlOrPath.trim();
+  if (!trimmed || trimmed.startsWith('data:') || trimmed.length > 512) return undefined;
+  const match = trimmed.match(LOCAL_SERVER_IMAGE_PATH_RE);
+  return match?.[1];
+}
+
+/**
+ * Collects all deduplicated local backend image paths referenced by a list of messages
+ * (generated/edited images, upscaled images, staged uploads, and tool result attachments).
+ */
+export function extractServerImagePathsFromMessages(messages: Message[]): string[] {
+  const paths: string[] = [];
+  const seen = new Set<string>();
+
+  const addRef = (rawRef?: string) => {
+    const normalized = normalizeLocalServerImagePath(rawRef);
+    if (normalized && !seen.has(normalized)) {
+      seen.add(normalized);
+      paths.push(normalized);
+    }
+  };
+
+  for (const message of messages) {
+    if (message.attachment?.type === 'generated-image') {
+      if (message.attachment.url) {
+        addRef(message.attachment.url);
+      } else if (message.attachment.name && !message.attachment.name.includes('/') && !message.attachment.name.includes('\\')) {
+        addRef(`/api/image-gen/images/${message.attachment.name}`);
+      }
+    }
+
+    if (Array.isArray(message.stagedImages)) {
+      for (const staged of message.stagedImages) {
+        if (staged.imageUrl) {
+          addRef(staged.imageUrl);
+        } else if (staged.fileName && !staged.fileName.includes('/') && !staged.fileName.includes('\\')) {
+          addRef(`/api/upscale/uploads/${staged.fileName}`);
+        } else if (staged.imageId && !staged.imageId.includes('/') && !staged.imageId.includes('\\')) {
+          addRef(`/api/upscale/uploads/${staged.imageId}`);
+        }
+      }
+    }
+
+    if (Array.isArray(message.images)) {
+      for (const img of message.images) {
+        addRef(img);
+      }
+    }
+
+    if (message.role === 'tool' && typeof message.content === 'string' && message.content.includes('generated-image')) {
+      try {
+        const parsed = JSON.parse(message.content);
+        if (parsed?.attachment?.type === 'generated-image') {
+          if (typeof parsed.attachment.url === 'string') {
+            addRef(parsed.attachment.url);
+          } else if (typeof parsed.attachment.name === 'string' && !parsed.attachment.name.includes('/') && !parsed.attachment.name.includes('\\')) {
+            addRef(`/api/image-gen/images/${parsed.attachment.name}`);
+          }
+        }
+      } catch {
+        // Ignore non-JSON tool payloads.
+      }
+    }
+  }
+
+  return paths;
+}
+
 /**
  * Indexes all uploaded and generated images in chronological conversation order (`img_1`, `img_2`, ...).
  */
@@ -60,15 +153,19 @@ export function collectConversationImages(messages: Message[]): ConversationImag
       message.images.forEach((rawImage, index) => {
         if (!rawImage || typeof rawImage !== 'string') return;
         const matchedFile = imageFiles[index] ?? message.attachedFiles?.[index];
+        const matchedStaged = message.stagedImages?.[index];
         const mimeType = matchedFile?.type?.startsWith('image/') ? matchedFile.type : undefined;
         const entry: ConversationImageEntry = {
           id: `img_${++counter}`,
           source: 'upload',
           messageId: message.id,
           role: message.role,
-          fileName: matchedFile?.name,
+          fileName: matchedFile?.name ?? matchedStaged?.fileName,
           mimeType,
           imageData: toImageDataUri(rawImage, mimeType),
+          ...(matchedStaged?.imageId ? { stagedImageId: matchedStaged.imageId } : {}),
+          ...(matchedStaged?.width ? { width: matchedStaged.width } : {}),
+          ...(matchedStaged?.height ? { height: matchedStaged.height } : {}),
         };
         entries.push(entry);
         messageEntries.push(entry);
@@ -76,6 +173,7 @@ export function collectConversationImages(messages: Message[]): ConversationImag
     }
 
     if (message.attachment?.type === 'generated-image' && message.attachment.url) {
+      const stagedImageId = extractServerImageId(message.attachment.url) ?? extractServerImageId(message.attachment.name);
       const entry: ConversationImageEntry = {
         id: `img_${++counter}`,
         source: 'generated',
@@ -84,6 +182,9 @@ export function collectConversationImages(messages: Message[]): ConversationImag
         fileName: message.attachment.name,
         prompt: message.attachment.prompt,
         imageData: message.attachment.url,
+        ...(stagedImageId ? { stagedImageId } : {}),
+        ...(message.attachment.width ? { width: message.attachment.width } : {}),
+        ...(message.attachment.height ? { height: message.attachment.height } : {}),
       };
       entries.push(entry);
       messageEntries.push(entry);
@@ -139,14 +240,22 @@ export function resolveConversationImage(reference: string, entries: Conversatio
 /**
  * Formats a compact image catalog for the LLM when the conversation contains images.
  */
-export function formatConversationImagesContext(entries: ConversationImageEntry[]): string {
+export function formatConversationImagesContext(
+  entries: ConversationImageEntry[],
+  options: { includeImageGen?: boolean; includeUpscaler?: boolean } = { includeImageGen: true, includeUpscaler: false },
+): string {
   if (entries.length === 0) return '';
+
+  const includeImageGen = options.includeImageGen ?? true;
+  const includeUpscaler = options.includeUpscaler ?? false;
 
   const lines = entries.map((entry, idx) => {
     const isLatest = idx === entries.length - 1;
     const origin = entry.source === 'upload' ? 'uploaded image' : 'generated image';
     const details: string[] = [];
     if (entry.fileName) details.push(`file: "${entry.fileName}"`);
+    if (entry.width && entry.height) details.push(`${entry.width}x${entry.height}`);
+    if (entry.stagedImageId && includeUpscaler) details.push(`stagedId: "${entry.stagedImageId}"`);
     if (entry.prompt) {
       const shortPrompt = entry.prompt.length > 80 ? `${entry.prompt.slice(0, 77)}...` : entry.prompt;
       details.push(`prompt: "${shortPrompt}"`);
@@ -155,8 +264,21 @@ export function formatConversationImagesContext(entries: ConversationImageEntry[
     return `- ${entry.id}: ${origin}${detailSuffix}${isLatest ? ' [most recent]' : ''}`;
   });
 
-  return [
-    'Images available in this conversation for image-to-image generation/editing via `generate_image` (`input_image` / `reference_images`):',
-    ...lines,
-  ].join('\n');
+  const capabilities: string[] = [];
+  if (includeImageGen) {
+    capabilities.push('image-to-image generation/editing via `generate_image` (`input_image` / `reference_images`)');
+  }
+  if (includeUpscaler) {
+    const active = entries[entries.length - 1];
+    const activeLabel = active.stagedImageId || active.id;
+    const dimsLabel = active.width && active.height ? ` (${active.width}x${active.height})` : '';
+    capabilities.push(`AI upscaling via \`upscale_image\` (active image id: "${activeLabel}"${dimsLabel})`);
+  }
+
+  const header =
+    capabilities.length > 0
+      ? `Images available in this conversation for ${capabilities.join(' and ')}:`
+      : 'Images available in this conversation:';
+
+  return [header, ...lines].join('\n');
 }

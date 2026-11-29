@@ -383,7 +383,7 @@ export class LocalMindComposer {
     if (files.length === 0) return;
 
     const hasVision = this.selectedModel?.capabilities?.includes('vision');
-    if (!hasVision && !settingsState.imageGenEnabled) return;
+    if (!hasVision && !settingsState.imageGenEnabled && !settingsState.upscalerEnabled) return;
 
     event.preventDefault();
     this.processDroppedFiles(files);
@@ -394,7 +394,7 @@ export class LocalMindComposer {
   render() {
     const hasHistory = this.chatHistory && this.chatHistory.length > 0;
     const hasVision = this.selectedModel?.capabilities?.includes('vision');
-    const canAttachImages = Boolean(hasVision || settingsState.imageGenEnabled);
+    const canAttachImages = Boolean(hasVision || settingsState.imageGenEnabled || settingsState.upscalerEnabled);
     const baseString = ACCEPTED_FILE_EXTENSIONS.map(ext => `.${ext}`).join(',');
     const acceptedFileTypes = canAttachImages ? `image/*,${baseString}` : baseString;
     const isRecordingOrTranscribing = this.isListening || this.isTranscribing;

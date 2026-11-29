@@ -51,11 +51,15 @@ export class ChatService {
     const hasTools = model.capabilities?.includes('tools');
     const hasVision = Boolean(model.capabilities?.includes('vision'));
     const imageGenActive = Boolean(hasTools && settingsState.imageGenEnabled);
+    const upscalerActive = Boolean(hasTools && settingsState.upscalerEnabled);
 
     const activeThinkSetting = hasThinking && thinkingLevel !== 'off' ? thinkingLevel : false;
     const activeToolsSchema = hasTools
-      ? getOllamaToolsSchema().filter(tool =>
-          settingsState.imageGenEnabled || tool.function.name !== 'generate_image')
+      ? getOllamaToolsSchema().filter(
+          tool =>
+            (settingsState.imageGenEnabled || tool.function.name !== 'generate_image') &&
+            (settingsState.upscalerEnabled || tool.function.name !== 'upscale_image'),
+        )
       : undefined;
 
     const controller = new AbortController();
@@ -129,13 +133,18 @@ export class ChatService {
         const { entries: conversationImages, byMessageId: imagesByMessageId } = collectConversationImages(state.activeMessages);
         const visionNote = hasVision
           ? ''
-          : '\nNote: This chat model cannot inspect image pixels directly; rely on the user request and pass the image ID (e.g. "img_1") to `generate_image` when editing or transforming an image.';
+          : imageGenActive
+            ? '\nNote: This chat model cannot inspect image pixels directly; rely on the user request and pass the image ID (e.g. "img_1") to `generate_image` when editing or transforming an image.'
+            : '\nNote: This chat model cannot inspect image pixels directly; rely on the user request and call `upscale_image` when asked to upscale or enhance an image.';
         const imageContextMessage: Message | undefined =
-          imageGenActive && conversationImages.length > 0
+          (imageGenActive || upscalerActive) && conversationImages.length > 0
             ? {
                 id: nanoid(),
                 role: 'system',
-                content: `${formatConversationImagesContext(conversationImages)}${visionNote}`,
+                content: `${formatConversationImagesContext(conversationImages, {
+                  includeImageGen: imageGenActive,
+                  includeUpscaler: upscalerActive,
+                })}${visionNote}`,
                 timestamp: Date.now(),
               }
             : undefined;
@@ -151,11 +160,36 @@ export class ChatService {
               payloadContent = `Context:\n${msg.hiddenContext}\n\nUser Question:\n${payloadContent || 'Please analyze the attached files.'}`;
             }
 
-            if (imageGenActive) {
-              const msgImages = imagesByMessageId.get(msg.id);
-              if (msgImages && msgImages.length > 0) {
-                const labels = msgImages.map(entry => (entry.fileName ? `${entry.id} (${entry.fileName})` : entry.id)).join(', ');
-                payloadContent = `${payloadContent ? `${payloadContent}\n\n` : ''}[Images in this message: ${labels}]`;
+            const msgImages = imagesByMessageId.get(msg.id);
+            if (imageGenActive && msgImages && msgImages.length > 0) {
+              const labels = msgImages.map(entry => (entry.fileName ? `${entry.id} (${entry.fileName})` : entry.id)).join(', ');
+              payloadContent = `${payloadContent ? `${payloadContent}\n\n` : ''}[Images in this message: ${labels}]`;
+            }
+
+            if (upscalerActive && msg.role === 'user') {
+              const stagedEntries = msg.stagedImages?.length
+                ? msg.stagedImages.map(item => ({
+                    id: item.imageId,
+                    width: item.width,
+                    height: item.height,
+                  }))
+                : (msgImages ?? [])
+                    .filter(entry => entry.source === 'upload')
+                    .map(entry => ({
+                      id: entry.stagedImageId || entry.id,
+                      width: entry.width,
+                      height: entry.height,
+                    }));
+
+              if (stagedEntries.length > 0) {
+                const notes = stagedEntries.map(entry => {
+                  const dims = entry.width && entry.height ? `, ${entry.width}x${entry.height}` : '';
+                  if (hasVision) {
+                    return `[Staged image id: "${entry.id}"${dims}]`;
+                  }
+                  return `[SYSTEM NOTE: The user attached an image (id: "${entry.id}"${dims}). If the user asks to upscale, enlarge, or improve its resolution/quality, call the upscale_image tool.]`;
+                });
+                payloadContent = `${payloadContent ? `${payloadContent}\n\n` : ''}${notes.join('\n')}`;
               }
             }
 

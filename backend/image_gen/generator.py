@@ -25,6 +25,7 @@ if __package__:
         DEFAULT_GENERATED_IMAGES_DIR,
         DEFAULT_INSTALL_DIR,
         PROJECT_ROOT,
+        ensure_data_gitignore,
         get_all_generated_images_dirs,
         get_generated_images_dir,
         get_install_dir,
@@ -36,6 +37,7 @@ else:
         DEFAULT_GENERATED_IMAGES_DIR,
         DEFAULT_INSTALL_DIR,
         PROJECT_ROOT,
+        ensure_data_gitignore,
         get_all_generated_images_dirs,
         get_generated_images_dir,
         get_install_dir,
@@ -624,6 +626,7 @@ def _generate_image_impl(
 
     output_dir = _get_generated_images_dir()
     output_dir.mkdir(parents=True, exist_ok=True)
+    ensure_data_gitignore(output_dir)
     image_id = str(uuid.uuid4())
     output_path = output_dir / f"{image_id}.png"
 
@@ -736,9 +739,11 @@ def _generate_image_impl(
         raise GenerationCancelledError("Image generation was cancelled.")
 
     if returncode != 0:
+        _cleanup_partial_output(output_path)
         detail = (stderr_bytes or stdout_bytes).decode("utf-8", errors="replace").strip()
         raise RuntimeError(detail or f"stable-diffusion.cpp exited with code {returncode}")
     if not output_path.is_file() or output_path.stat().st_size <= 0:
+        _cleanup_partial_output(output_path)
         raise RuntimeError("Image generation completed but no PNG output was created.")
 
     response = {

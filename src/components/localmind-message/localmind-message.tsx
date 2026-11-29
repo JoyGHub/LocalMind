@@ -174,6 +174,16 @@ export class LocalMindMessage {
         }
         return withDetail('image', 'Generating an image of ', getText('prompt'), 'your description');
       }
+      case 'upscale_image': {
+        const rawScale = args?.scale;
+        const scaleLabel =
+          typeof rawScale === 'number' && Number.isFinite(rawScale)
+            ? `${rawScale}x`
+            : typeof rawScale === 'string' && rawScale.trim()
+              ? `${rawScale.trim().replace(/x$/i, '')}x`
+              : undefined;
+        return withDetail('arrows-angle-expand', 'Upscaling image ', scaleLabel, 'locally');
+      }
       case 'calculator':
         return { icon: 'calculator', parts: [{ text: 'Calculating...' }] };
       case 'convert_units': {

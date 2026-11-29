@@ -20,4 +20,5 @@ export interface ToolExecutionContext {
   onProgress?: (progress: unknown) => void;
   ollamaModelName?: string;
   conversationImages?: ConversationImageEntry[];
+  activeImageId?: string;
 }

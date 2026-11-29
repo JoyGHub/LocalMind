@@ -31,4 +31,10 @@ __pycache__/
 modules/
 models/image/
 models/tts/
+models/upscale/
 data/
+data/generated_images/
+data/uploads/
+generated_images/
+uploads/
+tmp/

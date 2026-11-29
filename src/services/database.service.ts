@@ -87,13 +87,15 @@ export class DatabaseService {
     return project;
   }
 
-  async deleteProject(id: string, deleteConversations: boolean = false): Promise<void> {
-    await db.transaction('rw', db.projects, db.conversations, db.messages, db.projectSources, async () => {
+  async deleteProject(id: string, deleteConversations: boolean = false): Promise<Message[]> {
+    return db.transaction('rw', db.projects, db.conversations, db.messages, db.projectSources, async () => {
       const conversations = await db.conversations.where('projectId').equals(id).toArray();
       await db.projects.delete(id);
+      let deletedMessages: Message[] = [];
       if (deleteConversations) {
         const conversationIds = conversations.map(conversation => conversation.id);
         if (conversationIds.length > 0) {
+          deletedMessages = await db.messages.where('conversationId').anyOf(conversationIds).toArray();
           await db.messages.where('conversationId').anyOf(conversationIds).delete();
           await db.conversations.bulkDelete(conversationIds);
         }
@@ -101,6 +103,7 @@ export class DatabaseService {
         await db.conversations.where('projectId').equals(id).modify({ projectId: null });
       }
       await db.projectSources.where('projectId').equals(id).delete();
+      return deletedMessages;
     });
   }
 
@@ -135,10 +138,12 @@ export class DatabaseService {
     });
   }
 
-  async deleteConversation(id: string): Promise<void> {
-    await db.transaction('rw', db.conversations, db.messages, async () => {
+  async deleteConversation(id: string): Promise<Message[]> {
+    return db.transaction('rw', db.conversations, db.messages, async () => {
+      const messages = await db.messages.where('conversationId').equals(id).toArray();
       await db.conversations.delete(id);
       await db.messages.where('conversationId').equals(id).delete();
+      return messages;
     });
   }
 
@@ -173,8 +178,14 @@ export class DatabaseService {
     });
   }
 
-  async deleteMessage(id: string): Promise<void> {
-    await db.messages.delete(id);
+  async deleteMessage(id: string): Promise<Message | undefined> {
+    return db.transaction('rw', db.messages, async () => {
+      const message = await db.messages.get(id);
+      if (message) {
+        await db.messages.delete(id);
+      }
+      return message;
+    });
   }
 
   async getSetting<T>(key: string, defaultValue: T): Promise<T> {

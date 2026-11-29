@@ -1,5 +1,6 @@
 import { createStore } from '@stencil/store';
 import { dbService } from '../services/database.service';
+import { imageCleanupService } from '../services/image-cleanup.service';
 import { LocalMindState, Message, ProjectSource } from '../types/interfaces';
 import { nanoid } from 'nanoid';
 import type { MapWidgetData } from '../utils/utility';
@@ -24,6 +25,14 @@ export class StoreService {
   async initApp() {
     await this.loadConversations();
     await this.loadProjects();
+    void imageCleanupService.flushPendingDeletions();
+  }
+
+  cleanupTemporaryChatImages(options?: { keepalive?: boolean }) {
+    if (state.isTemporaryChat && state.activeMessages.length > 0) {
+      const tempMessages = [...state.activeMessages];
+      void imageCleanupService.deleteImagesForMessages(tempMessages, options);
+    }
   }
 
   async loadConversations() {
@@ -38,6 +47,7 @@ export class StoreService {
   }
 
   async selectProject(projectId: string) {
+    this.cleanupTemporaryChatImages();
     const selectionId = ++this.projectSelectionId;
     this.conversationSelectionId++;
     state.activeProjectId = projectId;
@@ -95,6 +105,7 @@ export class StoreService {
   }
 
   startNewChat() {
+    this.cleanupTemporaryChatImages();
     this.conversationSelectionId++;
     this.projectSelectionId++;
     state.activeProjectId = null;
@@ -106,6 +117,7 @@ export class StoreService {
   }
 
   startTempChat() {
+    this.cleanupTemporaryChatImages();
     this.conversationSelectionId++;
     state.activeConversationId = null;
     state.activeMessages = [];
@@ -113,6 +125,7 @@ export class StoreService {
   }
 
   async switchConversation(id: string, projectId: string | null) {
+    this.cleanupTemporaryChatImages();
     const selectionId = ++this.conversationSelectionId;
     state.activeConversationId = id;
     state.isTemporaryChat = false;
@@ -152,8 +165,9 @@ export class StoreService {
   async deleteProject(id: string, deleteConversations: boolean = false) {
     const wasActiveProject = state.activeProjectId === id;
     const activeConversationId = wasActiveProject ? state.activeConversationId : null;
+    const activeMessagesSnapshot = deleteConversations && wasActiveProject && activeConversationId ? [...state.activeMessages] : [];
 
-    await dbService.deleteProject(id, deleteConversations);
+    const deletedMessages = await dbService.deleteProject(id, deleteConversations);
 
     if (state.activeProjectId === id) {
       this.projectSelectionId++;
@@ -170,6 +184,10 @@ export class StoreService {
 
     await this.loadProjects();
     await this.loadConversations();
+
+    if (deleteConversations) {
+      await imageCleanupService.deleteImagesForMessages([...deletedMessages, ...activeMessagesSnapshot]);
+    }
   }
 
   async addProjectSource(source: ProjectSource) {
@@ -192,13 +210,16 @@ export class StoreService {
   }
 
   async deleteConversation(id: string) {
-    await dbService.deleteConversation(id);
+    const activeMessagesSnapshot = state.activeConversationId === id ? [...state.activeMessages] : [];
+    const deletedMessages = await dbService.deleteConversation(id);
     await this.loadConversations();
 
     if (state.activeConversationId === id) {
       state.activeConversationId = null;
       state.activeMessages = [];
     }
+
+    await imageCleanupService.deleteImagesForMessages([...deletedMessages, ...activeMessagesSnapshot]);
   }
 
   // --- NEW WORKFLOW METHODS ---
@@ -250,8 +271,17 @@ export class StoreService {
   }
 
   async removeMessageFromDB(id: string) {
-    await dbService.deleteMessage(id);
+    const deletedMessage = await dbService.deleteMessage(id);
     await this.loadConversations();
+    if (deletedMessage) {
+      const remainingMessages =
+        deletedMessage.conversationId && deletedMessage.conversationId !== state.activeConversationId
+          ? await dbService.getMessagesForConversation(deletedMessage.conversationId)
+          : state.activeMessages;
+      await imageCleanupService.deleteImagesForMessages([deletedMessage], {
+        excludeMessages: remainingMessages,
+      });
+    }
   }
 
   async commitMessageToDB(message: Message) {

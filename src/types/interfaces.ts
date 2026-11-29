@@ -26,6 +26,7 @@ export interface Message {
     strength?: number;
   };
   images?: string[];
+  stagedImages?: StagedImageInfo[];
   attachedFiles?: {
     name: string;
     size: number;
@@ -179,6 +180,13 @@ export interface LocalMindSettings {
   defaultImageModel: string;
   unloadLlmBeforeImageGen: boolean;
   imageGenBackend: ImageGenBackendType;
+  upscalerEnabled: boolean;
+  defaultUpscaleScale: number;
+  defaultUpscalerModel: string;
+  upscalerTileSize: number;
+  upscalerGpuId: string;
+  upscalerOutputFormat: UpscalerOutputFormat;
+  autoInstallUpscaler: boolean;
   transcriptionModel: string;
   transcriptionLanguage: string;
   transcriptionDevice: TranscriptionDeviceType;
@@ -390,4 +398,107 @@ export interface ImageGenResult {
   seed: number;
   mode?: 'txt2img' | 'img2img' | 'ref_edit';
   strength?: number;
+}
+
+export type UpscalerStyle = 'general' | 'artwork' | 'anime';
+
+export type UpscalerOutputFormat = 'png' | 'jpg' | 'webp';
+
+export interface StagedImageInfo {
+  imageId: string;
+  fileName: string;
+  imageUrl?: string;
+  width: number;
+  height: number;
+}
+
+export interface UpscalerInstallProgress {
+  status: 'idle' | 'installing' | 'error';
+  stage: 'fetching_release' | 'downloading' | 'extracting' | 'downloading_models' | 'completed' | 'error' | 'idle';
+  percent: number;
+  message: string;
+  downloadedBytes?: number;
+  totalBytes?: number;
+  error?: string | null;
+}
+
+export interface UpscalerStatus {
+  backendOnline: boolean;
+  installed: boolean;
+  version: string | null;
+  binaryPath: string | null;
+  installPath: string;
+  repoUrl: string;
+  platform?: string;
+  modelsDir?: string;
+  installState: UpscalerInstallProgress;
+}
+
+export interface UpscalerModel {
+  id: string;
+  name: string;
+  description: string;
+  style: UpscalerStyle;
+  scale: number;
+  bundled: boolean;
+  sizeLabel: string;
+  estimatedSizeBytes: number;
+  tags: string[];
+  installed: boolean;
+  isCustom: boolean;
+  source?: string;
+  modelsDir?: string;
+}
+
+export interface UpscalerModelsResponse {
+  models: UpscalerModel[];
+  modelsDir: string;
+  installedCount: number;
+}
+
+export interface UpscalerModelDownloadProgress {
+  modelId: string;
+  stage: 'downloading' | 'completed' | 'error';
+  fileIndex: number;
+  totalFiles: number;
+  fileName: string;
+  percent: number;
+  downloadedBytes: number;
+  totalBytes: number;
+  message: string;
+  error?: string;
+}
+
+export interface UpscalerUploadResult {
+  imageId: string;
+  fileName: string;
+  imageUrl: string;
+  width: number;
+  height: number;
+}
+
+export interface UpscaleImageRequest {
+  source_image_id?: string;
+  image_base64?: string;
+  scale?: number;
+  style?: UpscalerStyle;
+  model_id?: string;
+  default_model_id?: string;
+  tile_size?: number;
+  gpu_id?: string;
+  output_format?: UpscalerOutputFormat;
+  auto_install?: boolean;
+  request_id?: string;
+}
+
+export interface UpscaleImageResult {
+  imageId: string;
+  fileName: string;
+  imageUrl: string;
+  modelName: string;
+  originalWidth: number;
+  originalHeight: number;
+  width: number;
+  height: number;
+  scale: number;
 }

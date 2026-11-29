@@ -31,6 +31,10 @@ jest.mock('./tools', () => ({
       type: 'function',
       function: { name: 'generate_image', description: 'gen', parameters: { type: 'object', properties: {}, required: [] } },
     },
+    {
+      type: 'function',
+      function: { name: 'upscale_image', description: 'upscale', parameters: { type: 'object', properties: {}, required: [] } },
+    },
   ],
 }));
 jest.mock('./settings.service', () => ({
@@ -39,6 +43,7 @@ jest.mock('./settings.service', () => ({
     readMemories: false,
     saveMemories: false,
     imageGenEnabled: true,
+    upscalerEnabled: false,
     temperature: 0.8,
     top_p: 0.9,
     top_k: 40,
@@ -49,6 +54,7 @@ jest.mock('./settings.service', () => ({
 
 import { Alert } from './alert.service';
 import { storeService } from '../store/store';
+import { settingsState } from './settings.service';
 import { ChatService } from './chat.service';
 import { ollamaService } from './ollama.service';
 import { toolService } from './tool.service';
@@ -242,5 +248,76 @@ describe('ChatService.executeWorkflow image-to-image context', () => {
     expect(chatSpy).toHaveBeenCalledTimes(1);
     expect(alertSpy).not.toHaveBeenCalled();
     expect(onComplete).not.toHaveBeenCalled();
+  });
+
+  it('strips raw images for non-vision models and injects upscaler SYSTEM NOTE independently of imageGenEnabled', async () => {
+    const prevImageGen = settingsState.imageGenEnabled;
+    const prevUpscaler = settingsState.upscalerEnabled;
+    settingsState.imageGenEnabled = false;
+    settingsState.upscalerEnabled = true;
+
+    try {
+      mockState.activeMessages = [
+        {
+          id: 'user-1',
+          conversationId: 'conv-1',
+          role: 'user',
+          content: 'Upscale this 2x please',
+          timestamp: 1,
+          images: ['iVBORw0KGgo='],
+          attachedFiles: [{ name: 'photo.png', size: 1024, type: 'image/png' }],
+          stagedImages: [{ imageId: 'staged-42', fileName: 'staged-42.png', width: 640, height: 480 }],
+        },
+      ];
+
+      const stream = new ReadableStream<Uint8Array>({
+        start(controller) {
+          controller.enqueue(
+            new TextEncoder().encode(`data: ${JSON.stringify({ message: { content: 'Upscaled!' }, done: true })}\n\n`),
+          );
+          controller.close();
+        },
+      });
+      const chatSpy = jest.spyOn(ollamaService, 'chat').mockResolvedValue(stream);
+      jest.spyOn(storeService, 'pushMessageToUI').mockImplementation((msg: any) => {
+        mockState.activeMessages = [...mockState.activeMessages, msg];
+      });
+      jest.spyOn(storeService, 'updateMessageInUI').mockImplementation((id: string, updates: any) => {
+        mockState.activeMessages = mockState.activeMessages.map((msg: any) => (msg.id === id ? { ...msg, ...updates } : msg));
+      });
+      const chatService = new ChatService();
+      jest.spyOn(chatService, 'scrollToBottom').mockImplementation(() => {});
+
+      await chatService.executeWorkflow(
+        {
+          model: 'qwen3:8b',
+          label: 'qwen3:8b',
+          size: 1,
+          formattedSize: '1 GB',
+          digest: 'd',
+          modified_at: '',
+          details: {},
+          capabilities: ['tools'],
+        },
+        'off',
+        false,
+        () => {},
+        false,
+      );
+
+      expect(chatSpy).toHaveBeenCalledTimes(1);
+      const sentMessages = chatSpy.mock.calls[0][1];
+      const sentTools = chatSpy.mock.calls[0][3] ?? [];
+      expect(sentTools.map((t: any) => t.function.name)).toEqual(['upscale_image']);
+
+      const userMsg = sentMessages.find(msg => msg.role === 'user');
+      expect(userMsg?.images).toBeUndefined();
+      expect(userMsg?.content).toContain(
+        '[SYSTEM NOTE: The user attached an image (id: "staged-42", 640x480). If the user asks to upscale, enlarge, or improve its resolution/quality, call the upscale_image tool.]',
+      );
+    } finally {
+      settingsState.imageGenEnabled = prevImageGen;
+      settingsState.upscalerEnabled = prevUpscaler;
+    }
   });
 });

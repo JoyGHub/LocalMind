@@ -1,0 +1,363 @@
+import json
+import os
+import platform
+import shutil
+import threading
+import zipfile
+from datetime import datetime, timezone
+from fnmatch import fnmatch
+from pathlib import Path
+from typing import Callable, Dict, Optional
+from urllib.request import Request, urlopen
+
+if __package__:
+    from . import catalog
+    from .catalog import (
+        CATALOG_MODELS,
+        DEFAULT_INSTALL_DIR,
+        PROJECT_ROOT,
+        _active_bundled_models_dir,
+        _active_install_dir,
+        download_model,
+        scan_installed_pairs,
+    )
+else:
+    import catalog
+    from catalog import (
+        CATALOG_MODELS,
+        DEFAULT_INSTALL_DIR,
+        PROJECT_ROOT,
+        _active_bundled_models_dir,
+        _active_install_dir,
+        download_model,
+        scan_installed_pairs,
+    )
+
+
+RELEASES_URL = "https://api.github.com/repos/upscayl/upscayl-ncnn/releases/latest"
+REPO_URL = "https://github.com/upscayl/upscayl-ncnn"
+
+_INSTALL_LOCK = threading.Lock()
+_INSTALL_STATE: Dict = {
+    "status": "idle",
+    "stage": "idle",
+    "percent": 0,
+    "message": "",
+    "error": None,
+}
+
+
+def _set_install_state(state: Dict) -> Dict:
+    global _INSTALL_STATE
+    _INSTALL_STATE = dict(state)
+    return dict(_INSTALL_STATE)
+
+
+def _active_meta_file() -> Path:
+    return _active_install_dir() / "install_meta.json"
+
+
+def _active_temp_dir() -> Path:
+    return _active_install_dir().parent / "tmp"
+
+
+def detect_platform() -> str:
+    system = platform.system().lower()
+    if system == "windows":
+        return "windows"
+    if system == "darwin":
+        return "macos"
+    return "linux"
+
+
+def find_binary() -> Optional[Path]:
+    install_dir = _active_install_dir()
+    if not install_dir.is_dir():
+        return None
+    binary_name = "upscayl-bin.exe" if detect_platform() == "windows" else "upscayl-bin"
+    for path in install_dir.rglob(binary_name):
+        if path.is_file():
+            return path
+    return None
+
+
+def read_meta() -> Optional[Dict]:
+    meta_file = _active_meta_file()
+    if not meta_file.is_file():
+        return None
+    try:
+        with meta_file.open("r", encoding="utf-8") as handle:
+            data = json.load(handle)
+        return data if isinstance(data, dict) else None
+    except (OSError, json.JSONDecodeError):
+        return None
+
+
+def _format_rel_path(path: Path) -> str:
+    try:
+        return str(path.relative_to(PROJECT_ROOT).as_posix())
+    except ValueError:
+        return str(path.as_posix())
+
+
+def get_status() -> Dict:
+    install_dir = _active_install_dir()
+    binary = find_binary()
+    meta = read_meta()
+    installed = binary is not None
+    active_meta = meta if installed else None
+
+    return {
+        "backendOnline": True,
+        "installed": installed,
+        "version": active_meta.get("version") if active_meta else None,
+        "binaryPath": str(binary) if binary else (active_meta.get("binaryPath") if active_meta else None),
+        "installPath": str(install_dir),
+        "repoUrl": REPO_URL,
+        "platform": detect_platform(),
+        "modelsDir": str(catalog._active_models_dir()),
+        "installState": dict(_INSTALL_STATE),
+    }
+
+
+def progress(
+    status: str,
+    stage: str,
+    percent: int,
+    message: str,
+    downloaded: int = 0,
+    total: int = 0,
+) -> Dict:
+    return _set_install_state({
+        "status": status,
+        "stage": stage,
+        "percent": max(0, min(100, percent)),
+        "message": message,
+        "downloadedBytes": downloaded,
+        "totalBytes": total,
+        "error": None if status != "error" else message,
+    })
+
+
+def fetch_latest_release() -> Dict:
+    request = Request(
+        RELEASES_URL,
+        headers={
+            "Accept": "application/vnd.github+json",
+            "User-Agent": "LocalMind",
+        },
+    )
+    with urlopen(request, timeout=60) as response:
+        return json.load(response)
+
+
+def select_release_asset(release: Dict) -> Dict:
+    current_os = detect_platform()
+    pattern = {
+        "windows": "*win*.zip",
+        "macos": "*macos*.zip",
+        "linux": "*linux*.zip",
+    }[current_os]
+
+    assets = release.get("assets", [])
+    for asset in assets:
+        name = asset.get("name")
+        if isinstance(name, str) and fnmatch(name.lower(), pattern):
+            return asset
+
+    raise RuntimeError(f"Could not find an upscayl-ncnn release asset for {current_os}.")
+
+
+def safe_extract(zip_path: Path, destination: Path) -> None:
+    destination.mkdir(parents=True, exist_ok=True)
+    with zipfile.ZipFile(zip_path) as archive:
+        destination_resolved = destination.resolve()
+        for member in archive.infolist():
+            target = (destination / member.filename).resolve()
+            if destination_resolved != target and destination_resolved not in target.parents:
+                raise RuntimeError("Release archive contains an unsafe file path.")
+        archive.extractall(destination)
+
+
+def _download_archive(
+    asset: Dict,
+    temp_dir: Path,
+    callback: Optional[Callable[[Dict], None]],
+    base_percent: int,
+    span: int,
+) -> Path:
+    asset_name = str(asset.get("name") or "upscayl-ncnn.zip")
+    download_url = asset.get("browser_download_url")
+    if not download_url:
+        raise RuntimeError(f"Release asset has no download URL: {asset_name}")
+
+    total_bytes = int(asset.get("size") or 0)
+    temp_dir.mkdir(parents=True, exist_ok=True)
+    archive_path = temp_dir / asset_name
+    downloaded = 0
+    request = Request(download_url, headers={"User-Agent": "LocalMind"})
+
+    with urlopen(request, timeout=60) as response, archive_path.open("wb") as handle:
+        if total_bytes <= 0:
+            header_len = response.headers.get("Content-Length")
+            if header_len:
+                try:
+                    total_bytes = int(header_len)
+                except ValueError:
+                    total_bytes = 0
+
+        while True:
+            chunk = response.read(1024 * 256)
+            if not chunk:
+                break
+            handle.write(chunk)
+            downloaded += len(chunk)
+            percent = base_percent + (int((downloaded / total_bytes) * span) if total_bytes else 0)
+            state = progress(
+                "installing",
+                "downloading",
+                min(base_percent + span, percent),
+                f"Downloading {asset_name}",
+                downloaded,
+                total_bytes,
+            )
+            if callback:
+                callback(state)
+
+    return archive_path
+
+
+def ensure_bundled_models(callback: Optional[Callable[[Dict], None]] = None) -> None:
+    """Ensure default bundled NCNN models exist under `modules/upscaler/upscayl-ncnn/models/`."""
+    bundled_dir = _active_bundled_models_dir()
+    bundled_dir.mkdir(parents=True, exist_ok=True)
+    bundled_models = [model for model in CATALOG_MODELS if model.get("bundled")]
+    installed_pairs = scan_installed_pairs()
+
+    missing = [model for model in bundled_models if model["id"] not in installed_pairs]
+    if not missing:
+        return
+
+    total_missing = len(missing)
+    for idx, model in enumerate(missing):
+        base_pct = 65 + int((idx / total_missing) * 30)
+        span = max(1, int(30 / total_missing))
+        for event in download_model(model["id"], target_dir=bundled_dir):
+            if event.get("stage") == "error":
+                raise RuntimeError(event.get("error") or event.get("message") or f"Failed to download {model['id']}")
+            file_idx = max(1, int(event.get("fileIndex") or 1))
+            total_files = max(1, int(event.get("totalFiles") or 1))
+            sub_frac = ((file_idx - 1) + (int(event.get("percent") or 0) / 100.0)) / total_files
+            pct = min(96, base_pct + int(sub_frac * span))
+            state = progress(
+                "installing",
+                "downloading_models",
+                pct,
+                event.get("message") or f"Downloading {model['name']}",
+                int(event.get("downloadedBytes") or 0),
+                int(event.get("totalBytes") or 0),
+            )
+            if callback:
+                callback(state)
+
+
+def _install_unlocked(callback: Optional[Callable[[Dict], None]] = None) -> Dict:
+    install_dir = _active_install_dir()
+    temp_dir = _active_temp_dir()
+
+    def emit(state: Dict) -> None:
+        if callback:
+            callback(state)
+
+    try:
+        emit(progress("installing", "fetching_release", 5, "Fetching latest upscayl-ncnn release"))
+        release = fetch_latest_release()
+        asset = select_release_asset(release)
+        asset_name = str(asset.get("name") or "upscayl-ncnn.zip")
+
+        if install_dir.exists():
+            shutil.rmtree(install_dir)
+        if temp_dir.exists():
+            shutil.rmtree(temp_dir, ignore_errors=True)
+        install_dir.mkdir(parents=True, exist_ok=True)
+
+        archive_path: Optional[Path] = None
+        try:
+            emit(progress("installing", "downloading", 10, f"Downloading {asset_name}", 0, int(asset.get("size") or 0)))
+            archive_path = _download_archive(asset, temp_dir, callback, 10, 45)
+            emit(progress("installing", "extracting", 60, "Extracting upscayl-ncnn"))
+            safe_extract(archive_path, install_dir)
+        finally:
+            if archive_path:
+                try:
+                    archive_path.unlink(missing_ok=True)
+                except OSError:
+                    pass
+            if temp_dir.exists():
+                shutil.rmtree(temp_dir, ignore_errors=True)
+
+        binary = find_binary()
+        if not binary:
+            raise RuntimeError("Installation completed but upscayl-bin binary was not found.")
+
+        if detect_platform() in {"macos", "linux"}:
+            os.chmod(binary, binary.stat().st_mode | 0o111)
+
+        ensure_bundled_models(callback)
+
+        models_dir = _active_bundled_models_dir()
+        version = str(release.get("tag_name") or release.get("name") or "unknown")
+        meta = {
+            "version": version,
+            "assetName": asset_name,
+            "installedAt": datetime.now(timezone.utc).isoformat(),
+            "binaryPath": _format_rel_path(binary),
+            "modelsDir": _format_rel_path(models_dir),
+        }
+        with _active_meta_file().open("w", encoding="utf-8") as handle:
+            json.dump(meta, handle, indent=2)
+
+        emit(progress("idle", "completed", 100, "upscayl-ncnn installation completed"))
+        return get_status()
+    except Exception as error:
+        progress("error", "error", 100, str(error))
+        raise
+
+
+def install(callback: Optional[Callable[[Dict], None]] = None) -> Dict:
+    with _INSTALL_LOCK:
+        return _install_unlocked(callback)
+
+
+def ensure_installed() -> Dict:
+    """Thread-safe auto-bootstrap of upscayl-ncnn binary and default bundled models."""
+    with _INSTALL_LOCK:
+        binary = find_binary()
+        if binary is None:
+            return _install_unlocked()
+        if not scan_installed_pairs():
+            ensure_bundled_models()
+        return get_status()
+
+
+def uninstall() -> Dict:
+    with _INSTALL_LOCK:
+        install_dir = _active_install_dir()
+        temp_dir = _active_temp_dir()
+        if install_dir.exists():
+            shutil.rmtree(install_dir)
+        if temp_dir.exists():
+            shutil.rmtree(temp_dir, ignore_errors=True)
+        if install_dir.parent.is_dir() and not any(install_dir.parent.iterdir()):
+            try:
+                install_dir.parent.rmdir()
+            except OSError:
+                pass
+        _set_install_state({
+            "status": "idle",
+            "stage": "idle",
+            "percent": 0,
+            "message": "",
+            "error": None,
+        })
+        return get_status()

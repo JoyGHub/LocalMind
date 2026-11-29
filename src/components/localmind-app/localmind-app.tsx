@@ -2,7 +2,7 @@ import { Component, State, Element, Listen, h } from '@stencil/core';
 import { bytesToGbMb } from '../../utils/utils';
 import { ollamaService } from '../../services/ollama.service';
 import { Alert } from '../../services/alert.service';
-import { Message, OllamaModel, ThinkingLevel } from '../../types/interfaces';
+import { Message, OllamaModel, StagedImageInfo, ThinkingLevel } from '../../types/interfaces';
 import { appendMessagePart, getMessageParts } from '../../utils/message-parts';
 import { attachmentService } from '../../services/attachment.service';
 import state, { storeService } from '../../store/store';
@@ -11,6 +11,8 @@ import { chatService } from '../../services/chat.service';
 import { settingsService, settingsState } from '../../services/settings.service';
 import type { MapWidgetEventDetail } from '../../utils/utility';
 import { imageGenService } from '../../services/image-gen.service';
+import { imageCleanupService } from '../../services/image-cleanup.service';
+import { upscalerService } from '../../services/upscaler.service';
 import { audioRecorderService } from '../../services/speech-recognition.service';
 import { toImageDataUri } from '../../utils/conversation-images';
 
@@ -55,6 +57,7 @@ export class LocalMindApp {
     const requestId = ++this.requestId;
     let attachedImages: string[] = [];
     let attachedFilesData: { name: string; size: number; type: string }[] = [];
+    let stagedImages: StagedImageInfo[] = [];
     let hiddenContext: string | undefined = undefined;
 
     this.requestIsPending = true;
@@ -75,10 +78,43 @@ export class LocalMindApp {
           hiddenContext = processed.textContext;
         }
         attachedImages = processed.images;
+
+        const imageFiles = files.filter(file => file.type.startsWith('image/'));
+        if (imageFiles.length > 0 && settingsState.upscalerEnabled) {
+          const uploadedResults = await Promise.all(
+            imageFiles.map(async file => {
+              try {
+                return await upscalerService.uploadImage(file);
+              } catch (err) {
+                console.warn(`Failed to stage image "${file.name}" for upscaling:`, err);
+                return null;
+              }
+            }),
+          );
+          if (requestId !== this.requestId) {
+            const orphanedUrls = uploadedResults
+              .filter((item): item is NonNullable<typeof item> => item !== null)
+              .map(item => item.imageUrl);
+            if (orphanedUrls.length > 0) {
+              void imageCleanupService.deleteImageRefs(orphanedUrls);
+            }
+            return;
+          }
+          stagedImages = uploadedResults
+            .filter((item): item is NonNullable<typeof item> => item !== null)
+            .map(({ imageId, fileName, imageUrl, width, height }) => ({
+              imageId,
+              fileName,
+              imageUrl,
+              width,
+              height,
+            }));
+        }
       }
 
       await chatService.addMessage(finalPrompt, true, undefined, {
         images: attachedImages.length > 0 ? attachedImages : undefined,
+        stagedImages: stagedImages.length > 0 ? stagedImages : undefined,
         attachedFiles: attachedFilesData.length > 0 ? attachedFilesData : undefined,
         hiddenContext: hiddenContext
       });
@@ -105,7 +141,10 @@ export class LocalMindApp {
             },
             imageController.signal,
           );
-          if (requestId !== this.requestId || imageController.signal.aborted) return;
+          if (requestId !== this.requestId || imageController.signal.aborted) {
+            void imageCleanupService.deleteImageRefs([result.imageUrl]);
+            return;
+          }
           await chatService.addMessage(
             `Created with ${result.modelName} (${result.width}x${result.height}).`,
             false,
@@ -271,6 +310,11 @@ export class LocalMindApp {
   @Listen('conversationChangeEvent')
   handleConversationChangeEvent() {
     this.cancelActiveRequest();
+  }
+
+  @Listen('pagehide', { target: 'window' })
+  handlePageHide() {
+    storeService.cleanupTemporaryChatImages?.({ keepalive: true });
   }
 
   componentWillLoad() {

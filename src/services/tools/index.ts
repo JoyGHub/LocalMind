@@ -17,6 +17,7 @@ import { searchNearbyPlacesTool, searchPlaceByQueryTool } from './search-places.
 import { executeCodeTool } from './execute-code.tool';
 import { settingsState } from '../settings.service';
 import { generateImageTool } from './generate-image.tool';
+import { upscaleImageTool } from './upscale-image.tool';
 
 export const AVAILABLE_TOOLS: ToolDefinition[] = [
   getUserLatitudeAndLongitude,
@@ -37,6 +38,7 @@ export const AVAILABLE_TOOLS: ToolDefinition[] = [
   searchMemoriesTool,
   getAllMemoriesTool,
   generateImageTool,
+  upscaleImageTool,
 ];
 
 export const toolRegistry = new Map<string, ToolDefinition>(AVAILABLE_TOOLS.map(tool => [tool.name, tool]));
@@ -55,5 +57,6 @@ export const getOllamaToolsSchema = () =>
     if (tool.name === 'add_memory') return settingsState.saveMemories;
     if (tool.name === 'search_memories' || tool.name === 'get_all_memories') return settingsState.readMemories;
     if (tool.name === 'generate_image') return settingsState.imageGenEnabled;
+    if (tool.name === 'upscale_image') return settingsState.upscalerEnabled;
     return true;
   }).map(toOllamaToolSchema);

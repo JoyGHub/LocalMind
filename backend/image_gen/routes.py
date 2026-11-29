@@ -1,10 +1,13 @@
 import json
 import queue
+import re
 import threading
 from pathlib import Path
+from urllib.parse import urlsplit
 from flask import Blueprint, Response, jsonify, request, send_from_directory
 
 if __package__:
+    from . import generator as image_generator
     from . import installer
     from .catalog import CATALOG_MODELS, catalog_with_disk_status, ensure_model_dirs
     from .model_manager import delete_all_models, delete_model, download_model
@@ -22,6 +25,7 @@ if __package__:
         set_storage_drive,
     )
 else:
+    import generator as image_generator
     import installer
     from catalog import CATALOG_MODELS, catalog_with_disk_status, ensure_model_dirs
     from model_manager import delete_all_models, delete_model, download_model
@@ -41,6 +45,8 @@ else:
 
 
 image_gen_blueprint = Blueprint("image_gen", __name__, url_prefix="/api/image-gen")
+ALLOWED_IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".webp"}
+LOCAL_ORIGIN_HOSTS = {"localhost", "127.0.0.1", "::1"}
 
 
 def _parse_bool_flag(value) -> bool:
@@ -103,6 +109,57 @@ def cancel_generate():
     return jsonify(response), 200
 
 
+def _is_allowed_local_origin() -> bool:
+    origin = request.headers.get("Origin")
+    if not origin:
+        return True
+    try:
+        origin_host = (urlsplit(origin).hostname or "").lower()
+    except ValueError:
+        return False
+    return origin_host in LOCAL_ORIGIN_HOSTS
+
+
+def _extract_safe_image_filename(raw_ref: str) -> str:
+    cleaned = str(raw_ref or "").strip()
+    if not cleaned:
+        raise ValueError("Invalid image filename")
+
+    if "://" in cleaned:
+        parsed = urlsplit(cleaned)
+        if (parsed.hostname or "").lower() not in LOCAL_ORIGIN_HOSTS:
+            raise ValueError("Only local image references are supported")
+        cleaned = parsed.path
+
+    if cleaned.startswith("/api/image-gen/images/"):
+        cleaned = cleaned[len("/api/image-gen/images/"):]
+
+    if not cleaned or "/" in cleaned or "\\" in cleaned or ".." in cleaned:
+        raise ValueError("Invalid image filename")
+    if not re.fullmatch(r"[A-Za-z0-9._-]+", cleaned) or cleaned in {".", ".."}:
+        raise ValueError("Invalid image filename")
+    if Path(cleaned).suffix.lower() not in ALLOWED_IMAGE_SUFFIXES:
+        raise ValueError("Invalid image file type")
+    return cleaned
+
+
+def _get_image_search_dirs() -> list[Path]:
+    return image_generator._get_generated_image_search_dirs()
+
+
+def _delete_generated_image_file(filename: str) -> bool:
+    deleted = False
+    for candidate_dir in _get_image_search_dirs():
+        if not candidate_dir.is_dir():
+            continue
+        output_dir = candidate_dir.resolve()
+        target = (output_dir / filename).resolve()
+        if target.parent == output_dir and target.is_file():
+            target.unlink()
+            deleted = True
+    return deleted
+
+
 @image_gen_blueprint.route("/images/<path:filename>", methods=["GET"])
 def generated_image(filename):
     allowed_suffixes = {".png", ".jpg", ".webp"}
@@ -111,7 +168,7 @@ def generated_image(filename):
     if Path(filename).suffix.lower() not in allowed_suffixes:
         return jsonify({"error": "Invalid image file type"}), 400
 
-    for candidate_dir in get_all_generated_images_dirs():
+    for candidate_dir in _get_image_search_dirs():
         output_dir = candidate_dir.resolve()
         target = (output_dir / filename).resolve()
         if target.parent == output_dir and target.is_file():
@@ -122,6 +179,62 @@ def generated_image(filename):
             )
 
     return jsonify({"error": "Image not found"}), 404
+
+
+@image_gen_blueprint.route("/images/<path:filename>", methods=["DELETE"])
+def delete_generated_image_route(filename):
+    if not _is_allowed_local_origin():
+        return jsonify({"error": "Image deletion is available only to the local application."}), 403
+
+    try:
+        safe_name = _extract_safe_image_filename(filename)
+    except ValueError as error:
+        return jsonify({"error": str(error)}), 400
+
+    if _delete_generated_image_file(safe_name):
+        return jsonify({"deleted": True, "fileName": safe_name}), 200
+    return jsonify({"error": "Image not found"}), 404
+
+
+@image_gen_blueprint.route("/images/delete", methods=["POST"])
+def delete_generated_images_batch_route():
+    if not _is_allowed_local_origin():
+        return jsonify({"error": "Image deletion is available only to the local application."}), 403
+
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify({"error": "Invalid JSON request"}), 400
+
+    raw_images = data.get("images")
+    if not isinstance(raw_images, list):
+        return jsonify({"error": "'images' must be a list of image references"}), 400
+
+    filenames: list[str] = []
+    seen: set[str] = set()
+    try:
+        for item in raw_images:
+            if not isinstance(item, str):
+                raise ValueError("Image reference must be a string")
+            safe_name = _extract_safe_image_filename(item)
+            if safe_name not in seen:
+                seen.add(safe_name)
+                filenames.append(safe_name)
+    except ValueError as error:
+        return jsonify({"error": str(error)}), 400
+
+    deleted: list[str] = []
+    not_found: list[str] = []
+    for safe_name in filenames:
+        if _delete_generated_image_file(safe_name):
+            deleted.append(safe_name)
+        else:
+            not_found.append(safe_name)
+
+    return jsonify({
+        "deleted": deleted,
+        "notFound": not_found,
+        "deletedCount": len(deleted),
+    }), 200
 
 
 @image_gen_blueprint.route("/status", methods=["GET"])

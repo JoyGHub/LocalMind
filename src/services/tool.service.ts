@@ -3,6 +3,7 @@ import { Message, ToolCall } from '../types/interfaces';
 import { toolRegistry } from './tools';
 import state, { storeService } from '../store/store';
 import { llmAttachmentService } from './llm-attachment.service';
+import { imageCleanupService } from './image-cleanup.service';
 import { collectConversationImages } from '../utils/conversation-images';
 
 export class ToolService {
@@ -37,18 +38,31 @@ export class ToolService {
           storeService.pushMessageToUI(toolMessage);
         };
         const conversationImages = collectConversationImages(state.activeMessages).entries;
+        const latestImage = conversationImages[conversationImages.length - 1];
+        const activeImageId = latestImage?.stagedImageId || latestImage?.id;
         const toolResult = await targetTool.execute(call.function.arguments, {
           messageId: callingMessage?.id,
           signal,
           ollamaModelName,
           onProgress: publishProgress,
           conversationImages,
+          activeImageId,
         });
-        if (signal?.aborted) return detectedAttachment;
+        if (signal?.aborted) {
+          if (toolResult?.attachment?.type === 'generated-image' && toolResult.attachment.url) {
+            void imageCleanupService.deleteImageRefs([toolResult.attachment.url]);
+          }
+          return detectedAttachment;
+        }
 
         if (toolResult.attachment) {
           detectedAttachment = await llmAttachmentService.processGeneratedAttachment(toolResult.attachment);
-          if (signal?.aborted) return detectedAttachment;
+          if (signal?.aborted) {
+            if (detectedAttachment?.type === 'generated-image' && detectedAttachment.url) {
+              void imageCleanupService.deleteImageRefs([detectedAttachment.url]);
+            }
+            return detectedAttachment;
+          }
         }
 
         const content = typeof toolResult === 'string' ? toolResult : JSON.stringify(toolResult);

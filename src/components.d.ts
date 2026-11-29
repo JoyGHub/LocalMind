@@ -181,6 +181,9 @@ export namespace Components {
     interface LocalmindSettingsTts {
         "commitCurrentValues": () => Promise<Partial<LocalMindSettings>>;
     }
+    interface LocalmindSettingsUpscaler {
+        "commitCurrentValues": () => Promise<void>;
+    }
     interface LocalmindSettingsVoice {
         "commitCurrentValues": () => Promise<void>;
     }
@@ -663,6 +666,12 @@ declare global {
         prototype: HTMLLocalmindSettingsTtsElement;
         new (): HTMLLocalmindSettingsTtsElement;
     };
+    interface HTMLLocalmindSettingsUpscalerElement extends Components.LocalmindSettingsUpscaler, HTMLStencilElement {
+    }
+    var HTMLLocalmindSettingsUpscalerElement: {
+        prototype: HTMLLocalmindSettingsUpscalerElement;
+        new (): HTMLLocalmindSettingsUpscalerElement;
+    };
     interface HTMLLocalmindSettingsVoiceElement extends Components.LocalmindSettingsVoice, HTMLStencilElement {
     }
     var HTMLLocalmindSettingsVoiceElement: {
@@ -750,6 +759,7 @@ declare global {
         "localmind-settings-memories": HTMLLocalmindSettingsMemoriesElement;
         "localmind-settings-model": HTMLLocalmindSettingsModelElement;
         "localmind-settings-tts": HTMLLocalmindSettingsTtsElement;
+        "localmind-settings-upscaler": HTMLLocalmindSettingsUpscalerElement;
         "localmind-settings-voice": HTMLLocalmindSettingsVoiceElement;
         "localmind-settings-web-search": HTMLLocalmindSettingsWebSearchElement;
         "localmind-sidebar": HTMLLocalmindSidebarElement;
@@ -934,6 +944,8 @@ declare namespace LocalJSX {
     }
     interface LocalmindSettingsTts {
     }
+    interface LocalmindSettingsUpscaler {
+    }
     interface LocalmindSettingsVoice {
     }
     interface LocalmindSettingsWebSearch {
@@ -994,6 +1006,7 @@ declare namespace LocalJSX {
         "localmind-settings-memories": LocalmindSettingsMemories;
         "localmind-settings-model": LocalmindSettingsModel;
         "localmind-settings-tts": LocalmindSettingsTts;
+        "localmind-settings-upscaler": LocalmindSettingsUpscaler;
         "localmind-settings-voice": LocalmindSettingsVoice;
         "localmind-settings-web-search": LocalmindSettingsWebSearch;
         "localmind-sidebar": LocalmindSidebar;
@@ -1042,6 +1055,7 @@ declare module "@stencil/core" {
             "localmind-settings-memories": LocalJSX.LocalmindSettingsMemories & JSXBase.HTMLAttributes<HTMLLocalmindSettingsMemoriesElement>;
             "localmind-settings-model": LocalJSX.LocalmindSettingsModel & JSXBase.HTMLAttributes<HTMLLocalmindSettingsModelElement>;
             "localmind-settings-tts": LocalJSX.LocalmindSettingsTts & JSXBase.HTMLAttributes<HTMLLocalmindSettingsTtsElement>;
+            "localmind-settings-upscaler": LocalJSX.LocalmindSettingsUpscaler & JSXBase.HTMLAttributes<HTMLLocalmindSettingsUpscalerElement>;
             "localmind-settings-voice": LocalJSX.LocalmindSettingsVoice & JSXBase.HTMLAttributes<HTMLLocalmindSettingsVoiceElement>;
             "localmind-settings-web-search": LocalJSX.LocalmindSettingsWebSearch & JSXBase.HTMLAttributes<HTMLLocalmindSettingsWebSearchElement>;
             "localmind-sidebar": LocalJSX.LocalmindSidebar & JSXBase.HTMLAttributes<HTMLLocalmindSidebarElement>;

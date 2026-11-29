@@ -863,6 +863,69 @@ class ImageGenStorageTests(unittest.TestCase):
       storage._check_drive_writable(target)
       self.assertFalse(target.exists())
 
+  def test_delete_single_and_batch_generated_images_and_enforce_security(self):
+    from backend.llm_api import app
+
+    client = app.test_client()
+    with tempfile.TemporaryDirectory() as tmp:
+      root = Path(tmp)
+      out_dir = root / "data" / "generated_images"
+      out_dir.mkdir(parents=True, exist_ok=True)
+      img1 = out_dir / "chat-img-1.png"
+      img2 = out_dir / "chat-img-2.png"
+      img3 = out_dir / "chat-img-3.png"
+      img1.write_bytes(make_png_bytes(64, 64))
+      img2.write_bytes(make_png_bytes(64, 64))
+      img3.write_bytes(make_png_bytes(64, 64))
+
+      with (
+        patch.object(storage, "PROJECT_ROOT", root),
+        patch("backend.image_gen.generator.GENERATED_IMAGES_DIR", out_dir),
+      ):
+        # Reject non-local Origin
+        forbidden = client.delete("/api/image-gen/images/chat-img-1.png", headers={"Origin": "https://evil.example"})
+        self.assertEqual(forbidden.status_code, 403)
+        self.assertTrue(img1.is_file())
+
+        # Reject path traversal
+        traversal = client.post("/api/image-gen/images/delete", json={"images": ["../secret.png"]})
+        self.assertEqual(traversal.status_code, 400)
+
+        # Delete single image
+        del_single = client.delete("/api/image-gen/images/chat-img-1.png", headers={"Origin": "http://localhost:3333"})
+        self.assertEqual(del_single.status_code, 200)
+        self.assertFalse(img1.exists())
+
+        # Deleting missing returns 404
+        del_missing = client.delete("/api/image-gen/images/chat-img-1.png")
+        self.assertEqual(del_missing.status_code, 404)
+
+        # Batch delete accepts URLs, paths, and bare filenames
+        batch = client.post(
+          "/api/image-gen/images/delete",
+          json={
+            "images": [
+              "http://localhost:5000/api/image-gen/images/chat-img-2.png",
+              "/api/image-gen/images/chat-img-3.png",
+              "already-gone.png",
+            ],
+          },
+          headers={"Origin": "http://localhost:3333"},
+        )
+        self.assertEqual(batch.status_code, 200)
+        payload = batch.get_json()
+        self.assertEqual(payload["deletedCount"], 2)
+        self.assertEqual(set(payload["deleted"]), {"chat-img-2.png", "chat-img-3.png"})
+        self.assertEqual(payload["notFound"], ["already-gone.png"])
+        self.assertFalse(img2.exists())
+        self.assertFalse(img3.exists())
+
+        # ensure_data_gitignore writes data/.gitignore when targeting PROJECT_ROOT/data
+        storage.ensure_data_gitignore(out_dir)
+        gitignore_file = root / "data" / ".gitignore"
+        self.assertTrue(gitignore_file.is_file())
+        self.assertIn("*", gitignore_file.read_text(encoding="utf-8"))
+
 
 if __name__ == "__main__":
   unittest.main()
