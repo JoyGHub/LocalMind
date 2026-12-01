@@ -15,6 +15,7 @@
 | `requestIsPending` _(required)_ | `request-is-pending` |             | `boolean`                              | `undefined` |
 | `selectedModel` _(required)_    | --                   |             | `OllamaModel`                          | `undefined` |
 | `thinkingLevel`                 | `thinking-level`     |             | `"high" \| "low" \| "medium" \| "off"` | `'off'`     |
+| `useWebSearch`                  | `use-web-search`     |             | `boolean`                              | `false`     |
 
 
 ## Events

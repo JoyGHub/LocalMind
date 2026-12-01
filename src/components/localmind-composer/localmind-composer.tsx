@@ -20,9 +20,9 @@ export class LocalMindComposer {
   @Prop() ollamaRunning: boolean;
   @Prop() thinkingLevel: ThinkingLevel = 'off';
   @Prop() inline: boolean = false;
+  @Prop() useWebSearch: boolean = false;
 
   @State() promptText: string = '';
-  @State() useWebSearch!: boolean;
   @State() attachedFiles!: File[];
   @State() isListening: boolean = false;
   @State() isTranscribing: boolean = false;
@@ -138,8 +138,7 @@ export class LocalMindComposer {
   }
 
   toggleWebSearch() {
-    this.useWebSearch = !this.useWebSearch;
-    this.webSearchToggleEvent.emit(this.useWebSearch);
+    this.webSearchToggleEvent.emit(!this.useWebSearch);
   }
 
   toggleImageGeneration() {

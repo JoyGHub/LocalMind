@@ -47,6 +47,7 @@ export namespace Components {
         "requestIsPending": boolean;
         "selectedModel": OllamaModel;
         "thinkingLevel": ThinkingLevel;
+        "useWebSearch": boolean;
     }
     interface LocalmindCreateProjectModal {
         "hide": () => Promise<void>;
@@ -139,6 +140,7 @@ export namespace Components {
         "requestIsPending": boolean;
         "selectedModel": OllamaModel;
         "thinkingLevel": ThinkingLevel;
+        "useWebSearch": boolean;
     }
     interface LocalmindRenameModal {
         "entityType": 'conversation' | 'project';
@@ -188,6 +190,10 @@ export namespace Components {
         "commitCurrentValues": () => Promise<void>;
     }
     interface LocalmindSettingsWebSearch {
+    }
+    interface LocalmindSettingsWebSearchDefaults {
+    }
+    interface LocalmindSettingsWebSearchProvider {
     }
     interface LocalmindSidebar {
         "collapsed": boolean;
@@ -684,6 +690,18 @@ declare global {
         prototype: HTMLLocalmindSettingsWebSearchElement;
         new (): HTMLLocalmindSettingsWebSearchElement;
     };
+    interface HTMLLocalmindSettingsWebSearchDefaultsElement extends Components.LocalmindSettingsWebSearchDefaults, HTMLStencilElement {
+    }
+    var HTMLLocalmindSettingsWebSearchDefaultsElement: {
+        prototype: HTMLLocalmindSettingsWebSearchDefaultsElement;
+        new (): HTMLLocalmindSettingsWebSearchDefaultsElement;
+    };
+    interface HTMLLocalmindSettingsWebSearchProviderElement extends Components.LocalmindSettingsWebSearchProvider, HTMLStencilElement {
+    }
+    var HTMLLocalmindSettingsWebSearchProviderElement: {
+        prototype: HTMLLocalmindSettingsWebSearchProviderElement;
+        new (): HTMLLocalmindSettingsWebSearchProviderElement;
+    };
     interface HTMLLocalmindSidebarElementEventMap {
         "modelsCardEvent": void;
         "newChatEvent": void;
@@ -762,6 +780,8 @@ declare global {
         "localmind-settings-upscaler": HTMLLocalmindSettingsUpscalerElement;
         "localmind-settings-voice": HTMLLocalmindSettingsVoiceElement;
         "localmind-settings-web-search": HTMLLocalmindSettingsWebSearchElement;
+        "localmind-settings-web-search-defaults": HTMLLocalmindSettingsWebSearchDefaultsElement;
+        "localmind-settings-web-search-provider": HTMLLocalmindSettingsWebSearchProviderElement;
         "localmind-sidebar": HTMLLocalmindSidebarElement;
         "localmind-splash": HTMLLocalmindSplashElement;
         "localmind-temp-conv-card": HTMLLocalmindTempConvCardElement;
@@ -809,6 +829,7 @@ declare namespace LocalJSX {
         "requestIsPending": boolean;
         "selectedModel": OllamaModel;
         "thinkingLevel"?: ThinkingLevel;
+        "useWebSearch"?: boolean;
     }
     interface LocalmindCreateProjectModal {
         "onProjectChangeEvent"?: (event: LocalmindCreateProjectModalCustomEvent<void>) => void;
@@ -908,6 +929,7 @@ declare namespace LocalJSX {
         "requestIsPending": boolean;
         "selectedModel": OllamaModel;
         "thinkingLevel"?: ThinkingLevel;
+        "useWebSearch"?: boolean;
     }
     interface LocalmindRenameModal {
         "entityType"?: 'conversation' | 'project';
@@ -949,6 +971,10 @@ declare namespace LocalJSX {
     interface LocalmindSettingsVoice {
     }
     interface LocalmindSettingsWebSearch {
+    }
+    interface LocalmindSettingsWebSearchDefaults {
+    }
+    interface LocalmindSettingsWebSearchProvider {
     }
     interface LocalmindSidebar {
         "collapsed"?: boolean;
@@ -1009,6 +1035,8 @@ declare namespace LocalJSX {
         "localmind-settings-upscaler": LocalmindSettingsUpscaler;
         "localmind-settings-voice": LocalmindSettingsVoice;
         "localmind-settings-web-search": LocalmindSettingsWebSearch;
+        "localmind-settings-web-search-defaults": LocalmindSettingsWebSearchDefaults;
+        "localmind-settings-web-search-provider": LocalmindSettingsWebSearchProvider;
         "localmind-sidebar": LocalmindSidebar;
         "localmind-splash": LocalmindSplash;
         "localmind-temp-conv-card": LocalmindTempConvCard;
@@ -1058,6 +1086,8 @@ declare module "@stencil/core" {
             "localmind-settings-upscaler": LocalJSX.LocalmindSettingsUpscaler & JSXBase.HTMLAttributes<HTMLLocalmindSettingsUpscalerElement>;
             "localmind-settings-voice": LocalJSX.LocalmindSettingsVoice & JSXBase.HTMLAttributes<HTMLLocalmindSettingsVoiceElement>;
             "localmind-settings-web-search": LocalJSX.LocalmindSettingsWebSearch & JSXBase.HTMLAttributes<HTMLLocalmindSettingsWebSearchElement>;
+            "localmind-settings-web-search-defaults": LocalJSX.LocalmindSettingsWebSearchDefaults & JSXBase.HTMLAttributes<HTMLLocalmindSettingsWebSearchDefaultsElement>;
+            "localmind-settings-web-search-provider": LocalJSX.LocalmindSettingsWebSearchProvider & JSXBase.HTMLAttributes<HTMLLocalmindSettingsWebSearchProviderElement>;
             "localmind-sidebar": LocalJSX.LocalmindSidebar & JSXBase.HTMLAttributes<HTMLLocalmindSidebarElement>;
             "localmind-splash": LocalJSX.LocalmindSplash & JSXBase.HTMLAttributes<HTMLLocalmindSplashElement>;
             "localmind-temp-conv-card": LocalJSX.LocalmindTempConvCard & JSXBase.HTMLAttributes<HTMLLocalmindTempConvCardElement>;

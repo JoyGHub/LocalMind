@@ -58,10 +58,9 @@ python -m unittest backend.test_whisper_stt
 ```
 
 ### Environment Variables
-Configured via `.env` (see `.env.example`) and loaded in `stencil.config.ts` via `dotenv`:
-- `TAVILY_API_KEY` / `VITE_TAVILY_API_KEY` — Web search tool API key.
 - `OLLAMA_API_KEY` — Optional Ollama API key.
 - `WHISPER_MODEL` — Whisper model size/repo for `faster-whisper` STT (defaults to `small` in `backend/whisper_stt.py` if unset; `.env.example` sets `large-v3-turbo`).
+- Web search API keys are entered in Settings → Web Search and stored with the browser's LocalMind settings; they do not belong in `.env`.
 
 ---
 
@@ -207,7 +206,7 @@ backend/
   Preserve this pattern when adding or importing modules in `backend/`.
 - **Flask (`llm_api.py`, port `5000`)**:
   - Chat & Ollama proxy: `POST /api/chat` (SSE), `GET /api/models`, `POST /api/models/pull` (SSE), `DELETE /api/models`, `POST /api/show`, and `POST /api/open-explorer` (Windows Explorer file reveal).
-  - Tool endpoints: `POST /api/tools/execute_code` (SSE, `DEFAULT_TIMEOUT_SECONDS = 10`, `MAX_TIMEOUT_SECONDS = 30`), `POST /api/tools/search_nearby_places` (SSE), `POST /api/tools/search_place_by_query` (SSE).
+  - Tool endpoints: `POST /api/tools/execute_code` (SSE, `DEFAULT_TIMEOUT_SECONDS = 10`, `MAX_TIMEOUT_SECONDS = 30`), `POST /api/tools/search_web` (searches Tavily, Brave, Serper, SearXNG, or DuckDuckGo using credentials from the Web Search settings), `POST /api/tools/search_nearby_places` (SSE), `POST /api/tools/search_place_by_query` (SSE).
   - Image Gen Blueprint (`/api/image-gen` in `backend/image_gen/routes.py`): `POST /generate`, `POST /generate/cancel`, `GET /images/<path:filename>`, `DELETE /images/<path:filename>`, `POST /images/delete`, `GET /status`, `POST /storage`, `POST /storage/move` (SSE), `POST /install` (SSE), `DELETE /install`, `GET /models`, `DELETE /models`, `POST /models/<model_id>/download` (SSE), `DELETE /models/<model_id>`.
   - Upscaler Blueprint (`/api/upscale` in `backend/upscaler/routes.py`): `GET /status`, `POST /install` (SSE), `DELETE /install`, `GET /models`, `POST /models/<model_id>/download` (SSE), `DELETE /models/<model_id>`, `POST /upload`, `GET /uploads/<path:filename>`, `DELETE /uploads/<path:filename>`, `GET /images/<path:filename>`, `DELETE /images/<path:filename>`, `POST /files/delete`, `POST /run`, `POST /run/cancel`.
   - *(Note: There is an existing `# TODO` in `llm_api.py` about evaluating Flask vs. FastAPI.)*

@@ -9,13 +9,13 @@
 
 ### Used by
 
- - [localmind-settings](..)
+ - [localmind-settings-web-search](.)
 
 ### Graph
 ```mermaid
 graph TD;
-  localmind-settings --> localmind-settings-web-search
-  style localmind-settings-web-search fill:#f9f,stroke:#333,stroke-width:4px
+  localmind-settings-web-search --> localmind-settings-web-search-provider
+  style localmind-settings-web-search-provider fill:#f9f,stroke:#333,stroke-width:4px
 ```
 
 ----------------------------------------------

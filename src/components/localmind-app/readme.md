@@ -52,6 +52,8 @@ graph TD;
   localmind-settings --> localmind-settings-upscaler
   localmind-settings --> localmind-settings-web-search
   localmind-settings --> localmind-settings-voice
+  localmind-settings-web-search --> localmind-settings-web-search-provider
+  localmind-settings-web-search --> localmind-settings-web-search-defaults
   localmind-project-view --> localmind-composer
   localmind-project-view --> localmind-rename-modal
   localmind-project-view --> localmind-delete-modal

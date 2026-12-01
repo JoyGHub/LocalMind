@@ -7,6 +7,9 @@ import {
   TranscriptionComputeType,
   TranscriptionDeviceType,
   UpscalerOutputFormat,
+  WebSearchDepth,
+  WebSearchProviderId,
+  WebSearchTimeRange,
 } from '../types/interfaces';
 
 const defaultSettings: LocalMindSettings = {
@@ -40,9 +43,29 @@ const defaultSettings: LocalMindSettings = {
   transcriptionComputeType: 'auto',
   keepWhisperLoaded: true,
   defaultTtsVoice: '',
+  webSearchProvider: 'tavily',
+  webSearchApiKeys: {
+    tavily: '',
+    brave: '',
+    serper: '',
+    searxng: '',
+    duckduckgo: '',
+  },
+  webSearchSearxngEndpoint: 'http://localhost:8080',
+  webSearchEnabledByDefault: false,
+  webSearchIncludeAiAnswer: true,
+  webSearchDepth: 'basic',
+  webSearchMaxResults: 5,
+  webSearchTimeRange: 'any',
+  webSearchIncludeDomains: '',
+  webSearchExcludeDomains: '',
 };
 
 const { state: settingsState } = createStore<LocalMindSettings>(defaultSettings);
+const webSearchProviders: WebSearchProviderId[] = ['tavily', 'brave', 'serper', 'searxng', 'duckduckgo'];
+const webSearchDepths: WebSearchDepth[] = ['basic', 'advanced'];
+const webSearchTimeRanges: WebSearchTimeRange[] = ['any', 'day', 'week', 'month', 'year'];
+const webSearchResultCounts = [3, 5, 8, 10];
 
 class SettingsService {
   storageKey!: string;
@@ -114,9 +137,38 @@ class SettingsService {
       typeof settingsState.keepWhisperLoaded === 'boolean' ? settingsState.keepWhisperLoaded : defaultSettings.keepWhisperLoaded;
     settingsState.defaultTtsVoice =
       typeof settingsState.defaultTtsVoice === 'string' ? settingsState.defaultTtsVoice : defaultSettings.defaultTtsVoice;
+    settingsState.webSearchProvider = webSearchProviders.includes(settingsState.webSearchProvider) ? settingsState.webSearchProvider : defaultSettings.webSearchProvider;
+    const storedApiKeys = settingsState.webSearchApiKeys as Partial<Record<WebSearchProviderId, unknown>> | undefined;
+    const normalizedApiKeys = { ...defaultSettings.webSearchApiKeys };
+    webSearchProviders.forEach(provider => {
+      const key = storedApiKeys?.[provider];
+      normalizedApiKeys[provider] = typeof key === 'string' ? key : '';
+    });
+    settingsState.webSearchApiKeys = normalizedApiKeys;
+    settingsState.webSearchSearxngEndpoint =
+      typeof settingsState.webSearchSearxngEndpoint === 'string' ? settingsState.webSearchSearxngEndpoint : defaultSettings.webSearchSearxngEndpoint;
+    settingsState.webSearchEnabledByDefault =
+      typeof settingsState.webSearchEnabledByDefault === 'boolean' ? settingsState.webSearchEnabledByDefault : defaultSettings.webSearchEnabledByDefault;
+    settingsState.webSearchIncludeAiAnswer =
+      typeof settingsState.webSearchIncludeAiAnswer === 'boolean' ? settingsState.webSearchIncludeAiAnswer : defaultSettings.webSearchIncludeAiAnswer;
+    settingsState.webSearchDepth = webSearchDepths.includes(settingsState.webSearchDepth) ? settingsState.webSearchDepth : defaultSettings.webSearchDepth;
+    settingsState.webSearchMaxResults = webSearchResultCounts.includes(settingsState.webSearchMaxResults)
+      ? settingsState.webSearchMaxResults
+      : defaultSettings.webSearchMaxResults;
+    settingsState.webSearchTimeRange = webSearchTimeRanges.includes(settingsState.webSearchTimeRange)
+      ? settingsState.webSearchTimeRange
+      : defaultSettings.webSearchTimeRange;
+    settingsState.webSearchIncludeDomains =
+      typeof settingsState.webSearchIncludeDomains === 'string' ? settingsState.webSearchIncludeDomains : defaultSettings.webSearchIncludeDomains;
+    settingsState.webSearchExcludeDomains =
+      typeof settingsState.webSearchExcludeDomains === 'string' ? settingsState.webSearchExcludeDomains : defaultSettings.webSearchExcludeDomains;
   }
 
   loadSettings() {
+    Object.assign(settingsState, defaultSettings, {
+      instructions: [...defaultSettings.instructions],
+      webSearchApiKeys: { ...defaultSettings.webSearchApiKeys },
+    });
     const stored = localStorage.getItem(this.storageKey);
     if (stored) {
       try {
@@ -151,6 +203,7 @@ class SettingsService {
         console.error('Failed to parse settings from local storage:', error);
       }
     }
+    this.setupWatchers();
   }
 
   saveSettings() {

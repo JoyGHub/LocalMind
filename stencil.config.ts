@@ -1,16 +1,10 @@
 import { Config } from '@stencil/core';
-import dotenv from 'dotenv';
-
-dotenv.config();
 
 export const config: Config = {
   globalStyle: 'src/global/app.css',
   globalScript: 'src/global/app.ts',
   taskQueue: 'async',
   namespace: 'localmind',
-  env: {
-    TAVILY_API_KEY: process.env.TAVILY_API_KEY || process.env.VITE_TAVILY_API_KEY,
-  },
   outputTargets: [
     {
       type: 'dist',

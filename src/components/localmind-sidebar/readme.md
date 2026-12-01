@@ -62,6 +62,8 @@ graph TD;
   localmind-settings --> localmind-settings-upscaler
   localmind-settings --> localmind-settings-web-search
   localmind-settings --> localmind-settings-voice
+  localmind-settings-web-search --> localmind-settings-web-search-provider
+  localmind-settings-web-search --> localmind-settings-web-search-defaults
   localmind-app --> localmind-sidebar
   style localmind-sidebar fill:#f9f,stroke:#333,stroke-width:4px
 ```

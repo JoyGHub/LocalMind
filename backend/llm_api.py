@@ -11,11 +11,13 @@ if __package__:
   from .geo_tools import DEFAULT_SEARCH_RADIUS_METERS, search_nearby_places, search_place_by_query, stream_tool_result
   from .system_info import normalize_system_info_request, stream_system_info
   from .web_fetch import fetch_web_page
+  from .web_search import SearchProviderError, search_web
 else:
   from code_execution import normalize_code_execution_request, stream_code_execution
   from geo_tools import DEFAULT_SEARCH_RADIUS_METERS, search_nearby_places, search_place_by_query, stream_tool_result
   from system_info import normalize_system_info_request, stream_system_info
   from web_fetch import fetch_web_page
+  from web_search import SearchProviderError, search_web
 
 if __package__:
   from .image_gen.routes import register_image_gen_routes
@@ -122,6 +124,28 @@ def fetch_web_page_route():
     start_index=data.get("start_index", 0),
   )
   return jsonify(result)
+
+@app.route("/api/tools/search_web", methods=["POST"])
+def search_web_route():
+  data = request.get_json(silent=True)
+  if not isinstance(data, dict):
+    return jsonify({"error": "A JSON request body is required"}), 400
+
+  origin = request.headers.get("Origin")
+  if origin:
+    try:
+      origin_host = urlsplit(origin).hostname
+    except ValueError:
+      origin_host = None
+    if origin_host not in {"localhost", "127.0.0.1", "::1"}:
+      return jsonify({"error": "Web search is available only to the local application."}), 403
+
+  try:
+    return jsonify(search_web(data))
+  except ValueError as error:
+    return jsonify({"error": str(error)}), 400
+  except SearchProviderError as error:
+    return jsonify({"error": str(error)}), 502
 
 @app.route("/api/chat", methods=["POST"])
 def chat():

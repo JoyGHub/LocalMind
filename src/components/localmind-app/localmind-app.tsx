@@ -31,7 +31,7 @@ export class LocalMindApp {
   @State() requestIsPending!: boolean;
   @State() isWritingAnswer!: boolean;
   @State() thinkingLevel: ThinkingLevel = 'off';
-  @State() useWebSearch: boolean = false;
+  @State() useWebSearch: boolean = settingsState.webSearchEnabledByDefault;
   @State() useImageGeneration: boolean = false;
   @State() isAppReady: boolean = false;
   @State() showSplash: boolean = true;
@@ -289,6 +289,7 @@ export class LocalMindApp {
   handleNewChatEvent() {
     this.cancelActiveRequest();
     this.applyDefaultModel();
+    this.useWebSearch = settingsState.webSearchEnabledByDefault;
   }
 
   @Listen('projectChangeEvent')
@@ -305,6 +306,7 @@ export class LocalMindApp {
     storeService.startTempChat();
     this.cancelActiveRequest();
     this.applyDefaultModel();
+    this.useWebSearch = settingsState.webSearchEnabledByDefault;
   }
 
   @Listen('conversationChangeEvent')
@@ -385,6 +387,7 @@ export class LocalMindApp {
 
   async initializeLocalMind() {
     this.thinkingLevel = settingsState.thinkingLevel;
+    this.useWebSearch = settingsState.webSearchEnabledByDefault;
     await storeService.initApp();
     await this.getInstalledModels();
     await NotificationService.requestPermission();
@@ -526,6 +529,7 @@ export class LocalMindApp {
               isWritingAnswer={this.isWritingAnswer}
               ollamaRunning={this.ollamaRunning}
               thinkingLevel={this.thinkingLevel}
+              useWebSearch={this.useWebSearch}
             ></localmind-project-view>
           ) : (
             <div class="chat-layout">
@@ -570,6 +574,7 @@ export class LocalMindApp {
                 isWritingAnswer={this.isWritingAnswer}
                 ollamaRunning={this.ollamaRunning}
                 thinkingLevel={this.thinkingLevel}
+                useWebSearch={this.useWebSearch}
               ></localmind-composer>
             </div>
           )}

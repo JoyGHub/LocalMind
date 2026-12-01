@@ -193,7 +193,21 @@ export interface LocalMindSettings {
   transcriptionComputeType: TranscriptionComputeType;
   keepWhisperLoaded: boolean;
   defaultTtsVoice: string;
+  webSearchProvider: WebSearchProviderId;
+  webSearchApiKeys: Record<WebSearchProviderId, string>;
+  webSearchSearxngEndpoint: string;
+  webSearchEnabledByDefault: boolean;
+  webSearchIncludeAiAnswer: boolean;
+  webSearchDepth: WebSearchDepth;
+  webSearchMaxResults: number;
+  webSearchTimeRange: WebSearchTimeRange;
+  webSearchIncludeDomains: string;
+  webSearchExcludeDomains: string;
 }
+
+export type WebSearchProviderId = 'tavily' | 'brave' | 'serper' | 'searxng' | 'duckduckgo';
+export type WebSearchDepth = 'basic' | 'advanced';
+export type WebSearchTimeRange = 'any' | 'day' | 'week' | 'month' | 'year';
 
 export interface TtsVoice {
   id: string;
