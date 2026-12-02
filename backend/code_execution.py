@@ -1,5 +1,6 @@
 import codecs
 import math
+import os
 import queue
 import shutil
 import subprocess
@@ -30,7 +31,7 @@ class PythonRunner(CodeRunner):
   filename = "main.py"
 
   def command(self, source_path: Path) -> list[str]:
-    return [sys.executable, "-I", "-u", str(source_path)]
+    return [sys.executable, "-I", "-X", "utf8", "-u", str(source_path)]
 
 
 class JavaScriptRunner(CodeRunner):
@@ -76,6 +77,18 @@ def normalize_code_execution_request(language: Any, code: Any, timeout_seconds: 
   return language.lower(), code, _limit_timeout(timeout_seconds)
 
 
+def _execution_env() -> dict[str, str]:
+  env = os.environ.copy()
+  for key in ("FORCE_COLOR", "CLICOLOR_FORCE", "PY_COLORS", "ANSICON"):
+    env.pop(key, None)
+  env["NO_COLOR"] = "1"
+  env["PYTHON_COLORS"] = "0"
+  env["PYTHONUTF8"] = "1"
+  env["PYTHONIOENCODING"] = "utf-8"
+  env["NODE_DISABLE_COLORS"] = "1"
+  return env
+
+
 def stream_code_execution(language: Any, code: Any, timeout_seconds: Any = None):
   language, code, timeout = normalize_code_execution_request(language, code, timeout_seconds)
   runner = RUNNERS[language]
@@ -93,6 +106,7 @@ def stream_code_execution(language: Any, code: Any, timeout_seconds: Any = None)
       process = subprocess.Popen(
         runner.command(source_path),
         cwd=directory,
+        env=_execution_env(),
         stdin=subprocess.DEVNULL,
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,

@@ -24,6 +24,7 @@
 
 ### Depends on
 
+- [localmind-code-download](../localmind-code-download)
 - [localmind-question-card](../localmind-question-card)
 - [localmind-map](../localmind-map)
 - [localmind-fullscreen-image](../localmind-fullscreen-image)
@@ -32,6 +33,7 @@
 ### Graph
 ```mermaid
 graph TD;
+  localmind-message --> localmind-code-download
   localmind-message --> localmind-question-card
   localmind-message --> localmind-map
   localmind-message --> localmind-fullscreen-image

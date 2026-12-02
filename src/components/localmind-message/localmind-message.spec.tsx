@@ -159,8 +159,11 @@ describe('localmind-message', () => {
     await page.waitForChanges();
 
     const codeExecution = page.root!.shadowRoot!.querySelector('.code-execution');
+    expect(codeExecution?.hasAttribute('open')).toBe(true);
+    expect(codeExecution?.textContent).toContain('Run Python');
     expect(codeExecution?.textContent).toContain('print("hello")');
     expect(codeExecution?.textContent).toContain('Output');
+    expect(codeExecution?.textContent).not.toContain('stdout');
     expect(codeExecution?.textContent).toContain('hello');
     expect(codeExecution?.textContent).toContain('Execution in progress...');
 
@@ -169,7 +172,7 @@ describe('localmind-message', () => {
         ...page.rootInstance.executionMessages[0],
         content: JSON.stringify({
           language: 'python',
-          stdout: 'hello world',
+          stdout: 'hello world 🚀',
           stderr: '',
           exit_code: 0,
           success: true,
@@ -181,8 +184,106 @@ describe('localmind-message', () => {
     ];
     await page.waitForChanges();
 
-    expect(codeExecution?.textContent).toContain('hello world');
+    expect(codeExecution?.textContent).toContain('hello world 🚀');
+    expect(codeExecution?.textContent).not.toContain('stdout');
+    expect(codeExecution?.textContent).toContain('Completed · 12 ms');
     expect(codeExecution?.textContent).toContain('Exit code: 0');
+  });
+
+  it('strips ANSI escape sequences from stderr and marks failed executions', async () => {
+    const page = await newSpecPage({
+      components: [LocalMindMessage],
+      html: '<localmind-message></localmind-message>',
+    });
+    page.rootInstance.message = {
+      id: 'assistant-message',
+      role: 'assistant',
+      content: '',
+      timestamp: 0,
+      workflowId: 'workflow-1',
+      tool_calls: [{ function: { name: 'execute_code', arguments: { language: 'python', code: 'value = 1 / 0' } } }],
+    };
+    page.rootInstance.executionMessages = [
+      {
+        id: 'tool-message',
+        role: 'tool',
+        name: 'execute_code',
+        content: JSON.stringify({
+          language: 'python',
+          stdout: '',
+          stderr:
+            'Traceback (most recent call last):\r\n' +
+            '  File \u001b[35m"main.py"\u001b[0m, line \u001b[35m1\u001b[0m, in \u001b[35m<module>\u001b[0m\r\n' +
+            '    \u001b[31m1\u001b[0m\u001b[1;31m/\u001b[0m\u001b[31m0\u001b[0m\r\n' +
+            '\u001b[1;35mZeroDivisionError\u001b[0m: \u001b[35mdivision by zero\u001b[0m\r\n',
+          exit_code: 1,
+          success: false,
+          error: null,
+          duration_ms: 45,
+          running: false,
+        }),
+        timestamp: 0,
+        workflowId: 'workflow-1',
+      },
+    ];
+    await page.waitForChanges();
+
+    const codeExecution = page.root!.shadowRoot!.querySelector('.code-execution');
+    expect(codeExecution?.classList.contains('code-execution-failed')).toBe(true);
+    expect(codeExecution?.textContent).toContain('stderr');
+    expect(codeExecution?.textContent).not.toContain('Output');
+    expect(codeExecution?.textContent).toContain('File "main.py", line 1, in <module>');
+    expect(codeExecution?.textContent).toContain('ZeroDivisionError: division by zero');
+    expect(codeExecution?.textContent).not.toContain('[35m');
+    expect(codeExecution?.textContent).not.toContain('[0m');
+    expect(codeExecution?.textContent).toContain('Failed (exit 1) · 45 ms');
+    expect(codeExecution?.textContent).toContain('Exit code: 1');
+  });
+
+  it('preserves user collapse state across execution updates', async () => {
+    const page = await newSpecPage({
+      components: [LocalMindMessage],
+      html: '<localmind-message></localmind-message>',
+    });
+    page.rootInstance.message = {
+      id: 'assistant-message',
+      role: 'assistant',
+      content: '',
+      timestamp: 0,
+      workflowId: 'workflow-1',
+      tool_calls: [{ function: { name: 'execute_code', arguments: { language: 'python', code: 'print(1)' } } }],
+    };
+    await page.waitForChanges();
+
+    const codeExecution = page.root!.shadowRoot!.querySelector('.code-execution')!;
+    expect(codeExecution.hasAttribute('open')).toBe(true);
+
+    codeExecution.dispatchEvent(new CustomEvent('sl-hide', { bubbles: true }));
+    await page.waitForChanges();
+    expect(codeExecution.hasAttribute('open')).toBe(false);
+
+    page.rootInstance.executionMessages = [
+      {
+        id: 'tool-message',
+        role: 'tool',
+        name: 'execute_code',
+        content: JSON.stringify({
+          language: 'python',
+          stdout: '1\n',
+          stderr: '',
+          exit_code: 0,
+          success: true,
+          error: null,
+          duration_ms: 8,
+          running: false,
+        }),
+        timestamp: 0,
+        workflowId: 'workflow-1',
+      },
+    ];
+    await page.waitForChanges();
+
+    expect(codeExecution.hasAttribute('open')).toBe(false);
   });
 
   it('renders user-uploaded images as previews and shows Image-to-Image badge on edited results', async () => {

@@ -28,6 +28,21 @@ class CodeExecutionTests(unittest.TestCase):
     self.assertIn("SyntaxError", result["stderr"])
     self.assertNotEqual(result["exit_code"], 0)
 
+  def test_python_outputs_utf8_emojis_without_encoding_error(self):
+    result = execute_code("python", 'print("Hello 🚀🎉✅")')
+
+    self.assertTrue(result["success"])
+    self.assertEqual(result["stdout"].strip(), "Hello 🚀🎉✅")
+    self.assertEqual(result["stderr"], "")
+
+  def test_python_traceback_omits_ansi_codes_when_force_color_is_set(self):
+    with patch.dict(os.environ, {"FORCE_COLOR": "1", "CLICOLOR_FORCE": "1"}):
+      result = execute_code("python", "value = 1 / 0")
+
+    self.assertFalse(result["success"])
+    self.assertIn("ZeroDivisionError: division by zero", result["stderr"])
+    self.assertNotIn("\x1b[", result["stderr"])
+
   def test_javascript_returns_stdout(self):
     result = execute_code("javascript", 'console.log("hello from node");')
 

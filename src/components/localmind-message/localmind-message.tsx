@@ -1,9 +1,11 @@
-import { Component, Element, h, Prop, State } from '@stencil/core';
+import { Component, Element, h, Prop, State, Watch } from '@stencil/core';
+import hljs from 'highlight.js';
 import { Message, MessagePart, ToolCall } from '../../types/interfaces';
 import { MarkdownService } from '../../services/markdown.service';
 import { getMessageParts } from '../../utils/message-parts';
 import { downloadImageAsFormat, ImageDownloadFormat } from '../../utils/image-download';
 import { toImageDataUri } from '../../utils/conversation-images';
+import { sanitizeTerminalOutput } from '../../utils/ansi';
 
 type ToolStatusPart = { text: string; emphasis?: boolean };
 type ToolStatus = { icon: string; parts: ToolStatusPart[] };
@@ -33,23 +35,48 @@ export class LocalMindMessage {
   @Prop() isLastMessage!: boolean;
 
   @State() isHovered = false;
-  @State() isExecutionOutputOpen = true;
+  @State() openCodeExecutionBlocks: Record<number, boolean> = {};
   @State() fullscreenImage: { src: string; alt: string; fileName?: string } | null = null;
 
   downloadMenuEl!: HTMLElement;
   previousResponseText: string | null = null;
 
+  @Watch('message')
+  handleMessageChange(newMessage: Message | undefined, oldMessage: Message | undefined) {
+    if (newMessage?.id !== oldMessage?.id) {
+      this.openCodeExecutionBlocks = {};
+    }
+  }
+
   componentDidLoad() {
     if (this.downloadMenuEl) {
       this.downloadMenuEl.addEventListener('sl-select', this.boundHandleDownloadSelect);
     }
+    this.el.shadowRoot?.addEventListener('sl-show', this.boundHandleCodeExecutionToggle);
+    this.el.shadowRoot?.addEventListener('sl-hide', this.boundHandleCodeExecutionToggle);
   }
 
   disconnectedCallback() {
     if (this.downloadMenuEl) {
       this.downloadMenuEl.removeEventListener('sl-select', this.boundHandleDownloadSelect);
     }
+    this.el.shadowRoot?.removeEventListener('sl-show', this.boundHandleCodeExecutionToggle);
+    this.el.shadowRoot?.removeEventListener('sl-hide', this.boundHandleCodeExecutionToggle);
   }
+
+  boundHandleCodeExecutionToggle = (event: Event) => {
+    const target = event.target as HTMLElement | null;
+    if (!target?.classList?.contains('code-execution')) return;
+    const indexAttr = target.getAttribute('data-code-index');
+    if (indexAttr === null) return;
+    const index = Number(indexAttr);
+    if (Number.isNaN(index)) return;
+
+    const isOpen = event.type === 'sl-show';
+    if ((this.openCodeExecutionBlocks[index] ?? true) !== isOpen) {
+      this.openCodeExecutionBlocks = { ...this.openCodeExecutionBlocks, [index]: isOpen };
+    }
+  };
 
   boundHandleDownloadSelect = (event: Event) => {
     const generatedImage = this.message?.attachment?.type === 'generated-image' ? this.message.attachment : null;
@@ -233,33 +260,126 @@ export class LocalMindMessage {
     }
   }
 
+  formatCodeLanguage(language: string): string {
+    const normalized = language.trim().toLowerCase();
+    if (normalized === 'python') return 'Python';
+    if (normalized === 'javascript') return 'JavaScript';
+    return language.trim() || 'code';
+  }
+
+  highlightCode(code: string, language: string): string {
+    const normalizedLang = language.trim().toLowerCase();
+    try {
+      if (normalizedLang && hljs.getLanguage(normalizedLang)) {
+        return hljs.highlight(code, { language: normalizedLang }).value;
+      }
+      return hljs.highlightAuto(code).value;
+    } catch {
+      return code.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+  }
+
+  getExecutionSummaryStatus(result: CodeExecutionResult | null): string {
+    if (!result || result.running) return 'Running...';
+    if (result.success) return `Completed · ${result.duration_ms} ms`;
+    if (result.exit_code === null) return `Timed out · ${result.duration_ms} ms`;
+    return `Failed (exit ${result.exit_code}) · ${result.duration_ms} ms`;
+  }
+
   renderExecutionOutput(result: CodeExecutionResult | null) {
+    const stdout = sanitizeTerminalOutput(result?.stdout ?? '');
+    const stderr = sanitizeTerminalOutput(result?.stderr ?? '');
+    const error = sanitizeTerminalOutput(result?.error ?? '');
+    const hasStdout = stdout.length > 0;
+    const hasStderr = stderr.length > 0;
+    const hasError = error.length > 0;
+    const isRunning = !result || Boolean(result.running);
+    const statusText = result
+      ? result.running
+        ? hasStdout || hasStderr
+          ? 'Execution in progress...'
+          : 'Waiting for output...'
+        : `Exit code: ${result.exit_code === null ? 'timed out' : result.exit_code}`
+      : 'Waiting for output...';
+
     return (
-      <section class="execution-output">
-        <strong>Output</strong>
-        {result?.stdout && (
-          <section>
-            <strong>stdout</strong>
-            <pre>{result.stdout}</pre>
+      <div class="execution-output">
+        {hasStdout && (
+          <section class="execution-section">
+            <div class="execution-section-header">
+              <span class="execution-section-label">Output</span>
+              <sl-copy-button value={stdout}></sl-copy-button>
+            </div>
+            <pre class="execution-pre">{stdout}</pre>
           </section>
         )}
-        {result?.stderr && (
-          <section>
-            <strong>stderr</strong>
-            <pre>{result.stderr}</pre>
+        {hasStderr && (
+          <section class="execution-section execution-stderr-section">
+            <div class="execution-section-header">
+              <span class="execution-section-label">stderr</span>
+              <sl-copy-button value={stderr}></sl-copy-button>
+            </div>
+            <pre class="execution-pre execution-stderr-pre">{stderr}</pre>
           </section>
         )}
-        {result?.error && <p class="execution-error">{result.error}</p>}
-        <p class="execution-status">
-          {result
-            ? result.running
-              ? result.stdout || result.stderr
-                ? 'Execution in progress...'
-                : 'Waiting for output...'
-              : `Exit code: ${result.exit_code === null ? 'timed out' : result.exit_code}`
-            : 'Waiting for output...'}
-        </p>
-      </section>
+        {hasError && <p class="execution-error">{error}</p>}
+        <div class="execution-status">
+          {isRunning && <sl-spinner></sl-spinner>}
+          <span>{statusText}</span>
+        </div>
+      </div>
+    );
+  }
+
+  renderCodeExecutionBlock(call: ToolCall, index: number, executionResult: CodeExecutionResult | null) {
+    const language = String(call.function.arguments.language || 'code');
+    const code = String(call.function.arguments.code || '');
+    const isRunning = !executionResult || Boolean(executionResult.running);
+    const isFailed = Boolean(executionResult && !executionResult.running && !executionResult.success);
+    const isOpen = this.openCodeExecutionBlocks[index] ?? true;
+
+    return (
+      <sl-details
+        key={index}
+        data-code-index={String(index)}
+        open={isOpen}
+        class={{
+          'code-execution': true,
+          'code-execution-running': isRunning,
+          'code-execution-failed': isFailed,
+        }}
+      >
+        <span slot="summary" class="code-execution-summary">
+          <span class="code-execution-title">
+            <sl-icon name={isFailed ? 'exclamation-triangle' : 'terminal'} aria-hidden="true"></sl-icon>
+            <span>Run {this.formatCodeLanguage(language)}</span>
+          </span>
+          <span
+            class={{
+              'code-execution-badge': true,
+              'is-running': isRunning,
+              'is-failed': isFailed,
+              'is-success': !isRunning && !isFailed,
+            }}
+          >
+            {isRunning && <sl-spinner></sl-spinner>}
+            <span>{this.getExecutionSummaryStatus(executionResult)}</span>
+          </span>
+        </span>
+        <section class="execution-section">
+          <div class="execution-section-header">
+            <span class="execution-section-label">{language}</span>
+            <div class="execution-section-actions">
+              <localmind-code-download code={encodeURIComponent(code)} extension={language || 'txt'}></localmind-code-download>
+              <sl-copy-button value={code}></sl-copy-button>
+            </div>
+          </div>
+          <pre class="execution-pre">
+            <code class={`hljs ${language}`} innerHTML={this.highlightCode(code, language)}></code>
+          </pre>
+        </section>
+        {this.renderExecutionOutput(executionResult)}
+      </sl-details>
     );
   }
 
@@ -288,14 +408,7 @@ export class LocalMindMessage {
         }
 
         if (part.call.function.name === 'execute_code') {
-          return (
-            <sl-details key={index} class="code-execution" summary={`Run ${String(part.call.function.arguments.language || 'code')}`}>
-              <pre>
-                <code>{String(part.call.function.arguments.code || '')}</code>
-              </pre>
-              {this.renderExecutionOutput(executionResult)}
-            </sl-details>
-          );
+          return this.renderCodeExecutionBlock(part.call, index, executionResult);
         }
 
         const status = this.getToolStatus(part.call);
@@ -318,7 +431,6 @@ export class LocalMindMessage {
   render() {
     if (!this.message) return null;
 
-    const executionResult = this.getCodeExecutionResult(this.message);
     const messageParts = getMessageParts(this.message);
     let codeExecutionIndex = 0;
     const generatedImage = this.message.attachment?.type === 'generated-image' ? this.message.attachment : null;
@@ -348,26 +460,6 @@ export class LocalMindMessage {
                 part.type === 'tool_call' && part.call.function.name === 'execute_code' ? this.getCodeExecutionResult(this.executionMessages[codeExecutionIndex++]) : null;
               return this.renderPart(part, index, callResult);
             })}
-
-        {/* Code Execution */}
-        {executionResult && (
-          <sl-details
-            open={this.isExecutionOutputOpen}
-            onSlShow={() => (this.isExecutionOutputOpen = true)}
-            onSlHide={() => (this.isExecutionOutputOpen = false)}
-            class={{
-              'code-execution': true,
-              'code-execution-failed': !executionResult.success && !executionResult.running,
-            }}
-            summary={
-              executionResult.running
-                ? `${executionResult.language} running`
-                : `${executionResult.language} ${executionResult.success ? 'completed' : 'failed'} · ${executionResult.duration_ms} ms`
-            }
-          >
-            {this.renderExecutionOutput(executionResult)}
-          </sl-details>
-        )}
 
         {/* User Attached Images */}
         {attachedImageUris.length > 0 && (
