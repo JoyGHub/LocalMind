@@ -27,6 +27,10 @@ jest.mock('../../store/store', () => ({
     startTempChat: jest.fn(),
     removeMessageFromUI: jest.fn(),
     removeMessageFromDB: jest.fn(async () => {}),
+    pushMessageToUI: jest.fn((message: any) => {
+      mockState.activeMessages = [...mockState.activeMessages, message];
+    }),
+    commitMessageToDB: jest.fn(async () => {}),
   },
 }));
 
@@ -83,6 +87,7 @@ import { chatService } from '../../services/chat.service';
 import { imageGenService } from '../../services/image-gen.service';
 import { upscalerService } from '../../services/upscaler.service';
 import { LocalMindApp } from './localmind-app';
+import { storeService } from '../../store/store';
 
 describe('LocalMindApp tool-enabled prompts', () => {
   afterEach(() => {
@@ -185,5 +190,55 @@ describe('LocalMindApp tool-enabled prompts', () => {
       hiddenContext: undefined,
     });
     expect(execSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('records a pending clarifying answer before adding direct composer input', async () => {
+    const page = await newSpecPage({
+      components: [LocalMindApp],
+      html: '<localmind-app></localmind-app>',
+    });
+    await new Promise(resolve => setTimeout(resolve, 50));
+    await page.waitForChanges();
+    const app = page.rootInstance as LocalMindApp;
+    app.selectedModel = {
+      model: 'qwen3:8b',
+      label: 'qwen3:8b',
+      size: 1,
+      formattedSize: '1 GB',
+      digest: 'd',
+      modified_at: '',
+      details: {},
+      capabilities: ['tools'],
+    };
+    mockState.activeMessages = [
+      {
+        id: 'assistant-question',
+        conversationId: 'conv-1',
+        role: 'assistant',
+        content: '',
+        timestamp: 1,
+        workflowId: 'workflow-question',
+        tool_calls: [{ function: { name: 'ask_user', arguments: { question: 'Which framework?', options: ['React'] } } }],
+      },
+    ];
+    const messageOrder: string[] = [];
+    jest.spyOn(chatService, 'addMessage').mockImplementation(async () => {
+      messageOrder.push('user');
+    });
+    jest.spyOn(chatService, 'executeWorkflow').mockResolvedValue();
+    jest.spyOn(storeService, 'pushMessageToUI').mockImplementation((message: any) => {
+      mockState.activeMessages = [...mockState.activeMessages, message];
+      if (message.role === 'tool') messageOrder.push('tool');
+    });
+
+    await app.handlePromptEvent(new CustomEvent('promptEvent', { detail: { text: 'Actually use Vue', files: [] } }));
+
+    expect(messageOrder).toEqual(['tool', 'user']);
+    expect(mockState.activeMessages[1]).toMatchObject({
+      role: 'tool',
+      name: 'ask_user',
+      content: JSON.stringify({ answer: 'Actually use Vue', bypassed_card: true }),
+      workflowId: 'workflow-question',
+    });
   });
 });

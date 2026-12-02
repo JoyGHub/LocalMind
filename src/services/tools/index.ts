@@ -20,8 +20,10 @@ import { generateImageTool } from './generate-image.tool';
 import { upscaleImageTool } from './upscale-image.tool';
 import { getSystemInfoTool } from './system-info.tool';
 import { fetchWebPageTool } from './fetch-web-page.tool';
+import { askUserTool } from './ask-user.tool';
 
 export const AVAILABLE_TOOLS: ToolDefinition[] = [
+  askUserTool,
   getUserLatitudeAndLongitude,
   getWorldTimeTool,
   searchWebTool,

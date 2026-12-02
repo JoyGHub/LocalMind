@@ -321,3 +321,121 @@ describe('ChatService.executeWorkflow image-to-image context', () => {
     }
   });
 });
+
+describe('ChatService.ask_user workflow', () => {
+  afterEach(() => {
+    jest.restoreAllMocks();
+    mockState.activeMessages = [];
+  });
+
+  const model = {
+    model: 'qwen3:8b',
+    label: 'qwen3:8b',
+    size: 1,
+    formattedSize: '1 GB',
+    digest: 'd',
+    modified_at: '',
+    details: {},
+    capabilities: ['tools'],
+  };
+
+  it('persists an ask_user assistant call and pauses without executing it', async () => {
+    mockState.activeMessages = [
+      { id: 'user-1', conversationId: 'conv-1', role: 'user', content: 'Build me an app', timestamp: 1 },
+    ];
+    jest.spyOn(storeService, 'pushMessageToUI').mockImplementation((message: any) => {
+      mockState.activeMessages = [...mockState.activeMessages, message];
+    });
+    jest.spyOn(storeService, 'updateMessageInUI').mockImplementation((id: string, updates: any) => {
+      mockState.activeMessages = mockState.activeMessages.map((message: any) => (message.id === id ? { ...message, ...updates } : message));
+    });
+    const commitSpy = jest.spyOn(storeService, 'commitMessageToDB').mockResolvedValue();
+    const chatSpy = jest.spyOn(ollamaService, 'chat').mockResolvedValue(
+      new ReadableStream<Uint8Array>({
+        start(controller) {
+          controller.enqueue(
+            new TextEncoder().encode(
+              `data: ${JSON.stringify({
+                message: {
+                  tool_calls: [
+                    {
+                      function: {
+                        name: 'ask_user',
+                        arguments: { question: 'Which platform?', options: ['Web', 'Mobile'] },
+                      },
+                    },
+                  ],
+                },
+                done: true,
+              })}\n\n`,
+            ),
+          );
+          controller.close();
+        },
+      }),
+    );
+    const executeToolSpy = jest.spyOn(toolService, 'executeToolCalls');
+    const onComplete = jest.fn();
+    const chatService = new ChatService();
+    jest.spyOn(chatService, 'scrollToBottom').mockImplementation(() => {});
+
+    await chatService.executeWorkflow(model, 'off', onComplete);
+
+    const assistant = mockState.activeMessages.find((message: any) => message.role === 'assistant');
+    expect(assistant.tool_calls[0].function.name).toBe('ask_user');
+    expect(commitSpy).toHaveBeenCalledWith(assistant);
+    expect(executeToolSpy).not.toHaveBeenCalled();
+    expect(chatSpy).toHaveBeenCalledTimes(1);
+    expect(onComplete).toHaveBeenCalledTimes(1);
+  });
+
+  it('persists the selected answer as a tool message and resumes generation with it in context', async () => {
+    const assistant: any = {
+      id: 'assistant-question',
+      conversationId: 'conv-1',
+      role: 'assistant',
+      content: '',
+      timestamp: 1,
+      workflowId: 'workflow-question',
+      tool_calls: [{ function: { name: 'ask_user', arguments: { question: 'Which platform?', options: ['Web'] } } }],
+    };
+    mockState.activeMessages = [
+      { id: 'user-1', conversationId: 'conv-1', role: 'user', content: 'Build me an app', timestamp: 0 },
+      assistant,
+    ];
+    jest.spyOn(storeService, 'pushMessageToUI').mockImplementation((message: any) => {
+      mockState.activeMessages = [...mockState.activeMessages, message];
+    });
+    jest.spyOn(storeService, 'updateMessageInUI').mockImplementation((id: string, updates: any) => {
+      mockState.activeMessages = mockState.activeMessages.map((message: any) => (message.id === id ? { ...message, ...updates } : message));
+    });
+    const commitSpy = jest.spyOn(storeService, 'commitMessageToDB').mockResolvedValue();
+    const chatSpy = jest.spyOn(ollamaService, 'chat').mockResolvedValue(
+      new ReadableStream<Uint8Array>({
+        start(controller) {
+          controller.enqueue(new TextEncoder().encode(`data: ${JSON.stringify({ message: { content: 'Here is the web app.' }, done: true })}\n\n`));
+          controller.close();
+        },
+      }),
+    );
+    const onComplete = jest.fn();
+    const chatService = new ChatService();
+    jest.spyOn(chatService, 'scrollToBottom').mockImplementation(() => {});
+
+    await chatService.submitUserAnswer('Web', model, 'off', onComplete, assistant.id);
+
+    const toolMessage = commitSpy.mock.calls
+      .map(([message]) => message)
+      .find((message: any) => message.role === 'tool' && message.name === 'ask_user');
+    expect(toolMessage).toMatchObject({
+      conversationId: 'conv-1',
+      name: 'ask_user',
+      content: JSON.stringify({ answer: 'Web' }),
+      workflowId: 'workflow-question',
+    });
+    expect(commitSpy).toHaveBeenCalledWith(toolMessage);
+    expect(chatSpy).toHaveBeenCalledTimes(1);
+    expect(chatSpy.mock.calls[0][1]).toContainEqual(expect.objectContaining({ role: 'tool', name: 'ask_user', content: JSON.stringify({ answer: 'Web' }) }));
+    expect(onComplete).toHaveBeenCalledTimes(1);
+  });
+});

@@ -12,6 +12,9 @@ export interface ToolDefinition {
         description: string;
         enum?: string[];
         items?: { type: string; description?: string; enum?: string[] };
+        default?: boolean;
+        minItems?: number;
+        maxItems?: number;
       }
     >;
     required: string[];

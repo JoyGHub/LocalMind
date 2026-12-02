@@ -9,6 +9,7 @@ import { Alert } from './alert.service';
 import { settingsState } from './settings.service';
 import { appendMessagePart, getMessageParts } from '../utils/message-parts';
 import { collectConversationImages, formatConversationImagesContext } from '../utils/conversation-images';
+import { getPendingAskUserMessage } from '../utils/ask-user';
 
 interface ChatStreamResult {
   toolCalls: ToolCall[];
@@ -40,6 +41,41 @@ export class ChatService {
       this.chatController = null;
     }
 
+    await this.executeWorkflow(model, thinkingLevel, onComplete);
+  }
+
+  async recordAskUserAnswer(answer: string, bypassedCard = false, assistantMessageId?: string): Promise<Message> {
+    const currentPendingMessage = getPendingAskUserMessage(state.activeMessages);
+    const pendingMessage = assistantMessageId ? state.activeMessages.find(message => message.id === assistantMessageId) : currentPendingMessage;
+    if (!pendingMessage || pendingMessage.role !== 'assistant' || currentPendingMessage?.id !== pendingMessage.id) {
+      throw new Error('This clarifying question has already been answered or is no longer active.');
+    }
+
+    const toolMessage: Message = {
+      id: nanoid(),
+      conversationId: state.activeConversationId!,
+      role: 'tool',
+      name: 'ask_user',
+      content: JSON.stringify({ answer, ...(bypassedCard ? { bypassed_card: true } : {}) }),
+      timestamp: Date.now(),
+      workflowId: pendingMessage.workflowId,
+    };
+    storeService.pushMessageToUI(toolMessage);
+    await storeService.commitMessageToDB(toolMessage);
+    return toolMessage;
+  }
+
+  async submitUserAnswer(
+    answer: string,
+    model: OllamaModel,
+    thinkingLevel: ThinkingLevel,
+    onComplete: () => void,
+    assistantMessageId?: string,
+  ): Promise<void> {
+    if (!answer.trim()) {
+      throw new Error('Please provide an answer to the clarifying question.');
+    }
+    await this.recordAskUserAnswer(answer.trim(), false, assistantMessageId);
     await this.executeWorkflow(model, thinkingLevel, onComplete);
   }
 
@@ -274,6 +310,18 @@ export class ChatService {
         }
 
         if (toolCallsDetected.length > 0) {
+          const askUserCalls = toolCallsDetected.filter(call => call.function.name === 'ask_user');
+          if (askUserCalls.length > 0) {
+            const otherToolCalls = toolCallsDetected.filter(call => call.function.name !== 'ask_user');
+            if (otherToolCalls.length > 0) {
+              toolExecutionIterations++;
+              const attachment = await toolService.executeToolCalls(otherToolCalls, conversationId!, workflowId, controller.signal, model.model);
+              if (controller.signal.aborted) return;
+              detectedAttachment = attachment ?? detectedAttachment;
+            }
+            break;
+          }
+
           if (toolExecutionIterations >= MAX_TOOL_EXECUTION_ITERATIONS) {
             const prefix = finalizedMessage?.content.trim() ?? '';
             const suffix = `${prefix ? '\n\n' : ''}I reached the five-step tool execution limit, so I could not run additional tools.`;

@@ -62,6 +62,7 @@ graph TD;
   localmind-composer --> localmind-attached-files
   localmind-composer --> localmind-audio-visualizer
   localmind-project-sources-modal --> localmind-project-source-entry-modal
+  localmind-message --> localmind-question-card
   localmind-message --> localmind-map
   localmind-message --> localmind-fullscreen-image
   localmind-message --> localmind-message-actions

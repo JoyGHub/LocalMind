@@ -77,6 +77,7 @@ export namespace Components {
     }
     interface LocalmindMessage {
         "executionMessages": Message[];
+        "history": Message[];
         "isLastMessage": boolean;
         "isWritingAnswer": boolean;
         "message": Message;
@@ -139,6 +140,13 @@ export namespace Components {
         "requestIsPending": boolean;
         "selectedModel": OllamaModel;
         "thinkingLevel": ThinkingLevel;
+    }
+    interface LocalmindQuestionCard {
+        "allowCustom": boolean;
+        "assistantMessage": Message;
+        "history": Message[];
+        "options": string[];
+        "question": string;
     }
     interface LocalmindRenameModal {
         "entityType": 'conversation' | 'project';
@@ -264,6 +272,10 @@ export interface LocalmindModelsCustomEvent<T> extends CustomEvent<T> {
 export interface LocalmindProjectViewCustomEvent<T> extends CustomEvent<T> {
     detail: T;
     target: HTMLLocalmindProjectViewElement;
+}
+export interface LocalmindQuestionCardCustomEvent<T> extends CustomEvent<T> {
+    detail: T;
+    target: HTMLLocalmindQuestionCardElement;
 }
 export interface LocalmindRenameModalCustomEvent<T> extends CustomEvent<T> {
     detail: T;
@@ -596,6 +608,23 @@ declare global {
         prototype: HTMLLocalmindProjectViewElement;
         new (): HTMLLocalmindProjectViewElement;
     };
+    interface HTMLLocalmindQuestionCardElementEventMap {
+        "userQuestionAnswered": { answer: string; assistantMessageId: string };
+    }
+    interface HTMLLocalmindQuestionCardElement extends Components.LocalmindQuestionCard, HTMLStencilElement {
+        addEventListener<K extends keyof HTMLLocalmindQuestionCardElementEventMap>(type: K, listener: (this: HTMLLocalmindQuestionCardElement, ev: LocalmindQuestionCardCustomEvent<HTMLLocalmindQuestionCardElementEventMap[K]>) => any, options?: boolean | AddEventListenerOptions): void;
+        addEventListener<K extends keyof DocumentEventMap>(type: K, listener: (this: Document, ev: DocumentEventMap[K]) => any, options?: boolean | AddEventListenerOptions): void;
+        addEventListener<K extends keyof HTMLElementEventMap>(type: K, listener: (this: HTMLElement, ev: HTMLElementEventMap[K]) => any, options?: boolean | AddEventListenerOptions): void;
+        addEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | AddEventListenerOptions): void;
+        removeEventListener<K extends keyof HTMLLocalmindQuestionCardElementEventMap>(type: K, listener: (this: HTMLLocalmindQuestionCardElement, ev: LocalmindQuestionCardCustomEvent<HTMLLocalmindQuestionCardElementEventMap[K]>) => any, options?: boolean | EventListenerOptions): void;
+        removeEventListener<K extends keyof DocumentEventMap>(type: K, listener: (this: Document, ev: DocumentEventMap[K]) => any, options?: boolean | EventListenerOptions): void;
+        removeEventListener<K extends keyof HTMLElementEventMap>(type: K, listener: (this: HTMLElement, ev: HTMLElementEventMap[K]) => any, options?: boolean | EventListenerOptions): void;
+        removeEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | EventListenerOptions): void;
+    }
+    var HTMLLocalmindQuestionCardElement: {
+        prototype: HTMLLocalmindQuestionCardElement;
+        new (): HTMLLocalmindQuestionCardElement;
+    };
     interface HTMLLocalmindRenameModalElementEventMap {
         "renameConfirm": { id: string; newName: string };
         "projectRenameConfirm": { id: string; newName: string };
@@ -763,6 +792,7 @@ declare global {
         "localmind-project-source-entry-modal": HTMLLocalmindProjectSourceEntryModalElement;
         "localmind-project-sources-modal": HTMLLocalmindProjectSourcesModalElement;
         "localmind-project-view": HTMLLocalmindProjectViewElement;
+        "localmind-question-card": HTMLLocalmindQuestionCardElement;
         "localmind-rename-modal": HTMLLocalmindRenameModalElement;
         "localmind-request-spinner": HTMLLocalmindRequestSpinnerElement;
         "localmind-setting-tab": HTMLLocalmindSettingTabElement;
@@ -853,6 +883,7 @@ declare namespace LocalJSX {
     }
     interface LocalmindMessage {
         "executionMessages"?: Message[];
+        "history"?: Message[];
         "isLastMessage": boolean;
         "isWritingAnswer": boolean;
         "message": Message;
@@ -922,6 +953,14 @@ declare namespace LocalJSX {
         "requestIsPending": boolean;
         "selectedModel": OllamaModel;
         "thinkingLevel"?: ThinkingLevel;
+    }
+    interface LocalmindQuestionCard {
+        "allowCustom"?: boolean;
+        "assistantMessage": Message;
+        "history"?: Message[];
+        "onUserQuestionAnswered"?: (event: LocalmindQuestionCardCustomEvent<{ answer: string; assistantMessageId: string }>) => void;
+        "options"?: string[];
+        "question"?: string;
     }
     interface LocalmindRenameModal {
         "entityType"?: 'conversation' | 'project';
@@ -1014,6 +1053,7 @@ declare namespace LocalJSX {
         "localmind-project-source-entry-modal": LocalmindProjectSourceEntryModal;
         "localmind-project-sources-modal": LocalmindProjectSourcesModal;
         "localmind-project-view": LocalmindProjectView;
+        "localmind-question-card": LocalmindQuestionCard;
         "localmind-rename-modal": LocalmindRenameModal;
         "localmind-request-spinner": LocalmindRequestSpinner;
         "localmind-setting-tab": LocalmindSettingTab;
@@ -1065,6 +1105,7 @@ declare module "@stencil/core" {
             "localmind-project-source-entry-modal": LocalJSX.LocalmindProjectSourceEntryModal & JSXBase.HTMLAttributes<HTMLLocalmindProjectSourceEntryModalElement>;
             "localmind-project-sources-modal": LocalJSX.LocalmindProjectSourcesModal & JSXBase.HTMLAttributes<HTMLLocalmindProjectSourcesModalElement>;
             "localmind-project-view": LocalJSX.LocalmindProjectView & JSXBase.HTMLAttributes<HTMLLocalmindProjectViewElement>;
+            "localmind-question-card": LocalJSX.LocalmindQuestionCard & JSXBase.HTMLAttributes<HTMLLocalmindQuestionCardElement>;
             "localmind-rename-modal": LocalJSX.LocalmindRenameModal & JSXBase.HTMLAttributes<HTMLLocalmindRenameModalElement>;
             "localmind-request-spinner": LocalJSX.LocalmindRequestSpinner & JSXBase.HTMLAttributes<HTMLLocalmindRequestSpinnerElement>;
             "localmind-setting-tab": LocalJSX.LocalmindSettingTab & JSXBase.HTMLAttributes<HTMLLocalmindSettingTabElement>;

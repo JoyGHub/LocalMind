@@ -27,6 +27,7 @@ type CodeExecutionResult = {
 export class LocalMindMessage {
   @Element() el!: HTMLElement;
   @Prop() message!: Message;
+  @Prop() history: Message[] = [];
   @Prop() executionMessages: Message[] = [];
   @Prop() isWritingAnswer!: boolean;
   @Prop() isLastMessage!: boolean;
@@ -269,6 +270,19 @@ export class LocalMindMessage {
       case 'text':
         return <div key={index} class="assistant-response-content" innerHTML={MarkdownService.render(part.content)}></div>;
       case 'tool_call': {
+        if (part.call.function.name === 'ask_user') {
+          return (
+            <localmind-question-card
+              key={index}
+              question={String(part.call.function.arguments.question || '')}
+              options={Array.isArray(part.call.function.arguments.options) ? part.call.function.arguments.options : []}
+              allowCustom={part.call.function.arguments.allow_custom !== false}
+              assistantMessage={this.message}
+              history={this.history}
+            ></localmind-question-card>
+          );
+        }
+
         if (part.call.function.name === 'execute_code') {
           return (
             <sl-details key={index} class="code-execution" summary={`Run ${String(part.call.function.arguments.language || 'code')}`}>

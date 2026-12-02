@@ -13,6 +13,7 @@ import type { MapWidgetEventDetail } from '../../utils/utility';
 import { imageCleanupService } from '../../services/image-cleanup.service';
 import { upscalerService } from '../../services/upscaler.service';
 import { audioRecorderService } from '../../services/speech-recognition.service';
+import { getPendingAskUserMessage } from '../../utils/ask-user';
 
 @Component({
   tag: 'localmind-app',
@@ -48,6 +49,7 @@ export class LocalMindApp {
 
     const finalPrompt = event.detail.text;
     const files = event.detail.files;
+    const pendingAskUserMessage = getPendingAskUserMessage(state.activeMessages);
     const requestId = ++this.requestId;
     let attachedImages: string[] = [];
     let attachedFilesData: { name: string; size: number; type: string }[] = [];
@@ -106,6 +108,11 @@ export class LocalMindApp {
         }
       }
 
+      if (pendingAskUserMessage) {
+        await chatService.recordAskUserAnswer(finalPrompt, true, pendingAskUserMessage.id);
+        if (requestId !== this.requestId) return;
+      }
+
       await chatService.addMessage(finalPrompt, true, undefined, {
         images: attachedImages.length > 0 ? attachedImages : undefined,
         stagedImages: stagedImages.length > 0 ? stagedImages : undefined,
@@ -121,6 +128,34 @@ export class LocalMindApp {
         this.requestIsPending = false;
         this.isWritingAnswer = false;
       });
+    } catch (error) {
+      if (requestId === this.requestId) {
+        Alert.error(error instanceof Error ? error.message : String(error));
+      }
+    } finally {
+      if (requestId === this.requestId) {
+        this.requestIsPending = false;
+        this.isWritingAnswer = false;
+      }
+    }
+  }
+
+  @Listen('userQuestionAnswered')
+  async handleUserQuestionAnswered(event: CustomEvent<{ answer: string; assistantMessageId: string }>) {
+    if (!this.selectedModel) {
+      Alert.error('Please select a model first.');
+      return;
+    }
+
+    const requestId = ++this.requestId;
+    this.requestIsPending = true;
+    this.isWritingAnswer = true;
+    try {
+      await chatService.submitUserAnswer(event.detail.answer, this.selectedModel, this.thinkingLevel, () => {
+        if (requestId !== this.requestId) return;
+        this.requestIsPending = false;
+        this.isWritingAnswer = false;
+      }, event.detail.assistantMessageId);
     } catch (error) {
       if (requestId === this.requestId) {
         Alert.error(error instanceof Error ? error.message : String(error));
@@ -458,6 +493,7 @@ export class LocalMindApp {
                       <localmind-message
                         key={message.id}
                         message={message}
+                        history={state.activeMessages}
                         executionMessages={
                           message.workflowId
                             ? state.activeMessages.filter(

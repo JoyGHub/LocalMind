@@ -10,6 +10,7 @@
 | Property                       | Attribute           | Description | Type        | Default     |
 | ------------------------------ | ------------------- | ----------- | ----------- | ----------- |
 | `executionMessages`            | --                  |             | `Message[]` | `[]`        |
+| `history`                      | --                  |             | `Message[]` | `[]`        |
 | `isLastMessage` _(required)_   | `is-last-message`   |             | `boolean`   | `undefined` |
 | `isWritingAnswer` _(required)_ | `is-writing-answer` |             | `boolean`   | `undefined` |
 | `message` _(required)_         | --                  |             | `Message`   | `undefined` |
@@ -23,6 +24,7 @@
 
 ### Depends on
 
+- [localmind-question-card](../localmind-question-card)
 - [localmind-map](../localmind-map)
 - [localmind-fullscreen-image](../localmind-fullscreen-image)
 - [localmind-message-actions](../localmind-message-actions)
@@ -30,6 +32,7 @@
 ### Graph
 ```mermaid
 graph TD;
+  localmind-message --> localmind-question-card
   localmind-message --> localmind-map
   localmind-message --> localmind-fullscreen-image
   localmind-message --> localmind-message-actions
