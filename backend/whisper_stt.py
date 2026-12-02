@@ -131,7 +131,7 @@ WHISPER_MODELS: List[Dict[str, Any]] = [
     },
     {
         "id": "large-v3-turbo",
-        "repoId": "Systran/faster-whisper-large-v3-turbo",
+        "repoId": "dropbox-dash/faster-whisper-large-v3-turbo",
         "name": "Large v3 Turbo",
         "description": "Maximum multilingual accuracy with pruned decoder layers.",
         "sizeLabel": "~1.6 GB",

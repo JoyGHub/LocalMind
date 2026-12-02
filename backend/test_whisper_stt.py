@@ -3,7 +3,7 @@ from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
 from backend.tts_api import list_transcribe_models, transcribe_status
-from backend.whisper_stt import WHISPER_MODELS, WhisperSTTManager
+from backend.whisper_stt import WHISPER_MODELS, WhisperSTTManager, resolve_repo_id
 
 
 def _run_coro_sync(coro):
@@ -109,6 +109,9 @@ class TestWhisperSTTManager(unittest.TestCase):
             ids,
             ["tiny", "base", "small", "distil-large-v3", "medium", "large-v3-turbo"],
         )
+
+    def test_large_v3_turbo_resolves_to_available_huggingface_repo(self) -> None:
+        self.assertEqual(resolve_repo_id("large-v3-turbo"), "dropbox-dash/faster-whisper-large-v3-turbo")
 
 
 class TestWhisperEndpoints(unittest.TestCase):

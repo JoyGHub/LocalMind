@@ -342,7 +342,7 @@ export class LocalMindApp {
     this.applyDefaultModel();
 
     if (settingsState.keepWhisperLoaded) {
-      audioRecorderService.preloadModel().catch(() => {});
+      void this.preloadInstalledWhisperModel();
     }
 
     setTimeout(() => {
@@ -357,6 +357,21 @@ export class LocalMindApp {
   disconnectedCallback() {
     if (this.pollInterval) {
       clearInterval(this.pollInterval);
+    }
+  }
+
+  private async preloadInstalledWhisperModel() {
+    try {
+      const status = await audioRecorderService.getStatus();
+      if (!status.backendOnline) return;
+
+      const models = await audioRecorderService.getModels();
+      const selectedModelIsInstalled = models.some(model => model.id === settingsState.transcriptionModel && model.installed);
+      if (selectedModelIsInstalled) {
+        await audioRecorderService.preloadModel();
+      }
+    } catch (error) {
+      console.error('Failed to preload the installed Whisper model:', error);
     }
   }
 
@@ -422,6 +437,7 @@ export class LocalMindApp {
           ) {
             groupedParts = appendMessagePart(groupedParts, { type: previousPart.type, content: '\n\n' });
           }
+
           if (message.content) {
             groupedMessage.content += groupedMessage.content ? `\n\n${message.content}` : message.content;
           }

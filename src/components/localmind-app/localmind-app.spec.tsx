@@ -65,6 +65,16 @@ jest.mock('../../services/notification.service', () => ({
 
 jest.mock('../../services/speech-recognition.service', () => ({
   audioRecorderService: {
+    getStatus: jest.fn(async () => ({
+      backendOnline: true,
+      activeModel: 'small',
+      actualDevice: 'cpu',
+      gpuName: null,
+      computeType: 'int8',
+      fallbackReason: null,
+      isLoaded: false,
+    })),
+    getModels: jest.fn(async () => []),
     preloadModel: jest.fn(async () => {}),
   },
 }));
@@ -88,11 +98,29 @@ import { imageGenService } from '../../services/image-gen.service';
 import { upscalerService } from '../../services/upscaler.service';
 import { LocalMindApp } from './localmind-app';
 import { storeService } from '../../store/store';
+import { settingsState } from '../../services/settings.service';
+import { audioRecorderService } from '../../services/speech-recognition.service';
 
 describe('LocalMindApp tool-enabled prompts', () => {
   afterEach(() => {
     jest.restoreAllMocks();
+    settingsState.keepWhisperLoaded = false;
     mockState.activeMessages = [];
+  });
+
+  it('does not download a Whisper model on startup when none is installed', async () => {
+    jest.clearAllMocks();
+    settingsState.keepWhisperLoaded = true;
+
+    const page = await newSpecPage({
+      components: [LocalMindApp],
+      html: '<localmind-app></localmind-app>',
+    });
+    await new Promise(resolve => setTimeout(resolve, 50));
+    await page.waitForChanges();
+
+    expect(audioRecorderService.getModels).toHaveBeenCalledTimes(1);
+    expect(audioRecorderService.preloadModel).not.toHaveBeenCalled();
   });
 
   it('submits image requests through the regular tool-capable workflow', async () => {

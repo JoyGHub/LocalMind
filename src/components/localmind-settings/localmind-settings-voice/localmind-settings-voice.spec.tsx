@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { newSpecPage } from '@stencil/core/testing';
 
 jest.mock('../../../services/settings.service', () => {
@@ -30,7 +30,20 @@ jest.mock('../../../services/speech-recognition.service', () => ({
       fallbackReason: null,
       isLoaded: false,
     })),
-    getModels: jest.fn(async () => []),
+    getModels: jest.fn(async () => [
+      {
+        id: 'small',
+        repoId: 'Systran/faster-whisper-small',
+        name: 'Small',
+        description: 'Small model',
+        sizeLabel: '~480 MB',
+        vramLabel: '~0.8 GB VRAM',
+        speedTier: 'Fast',
+        languages: 'Multilingual',
+        recommended: true,
+        installed: true,
+      },
+    ]),
     preloadModel: jest.fn(async () => ({
       backendOnline: true,
       activeModel: 'small',
@@ -61,6 +74,7 @@ jest.mock('../../../services/alert.service', () => ({
 
 import { settingsService, settingsState } from '../../../services/settings.service';
 import { audioRecorderService } from '../../../services/speech-recognition.service';
+import { Alert } from '../../../services/alert.service';
 import { LocalMindSettingsVoice } from './localmind-settings-voice';
 
 describe('localmind-settings-voice', () => {
@@ -73,6 +87,10 @@ describe('localmind-settings-voice', () => {
       keepWhisperLoaded: true,
     });
     jest.clearAllMocks();
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
   });
 
   it('updates and commits language, device, and precision preferences', async () => {
@@ -129,6 +147,26 @@ describe('localmind-settings-voice', () => {
     await page.waitForChanges();
 
     expect(audioRecorderService.preloadModel).toHaveBeenCalledWith('small');
+    expect(settingsState.keepWhisperLoaded).toBe(true);
+  });
+
+  it('does not warm or preload Whisper when no model is installed', async () => {
+    jest.spyOn(audioRecorderService, 'getModels').mockResolvedValue([]);
+    const page = await newSpecPage({
+      components: [LocalMindSettingsVoice],
+      html: '<localmind-settings-voice></localmind-settings-voice>',
+    });
+    await page.waitForChanges();
+
+    const voiceSettings = page.rootInstance as LocalMindSettingsVoice;
+    await voiceSettings.handleWarmUp();
+    const keepLoadedSwitch = page.root!.shadowRoot!.querySelector('sl-switch') as HTMLElement & { checked: boolean };
+    keepLoadedSwitch.checked = true;
+    keepLoadedSwitch.dispatchEvent(new CustomEvent('sl-change', { bubbles: true }));
+    await page.waitForChanges();
+
+    expect(audioRecorderService.preloadModel).not.toHaveBeenCalled();
+    expect(Alert.error).toHaveBeenCalledWith('Download the selected Whisper model before warming it up.');
     expect(settingsState.keepWhisperLoaded).toBe(true);
   });
 });

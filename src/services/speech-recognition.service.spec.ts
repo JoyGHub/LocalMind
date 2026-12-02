@@ -13,9 +13,35 @@ jest.mock('./settings.service', () => ({
 import { settingsState } from './settings.service';
 import { audioRecorderService } from './speech-recognition.service';
 
+class MockSpeechRecognition implements SpeechRecognition {
+  continuous = false;
+  interimResults = false;
+  lang = '';
+  onstart: (() => void) | null = null;
+  onend: (() => void) | null = null;
+  onresult: ((event: SpeechRecognitionEvent) => void) | null = null;
+  onerror: ((event: SpeechRecognitionErrorEvent) => void) | null = null;
+  static latest: MockSpeechRecognition | undefined;
+
+  constructor() {
+    MockSpeechRecognition.latest = this;
+  }
+
+  start() {}
+
+  stop() {
+    this.onend?.();
+  }
+
+  abort() {
+    this.onend?.();
+  }
+}
+
 describe('AudioRecorderService transcription settings', () => {
   const fetchMock = jest.fn<typeof fetch>();
   const originalFetch = globalThis.fetch;
+  const originalSpeechRecognition = window.SpeechRecognition;
 
   beforeEach(() => {
     Object.assign(settingsState, {
@@ -27,10 +53,13 @@ describe('AudioRecorderService transcription settings', () => {
     });
     fetchMock.mockReset();
     globalThis.fetch = fetchMock;
+    window.SpeechRecognition = MockSpeechRecognition;
   });
 
   afterEach(() => {
+    audioRecorderService.cancelRecording();
     globalThis.fetch = originalFetch;
+    window.SpeechRecognition = originalSpeechRecognition;
   });
 
   it('passes saved transcription preferences to the backend', async () => {
@@ -68,5 +97,36 @@ describe('AudioRecorderService transcription settings', () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
     expect(fetchMock.mock.calls[1][0]).toBe('http://localhost:8000/api/transcribe/unload');
     expect(fetchMock.mock.calls[1][1]?.method).toBe('POST');
+  });
+
+  it('uses the browser language preference and returns final browser speech results', async () => {
+    audioRecorderService.startBrowserSpeechRecognition();
+    const recognition = MockSpeechRecognition.latest;
+    if (!recognition) throw new Error('Speech recognition was not initialized.');
+    const event = new Event('result') as SpeechRecognitionEvent;
+    const result: SpeechRecognitionResult = {
+      isFinal: true,
+      length: 1,
+      item: () => ({ transcript: 'Salut', confidence: 1 }),
+    };
+    Object.defineProperty(event, 'resultIndex', { value: 0 });
+    Object.defineProperty(event, 'results', { value: { length: 1, item: () => result } });
+    recognition.onresult?.(event);
+
+    expect(recognition.lang).toBe('ro');
+    expect(recognition.continuous).toBe(true);
+    await expect(audioRecorderService.stopBrowserSpeechRecognition()).resolves.toBe('Salut');
+  });
+
+  it('reports browser speech-recognition errors when stopping', async () => {
+    audioRecorderService.startBrowserSpeechRecognition();
+    const recognition = MockSpeechRecognition.latest;
+    if (!recognition) throw new Error('Speech recognition was not initialized.');
+    const event = new Event('error') as SpeechRecognitionErrorEvent;
+    Object.defineProperty(event, 'error', { value: 'not-allowed' });
+    recognition.onerror?.(event);
+    recognition.onend?.();
+
+    await expect(audioRecorderService.stopBrowserSpeechRecognition()).rejects.toThrow('not-allowed');
   });
 });

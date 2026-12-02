@@ -24,6 +24,7 @@ export class LocalMindComposer {
   @State() promptText: string = '';
   @State() attachedFiles!: File[];
   @State() isListening: boolean = false;
+  @State() usesBrowserSpeechRecognition: boolean = false;
   @State() isTranscribing: boolean = false;
   @State() elapsedRecordingTime: string = '0:00';
 
@@ -177,6 +178,7 @@ export class LocalMindComposer {
   cancelRecording() {
     audioRecorderService.cancelRecording();
     this.isListening = false;
+    this.usesBrowserSpeechRecognition = false;
     this.isTranscribing = false;
     this.clearElapsedTimer();
   }
@@ -199,15 +201,45 @@ export class LocalMindComposer {
     // Save any existing text in the textarea
     this.basePromptText = this.promptText ? this.promptText.trim() : '';
 
+    let usingBrowserSpeechRecognition = false;
     try {
+      usingBrowserSpeechRecognition = await this.shouldUseBrowserSpeechRecognition();
+      if (usingBrowserSpeechRecognition) {
+        audioRecorderService.startBrowserSpeechRecognition();
+        this.usesBrowserSpeechRecognition = true;
+        this.isListening = true;
+        this.startElapsedTimer();
+        return;
+      }
+
       await audioRecorderService.startRecording();
       if (audioRecorderService.isRecording) {
+        this.usesBrowserSpeechRecognition = false;
         this.isListening = true;
         this.startElapsedTimer();
       }
-    } catch (_err) {
-      // Error is already shown via Alert.error in the service
+    } catch (err: any) {
+      if (usingBrowserSpeechRecognition) {
+        Alert.error(`Speech recognition error: ${err?.message || 'Unknown error'}`);
+      }
+      audioRecorderService.cancelRecording();
       this.isListening = false;
+      this.usesBrowserSpeechRecognition = false;
+    }
+  }
+
+  private async shouldUseBrowserSpeechRecognition(): Promise<boolean> {
+    if (!audioRecorderService.isBrowserSpeechRecognitionAvailable()) return false;
+
+    const status = await audioRecorderService.getStatus();
+    if (!status.backendOnline) return true;
+
+    try {
+      const models = await audioRecorderService.getModels();
+      return !models.some(model => model.id === settingsState.transcriptionModel && model.installed);
+    } catch (err: any) {
+      Alert.error(`Unable to check local Whisper models. Using browser speech recognition instead: ${err?.message || 'Unknown error'}`);
+      return true;
     }
   }
 
@@ -223,7 +255,7 @@ export class LocalMindComposer {
   }
 
   async finishRecordingAndTranscribe(autoSend: boolean) {
-    if (!audioRecorderService.isRecording) return;
+    if (!this.isListening) return;
 
     this.pendingSendAfterTranscribe = autoSend;
     this.isListening = false;
@@ -231,8 +263,13 @@ export class LocalMindComposer {
     this.clearElapsedTimer();
 
     try {
-      const audioBlob = await audioRecorderService.stopRecording();
-      const transcript = await audioRecorderService.transcribeAudio(audioBlob);
+      let transcript: string;
+      if (this.usesBrowserSpeechRecognition) {
+        transcript = await audioRecorderService.stopBrowserSpeechRecognition();
+      } else {
+        const audioBlob = await audioRecorderService.stopRecording();
+        transcript = await audioRecorderService.transcribeAudio(audioBlob);
+      }
       const cleanTranscript = transcript.trim();
 
       // Merge with any pre-existing text
@@ -243,6 +280,7 @@ export class LocalMindComposer {
       }
 
       this.isTranscribing = false;
+      this.usesBrowserSpeechRecognition = false;
 
       if (this.pendingSendAfterTranscribe && (this.promptText.trim() || (this.attachedFiles && this.attachedFiles.length > 0))) {
         this.submitPrompt();
@@ -252,6 +290,7 @@ export class LocalMindComposer {
     } catch (err: any) {
       Alert.error(`Transcription failed: ${err?.message || 'Unknown error'}`);
       this.isTranscribing = false;
+      this.usesBrowserSpeechRecognition = false;
     }
 
     this.pendingSendAfterTranscribe = false;
@@ -412,10 +451,11 @@ export class LocalMindComposer {
           {/* Listening State: Show waveform visualizer + timer */}
           {this.isListening && (
             <div class="recording-area">
-              <localmind-audio-visualizer
-                analyser={audioRecorderService.getAnalyserNode()}
-                isActive={this.isListening}
-              ></localmind-audio-visualizer>
+              {this.usesBrowserSpeechRecognition ? (
+                <span class="browser-listening-label">Listening with browser speech recognition...</span>
+              ) : (
+                <localmind-audio-visualizer analyser={audioRecorderService.getAnalyserNode()} isActive={this.isListening}></localmind-audio-visualizer>
+              )}
               <span class="recording-timer">{this.elapsedRecordingTime}</span>
             </div>
           )}

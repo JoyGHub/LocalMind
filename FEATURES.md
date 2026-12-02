@@ -11,7 +11,7 @@ Replace the browser's built-in Web Speech API dictation (`SpeechRecognitionServi
 ### Step 1: Backend Dependencies & Configuration (`backend/`)
 
 - Add `faster-whisper` and `python-multipart` to `backend/requirements.txt`.
-- Support configuring the Whisper model size via an environment variable (defaulting to `WHISPER_MODEL=large-v3-turbo`, i.e., `Systran/faster-whisper-large-v3-turbo`, with `small` or `base` as easy fallbacks for lower-spec CPUs).
+- Support configuring the Whisper model size via an environment variable (defaulting to `WHISPER_MODEL=large-v3-turbo`, i.e., `dropbox-dash/faster-whisper-large-v3-turbo`, with `small` or `base` as easy fallbacks for lower-spec CPUs).
 
 ### Step 2: Whisper Model Singleton & FastAPI Transcription Endpoint (`backend/`)
 

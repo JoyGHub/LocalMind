@@ -120,6 +120,11 @@ export class LocalMindSettingsVoice {
   }
 
   async handleWarmUp() {
+    if (!this.hasSelectedInstalledModel()) {
+      Alert.error('Download the selected Whisper model before warming it up.');
+      return;
+    }
+
     this.preloading = true;
     try {
       await this.commitCurrentValues();
@@ -210,11 +215,15 @@ export class LocalMindSettingsVoice {
     const checked = Boolean((event.target as (HTMLElement & { checked?: boolean }) | null)?.checked);
     this.keepLoaded = checked;
     settingsService.updateSetting('keepWhisperLoaded', checked);
-    if (checked && this.status.backendOnline && !this.status.isLoaded) {
+    if (checked && this.status.backendOnline && !this.status.isLoaded && this.hasSelectedInstalledModel()) {
       await this.handleWarmUp();
     } else if (!checked && this.status.backendOnline && this.status.isLoaded) {
       await this.handleUnload();
     }
+  }
+
+  private hasSelectedInstalledModel(): boolean {
+    return this.models.some(model => model.id === this.selectedModel && model.installed);
   }
 
   renderHardwareBadge() {
@@ -246,6 +255,7 @@ export class LocalMindSettingsVoice {
 
   renderStatusCard() {
     const online = this.status.backendOnline;
+    const hasInstalledModel = this.models.some(model => model.installed);
     return (
       <div class="status-card">
         <div class="status-header">
@@ -260,11 +270,17 @@ export class LocalMindSettingsVoice {
               </div>
               <div class="status-subtitle">
                 {online ? (
-                  <span>
-                    Active model: <strong>{this.status.activeModel}</strong>
-                    {this.status.computeType ? ` · ${this.status.computeType}` : ''}
-                    {this.status.isLoaded ? ' · Loaded in memory' : ' · Not loaded yet'}
-                  </span>
+                  this.loading ? (
+                    <span>Checking installed Whisper models...</span>
+                  ) : hasInstalledModel ? (
+                    <span>
+                      Active model: <strong>{this.status.activeModel}</strong>
+                      {this.status.computeType ? ` · ${this.status.computeType}` : ''}
+                      {this.status.isLoaded ? ' · Loaded in memory' : ' · Not loaded yet'}
+                    </span>
+                  ) : (
+                    <span>No local Whisper models installed. Dictation will use browser speech recognition.</span>
+                  )
                 ) : (
                   <span>Start the LocalMind TTS/STT backend on port 8000 to manage Whisper models.</span>
                 )}
@@ -276,7 +292,7 @@ export class LocalMindSettingsVoice {
             <sl-button
               size="small"
               variant="primary"
-              disabled={!online || this.preloading || this.unloading}
+              disabled={!online || !this.hasSelectedInstalledModel() || this.preloading || this.unloading}
               loading={this.preloading}
               onClick={() => this.handleWarmUp()}
             >
@@ -458,7 +474,9 @@ export class LocalMindSettingsVoice {
         <div class="setting-card toggle-card">
           <div class="setting-info">
             <div class="setting-title">Keep Model Loaded in Memory</div>
-            <div class="setting-description">When enabled, keeps the active Whisper model ready between dictations; when disabled, unloads it after each dictation.</div>
+            <div class="setting-description">
+              Keeps an installed Whisper model ready between dictations; missing models are never downloaded automatically.
+            </div>
           </div>
           <sl-switch
             checked={this.keepLoaded}

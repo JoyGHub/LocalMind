@@ -12,6 +12,91 @@ export class AudioRecorderService {
   chunks!: Blob[];
   isRecording: boolean = false;
   startTime: number = 0;
+  private browserRecognition: SpeechRecognition | null = null;
+  private browserRecognitionCompletion: Promise<string> | null = null;
+  private resolveBrowserRecognition?: (transcript: string) => void;
+  private browserRecognitionError: Error | null = null;
+
+  isBrowserSpeechRecognitionAvailable(): boolean {
+    return Boolean(window.SpeechRecognition || window.webkitSpeechRecognition);
+  }
+
+  startBrowserSpeechRecognition(): void {
+    const SpeechRecognitionConstructor = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechRecognitionConstructor) {
+      throw new Error('Browser speech recognition is not supported.');
+    }
+
+    const recognition = new SpeechRecognitionConstructor();
+    recognition.continuous = true;
+    recognition.interimResults = true;
+    recognition.lang = settingsState.transcriptionLanguage === 'auto' ? navigator.language || 'en-US' : settingsState.transcriptionLanguage;
+    this.browserRecognition = recognition;
+    this.browserRecognitionError = null;
+    this.browserTranscript = '';
+    this.browserRecognitionCompletion = new Promise<string>(resolve => {
+      this.resolveBrowserRecognition = resolve;
+    });
+
+    recognition.onresult = event => {
+      const finalResults: string[] = [];
+      for (let i = 0; i < event.results.length; i++) {
+        const result = event.results.item(i);
+        if (result.isFinal) {
+          finalResults.push(result.item(0).transcript);
+        }
+      }
+      this.browserTranscript = finalResults.join('');
+    };
+    recognition.onerror = event => {
+      this.browserRecognitionError = new Error(`Browser speech recognition failed: ${event.error}`);
+      this.isRecording = false;
+    };
+    recognition.onend = () => {
+      this.isRecording = false;
+      this.browserRecognition = null;
+      this.resolveBrowserRecognition?.(this.browserTranscript);
+    };
+
+    try {
+      recognition.start();
+      this.isRecording = true;
+      this.startTime = Date.now();
+    } catch (error) {
+      this.browserRecognition = null;
+      this.browserRecognitionCompletion = null;
+      this.resolveBrowserRecognition = undefined;
+      throw error;
+    }
+  }
+
+  private browserTranscript: string = '';
+
+  async stopBrowserSpeechRecognition(): Promise<string> {
+    const completion = this.browserRecognitionCompletion;
+    if (!completion) {
+      throw new Error('No active browser speech recognition session.');
+    }
+
+    if (this.browserRecognition && this.isRecording) {
+      this.browserRecognition.stop();
+    }
+
+    try {
+      const transcript = await completion;
+      if (this.browserRecognitionError) {
+        throw this.browserRecognitionError;
+      }
+      return transcript;
+    } finally {
+      if (this.browserRecognitionCompletion === completion) {
+        this.browserRecognitionCompletion = null;
+        this.resolveBrowserRecognition = undefined;
+        this.browserRecognitionError = null;
+        this.browserTranscript = '';
+      }
+    }
+  }
 
   async startRecording(): Promise<void> {
     try {
@@ -72,6 +157,18 @@ export class AudioRecorderService {
   }
 
   cancelRecording(): void {
+    if (this.browserRecognition) {
+      const recognition = this.browserRecognition;
+      this.browserRecognition = null;
+      recognition.onend = null;
+      recognition.onerror = null;
+      recognition.abort();
+      this.resolveBrowserRecognition?.('');
+      this.browserRecognitionCompletion = null;
+      this.resolveBrowserRecognition = undefined;
+      this.browserRecognitionError = null;
+      this.browserTranscript = '';
+    }
     if (this.mediaRecorder && this.mediaRecorder.state !== 'inactive') {
       this.mediaRecorder.stop();
     }

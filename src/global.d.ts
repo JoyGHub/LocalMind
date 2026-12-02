@@ -17,6 +17,7 @@ interface SpeechRecognition {
   lang: string;
   start(): void;
   stop(): void;
+  abort(): void;
   onstart: (() => void) | null;
   onend: (() => void) | null;
   onresult: ((event: SpeechRecognitionEvent) => void) | null;
