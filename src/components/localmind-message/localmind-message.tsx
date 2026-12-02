@@ -6,6 +6,7 @@ import { getMessageParts } from '../../utils/message-parts';
 import { downloadImageAsFormat, ImageDownloadFormat } from '../../utils/image-download';
 import { toImageDataUri } from '../../utils/conversation-images';
 import { sanitizeTerminalOutput } from '../../utils/ansi';
+import { renderDiagram } from '../../services/diagram.service';
 
 type ToolStatusPart = { text: string; emphasis?: boolean };
 type ToolStatus = { icon: string; parts: ToolStatusPart[] };
@@ -19,6 +20,8 @@ type CodeExecutionResult = {
   duration_ms: number;
   running?: boolean;
 };
+
+let nextDiagramRenderId = 0;
 
 @Component({
   tag: 'localmind-message',
@@ -40,6 +43,8 @@ export class LocalMindMessage {
 
   downloadMenuEl!: HTMLElement;
   previousResponseText: string | null = null;
+  private diagramRenderKey?: string;
+  private diagramRenderToken = 0;
 
   @Watch('message')
   handleMessageChange(newMessage: Message | undefined, oldMessage: Message | undefined) {
@@ -112,6 +117,8 @@ export class LocalMindMessage {
   };
 
   componentDidRender() {
+    void this.renderDiagramAttachment();
+
     const contentElements = this.el.shadowRoot?.querySelectorAll('.assistant-response-content');
     if (!contentElements?.length) return;
 
@@ -141,6 +148,32 @@ export class LocalMindMessage {
         this.animateTextFrom(content, Math.max(0, sharedPrefixLength - offset));
         offset += content.textContent?.length ?? 0;
       });
+    }
+  }
+
+  private async renderDiagramAttachment() {
+    const diagram = this.message?.attachment?.type === 'diagram' ? this.message.attachment : null;
+    const container = this.el.shadowRoot?.querySelector<HTMLElement>('.diagram-render');
+    if (!diagram || !container) {
+      this.diagramRenderKey = undefined;
+      return;
+    }
+
+    const renderKey = `${this.message.id}:${diagram.mermaidCode}`;
+    if (this.diagramRenderKey === renderKey) return;
+
+    this.diagramRenderKey = renderKey;
+    const renderToken = ++this.diagramRenderToken;
+    container.textContent = 'Rendering diagram...';
+
+    try {
+      const svg = await renderDiagram(diagram.mermaidCode, `localmind-diagram-${++nextDiagramRenderId}`);
+      if (renderToken !== this.diagramRenderToken || !container.isConnected) return;
+      container.innerHTML = svg;
+    } catch (error) {
+      if (renderToken !== this.diagramRenderToken || !container.isConnected) return;
+      const message = error instanceof Error ? error.message : String(error);
+      container.textContent = `Unable to render diagram: ${message}`;
     }
   }
 
@@ -434,6 +467,7 @@ export class LocalMindMessage {
     const messageParts = getMessageParts(this.message);
     let codeExecutionIndex = 0;
     const generatedImage = this.message.attachment?.type === 'generated-image' ? this.message.attachment : null;
+    const diagram = this.message.attachment?.type === 'diagram' ? this.message.attachment : null;
     const attachedImageFiles = (this.message.attachedFiles ?? []).filter(file => file.type?.startsWith('image/'));
     const attachedImageUris = (this.message.images ?? []).map((img, idx) => ({
       src: toImageDataUri(img, attachedImageFiles[idx]?.type),
@@ -538,6 +572,17 @@ export class LocalMindMessage {
             </div>
           </div>
         ) : null}
+
+        {diagram && (
+          <section class="diagram-card" aria-label={diagram.title}>
+            <h3 class="diagram-title">{diagram.title}</h3>
+            <div class="diagram-render" role="img" aria-label={diagram.title}></div>
+            <details class="diagram-source">
+              <summary>Mermaid source</summary>
+              <pre><code>{diagram.mermaidCode}</code></pre>
+            </details>
+          </section>
+        )}
 
         {this.fullscreenImage && (
           <localmind-fullscreen-image

@@ -21,6 +21,7 @@ import { upscaleImageTool } from './upscale-image.tool';
 import { getSystemInfoTool } from './system-info.tool';
 import { fetchWebPageTool } from './fetch-web-page.tool';
 import { askUserTool } from './ask-user.tool';
+import { renderDiagramTool } from './render-diagram.tool';
 
 export const AVAILABLE_TOOLS: ToolDefinition[] = [
   askUserTool,
@@ -45,6 +46,7 @@ export const AVAILABLE_TOOLS: ToolDefinition[] = [
   upscaleImageTool,
   getSystemInfoTool,
   fetchWebPageTool,
+  renderDiagramTool,
   // Planned / suggested tools:
   // searchConversationsTool, // Search past conversations & messages in IndexedDB
   // searchProjectSourcesTool,// Search/read attached project sources in IndexedDB

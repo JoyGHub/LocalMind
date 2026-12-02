@@ -1,5 +1,5 @@
 import { nanoid } from 'nanoid';
-import { Message, ToolCall } from '../types/interfaces';
+import { Message, MessageAttachment, ToolCall } from '../types/interfaces';
 import { toolRegistry } from './tools';
 import state, { storeService } from '../store/store';
 import { llmAttachmentService } from './llm-attachment.service';
@@ -7,8 +7,14 @@ import { imageCleanupService } from './image-cleanup.service';
 import { collectConversationImages } from '../utils/conversation-images';
 
 export class ToolService {
-  async executeToolCalls(toolCalls: ToolCall[], conversationId: string, workflowId?: string, signal?: AbortSignal, ollamaModelName?: string): Promise<any> {
-    let detectedAttachment: any = null;
+  async executeToolCalls(
+    toolCalls: ToolCall[],
+    conversationId: string,
+    workflowId?: string,
+    signal?: AbortSignal,
+    ollamaModelName?: string,
+  ): Promise<MessageAttachment | null> {
+    let detectedAttachment: MessageAttachment | null = null;
 
     for (const call of toolCalls) {
       if (signal?.aborted) return detectedAttachment;

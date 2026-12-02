@@ -6,7 +6,12 @@ jest.mock('../../services/markdown.service', () => ({
   MarkdownService: { render: (markdown: string) => markdown },
 }));
 
+jest.mock('../../services/diagram.service', () => ({
+  renderDiagram: jest.fn(async () => '<svg class="rendered-diagram"></svg>'),
+}));
+
 import { LocalMindMessage } from './localmind-message';
+import { renderDiagram } from '../../services/diagram.service';
 
 describe('localmind-message', () => {
   it('associates a grouped ask-user card with the original assistant message', async () => {
@@ -78,6 +83,33 @@ describe('localmind-message', () => {
       return 'text';
     });
     expect(renderedOrder).toEqual(['thinking', 'text', 'map', 'thinking', 'text']);
+  });
+
+  it('renders diagram attachments through Mermaid without changing Markdown rendering', async () => {
+    const page = await newSpecPage({
+      components: [LocalMindMessage],
+      html: '<localmind-message></localmind-message>',
+    });
+    page.rootInstance.message = {
+      id: 'diagram-message',
+      role: 'assistant',
+      content: 'Here is the architecture.',
+      timestamp: 0,
+      attachment: {
+        type: 'diagram',
+        title: 'Service architecture',
+        mermaidCode: 'flowchart LR\n  web --> api',
+      },
+    };
+    await page.waitForChanges();
+    await Promise.resolve();
+    await page.waitForChanges();
+
+    expect(renderDiagram).toHaveBeenCalledWith('flowchart LR\n  web --> api', expect.any(String));
+    expect(page.root!.shadowRoot!.querySelector('.diagram-title')?.textContent).toBe('Service architecture');
+    expect(page.root!.shadowRoot!.querySelector('.diagram-render .rendered-diagram')).not.toBeNull();
+    expect(page.root!.shadowRoot!.querySelector('.diagram-source code')?.textContent).toBe('flowchart LR\n  web --> api');
+    expect(page.root!.shadowRoot!.querySelector('.assistant-response-content')?.innerHTML).toBe('Here is the architecture.');
   });
 
   it('shows tool calls even when the assistant also returned text', async () => {

@@ -12,19 +12,7 @@ export interface Message {
   parts?: MessagePart[];
   name?: string;
   thinking?: string;
-  attachment?: {
-    name: string;
-    size?: string;
-    url: string;
-    type: string;
-    prompt?: string;
-    modelName?: string;
-    width?: number;
-    height?: number;
-    seed?: number;
-    mode?: 'txt2img' | 'img2img' | 'ref_edit';
-    strength?: number;
-  };
+  attachment?: MessageAttachment;
   images?: string[];
   stagedImages?: StagedImageInfo[];
   attachedFiles?: {
@@ -36,6 +24,32 @@ export interface Message {
   hiddenContext?: string;
   workflowId?: string;
 }
+
+export type MessageAttachment =
+  | {
+      type: 'diagram';
+      title: string;
+      mermaidCode: string;
+    }
+  | {
+      name: string;
+      size?: string;
+      url: string;
+      type: 'generated-image';
+      prompt?: string;
+      modelName?: string;
+      width?: number;
+      height?: number;
+      seed?: number;
+      mode?: 'txt2img' | 'img2img' | 'ref_edit';
+      strength?: number;
+    }
+  | {
+      name: string;
+      size?: string;
+      url: string;
+      type: 'pdf';
+    };
 
 export interface MessageGenerationStats {
   model: string;
