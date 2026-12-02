@@ -112,18 +112,24 @@ export class AudioRecorderService {
     formData.append('device', settingsState.transcriptionDevice || 'auto');
     formData.append('compute_type', settingsState.transcriptionComputeType || 'auto');
 
-    const response = await fetch(TRANSCRIBE_BASE_URL, {
-      method: 'POST',
-      body: formData,
-    });
+    try {
+      const response = await fetch(TRANSCRIBE_BASE_URL, {
+        method: 'POST',
+        body: formData,
+      });
 
-    if (!response.ok) {
-      const errorData = await response.json().catch(() => ({ detail: 'Transcription failed' }));
-      throw new Error(errorData.detail || 'Transcription failed');
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => ({ detail: 'Transcription failed' }));
+        throw new Error(errorData.detail || 'Transcription failed');
+      }
+
+      const data = await response.json();
+      return data.text;
+    } finally {
+      if (!settingsState.keepWhisperLoaded) {
+        await this.unloadModel();
+      }
     }
-
-    const data = await response.json();
-    return data.text;
   }
 
   async getStatus(): Promise<WhisperStatus> {

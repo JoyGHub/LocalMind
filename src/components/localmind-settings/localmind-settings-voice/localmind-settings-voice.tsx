@@ -56,9 +56,33 @@ export class LocalMindSettingsVoice {
   @State() selectedComputeType: TranscriptionComputeType = settingsState.transcriptionComputeType || 'auto';
   @State() keepLoaded: boolean = settingsState.keepWhisperLoaded ?? true;
 
+  private languageSelectEl?: HTMLElement;
+  private deviceSelectEl?: HTMLElement;
+  private computeSelectEl?: HTMLElement;
+  private keepLoadedSwitchEl?: HTMLElement;
+
+  private boundHandleLanguageChange = (event: Event) => this.handleLanguageChange(event);
+  private boundHandleDeviceChange = (event: Event) => this.handleDeviceChange(event);
+  private boundHandleComputeChange = (event: Event) => this.handleComputeChange(event);
+  private boundHandleKeepLoadedChange = (event: Event) => this.handleKeepLoadedChange(event);
+
   componentWillLoad() {
     this.syncFromSettings();
     this.refreshAll();
+  }
+
+  disconnectedCallback() {
+    this.languageSelectEl?.removeEventListener('sl-change', this.boundHandleLanguageChange);
+    this.deviceSelectEl?.removeEventListener('sl-change', this.boundHandleDeviceChange);
+    this.computeSelectEl?.removeEventListener('sl-change', this.boundHandleComputeChange);
+    this.keepLoadedSwitchEl?.removeEventListener('sl-change', this.boundHandleKeepLoadedChange);
+  }
+
+  private bindElementEvent(current: HTMLElement | undefined, next: HTMLElement | undefined, handler: EventListener): HTMLElement | undefined {
+    if (current === next) return current;
+    current?.removeEventListener('sl-change', handler);
+    next?.addEventListener('sl-change', handler);
+    return next;
   }
 
   syncFromSettings() {
@@ -164,30 +188,32 @@ export class LocalMindSettingsVoice {
     }
   }
 
-  handleLanguageChange(event: any) {
-    const val = event.target?.value || 'auto';
+  handleLanguageChange(event: Event) {
+    const val = ((event.target as (HTMLElement & { value?: string }) | null)?.value || 'auto');
     this.selectedLanguage = val;
     settingsService.updateSetting('transcriptionLanguage', val);
   }
 
-  handleDeviceChange(event: any) {
-    const val = (event.target?.value || 'auto') as TranscriptionDeviceType;
+  handleDeviceChange(event: Event) {
+    const val = ((event.target as (HTMLElement & { value?: string }) | null)?.value || 'auto') as TranscriptionDeviceType;
     this.selectedDevice = val;
     settingsService.updateSetting('transcriptionDevice', val);
   }
 
-  handleComputeChange(event: any) {
-    const val = (event.target?.value || 'auto') as TranscriptionComputeType;
+  handleComputeChange(event: Event) {
+    const val = ((event.target as (HTMLElement & { value?: string }) | null)?.value || 'auto') as TranscriptionComputeType;
     this.selectedComputeType = val;
     settingsService.updateSetting('transcriptionComputeType', val);
   }
 
-  async handleKeepLoadedChange(event: any) {
-    const checked = Boolean(event.target?.checked);
+  async handleKeepLoadedChange(event: Event) {
+    const checked = Boolean((event.target as (HTMLElement & { checked?: boolean }) | null)?.checked);
     this.keepLoaded = checked;
     settingsService.updateSetting('keepWhisperLoaded', checked);
     if (checked && this.status.backendOnline && !this.status.isLoaded) {
       await this.handleWarmUp();
+    } else if (!checked && this.status.backendOnline && this.status.isLoaded) {
+      await this.handleUnload();
     }
   }
 
@@ -380,7 +406,12 @@ export class LocalMindSettingsVoice {
             <div class="setting-description">Choosing a specific language skips auto-detection and makes transcription faster.</div>
           </div>
           <div class="setting-control">
-            <sl-select value={this.selectedLanguage} onSlChange={(e: any) => this.handleLanguageChange(e)}>
+            <sl-select
+              value={this.selectedLanguage}
+              ref={(el: any) =>
+                (this.languageSelectEl = this.bindElementEvent(this.languageSelectEl, el as HTMLElement | undefined, this.boundHandleLanguageChange))
+              }
+            >
               {LANGUAGE_OPTIONS.map(opt => (
                 <sl-option value={opt.value}>{opt.label}</sl-option>
               ))}
@@ -394,7 +425,10 @@ export class LocalMindSettingsVoice {
             <div class="setting-description">Prefer NVIDIA CUDA for sub-second dictation on RTX GPUs, or force CPU mode.</div>
           </div>
           <div class="setting-control">
-            <sl-select value={this.selectedDevice} onSlChange={(e: any) => this.handleDeviceChange(e)}>
+            <sl-select
+              value={this.selectedDevice}
+              ref={(el: any) => (this.deviceSelectEl = this.bindElementEvent(this.deviceSelectEl, el as HTMLElement | undefined, this.boundHandleDeviceChange))}
+            >
               {DEVICE_OPTIONS.map(opt => (
                 <sl-option value={opt.value}>{opt.label}</sl-option>
               ))}
@@ -408,7 +442,12 @@ export class LocalMindSettingsVoice {
             <div class="setting-description">int8_float16 cuts GPU VRAM in half with no noticeable accuracy loss on RTX cards.</div>
           </div>
           <div class="setting-control">
-            <sl-select value={this.selectedComputeType} onSlChange={(e: any) => this.handleComputeChange(e)}>
+            <sl-select
+              value={this.selectedComputeType}
+              ref={(el: any) =>
+                (this.computeSelectEl = this.bindElementEvent(this.computeSelectEl, el as HTMLElement | undefined, this.boundHandleComputeChange))
+              }
+            >
               {COMPUTE_OPTIONS.map(opt => (
                 <sl-option value={opt.value}>{opt.label}</sl-option>
               ))}
@@ -419,9 +458,12 @@ export class LocalMindSettingsVoice {
         <div class="setting-card toggle-card">
           <div class="setting-info">
             <div class="setting-title">Keep Model Loaded in Memory</div>
-            <div class="setting-description">Preloads the active Whisper model so dictation starts immediately without model-loading delay.</div>
+            <div class="setting-description">When enabled, keeps the active Whisper model ready between dictations; when disabled, unloads it after each dictation.</div>
           </div>
-          <sl-switch checked={this.keepLoaded} onSlChange={(e: any) => this.handleKeepLoadedChange(e)}></sl-switch>
+          <sl-switch
+            checked={this.keepLoaded}
+            ref={(el: any) => (this.keepLoadedSwitchEl = this.bindElementEvent(this.keepLoadedSwitchEl, el as HTMLElement | undefined, this.boundHandleKeepLoadedChange))}
+          ></sl-switch>
         </div>
       </div>
     );
