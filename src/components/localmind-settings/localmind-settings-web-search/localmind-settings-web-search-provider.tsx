@@ -1,8 +1,18 @@
-import { Component, h, State } from '@stencil/core';
+import { Component, h, Listen, State } from '@stencil/core';
 import { WEB_SEARCH_PROVIDERS } from '../../../constants/web-search';
+import { Alert } from '../../../services/alert.service';
+import { searxngService } from '../../../services/searxng.service';
 import { settingsService, settingsState } from '../../../services/settings.service';
 import { webSearchService } from '../../../services/web-search.service';
-import { WebSearchProviderId } from '../../../types/interfaces';
+import { SearxngInstallProgress, SearxngStatus, WebSearchProviderId } from '../../../types/interfaces';
+
+const LOCAL_SEARXNG_URL = 'http://127.0.0.1:8888';
+const IDLE_SEARXNG_PROGRESS: SearxngInstallProgress = {
+  status: 'idle',
+  stage: 'idle',
+  percent: 0,
+  message: '',
+};
 
 @Component({
   tag: 'localmind-settings-web-search-provider',
@@ -16,6 +26,22 @@ export class LocalMindSettingsWebSearchProvider {
   @State() testing = false;
   @State() testMessage = '';
   @State() testSucceeded = false;
+  @State() searxngStatus: SearxngStatus = {
+    installed: false,
+    running: false,
+    instanceUrl: LOCAL_SEARXNG_URL,
+    port: 8888,
+    installPath: 'modules/searxng',
+    version: null,
+    installedAt: null,
+    installState: { ...IDLE_SEARXNG_PROGRESS },
+  };
+  @State() searxngProgress: SearxngInstallProgress = { ...IDLE_SEARXNG_PROGRESS };
+  @State() searxngOperation: 'install' | 'start' | 'stop' | 'restart' | 'uninstall' | null = null;
+  @State() searxngError = '';
+  @State() searxngStatusError = '';
+  @State() failedSearxngAction: 'install' | 'start' = 'install';
+  @State() searxngStatusLoading = true;
 
   private providerSelectEl?: HTMLElement;
   private apiKeyInputEl?: HTMLElement;
@@ -23,6 +49,20 @@ export class LocalMindSettingsWebSearchProvider {
   private boundHandleProviderChange: EventListener = event => this.handleProviderChange(event);
   private boundHandleApiKeyInput: EventListener = event => this.handleApiKeyInput(event);
   private boundHandleEndpointInput: EventListener = event => this.handleEndpointInput(event);
+
+  componentWillLoad() {
+    void this.refreshSearxngStatus();
+  }
+
+  @Listen('focus', { target: 'window' })
+  handleWindowFocus() {
+    if (!this.searxngOperation) void this.refreshSearxngStatus();
+  }
+
+  @Listen('visibilitychange', { target: 'document' })
+  handleDocumentVisibilityChange() {
+    if (document.visibilityState === 'visible' && !this.searxngOperation) void this.refreshSearxngStatus();
+  }
 
   private bindElementEvent(
     current: HTMLElement | undefined,
@@ -71,6 +111,237 @@ export class LocalMindSettingsWebSearchProvider {
     this.searxngEndpoint = (event.target as HTMLInputElement).value;
     settingsService.updateSetting('webSearchSearxngEndpoint', this.searxngEndpoint);
     this.testMessage = '';
+  }
+
+  async refreshSearxngStatus() {
+    try {
+      this.searxngStatus = await searxngService.getStatus();
+      this.searxngStatusError = '';
+    } catch (error) {
+      this.searxngStatusError = error instanceof Error ? error.message : String(error);
+    } finally {
+      this.searxngStatusLoading = false;
+    }
+  }
+
+  private get isSearxngBusy(): boolean {
+    return this.searxngOperation !== null;
+  }
+
+  private setLocalEndpoint() {
+    this.searxngEndpoint = LOCAL_SEARXNG_URL;
+    settingsService.updateSetting('webSearchSearxngEndpoint', LOCAL_SEARXNG_URL);
+    this.testMessage = '';
+  }
+
+  private endpointUsesLocalInstance(): boolean {
+    return this.searxngEndpoint.trim().replace(/\/+$/, '') === LOCAL_SEARXNG_URL;
+  }
+
+  async installSearxng() {
+    if (this.isSearxngBusy) return;
+    this.searxngOperation = 'install';
+    this.failedSearxngAction = 'install';
+    this.searxngError = '';
+    this.searxngStatusError = '';
+    this.searxngProgress = { ...IDLE_SEARXNG_PROGRESS, status: 'installing', stage: 'cloning', message: 'Preparing the SearXNG repository...' };
+    try {
+      this.searxngStatus = await searxngService.install(progress => {
+        this.searxngProgress = progress;
+      });
+      this.setLocalEndpoint();
+      Alert.success('Local SearXNG is installed and running.');
+    } catch (error) {
+      this.searxngError = error instanceof Error ? error.message : String(error);
+      this.searxngProgress = {
+        status: 'error',
+        stage: 'error',
+        percent: 100,
+        message: this.searxngError,
+        error: this.searxngError,
+      };
+      Alert.error(`SearXNG installation failed: ${this.searxngError}`);
+    } finally {
+      this.searxngOperation = null;
+      await this.refreshSearxngStatus();
+    }
+  }
+
+  async startSearxng() {
+    if (this.isSearxngBusy) return;
+    this.searxngOperation = 'start';
+    this.failedSearxngAction = 'start';
+    this.searxngError = '';
+    this.searxngStatusError = '';
+    try {
+      this.searxngStatus = await searxngService.start();
+      Alert.success('Local SearXNG server started.');
+    } catch (error) {
+      this.searxngError = error instanceof Error ? error.message : String(error);
+      Alert.error(`Could not start SearXNG: ${this.searxngError}`);
+    } finally {
+      this.searxngOperation = null;
+      await this.refreshSearxngStatus();
+    }
+  }
+
+  async stopSearxng() {
+    if (this.isSearxngBusy) return;
+    this.searxngOperation = 'stop';
+    this.searxngError = '';
+    this.searxngStatusError = '';
+    try {
+      this.searxngStatus = await searxngService.stop();
+      Alert.success('Local SearXNG server stopped.');
+    } catch (error) {
+      this.searxngError = error instanceof Error ? error.message : String(error);
+      Alert.error(`Could not stop SearXNG: ${this.searxngError}`);
+    } finally {
+      this.searxngOperation = null;
+      await this.refreshSearxngStatus();
+    }
+  }
+
+  async restartSearxng() {
+    if (this.isSearxngBusy) return;
+    this.searxngOperation = 'restart';
+    this.failedSearxngAction = 'start';
+    this.searxngError = '';
+    this.searxngStatusError = '';
+    try {
+      await searxngService.stop();
+      this.searxngStatus = await searxngService.start();
+      Alert.success('Local SearXNG server restarted.');
+    } catch (error) {
+      this.searxngError = error instanceof Error ? error.message : String(error);
+      Alert.error(`Could not restart SearXNG: ${this.searxngError}`);
+    } finally {
+      this.searxngOperation = null;
+      await this.refreshSearxngStatus();
+    }
+  }
+
+  async uninstallSearxng() {
+    if (this.isSearxngBusy) return;
+    this.searxngOperation = 'uninstall';
+    this.searxngError = '';
+    this.searxngStatusError = '';
+    try {
+      await searxngService.uninstall();
+      if (this.endpointUsesLocalInstance()) {
+        this.searxngEndpoint = '';
+        settingsService.updateSetting('webSearchSearxngEndpoint', '');
+      }
+      this.searxngStatus = {
+        ...this.searxngStatus,
+        installed: false,
+        running: false,
+        version: null,
+        installedAt: null,
+        installState: { ...IDLE_SEARXNG_PROGRESS },
+      };
+      Alert.success('Local SearXNG was uninstalled.');
+    } catch (error) {
+      this.searxngError = error instanceof Error ? error.message : String(error);
+      Alert.error(`Could not uninstall SearXNG: ${this.searxngError}`);
+    } finally {
+      this.searxngOperation = null;
+      await this.refreshSearxngStatus();
+    }
+  }
+
+  retrySearxngAction() {
+    if (this.failedSearxngAction === 'install') {
+      void this.installSearxng();
+    } else {
+      void this.startSearxng();
+    }
+  }
+
+  private formatInstalledDate(value: string | null): string {
+    if (!value) return 'Unknown';
+    const date = new Date(value);
+    return Number.isNaN(date.getTime()) ? value : date.toLocaleString();
+  }
+
+  private renderSearxngManager() {
+    const isInstalling = this.searxngOperation === 'install' || this.searxngProgress.status === 'installing' || this.searxngStatus.installState.status === 'installing';
+    const hasError = Boolean(this.searxngError || this.searxngStatusError || this.searxngStatus.installState.status === 'error');
+    const badgeText = isInstalling ? 'Installing...' : hasError ? 'Error' : this.searxngStatusLoading ? 'Checking...' : this.searxngStatus.installed ? (this.searxngStatus.running ? 'Running' : 'Stopped') : 'Not Installed';
+    const badgeVariant = isInstalling ? 'primary' : hasError ? 'danger' : this.searxngStatus.installed && this.searxngStatus.running ? 'success' : 'neutral';
+    const errorMessage = this.searxngError || this.searxngStatusError || this.searxngStatus.installState.error || '';
+    const currentProgress = this.searxngProgress.status === 'installing' || this.searxngProgress.status === 'error' ? this.searxngProgress : this.searxngStatus.installState;
+    const isBusy = this.isSearxngBusy || this.searxngStatusLoading || isInstalling;
+
+    return (
+      <section class="searxng-manager">
+        <div class="searxng-manager-header">
+          <div class="searxng-manager-title">
+            <sl-icon name="server"></sl-icon>
+            <strong>Managed Local SearXNG</strong>
+            <sl-badge class={{ 'searxng-installing-badge': isInstalling }} variant={badgeVariant} pill>{badgeText}</sl-badge>
+          </div>
+          <a class="searxng-project-link" href="https://github.com/searxng/searxng" target="_blank" rel="noopener noreferrer">
+            Project
+            <sl-icon name="box-arrow-up-right"></sl-icon>
+          </a>
+        </div>
+
+        {this.searxngStatus.installed ? (
+          <div class="searxng-details">
+            <div class="searxng-detail-row">
+              <span><strong>Local Endpoint</strong><code>{LOCAL_SEARXNG_URL}</code></span>
+              {!this.endpointUsesLocalInstance() && (
+                <sl-button size="small" variant="default" disabled={isBusy} onClick={() => this.setLocalEndpoint()}>Use Local URL</sl-button>
+              )}
+            </div>
+            <div class="searxng-detail-row"><strong>Install Directory</strong><code>{this.searxngStatus.installPath}</code></div>
+            <div class="searxng-detail-row"><strong>Version / Commit</strong><span>{this.searxngStatus.version || 'Unknown'}</span></div>
+            <div class="searxng-detail-row"><strong>Installed Date</strong><span>{this.formatInstalledDate(this.searxngStatus.installedAt)}</span></div>
+          </div>
+        ) : (
+          <p class="searxng-description">
+            Clone and run a private, self-hosted SearXNG metasearch instance locally in an isolated Python environment — no Docker required.
+          </p>
+        )}
+
+        {isInstalling && (
+          <div class="searxng-progress">
+            <div class="searxng-progress-label">{currentProgress.message || 'Installing SearXNG...'}</div>
+            <sl-progress-bar value={currentProgress.percent} aria-label="SearXNG installation progress"></sl-progress-bar>
+          </div>
+        )}
+
+        {hasError && (
+          <sl-alert class="searxng-error" variant="danger" open>
+            <sl-icon slot="icon" name="exclamation-octagon"></sl-icon>
+            <span>{errorMessage || 'SearXNG could not be started.'}</span>
+            <sl-button size="small" variant="danger" outline disabled={isBusy} onClick={() => this.retrySearxngAction()}>Retry</sl-button>
+          </sl-alert>
+        )}
+
+        <div class="searxng-actions">
+          {!this.searxngStatus.installed ? (
+            <sl-button variant="primary" disabled={isBusy} onClick={() => this.installSearxng()}>
+              <sl-icon name="download" slot="prefix"></sl-icon>
+              {isInstalling ? 'Installing...' : 'Install & Start Local SearXNG'}
+            </sl-button>
+          ) : this.searxngStatus.running ? (
+            <div class="searxng-actions-row">
+              <sl-button variant="default" disabled={isBusy} onClick={() => this.stopSearxng()}>Stop Server</sl-button>
+              <sl-button variant="primary" outline disabled={isBusy} onClick={() => this.restartSearxng()}>Restart</sl-button>
+              <sl-button class="searxng-uninstall" variant="danger" outline disabled={isBusy} onClick={() => this.uninstallSearxng()}>Uninstall</sl-button>
+            </div>
+          ) : (
+            <div class="searxng-actions-row">
+              <sl-button variant="primary" disabled={isBusy} onClick={() => this.startSearxng()}>Start Server</sl-button>
+              <sl-button variant="default" outline disabled={isBusy} onClick={() => this.installSearxng()}>Update / Reinstall</sl-button>
+              <sl-button class="searxng-uninstall" variant="danger" outline disabled={isBusy} onClick={() => this.uninstallSearxng()}>Uninstall</sl-button>
+            </div>
+          )}
+        </div>
+      </section>
+    );
   }
 
   async testConnection() {
@@ -210,6 +481,7 @@ export class LocalMindSettingsWebSearchProvider {
             </div>
           )}
         </div>
+        {provider.id === 'searxng' && this.renderSearxngManager()}
       </div>
     );
   }

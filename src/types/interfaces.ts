@@ -208,6 +208,25 @@ export type WebSearchProviderId = 'tavily' | 'brave' | 'serper' | 'searxng' | 'd
 export type WebSearchDepth = 'basic' | 'advanced';
 export type WebSearchTimeRange = 'any' | 'day' | 'week' | 'month' | 'year';
 
+export interface SearxngInstallProgress {
+  status: 'idle' | 'installing' | 'completed' | 'error';
+  stage: 'idle' | 'cloning' | 'creating_venv' | 'installing_deps' | 'configuring' | 'starting' | 'completed' | 'error';
+  percent: number;
+  message: string;
+  error?: string | null;
+}
+
+export interface SearxngStatus {
+  installed: boolean;
+  running: boolean;
+  instanceUrl: string;
+  port: number;
+  installPath: string;
+  version: string | null;
+  installedAt: string | null;
+  installState: SearxngInstallProgress;
+}
+
 export interface TtsVoice {
   id: string;
   name: string;

@@ -24,6 +24,25 @@ jest.mock('../../../services/settings.service', () => {
   };
 });
 
+jest.mock('../../../services/searxng.service', () => ({
+  searxngService: {
+    getStatus: () => Promise.resolve({
+      installed: false,
+      running: false,
+      instanceUrl: 'http://127.0.0.1:8888',
+      port: 8888,
+      installPath: 'modules/searxng',
+      version: null,
+      installedAt: null,
+      installState: { status: 'idle', stage: 'idle', percent: 0, message: '' },
+    }),
+    install: async () => ({ installed: true, running: true }),
+    uninstall: async () => {},
+    start: async () => ({ installed: true, running: true }),
+    stop: async () => ({ installed: true, running: false }),
+  },
+}));
+
 import { settingsState } from '../../../services/settings.service';
 import { LocalMindSettingsWebSearch } from './localmind-settings-web-search';
 import { LocalMindSettingsWebSearchDefaults } from './localmind-settings-web-search-defaults';
@@ -72,6 +91,8 @@ describe('localmind-settings-web-search', () => {
     expect(settingsState.webSearchProvider).toBe('searxng');
     expect(providerPanel.textContent).toContain('Instance URL');
     expect(providerPanel.textContent).toContain('Optional Auth / Bearer Token');
+    expect(providerPanel.textContent).toContain('Managed Local SearXNG');
+    expect(providerPanel.textContent).toContain('Install & Start Local SearXNG');
   });
 
   it('persists search defaults for tool calls', async () => {

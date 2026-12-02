@@ -11,6 +11,7 @@ LocalMind is a local web application built with StencilJS that allows users to i
 - Built with StencilJS for fast and lightweight performance.
 - Select Off, Low, Medium, or High thinking on models that support Ollama thinking controls.
 - Run short Python and JavaScript snippets with tool-capable models.
+- Install and manage a private local SearXNG search instance from Web Search settings without Docker or terminal commands.
 
 ## Getting Started
 
