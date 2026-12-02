@@ -62,6 +62,10 @@ export class LocalMindMessage {
     downloadImageAsFormat(generatedImage.url, format, generatedImage.name);
   };
 
+  getAssistantMessageForToolCall(call: ToolCall): Message {
+    return this.history.find(message => message.role === 'assistant' && message.tool_calls?.includes(call)) ?? this.message;
+  }
+
   openFullscreenImage = (src: string, alt: string, fileName?: string) => {
     this.fullscreenImage = { src, alt, fileName };
   };
@@ -277,7 +281,7 @@ export class LocalMindMessage {
               question={String(part.call.function.arguments.question || '')}
               options={Array.isArray(part.call.function.arguments.options) ? part.call.function.arguments.options : []}
               allowCustom={part.call.function.arguments.allow_custom !== false}
-              assistantMessage={this.message}
+              assistantMessage={this.getAssistantMessageForToolCall(part.call)}
               history={this.history}
             ></localmind-question-card>
           );

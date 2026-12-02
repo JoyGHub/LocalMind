@@ -1,5 +1,6 @@
 import { newSpecPage } from '@stencil/core/testing';
 import { describe, expect, it, jest } from '@jest/globals';
+import { LocalMindQuestionCard } from '../localmind-question-card/localmind-question-card';
 
 jest.mock('../../services/markdown.service', () => ({
   MarkdownService: { render: (markdown: string) => markdown },
@@ -8,6 +9,47 @@ jest.mock('../../services/markdown.service', () => ({
 import { LocalMindMessage } from './localmind-message';
 
 describe('localmind-message', () => {
+  it('associates a grouped ask-user card with the original assistant message', async () => {
+    const searchCall = { function: { name: 'search_web', arguments: { query: 'logo palettes' } } };
+    const askUserCall = { function: { name: 'ask_user', arguments: { question: 'Which colors?', options: ['Bright pink'] } } };
+    const questionMessage = {
+      id: 'assistant-question',
+      role: 'assistant' as const,
+      content: '',
+      timestamp: 2,
+      workflowId: 'workflow-1',
+      tool_calls: [askUserCall],
+    };
+    const page = await newSpecPage({
+      components: [LocalMindMessage, LocalMindQuestionCard],
+      html: '<localmind-message></localmind-message>',
+    });
+    page.rootInstance.message = {
+      id: 'assistant-first',
+      role: 'assistant',
+      content: 'Searching...',
+      timestamp: 1,
+      workflowId: 'workflow-1',
+      tool_calls: [searchCall, askUserCall],
+      parts: [{ type: 'tool_call', call: searchCall }, { type: 'tool_call', call: askUserCall }],
+    };
+    page.rootInstance.history = [
+      {
+        id: 'assistant-first',
+        role: 'assistant',
+        content: 'Searching...',
+        timestamp: 1,
+        workflowId: 'workflow-1',
+        tool_calls: [searchCall],
+      },
+      questionMessage,
+    ];
+    await page.waitForChanges();
+
+    const questionCard = page.root!.shadowRoot!.querySelector('localmind-question-card') as HTMLLocalmindQuestionCardElement;
+    expect(questionCard.assistantMessage.id).toBe('assistant-question');
+  });
+
   it('renders interleaved message parts in their original order', async () => {
     const page = await newSpecPage({
       components: [LocalMindMessage],
