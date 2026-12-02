@@ -33,19 +33,17 @@ export class ChatService {
     _messageId: string,
     model: OllamaModel,
     thinkingLevel: ThinkingLevel,
-    useWebSearch: boolean,
     onComplete: () => void,
-    imageMode: boolean = false,
   ): Promise<void> {
     if (this.chatController) {
       this.chatController.abort();
       this.chatController = null;
     }
 
-    await this.executeWorkflow(model, thinkingLevel, useWebSearch, onComplete, imageMode);
+    await this.executeWorkflow(model, thinkingLevel, onComplete);
   }
 
-  async executeWorkflow(model: OllamaModel, thinkingLevel: ThinkingLevel, useWebSearch: boolean, onComplete: () => void, imageMode: boolean = false): Promise<void> {
+  async executeWorkflow(model: OllamaModel, thinkingLevel: ThinkingLevel, onComplete: () => void): Promise<void> {
     const workflowStartedAt = performance.now();
     const hasThinking = model.capabilities?.includes('thinking');
     const hasTools = model.capabilities?.includes('tools');
@@ -201,7 +199,6 @@ export class ChatService {
           }),
         ];
 
-        const isContinuation = Boolean(continuationPrompt);
         if (continuationPrompt) {
           mappedMessages.push({
             id: nanoid(),
@@ -210,23 +207,6 @@ export class ChatService {
             timestamp: Date.now(),
           });
           continuationPrompt = undefined;
-        }
-
-        if (useWebSearch && !isContinuation && mappedMessages.length > 0) {
-          const lastMsg = mappedMessages[mappedMessages.length - 1];
-          if (lastMsg.role === 'user') {
-            lastMsg.content += 'The user has enabled Web Search for this prompt. If you think its needed, use search tools to gather up-to-date information before answering.';
-          }
-        }
-
-        if (imageMode && !isContinuation && mappedMessages.length > 0) {
-          const lastMsg = mappedMessages[mappedMessages.length - 1];
-          if (lastMsg.role === 'user') {
-            const lastMsgImages = imagesByMessageId.get(lastMsg.id);
-            lastMsg.content += lastMsgImages?.length
-              ? `\n\n[SYSTEM NOTE: Image Generation mode is active and the user attached ${lastMsgImages.map(entry => entry.id).join(', ')}. Use the generate_image tool with input_image set to "${lastMsgImages[0].id}" to generate an edited/transformed image based on the user's request.]`
-              : '\n\n[SYSTEM NOTE: Image Generation mode is active. Use the generate_image tool to create or edit the requested image.]';
-          }
         }
 
         if (toolExecutionIterations >= MAX_TOOL_EXECUTION_ITERATIONS) {

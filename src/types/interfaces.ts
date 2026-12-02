@@ -196,7 +196,6 @@ export interface LocalMindSettings {
   webSearchProvider: WebSearchProviderId;
   webSearchApiKeys: Record<WebSearchProviderId, string>;
   webSearchSearxngEndpoint: string;
-  webSearchEnabledByDefault: boolean;
   webSearchIncludeAiAnswer: boolean;
   webSearchDepth: WebSearchDepth;
   webSearchMaxResults: number;

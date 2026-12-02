@@ -6,7 +6,6 @@ jest.mock('../../../services/settings.service', () => {
     webSearchProvider: 'tavily',
     webSearchApiKeys: { tavily: '', brave: '', serper: '', searxng: '', duckduckgo: '' },
     webSearchSearxngEndpoint: 'http://localhost:8080',
-    webSearchEnabledByDefault: false,
     webSearchIncludeAiAnswer: true,
     webSearchDepth: 'basic',
     webSearchMaxResults: 5,
@@ -36,7 +35,6 @@ describe('localmind-settings-web-search', () => {
       webSearchProvider: 'tavily',
       webSearchApiKeys: { tavily: '', brave: '', serper: '', searxng: '', duckduckgo: '' },
       webSearchSearxngEndpoint: 'http://localhost:8080',
-      webSearchEnabledByDefault: false,
       webSearchIncludeAiAnswer: true,
       webSearchDepth: 'basic',
       webSearchMaxResults: 5,
@@ -76,7 +74,7 @@ describe('localmind-settings-web-search', () => {
     expect(providerPanel.textContent).toContain('Optional Auth / Bearer Token');
   });
 
-  it('persists default search controls and makes them available to new chats', async () => {
+  it('persists search defaults for tool calls', async () => {
     const page = await newSpecPage({
       components: [LocalMindSettingsWebSearch, LocalMindSettingsWebSearchProvider, LocalMindSettingsWebSearchDefaults],
       html: '<localmind-settings-web-search></localmind-settings-web-search>',
@@ -84,7 +82,7 @@ describe('localmind-settings-web-search', () => {
 
     const defaultsPanel = page.root!.shadowRoot!.querySelector('localmind-settings-web-search-defaults')!.shadowRoot!;
     const switches = defaultsPanel.querySelectorAll('sl-switch');
-    (switches[0] as HTMLElement & { checked: boolean }).checked = true;
+    (switches[0] as HTMLElement & { checked: boolean }).checked = false;
     switches[0].dispatchEvent(new CustomEvent('sl-change', { bubbles: true }));
 
     const selects = defaultsPanel.querySelectorAll('sl-select');
@@ -92,7 +90,7 @@ describe('localmind-settings-web-search', () => {
     selects[1].dispatchEvent(new CustomEvent('sl-change', { bubbles: true }));
     await page.waitForChanges();
 
-    expect(settingsState.webSearchEnabledByDefault).toBe(true);
+    expect(settingsState.webSearchIncludeAiAnswer).toBe(false);
     expect(settingsState.webSearchMaxResults).toBe(8);
   });
 });

@@ -4,7 +4,6 @@ import { LocalMindSettings } from '../../../types/interfaces';
 
 type WebSearchDefaults = Pick<
   LocalMindSettings,
-  | 'webSearchEnabledByDefault'
   | 'webSearchIncludeAiAnswer'
   | 'webSearchDepth'
   | 'webSearchMaxResults'
@@ -20,7 +19,6 @@ type WebSearchDefaults = Pick<
 })
 export class LocalMindSettingsWebSearchDefaults {
   @State() formValues: WebSearchDefaults = {
-    webSearchEnabledByDefault: settingsState.webSearchEnabledByDefault,
     webSearchIncludeAiAnswer: settingsState.webSearchIncludeAiAnswer,
     webSearchDepth: settingsState.webSearchDepth,
     webSearchMaxResults: settingsState.webSearchMaxResults,
@@ -29,14 +27,12 @@ export class LocalMindSettingsWebSearchDefaults {
     webSearchExcludeDomains: settingsState.webSearchExcludeDomains,
   };
 
-  private defaultSwitchEl?: HTMLElement;
   private includeAnswerSwitchEl?: HTMLElement;
   private depthSelectEl?: HTMLElement;
   private maxResultsSelectEl?: HTMLElement;
   private timeRangeSelectEl?: HTMLElement;
   private includeDomainsEl?: HTMLElement;
   private excludeDomainsEl?: HTMLElement;
-  private boundHandleDefaultChange: EventListener = event => this.update('webSearchEnabledByDefault', Boolean((event.target as HTMLInputElement).checked));
   private boundHandleIncludeAnswerChange: EventListener = event => this.update('webSearchIncludeAiAnswer', Boolean((event.target as HTMLInputElement).checked));
   private boundHandleDepthChange: EventListener = event => {
     const value = (event.target as HTMLSelectElement).value;
@@ -71,7 +67,6 @@ export class LocalMindSettingsWebSearchDefaults {
   }
 
   disconnectedCallback() {
-    this.defaultSwitchEl?.removeEventListener('sl-change', this.boundHandleDefaultChange);
     this.includeAnswerSwitchEl?.removeEventListener('sl-change', this.boundHandleIncludeAnswerChange);
     this.depthSelectEl?.removeEventListener('sl-change', this.boundHandleDepthChange);
     this.maxResultsSelectEl?.removeEventListener('sl-change', this.boundHandleMaxResultsChange);
@@ -82,7 +77,6 @@ export class LocalMindSettingsWebSearchDefaults {
 
   syncFromSettings() {
     this.formValues = {
-      webSearchEnabledByDefault: settingsState.webSearchEnabledByDefault,
       webSearchIncludeAiAnswer: settingsState.webSearchIncludeAiAnswer,
       webSearchDepth: settingsState.webSearchDepth,
       webSearchMaxResults: settingsState.webSearchMaxResults,
@@ -105,24 +99,6 @@ export class LocalMindSettingsWebSearchDefaults {
   render() {
     return (
       <div class="settings-grid">
-        <div class="setting-card toggle-card">
-          <div class="setting-info">
-            <div class="setting-title">Enable Web Search by Default</div>
-            <div class="setting-description">Turn on the Web Search toggle when a new chat starts.</div>
-          </div>
-          <sl-switch
-            checked={this.formValues.webSearchEnabledByDefault}
-            ref={(el: any) =>
-              (this.defaultSwitchEl = this.bindElementEvent(
-                this.defaultSwitchEl,
-                el as HTMLElement | undefined,
-                'sl-change',
-                this.boundHandleDefaultChange,
-              ))
-            }
-          ></sl-switch>
-        </div>
-
         <div class="setting-card toggle-card">
           <div class="setting-info">
             <div class="setting-title">Include Direct AI Answer</div>

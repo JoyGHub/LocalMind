@@ -78,20 +78,19 @@ jest.mock('../../services/alert.service', () => ({
   },
 }));
 
-import { Alert } from '../../services/alert.service';
 import { attachmentService } from '../../services/attachment.service';
 import { chatService } from '../../services/chat.service';
 import { imageGenService } from '../../services/image-gen.service';
 import { upscalerService } from '../../services/upscaler.service';
 import { LocalMindApp } from './localmind-app';
 
-describe('LocalMindApp image generation cancellation', () => {
+describe('LocalMindApp tool-enabled prompts', () => {
   afterEach(() => {
     jest.restoreAllMocks();
     mockState.activeMessages = [];
   });
 
-  it('aborts direct imageMode generateImage request and skips adding assistant message on cancelGenerationEvent', async () => {
+  it('submits image requests through the regular tool-capable workflow', async () => {
     const page = await newSpecPage({
       components: [LocalMindApp],
       html: '<localmind-app></localmind-app>',
@@ -111,49 +110,21 @@ describe('LocalMindApp image generation cancellation', () => {
     };
 
     const addMessageSpy = jest.spyOn(chatService, 'addMessage').mockResolvedValue();
-    const alertSpy = jest.spyOn(Alert, 'error').mockImplementation(() => {});
+    const execSpy = jest.spyOn(chatService, 'executeWorkflow').mockResolvedValue();
+    const generateSpy = jest.spyOn(imageGenService, 'generateImage');
 
-    let capturedSignal: AbortSignal | undefined;
-    let genStarted!: () => void;
-    const genStartedPromise = new Promise<void>(resolve => {
-      genStarted = resolve;
-    });
-
-    const generateSpy = jest.spyOn(imageGenService, 'generateImage').mockImplementation(async (_req, signal) => {
-      capturedSignal = signal;
-      genStarted();
-      return await new Promise((_resolve, reject) => {
-        signal?.addEventListener(
-          'abort',
-          () => {
-            const abortError = new Error('The operation was aborted.');
-            abortError.name = 'AbortError';
-            reject(abortError);
-          },
-          { once: true },
-        );
-      });
-    });
-
-    const promptPromise = app.handlePromptEvent(
+    await app.handlePromptEvent(
       new CustomEvent('promptEvent', {
-        detail: { text: 'draw a lighthouse', files: [], imageMode: true },
+        detail: { text: 'draw a lighthouse', files: [] },
       }),
     );
 
-    await genStartedPromise;
-    expect(generateSpy).toHaveBeenCalledTimes(1);
-    expect(capturedSignal?.aborted).toBe(false);
-    expect(app.isWritingAnswer).toBe(true);
-
-    app.handleCancelGenerationEvent();
-    await promptPromise;
-
-    expect(capturedSignal?.aborted).toBe(true);
+    expect(execSpy).toHaveBeenCalledTimes(1);
+    expect(execSpy).toHaveBeenCalledWith(app.selectedModel, app.thinkingLevel, expect.any(Function));
+    expect(generateSpy).not.toHaveBeenCalled();
     expect(app.isWritingAnswer).toBe(false);
     expect(app.requestIsPending).toBe(false);
-    expect(addMessageSpy).toHaveBeenCalledTimes(1); // Only the user prompt message
-    expect(alertSpy).not.toHaveBeenCalled();
+    expect(addMessageSpy).toHaveBeenCalledTimes(1);
   });
 
   it('stages attached image files via upscalerService.uploadImage when sending a message', async () => {
@@ -188,13 +159,13 @@ describe('LocalMindApp image generation cancellation', () => {
       height: 512,
     });
     const addMessageSpy = jest.spyOn(chatService, 'addMessage').mockResolvedValue();
-    const execSpy = jest.spyOn(chatService, 'executeWorkflow').mockImplementation(async (_m, _t, _w, onComplete) => {
+    const execSpy = jest.spyOn(chatService, 'executeWorkflow').mockImplementation(async (_m, _t, onComplete) => {
       onComplete();
     });
 
     await app.handlePromptEvent(
       new CustomEvent('promptEvent', {
-        detail: { text: 'upscale 2x', files: [sampleFile], imageMode: false },
+        detail: { text: 'upscale 2x', files: [sampleFile] },
       }),
     );
 

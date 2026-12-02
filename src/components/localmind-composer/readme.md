@@ -17,19 +17,16 @@
 | `requestIsPending` _(required)_ | `request-is-pending` |             | `boolean`                              | `undefined` |
 | `selectedModel` _(required)_    | --                   |             | `OllamaModel`                          | `undefined` |
 | `thinkingLevel`                 | `thinking-level`     |             | `"high" \| "low" \| "medium" \| "off"` | `'off'`     |
-| `useWebSearch`                  | `use-web-search`     |             | `boolean`                              | `false`     |
 
 
 ## Events
 
-| Event                   | Description | Type                                                                |
-| ----------------------- | ----------- | ------------------------------------------------------------------- |
-| `cancelGenerationEvent` |             | `CustomEvent<void>`                                                 |
-| `imageToggleEvent`      |             | `CustomEvent<boolean>`                                              |
-| `modelSelectedEvent`    |             | `CustomEvent<OllamaModel>`                                          |
-| `promptEvent`           |             | `CustomEvent<{ text: string; files: File[]; imageMode: boolean; }>` |
-| `thinkLevelEvent`       |             | `CustomEvent<"high" \| "low" \| "medium" \| "off">`                 |
-| `webSearchToggleEvent`  |             | `CustomEvent<boolean>`                                              |
+| Event                   | Description | Type                                                |
+| ----------------------- | ----------- | --------------------------------------------------- |
+| `cancelGenerationEvent` |             | `CustomEvent<void>`                                 |
+| `modelSelectedEvent`    |             | `CustomEvent<OllamaModel>`                          |
+| `promptEvent`           |             | `CustomEvent<{ text: string; files: File[]; }>`     |
+| `thinkLevelEvent`       |             | `CustomEvent<"high" \| "low" \| "medium" \| "off">` |
 
 
 ## Dependencies

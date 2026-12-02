@@ -52,7 +52,6 @@ const defaultSettings: LocalMindSettings = {
     duckduckgo: '',
   },
   webSearchSearxngEndpoint: 'http://localhost:8080',
-  webSearchEnabledByDefault: false,
   webSearchIncludeAiAnswer: true,
   webSearchDepth: 'basic',
   webSearchMaxResults: 5,
@@ -147,8 +146,6 @@ class SettingsService {
     settingsState.webSearchApiKeys = normalizedApiKeys;
     settingsState.webSearchSearxngEndpoint =
       typeof settingsState.webSearchSearxngEndpoint === 'string' ? settingsState.webSearchSearxngEndpoint : defaultSettings.webSearchSearxngEndpoint;
-    settingsState.webSearchEnabledByDefault =
-      typeof settingsState.webSearchEnabledByDefault === 'boolean' ? settingsState.webSearchEnabledByDefault : defaultSettings.webSearchEnabledByDefault;
     settingsState.webSearchIncludeAiAnswer =
       typeof settingsState.webSearchIncludeAiAnswer === 'boolean' ? settingsState.webSearchIncludeAiAnswer : defaultSettings.webSearchIncludeAiAnswer;
     settingsState.webSearchDepth = webSearchDepths.includes(settingsState.webSearchDepth) ? settingsState.webSearchDepth : defaultSettings.webSearchDepth;
@@ -180,6 +177,7 @@ class SettingsService {
         const storedSettings = { ...(parsed as Record<string, unknown>) };
         const legacySystemPrompt = storedSettings.systemPrompt;
         delete storedSettings.systemPrompt;
+        delete storedSettings.webSearchEnabledByDefault;
 
         const instructions = Array.isArray(storedSettings.instructions)
           ? storedSettings.instructions.filter((instruction): instruction is string => typeof instruction === 'string')

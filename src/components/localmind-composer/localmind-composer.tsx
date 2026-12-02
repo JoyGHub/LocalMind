@@ -20,21 +20,17 @@ export class LocalMindComposer {
   @Prop() ollamaRunning: boolean;
   @Prop() thinkingLevel: ThinkingLevel = 'off';
   @Prop() inline: boolean = false;
-  @Prop() useWebSearch: boolean = false;
 
   @State() promptText: string = '';
   @State() attachedFiles!: File[];
   @State() isListening: boolean = false;
   @State() isTranscribing: boolean = false;
-  @State() useImageGeneration: boolean = false;
   @State() elapsedRecordingTime: string = '0:00';
 
-  @Event() promptEvent!: EventEmitter<{ text: string; files: File[]; imageMode: boolean }>;
+  @Event() promptEvent!: EventEmitter<{ text: string; files: File[] }>;
   @Event() cancelGenerationEvent!: EventEmitter<void>;
   @Event() modelSelectedEvent!: EventEmitter<OllamaModel>;
   @Event() thinkLevelEvent!: EventEmitter<ThinkingLevel>;
-  @Event() webSearchToggleEvent!: EventEmitter<boolean>;
-  @Event() imageToggleEvent!: EventEmitter<boolean>;
 
   fileInputEl!: HTMLInputElement;
   textAreaEl!: HTMLTextAreaElement;
@@ -117,7 +113,6 @@ export class LocalMindComposer {
       this.promptEvent.emit({
         text: this.promptText.trim(),
         files: this.attachedFiles || [],
-        imageMode: this.useImageGeneration,
       });
 
       this.promptText = '';
@@ -135,15 +130,6 @@ export class LocalMindComposer {
   handleInputChange(e: any) {
     this.promptText = e.target.value;
     this.resizeTextarea();
-  }
-
-  toggleWebSearch() {
-    this.webSearchToggleEvent.emit(!this.useWebSearch);
-  }
-
-  toggleImageGeneration() {
-    this.useImageGeneration = !this.useImageGeneration;
-    this.imageToggleEvent.emit(this.useImageGeneration);
   }
 
   handleThinkingLevelChange(event: Event) {
@@ -449,18 +435,6 @@ export class LocalMindComposer {
                   <sl-tooltip content="Attach file" placement="top">
                     <sl-icon-button name="paperclip" label="Attach file" onClick={this.onAttachFiles}></sl-icon-button>
                   </sl-tooltip>,
-                  <div class={this.useWebSearch ? 'search-toggle-wrapper active' : 'search-toggle-wrapper'}>
-                    <sl-tooltip content={this.useWebSearch ? 'Disable Web Search' : 'Web Search'} placement="top">
-                      <sl-icon-button name="globe" onClick={() => this.toggleWebSearch()}></sl-icon-button>
-                    </sl-tooltip>
-                  </div>,
-                  settingsState.imageGenEnabled && (
-                    <div class={this.useImageGeneration ? 'search-toggle-wrapper active' : 'search-toggle-wrapper'}>
-                      <sl-tooltip content={this.useImageGeneration ? 'Disable Image Generation' : 'Image Generation'} placement="top">
-                        <sl-icon-button name="image" onClick={() => this.toggleImageGeneration()}></sl-icon-button>
-                      </sl-tooltip>
-                    </div>
-                  ),
                   this.selectedModel?.capabilities?.includes('thinking') && (
                     <sl-dropdown class="thinking-level-dropdown" placement="top-start" hoist>
                       <button

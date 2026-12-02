@@ -29,6 +29,10 @@ jest.mock('./tools', () => ({
   getOllamaToolsSchema: () => [
     {
       type: 'function',
+      function: { name: 'search_web', description: 'search', parameters: { type: 'object', properties: {}, required: [] } },
+    },
+    {
+      type: 'function',
       function: { name: 'generate_image', description: 'gen', parameters: { type: 'object', properties: {}, required: [] } },
     },
     {
@@ -105,7 +109,7 @@ describe('ChatService.executeWorkflow image-to-image context', () => {
     mockState.activeMessages = [];
   });
 
-  it('strips raw images for non-vision tool models while passing image IDs and imageMode note', async () => {
+  it('strips raw images for non-vision tool models while passing image IDs and image tools', async () => {
     mockState.activeMessages = [
       {
         id: 'user-1',
@@ -148,9 +152,7 @@ describe('ChatService.executeWorkflow image-to-image context', () => {
         capabilities: ['tools'],
       },
       'off',
-      false,
       () => {},
-      true,
     );
 
     expect(chatSpy).toHaveBeenCalledTimes(1);
@@ -162,7 +164,9 @@ describe('ChatService.executeWorkflow image-to-image context', () => {
     const userMsg = sentMessages.find(msg => msg.role === 'user');
     expect(userMsg?.images).toBeUndefined();
     expect(userMsg?.content).toContain('[Images in this message: img_1 (sketch.png)]');
-    expect(userMsg?.content).toContain('input_image set to "img_1"');
+    expect(userMsg?.content).not.toContain('Image Generation mode is active');
+    const sentTools = chatSpy.mock.calls[0][3] ?? [];
+    expect(sentTools.map((tool: any) => tool.function.name)).toEqual(['search_web', 'generate_image']);
   });
 
   it('aborts in-flight generate_image tool execution when cancelWorkflow is called', async () => {
@@ -232,9 +236,7 @@ describe('ChatService.executeWorkflow image-to-image context', () => {
         capabilities: ['tools'],
       },
       'off',
-      false,
       onComplete,
-      true,
     );
 
     await toolStartedPromise;
@@ -300,15 +302,13 @@ describe('ChatService.executeWorkflow image-to-image context', () => {
           capabilities: ['tools'],
         },
         'off',
-        false,
         () => {},
-        false,
       );
 
       expect(chatSpy).toHaveBeenCalledTimes(1);
       const sentMessages = chatSpy.mock.calls[0][1];
       const sentTools = chatSpy.mock.calls[0][3] ?? [];
-      expect(sentTools.map((t: any) => t.function.name)).toEqual(['upscale_image']);
+      expect(sentTools.map((t: any) => t.function.name)).toEqual(['search_web', 'upscale_image']);
 
       const userMsg = sentMessages.find(msg => msg.role === 'user');
       expect(userMsg?.images).toBeUndefined();

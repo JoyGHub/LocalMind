@@ -10,11 +10,9 @@ import { NotificationService } from '../../services/notification.service';
 import { chatService } from '../../services/chat.service';
 import { settingsService, settingsState } from '../../services/settings.service';
 import type { MapWidgetEventDetail } from '../../utils/utility';
-import { imageGenService } from '../../services/image-gen.service';
 import { imageCleanupService } from '../../services/image-cleanup.service';
 import { upscalerService } from '../../services/upscaler.service';
 import { audioRecorderService } from '../../services/speech-recognition.service';
-import { toImageDataUri } from '../../utils/conversation-images';
 
 @Component({
   tag: 'localmind-app',
@@ -31,21 +29,18 @@ export class LocalMindApp {
   @State() requestIsPending!: boolean;
   @State() isWritingAnswer!: boolean;
   @State() thinkingLevel: ThinkingLevel = 'off';
-  @State() useWebSearch: boolean = settingsState.webSearchEnabledByDefault;
-  @State() useImageGeneration: boolean = false;
   @State() isAppReady: boolean = false;
   @State() showSplash: boolean = true;
   @State() sidebarCollapsed: boolean = false;
 
   requestId = 0;
-  directImageController: AbortController | null = null;
   ollamaRunning!: boolean;
   pollInterval: any;
   listenCardEl: any;
   modelsCardEl: any;
 
   @Listen('promptEvent')
-  async handlePromptEvent(event: CustomEvent<{ text: string; files: File[]; imageMode: boolean }>) {
+  async handlePromptEvent(event: CustomEvent<{ text: string; files: File[] }>) {
     if (!this.selectedModel) {
       Alert.error('Please select a model first.');
       return;
@@ -53,7 +48,6 @@ export class LocalMindApp {
 
     const finalPrompt = event.detail.text;
     const files = event.detail.files;
-    const imageMode = event.detail.imageMode && settingsState.imageGenEnabled;
     const requestId = ++this.requestId;
     let attachedImages: string[] = [];
     let attachedFilesData: { name: string; size: number; type: string }[] = [];
@@ -122,70 +116,11 @@ export class LocalMindApp {
 
       this.isWritingAnswer = true;
 
-      if (imageMode && !this.selectedModel.capabilities?.includes('tools')) {
-        const imageController = new AbortController();
-        this.directImageController = imageController;
-        try {
-          const attachedImageFiles = attachedFilesData.filter(file => file.type?.startsWith('image/'));
-          const attachedImageUris = attachedImages.map((img, index) => toImageDataUri(img, attachedImageFiles[index]?.type));
-          const result = await imageGenService.generateImage(
-            {
-              prompt: finalPrompt,
-              ollama_model: this.selectedModel.model,
-              ...(attachedImageUris.length > 0
-                ? {
-                    input_image: attachedImageUris[0],
-                    ...(attachedImageUris.length > 1 ? { reference_images: attachedImageUris.slice(1) } : {}),
-                  }
-                : {}),
-            },
-            imageController.signal,
-          );
-          if (requestId !== this.requestId || imageController.signal.aborted) {
-            void imageCleanupService.deleteImageRefs([result.imageUrl]);
-            return;
-          }
-          await chatService.addMessage(
-            `Created with ${result.modelName} (${result.width}x${result.height}).`,
-            false,
-            this.selectedModel,
-            {
-              attachment: {
-                type: 'generated-image',
-                url: result.imageUrl,
-                name: result.fileName,
-                prompt: result.prompt,
-                modelName: result.modelName,
-                width: result.width,
-                height: result.height,
-                seed: result.seed,
-                ...(result.mode ? { mode: result.mode } : {}),
-                ...(result.strength !== undefined ? { strength: result.strength } : {}),
-              },
-            },
-          );
-        } catch (error: any) {
-          if (imageController.signal.aborted || error?.name === 'AbortError') {
-            return;
-          }
-          throw error;
-        } finally {
-          if (this.directImageController === imageController) {
-            this.directImageController = null;
-          }
-        }
-        if (requestId === this.requestId) {
-          this.requestIsPending = false;
-          this.isWritingAnswer = false;
-        }
-        return;
-      }
-
-      await chatService.executeWorkflow(this.selectedModel, this.thinkingLevel, this.useWebSearch, () => {
+      await chatService.executeWorkflow(this.selectedModel, this.thinkingLevel, () => {
         if (requestId !== this.requestId) return;
         this.requestIsPending = false;
         this.isWritingAnswer = false;
-      }, imageMode);
+      });
     } catch (error) {
       if (requestId === this.requestId) {
         Alert.error(error instanceof Error ? error.message : String(error));
@@ -212,15 +147,8 @@ export class LocalMindApp {
     }
   }
 
-  cancelDirectImageRequest() {
-    const imageController = this.directImageController;
-    this.directImageController = null;
-    imageController?.abort();
-  }
-
   cancelActiveRequest() {
     this.requestId++;
-    this.cancelDirectImageRequest();
     chatService.cancelWorkflow();
     this.requestIsPending = false;
     this.isWritingAnswer = false;
@@ -275,21 +203,10 @@ export class LocalMindApp {
     settingsService.saveSettings();
   }
 
-  @Listen('webSearchToggleEvent')
-  handleWebSearchToggleEvent(event: CustomEvent<boolean>) {
-    this.useWebSearch = event.detail;
-  }
-
-  @Listen('imageToggleEvent')
-  handleImageToggleEvent(event: CustomEvent<boolean>) {
-    this.useImageGeneration = event.detail;
-  }
-
   @Listen('newChatEvent')
   handleNewChatEvent() {
     this.cancelActiveRequest();
     this.applyDefaultModel();
-    this.useWebSearch = settingsState.webSearchEnabledByDefault;
   }
 
   @Listen('projectChangeEvent')
@@ -306,7 +223,6 @@ export class LocalMindApp {
     storeService.startTempChat();
     this.cancelActiveRequest();
     this.applyDefaultModel();
-    this.useWebSearch = settingsState.webSearchEnabledByDefault;
   }
 
   @Listen('conversationChangeEvent')
@@ -353,7 +269,6 @@ export class LocalMindApp {
 
     const requestId = ++this.requestId;
     if (this.requestIsPending || this.isWritingAnswer) {
-      this.cancelDirectImageRequest();
       chatService.cancelWorkflow();
     }
 
@@ -375,19 +290,16 @@ export class LocalMindApp {
       messageId,
       this.selectedModel,
       this.thinkingLevel,
-      this.useWebSearch,
       () => {
         if (requestId !== this.requestId) return;
         this.requestIsPending = false;
         this.isWritingAnswer = false;
       },
-      this.useImageGeneration,
     );
   }
 
   async initializeLocalMind() {
     this.thinkingLevel = settingsState.thinkingLevel;
-    this.useWebSearch = settingsState.webSearchEnabledByDefault;
     await storeService.initApp();
     await this.getInstalledModels();
     await NotificationService.requestPermission();
@@ -529,7 +441,6 @@ export class LocalMindApp {
               isWritingAnswer={this.isWritingAnswer}
               ollamaRunning={this.ollamaRunning}
               thinkingLevel={this.thinkingLevel}
-              useWebSearch={this.useWebSearch}
             ></localmind-project-view>
           ) : (
             <div class="chat-layout">
@@ -574,7 +485,6 @@ export class LocalMindApp {
                 isWritingAnswer={this.isWritingAnswer}
                 ollamaRunning={this.ollamaRunning}
                 thinkingLevel={this.thinkingLevel}
-                useWebSearch={this.useWebSearch}
               ></localmind-composer>
             </div>
           )}

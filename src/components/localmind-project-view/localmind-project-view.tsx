@@ -17,7 +17,6 @@ export class LocalMindProjectView {
   @Prop() isWritingAnswer!: boolean;
   @Prop() ollamaRunning!: boolean;
   @Prop() thinkingLevel: ThinkingLevel = 'off';
-  @Prop() useWebSearch: boolean = false;
 
   renameModalEl!: HTMLLocalmindRenameModalElement;
   deleteModalEl!: HTMLLocalmindDeleteModalElement;
@@ -124,7 +123,6 @@ export class LocalMindProjectView {
           isWritingAnswer={this.isWritingAnswer}
           ollamaRunning={this.ollamaRunning}
           thinkingLevel={this.thinkingLevel}
-          useWebSearch={this.useWebSearch}
         ></localmind-composer>
 
         <section class="project-chats">

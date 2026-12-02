@@ -47,7 +47,6 @@ export namespace Components {
         "requestIsPending": boolean;
         "selectedModel": OllamaModel;
         "thinkingLevel": ThinkingLevel;
-        "useWebSearch": boolean;
     }
     interface LocalmindCreateProjectModal {
         "hide": () => Promise<void>;
@@ -140,7 +139,6 @@ export namespace Components {
         "requestIsPending": boolean;
         "selectedModel": OllamaModel;
         "thinkingLevel": ThinkingLevel;
-        "useWebSearch": boolean;
     }
     interface LocalmindRenameModal {
         "entityType": 'conversation' | 'project';
@@ -324,12 +322,10 @@ declare global {
         new (): HTMLLocalmindCodeDownloadElement;
     };
     interface HTMLLocalmindComposerElementEventMap {
-        "promptEvent": { text: string; files: File[]; imageMode: boolean };
+        "promptEvent": { text: string; files: File[] };
         "cancelGenerationEvent": void;
         "modelSelectedEvent": OllamaModel;
         "thinkLevelEvent": ThinkingLevel;
-        "webSearchToggleEvent": boolean;
-        "imageToggleEvent": boolean;
     }
     interface HTMLLocalmindComposerElement extends Components.LocalmindComposer, HTMLStencilElement {
         addEventListener<K extends keyof HTMLLocalmindComposerElementEventMap>(type: K, listener: (this: HTMLLocalmindComposerElement, ev: LocalmindComposerCustomEvent<HTMLLocalmindComposerElementEventMap[K]>) => any, options?: boolean | AddEventListenerOptions): void;
@@ -821,15 +817,12 @@ declare namespace LocalJSX {
         "models": OllamaModel[];
         "ollamaRunning"?: boolean;
         "onCancelGenerationEvent"?: (event: LocalmindComposerCustomEvent<void>) => void;
-        "onImageToggleEvent"?: (event: LocalmindComposerCustomEvent<boolean>) => void;
         "onModelSelectedEvent"?: (event: LocalmindComposerCustomEvent<OllamaModel>) => void;
-        "onPromptEvent"?: (event: LocalmindComposerCustomEvent<{ text: string; files: File[]; imageMode: boolean }>) => void;
+        "onPromptEvent"?: (event: LocalmindComposerCustomEvent<{ text: string; files: File[] }>) => void;
         "onThinkLevelEvent"?: (event: LocalmindComposerCustomEvent<ThinkingLevel>) => void;
-        "onWebSearchToggleEvent"?: (event: LocalmindComposerCustomEvent<boolean>) => void;
         "requestIsPending": boolean;
         "selectedModel": OllamaModel;
         "thinkingLevel"?: ThinkingLevel;
-        "useWebSearch"?: boolean;
     }
     interface LocalmindCreateProjectModal {
         "onProjectChangeEvent"?: (event: LocalmindCreateProjectModalCustomEvent<void>) => void;
@@ -929,7 +922,6 @@ declare namespace LocalJSX {
         "requestIsPending": boolean;
         "selectedModel": OllamaModel;
         "thinkingLevel"?: ThinkingLevel;
-        "useWebSearch"?: boolean;
     }
     interface LocalmindRenameModal {
         "entityType"?: 'conversation' | 'project';

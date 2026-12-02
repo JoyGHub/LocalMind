@@ -109,17 +109,6 @@
   width: 40px;
   height: 40px;
   border-radius: 50%;
-  transition:
-    background-color 0.3s ease,
-    color 0.3s ease;
-}
-
-.search-toggle-wrapper.active {
-  background-color: #8c61ff;
-}
-
-.search-toggle-wrapper.active sl-icon-button::part(base) {
-  color: white;
 }
 
 .search-toggle-wrapper sl-icon-button::part(base) {
