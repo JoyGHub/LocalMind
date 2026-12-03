@@ -7,6 +7,7 @@ import { downloadImageAsFormat, ImageDownloadFormat } from '../../utils/image-do
 import { toImageDataUri } from '../../utils/conversation-images';
 import { sanitizeTerminalOutput } from '../../utils/ansi';
 import { renderDiagram } from '../../services/diagram.service';
+import { downloadSvg } from '../../utils/diagram-download';
 
 type ToolStatusPart = { text: string; emphasis?: boolean };
 type ToolStatus = { icon: string; parts: ToolStatusPart[] };
@@ -40,6 +41,7 @@ export class LocalMindMessage {
   @State() isHovered = false;
   @State() openCodeExecutionBlocks: Record<number, boolean> = {};
   @State() fullscreenImage: { src: string; alt: string; fileName?: string } | null = null;
+  @State() fullscreenDiagram: { svg: string; title: string; fileName: string } | null = null;
 
   downloadMenuEl!: HTMLElement;
   previousResponseText: string | null = null;
@@ -114,6 +116,21 @@ export class LocalMindMessage {
 
   handleCloseFullscreen = () => {
     this.fullscreenImage = null;
+    this.fullscreenDiagram = null;
+  };
+
+  openFullscreenDiagram = () => {
+    const diagram = this.message?.attachment?.type === 'diagram' ? this.message.attachment : null;
+    const svg = this.el.shadowRoot?.querySelector<SVGElement>('.diagram-render svg');
+    if (!diagram || !svg) return;
+    this.fullscreenDiagram = { svg: svg.outerHTML, title: diagram.title, fileName: diagram.title };
+  };
+
+  downloadDiagram = () => {
+    const diagram = this.message?.attachment?.type === 'diagram' ? this.message.attachment : null;
+    const svg = this.el.shadowRoot?.querySelector<SVGElement>('.diagram-render svg');
+    if (!diagram || !svg) return;
+    downloadSvg(svg.outerHTML, diagram.title);
   };
 
   componentDidRender() {
@@ -575,7 +592,17 @@ export class LocalMindMessage {
 
         {diagram && (
           <section class="diagram-card" aria-label={diagram.title}>
-            <h3 class="diagram-title">{diagram.title}</h3>
+            <div class="diagram-header">
+              <h3 class="diagram-title">{diagram.title}</h3>
+              <div class="diagram-actions">
+                <button class="diagram-action-button" type="button" aria-label="View diagram fullscreen" onClick={this.openFullscreenDiagram}>
+                  <sl-icon name="arrows-fullscreen"></sl-icon>
+                </button>
+                <button class="diagram-action-button" type="button" aria-label="Download diagram as SVG" onClick={this.downloadDiagram}>
+                  <sl-icon name="download"></sl-icon>
+                </button>
+              </div>
+            </div>
             <div class="diagram-render" role="img" aria-label={diagram.title}></div>
             <details class="diagram-source">
               <summary>Mermaid source</summary>
@@ -591,6 +618,15 @@ export class LocalMindMessage {
             fileName={this.fullscreenImage.fileName}
             onCloseFullscreen={this.handleCloseFullscreen}
           ></localmind-fullscreen-image>
+        )}
+
+        {this.fullscreenDiagram && (
+          <localmind-fullscreen-diagram
+            svg={this.fullscreenDiagram.svg}
+            diagramTitle={this.fullscreenDiagram.title}
+            fileName={this.fullscreenDiagram.fileName}
+            onCloseFullscreen={this.handleCloseFullscreen}
+          ></localmind-fullscreen-diagram>
         )}
 
         {/* Actions: Hidden while streaming is active, and only visible if actual content exists */}

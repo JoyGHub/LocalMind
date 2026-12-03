@@ -81,7 +81,7 @@ const executeCode = async (args: Record<string, unknown>, context?: ToolExecutio
 export const executeCodeTool: ToolDefinition = {
   name: 'execute_code',
   description:
-    'Run a short Python or JavaScript code snippet and inspect its stdout, stderr, exit code, and errors. Use this to calculate, test, verify, or debug code. Each run starts in a fresh temporary working directory; use it for standalone snippets.',
+    'Run a short Python or JavaScript code snippet and inspect its stdout, stderr, exit code, and errors. Use this to calculate, test, verify, or debug code. Set language exactly to "python" or "javascript". Use install_code_module first when a package is missing. Each run starts in a fresh temporary working directory.',
   parameters: {
     type: 'object',
     properties: {

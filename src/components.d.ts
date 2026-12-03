@@ -59,6 +59,11 @@ export namespace Components {
         "open": boolean;
         "show": (id: string, name: string) => Promise<void>;
     }
+    interface LocalmindFullscreenDiagram {
+        "diagramTitle": string;
+        "fileName"?: string;
+        "svg": string;
+    }
     interface LocalmindFullscreenImage {
         "alt": string;
         "fileName"?: string;
@@ -233,6 +238,10 @@ export interface LocalmindDeleteModalCustomEvent<T> extends CustomEvent<T> {
     detail: T;
     target: HTMLLocalmindDeleteModalElement;
 }
+export interface LocalmindFullscreenDiagramCustomEvent<T> extends CustomEvent<T> {
+    detail: T;
+    target: HTMLLocalmindFullscreenDiagramElement;
+}
 export interface LocalmindFullscreenImageCustomEvent<T> extends CustomEvent<T> {
     detail: T;
     target: HTMLLocalmindFullscreenImageElement;
@@ -387,6 +396,23 @@ declare global {
     var HTMLLocalmindDeleteModalElement: {
         prototype: HTMLLocalmindDeleteModalElement;
         new (): HTMLLocalmindDeleteModalElement;
+    };
+    interface HTMLLocalmindFullscreenDiagramElementEventMap {
+        "closeFullscreen": void;
+    }
+    interface HTMLLocalmindFullscreenDiagramElement extends Components.LocalmindFullscreenDiagram, HTMLStencilElement {
+        addEventListener<K extends keyof HTMLLocalmindFullscreenDiagramElementEventMap>(type: K, listener: (this: HTMLLocalmindFullscreenDiagramElement, ev: LocalmindFullscreenDiagramCustomEvent<HTMLLocalmindFullscreenDiagramElementEventMap[K]>) => any, options?: boolean | AddEventListenerOptions): void;
+        addEventListener<K extends keyof DocumentEventMap>(type: K, listener: (this: Document, ev: DocumentEventMap[K]) => any, options?: boolean | AddEventListenerOptions): void;
+        addEventListener<K extends keyof HTMLElementEventMap>(type: K, listener: (this: HTMLElement, ev: HTMLElementEventMap[K]) => any, options?: boolean | AddEventListenerOptions): void;
+        addEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | AddEventListenerOptions): void;
+        removeEventListener<K extends keyof HTMLLocalmindFullscreenDiagramElementEventMap>(type: K, listener: (this: HTMLLocalmindFullscreenDiagramElement, ev: LocalmindFullscreenDiagramCustomEvent<HTMLLocalmindFullscreenDiagramElementEventMap[K]>) => any, options?: boolean | EventListenerOptions): void;
+        removeEventListener<K extends keyof DocumentEventMap>(type: K, listener: (this: Document, ev: DocumentEventMap[K]) => any, options?: boolean | EventListenerOptions): void;
+        removeEventListener<K extends keyof HTMLElementEventMap>(type: K, listener: (this: HTMLElement, ev: HTMLElementEventMap[K]) => any, options?: boolean | EventListenerOptions): void;
+        removeEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | EventListenerOptions): void;
+    }
+    var HTMLLocalmindFullscreenDiagramElement: {
+        prototype: HTMLLocalmindFullscreenDiagramElement;
+        new (): HTMLLocalmindFullscreenDiagramElement;
     };
     interface HTMLLocalmindFullscreenImageElementEventMap {
         "closeFullscreen": void;
@@ -775,6 +801,7 @@ declare global {
         "localmind-composer": HTMLLocalmindComposerElement;
         "localmind-create-project-modal": HTMLLocalmindCreateProjectModalElement;
         "localmind-delete-modal": HTMLLocalmindDeleteModalElement;
+        "localmind-fullscreen-diagram": HTMLLocalmindFullscreenDiagramElement;
         "localmind-fullscreen-image": HTMLLocalmindFullscreenImageElement;
         "localmind-history": HTMLLocalmindHistoryElement;
         "localmind-listen-card": HTMLLocalmindListenCardElement;
@@ -863,6 +890,12 @@ declare namespace LocalJSX {
         "onDeleteConfirm"?: (event: LocalmindDeleteModalCustomEvent<string>) => void;
         "onProjectDeleteConfirm"?: (event: LocalmindDeleteModalCustomEvent<{ id: string; deleteChats: boolean }>) => void;
         "open"?: boolean;
+    }
+    interface LocalmindFullscreenDiagram {
+        "diagramTitle"?: string;
+        "fileName"?: string;
+        "onCloseFullscreen"?: (event: LocalmindFullscreenDiagramCustomEvent<void>) => void;
+        "svg": string;
     }
     interface LocalmindFullscreenImage {
         "alt"?: string;
@@ -1036,6 +1069,7 @@ declare namespace LocalJSX {
         "localmind-composer": LocalmindComposer;
         "localmind-create-project-modal": LocalmindCreateProjectModal;
         "localmind-delete-modal": LocalmindDeleteModal;
+        "localmind-fullscreen-diagram": LocalmindFullscreenDiagram;
         "localmind-fullscreen-image": LocalmindFullscreenImage;
         "localmind-history": LocalmindHistory;
         "localmind-listen-card": LocalmindListenCard;
@@ -1088,6 +1122,7 @@ declare module "@stencil/core" {
             "localmind-composer": LocalJSX.LocalmindComposer & JSXBase.HTMLAttributes<HTMLLocalmindComposerElement>;
             "localmind-create-project-modal": LocalJSX.LocalmindCreateProjectModal & JSXBase.HTMLAttributes<HTMLLocalmindCreateProjectModalElement>;
             "localmind-delete-modal": LocalJSX.LocalmindDeleteModal & JSXBase.HTMLAttributes<HTMLLocalmindDeleteModalElement>;
+            "localmind-fullscreen-diagram": LocalJSX.LocalmindFullscreenDiagram & JSXBase.HTMLAttributes<HTMLLocalmindFullscreenDiagramElement>;
             "localmind-fullscreen-image": LocalJSX.LocalmindFullscreenImage & JSXBase.HTMLAttributes<HTMLLocalmindFullscreenImageElement>;
             "localmind-history": LocalJSX.LocalmindHistory & JSXBase.HTMLAttributes<HTMLLocalmindHistoryElement>;
             "localmind-listen-card": LocalJSX.LocalmindListenCard & JSXBase.HTMLAttributes<HTMLLocalmindListenCardElement>;

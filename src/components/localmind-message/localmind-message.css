@@ -648,6 +648,7 @@ tbody tr:last-child td {
 }
 
 .diagram-card {
+  position: relative;
   width: 100%;
   margin-top: 12px;
   padding: 16px;
@@ -657,11 +658,45 @@ tbody tr:last-child td {
   background: #fff;
 }
 
+.diagram-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
 .diagram-title {
   margin: 0 0 12px;
   color: #414141;
   font-size: 1rem;
   line-height: 1.4;
+}
+
+.diagram-actions {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 6px;
+}
+
+.diagram-action-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: #f0f4fa;
+  color: #555064;
+  font-size: 1rem;
+  cursor: pointer;
+}
+
+.diagram-action-button:hover {
+  background: #e6e1f4;
+  color: #6740c1;
 }
 
 .diagram-render {

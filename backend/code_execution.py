@@ -2,6 +2,7 @@ import codecs
 import math
 import os
 import queue
+import re
 import shutil
 import subprocess
 import sys
@@ -15,6 +16,15 @@ from typing import Any
 
 DEFAULT_TIMEOUT_SECONDS = 10
 MAX_TIMEOUT_SECONDS = 30
+INSTALL_TIMEOUT_SECONDS = 300
+CODE_PACKAGES_DIR = Path(__file__).resolve().parent / "data" / "code_packages"
+
+PYTHON_PACKAGE_PATTERN = re.compile(
+  r"[A-Za-z0-9][A-Za-z0-9._-]*(?:\[[A-Za-z0-9][A-Za-z0-9._,-]*\])?(?:(?:===|==|~=|!=|<=|>=|<|>)[A-Za-z0-9.*+!-]+)?"
+)
+JAVASCRIPT_PACKAGE_PATTERN = re.compile(
+  r"(?:@[A-Za-z0-9._-]+/)?[A-Za-z0-9][A-Za-z0-9._-]*(?:@[A-Za-z0-9][A-Za-z0-9._+-]*)?"
+)
 
 
 class CodeRunner(ABC):
@@ -31,7 +41,13 @@ class PythonRunner(CodeRunner):
   filename = "main.py"
 
   def command(self, source_path: Path) -> list[str]:
-    return [sys.executable, "-I", "-X", "utf8", "-u", str(source_path)]
+    bootstrap = (
+      "import runpy, sys\n"
+      f"sys.path.insert(0, {str(CODE_PACKAGES_DIR / 'python')!r})\n"
+      f"sys.argv = [{str(source_path)!r}]\n"
+      f"runpy.run_path({str(source_path)!r}, run_name='__main__')\n"
+    )
+    return [sys.executable, "-I", "-X", "utf8", "-u", "-c", bootstrap]
 
 
 class JavaScriptRunner(CodeRunner):
@@ -70,11 +86,117 @@ def _limit_timeout(timeout_seconds: Any) -> float:
 def normalize_code_execution_request(language: Any, code: Any, timeout_seconds: Any = None) -> tuple[str, str, float]:
   if not isinstance(language, str) or language.lower() not in RUNNERS:
     supported = ", ".join(sorted(RUNNERS))
-    raise ValueError(f"Unsupported language. Supported languages: {supported}.")
+    received = repr(language) if language is not None else "<missing>"
+    raise ValueError(f"Unsupported language {received}. Supported languages: {supported}.")
   if not isinstance(code, str) or not code.strip():
     raise ValueError("code must be a non-empty string.")
 
   return language.lower(), code, _limit_timeout(timeout_seconds)
+
+
+def normalize_module_install_request(language: Any, package: Any) -> tuple[str, str]:
+  if not isinstance(language, str) or language.lower() not in RUNNERS:
+    supported = ", ".join(sorted(RUNNERS))
+    received = repr(language) if language is not None else "<missing>"
+    raise ValueError(f"Unsupported language {received}. Supported languages: {supported}.")
+  if not isinstance(package, str):
+    raise ValueError("package must be a package name.")
+
+  language = language.lower()
+  pattern = PYTHON_PACKAGE_PATTERN if language == "python" else JAVASCRIPT_PACKAGE_PATTERN
+  if not pattern.fullmatch(package):
+    raise ValueError(f"Invalid {language} package name or version: {package!r}.")
+
+  return language, package
+
+
+def install_code_module(language: Any, package: Any) -> dict[str, Any]:
+  language, package = normalize_module_install_request(language, package)
+  package_directory = CODE_PACKAGES_DIR / language
+  package_directory.mkdir(parents=True, exist_ok=True)
+
+  if language == "python":
+    command = [
+      sys.executable,
+      "-I",
+      "-m",
+      "pip",
+      "install",
+      "--disable-pip-version-check",
+      "--only-binary=:all:",
+      "--upgrade",
+      "--target",
+      str(package_directory),
+      package,
+    ]
+  else:
+    npm = shutil.which("npm")
+    if not npm:
+      return {
+        "language": language,
+        "package": package,
+        "stdout": "",
+        "stderr": "",
+        "exit_code": None,
+        "success": False,
+        "error": "The npm package manager is not installed or is not available on PATH.",
+      }
+    npm_args = ["install", "--prefix", str(package_directory), "--ignore-scripts", package]
+    node = shutil.which("node")
+    npm_cli = Path(npm).parent / "node_modules" / "npm" / "bin" / "npm-cli.js"
+    if node and npm_cli.is_file():
+      command = [node, str(npm_cli), *npm_args]
+    elif os.name == "nt":
+      command = [
+        os.environ.get("COMSPEC", "cmd.exe"),
+        "/d",
+        "/s",
+        "/c",
+        subprocess.list2cmdline([npm, *npm_args]),
+      ]
+    else:
+      command = [npm, *npm_args]
+
+  try:
+    completed = subprocess.run(
+      command,
+      cwd=package_directory,
+      env=_execution_env(),
+      capture_output=True,
+      text=True,
+      encoding="utf-8",
+      errors="replace",
+      stdin=subprocess.DEVNULL,
+      timeout=INSTALL_TIMEOUT_SECONDS,
+      shell=False,
+      check=False,
+    )
+  except subprocess.TimeoutExpired as error:
+    stdout = error.stdout or ""
+    stderr = error.stderr or ""
+    if isinstance(stdout, bytes):
+      stdout = stdout.decode("utf-8", errors="replace")
+    if isinstance(stderr, bytes):
+      stderr = stderr.decode("utf-8", errors="replace")
+    return {
+      "language": language,
+      "package": package,
+      "stdout": stdout,
+      "stderr": stderr,
+      "exit_code": None,
+      "success": False,
+      "error": f"Package installation timed out after {INSTALL_TIMEOUT_SECONDS} seconds.",
+    }
+
+  return {
+    "language": language,
+    "package": package,
+    "stdout": completed.stdout,
+    "stderr": completed.stderr,
+    "exit_code": completed.returncode,
+    "success": completed.returncode == 0,
+    "error": None if completed.returncode == 0 else "Package installation failed.",
+  }
 
 
 def _execution_env() -> dict[str, str]:
@@ -95,7 +217,9 @@ def stream_code_execution(language: Any, code: Any, timeout_seconds: Any = None)
   started_at = time.perf_counter()
   yield {"type": "started", "language": language, "timeout_seconds": timeout}
 
-  with tempfile.TemporaryDirectory(prefix="localmind-code-") as directory:
+  execution_root = CODE_PACKAGES_DIR / language
+  execution_root.mkdir(parents=True, exist_ok=True)
+  with tempfile.TemporaryDirectory(prefix="localmind-code-", dir=execution_root) as directory:
     source_path = Path(directory) / runner.filename
     source_path.write_text(code, encoding="utf-8")
     process = None

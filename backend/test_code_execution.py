@@ -1,19 +1,35 @@
 import json
 import os
+from pathlib import Path
 import tempfile
 import time
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
+import backend.code_execution as code_execution
 from backend.code_execution import (
   MAX_TIMEOUT_SECONDS,
   execute_code,
+  install_code_module,
   normalize_code_execution_request,
+  normalize_module_install_request,
   stream_code_execution,
 )
 
 
 class CodeExecutionTests(unittest.TestCase):
+  def setUp(self):
+    self.package_root = tempfile.TemporaryDirectory()
+    self.addCleanup(self.package_root.cleanup)
+    self.package_root_patch = patch.object(
+      code_execution,
+      "CODE_PACKAGES_DIR",
+      Path(self.package_root.name),
+    )
+    self.package_root_patch.start()
+    self.addCleanup(self.package_root_patch.stop)
+
   def test_python_captures_output_and_runtime_errors(self):
     result = execute_code("python", 'print("hello")\nraise ValueError("broken")')
 
@@ -72,12 +88,61 @@ class CodeExecutionTests(unittest.TestCase):
       execute_code("python", "print('hello')", float("nan"))
 
   def test_temporary_directory_is_cleaned_up(self):
-    with tempfile.TemporaryDirectory() as parent:
-      with patch("backend.code_execution.tempfile.tempdir", parent):
-        result = execute_code("python", "print('done')")
+    result = execute_code("python", "print('done')")
 
-      self.assertTrue(result["success"])
-      self.assertEqual(os.listdir(parent), [])
+    self.assertTrue(result["success"])
+    self.assertEqual(os.listdir(Path(self.package_root.name) / "python"), [])
+
+  def test_python_can_import_persistently_installed_packages(self):
+    python_packages = Path(self.package_root.name) / "python"
+    python_packages.mkdir(parents=True)
+    (python_packages / "localmind_test_module.py").write_text("value = 42\n", encoding="utf-8")
+
+    result = execute_code("python", "import localmind_test_module\nprint(localmind_test_module.value)")
+
+    self.assertTrue(result["success"])
+    self.assertEqual(result["stdout"].strip(), "42")
+
+  def test_javascript_can_import_persistently_installed_packages(self):
+    module_directory = Path(self.package_root.name) / "javascript" / "node_modules" / "localmind-test-module"
+    module_directory.mkdir(parents=True)
+    (module_directory / "index.js").write_text("module.exports = 42;\n", encoding="utf-8")
+
+    result = execute_code("javascript", 'console.log(require("localmind-test-module"));')
+
+    self.assertTrue(result["success"])
+    self.assertEqual(result["stdout"].strip(), "42")
+
+  def test_module_install_request_validates_package_specs(self):
+    self.assertEqual(normalize_module_install_request("Python", "pytest==8.3.4"), ("python", "pytest==8.3.4"))
+    self.assertEqual(normalize_module_install_request("javascript", "lodash@4.17.21"), ("javascript", "lodash@4.17.21"))
+    with self.assertRaisesRegex(ValueError, "Invalid python package"):
+      normalize_module_install_request("python", "--index-url=https://example.com")
+
+  def test_python_module_install_uses_wheels_and_persistent_target(self):
+    with patch("backend.code_execution.subprocess.run") as run:
+      run.return_value = SimpleNamespace(stdout="installed", stderr="", returncode=0)
+
+      result = install_code_module("python", "pytest")
+
+    self.assertTrue(result["success"])
+    args = run.call_args.args[0]
+    self.assertIn("--only-binary=:all:", args)
+    self.assertEqual(args[args.index("--target") + 1], str(Path(self.package_root.name) / "python"))
+    self.assertEqual(args[-1], "pytest")
+
+  def test_javascript_module_install_disables_lifecycle_scripts(self):
+    with patch("backend.code_execution.shutil.which", return_value="npm"), patch(
+      "backend.code_execution.subprocess.run"
+    ) as run:
+      run.return_value = SimpleNamespace(stdout="installed", stderr="", returncode=0)
+
+      result = install_code_module("javascript", "lodash")
+
+    self.assertTrue(result["success"])
+    command = run.call_args.args[0]
+    self.assertIn("--ignore-scripts", " ".join(command))
+    self.assertIn("lodash", " ".join(command))
 
   def test_output_is_streamed_before_execution_finishes(self):
     started_at = time.monotonic()
@@ -117,6 +182,51 @@ class CodeExecutionEndpointTests(unittest.TestCase):
     from backend.llm_api import app
 
     self.client = app.test_client()
+    self.package_root = tempfile.TemporaryDirectory()
+    self.addCleanup(self.package_root.cleanup)
+    self.package_root_patch = patch.object(code_execution, "CODE_PACKAGES_DIR", Path(self.package_root.name))
+    self.package_root_patch.start()
+    self.addCleanup(self.package_root_patch.stop)
+
+  def test_install_endpoint_rejects_non_local_origins(self):
+    response = self.client.post(
+      "/api/tools/install_code_module",
+      json={"language": "python", "package": "pytest"},
+      headers={"Origin": "https://example.com"},
+    )
+
+    self.assertEqual(response.status_code, 403)
+
+  def test_install_endpoint_rejects_invalid_package_spec(self):
+    response = self.client.post(
+      "/api/tools/install_code_module",
+      json={"language": "python", "package": "--index-url=https://example.com"},
+    )
+
+    self.assertEqual(response.status_code, 400)
+    self.assertIn("Invalid python package", response.get_json()["error"])
+
+  def test_install_endpoint_returns_package_manager_result(self):
+    with patch(
+      "backend.llm_api.install_code_module",
+      return_value={
+        "language": "python",
+        "package": "pytest",
+        "stdout": "installed",
+        "stderr": "",
+        "exit_code": 0,
+        "success": True,
+        "error": None,
+      },
+    ) as install:
+      response = self.client.post(
+        "/api/tools/install_code_module",
+        json={"language": "python", "package": "pytest"},
+      )
+
+    self.assertEqual(response.status_code, 200)
+    self.assertTrue(response.get_json()["success"])
+    install.assert_called_once_with("python", "pytest")
 
   def test_endpoint_returns_structured_execution_result(self):
     response = self.client.post(

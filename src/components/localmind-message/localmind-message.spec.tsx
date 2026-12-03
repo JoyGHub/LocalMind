@@ -11,6 +11,7 @@ jest.mock('../../services/diagram.service', () => ({
 }));
 
 import { LocalMindMessage } from './localmind-message';
+import { LocalMindFullscreenDiagram } from '../localmind-fullscreen-diagram/localmind-fullscreen-diagram';
 import { renderDiagram } from '../../services/diagram.service';
 
 describe('localmind-message', () => {
@@ -87,7 +88,7 @@ describe('localmind-message', () => {
 
   it('renders diagram attachments through Mermaid without changing Markdown rendering', async () => {
     const page = await newSpecPage({
-      components: [LocalMindMessage],
+      components: [LocalMindMessage, LocalMindFullscreenDiagram],
       html: '<localmind-message></localmind-message>',
     });
     page.rootInstance.message = {
@@ -110,6 +111,15 @@ describe('localmind-message', () => {
     expect(page.root!.shadowRoot!.querySelector('.diagram-render .rendered-diagram')).not.toBeNull();
     expect(page.root!.shadowRoot!.querySelector('.diagram-source code')?.textContent).toBe('flowchart LR\n  web --> api');
     expect(page.root!.shadowRoot!.querySelector('.assistant-response-content')?.innerHTML).toBe('Here is the architecture.');
+    expect(page.root!.shadowRoot!.querySelector('[aria-label="View diagram fullscreen"]')).not.toBeNull();
+    expect(page.root!.shadowRoot!.querySelector('[aria-label="Download diagram as SVG"]')).not.toBeNull();
+
+    page.root!.shadowRoot!.querySelector<HTMLButtonElement>('[aria-label="View diagram fullscreen"]')!.click();
+    await page.waitForChanges();
+    const fullscreenDiagram = page.root!.shadowRoot!.querySelector('localmind-fullscreen-diagram') as (HTMLElement & { svg: string; diagramTitle: string }) | null;
+    expect(fullscreenDiagram?.svg).toContain('<svg class="rendered-diagram"></svg>');
+    expect(fullscreenDiagram?.diagramTitle).toBe('Service architecture');
+    expect(fullscreenDiagram?.shadowRoot?.querySelector('.fullscreen-diagram svg.rendered-diagram')).not.toBeNull();
   });
 
   it('shows tool calls even when the assistant also returned text', async () => {

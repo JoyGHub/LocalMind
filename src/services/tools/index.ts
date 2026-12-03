@@ -15,6 +15,7 @@ import { getAllMemoriesTool } from './get-all-memories.tool';
 import { convertTimestampTool } from './convert-timestamp.tool';
 import { searchNearbyPlacesTool, searchPlaceByQueryTool } from './search-places.tool';
 import { executeCodeTool } from './execute-code.tool';
+import { installCodeModuleTool } from './install-code-module.tool';
 import { settingsState } from '../settings.service';
 import { generateImageTool } from './generate-image.tool';
 import { upscaleImageTool } from './upscale-image.tool';
@@ -31,6 +32,7 @@ export const AVAILABLE_TOOLS: ToolDefinition[] = [
   searchNearbyPlacesTool,
   searchPlaceByQueryTool,
   executeCodeTool,
+  installCodeModuleTool,
   getWikipediaSummaryTool,
   getWeatherTool,
   getCountryInfoTool,

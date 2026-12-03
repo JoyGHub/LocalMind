@@ -7,13 +7,23 @@ import subprocess
 from urllib.parse import urlsplit
 
 if __package__:
-  from .code_execution import normalize_code_execution_request, stream_code_execution
+  from .code_execution import (
+    install_code_module,
+    normalize_code_execution_request,
+    normalize_module_install_request,
+    stream_code_execution,
+  )
   from .geo_tools import DEFAULT_SEARCH_RADIUS_METERS, search_nearby_places, search_place_by_query, stream_tool_result
   from .system_info import normalize_system_info_request, stream_system_info
   from .web_fetch import fetch_web_page
   from .web_search import SearchProviderError, search_web
 else:
-  from code_execution import normalize_code_execution_request, stream_code_execution
+  from code_execution import (
+    install_code_module,
+    normalize_code_execution_request,
+    normalize_module_install_request,
+    stream_code_execution,
+  )
   from geo_tools import DEFAULT_SEARCH_RADIUS_METERS, search_nearby_places, search_place_by_query, stream_tool_result
   from system_info import normalize_system_info_request, stream_system_info
   from web_fetch import fetch_web_page
@@ -35,6 +45,32 @@ CORS(app)
 register_image_gen_routes(app)
 register_searxng_routes(app)
 register_upscaler_routes(app)
+
+@app.route("/api/tools/install_code_module", methods=["POST"])
+def install_code_module_route():
+  data = request.get_json(silent=True)
+  if not isinstance(data, dict):
+    return jsonify({"error": "A JSON request body is required"}), 400
+
+  origin = request.headers.get("Origin")
+  if origin:
+    try:
+      origin_host = urlsplit(origin).hostname
+    except ValueError:
+      origin_host = None
+    if origin_host not in {"localhost", "127.0.0.1", "::1"}:
+      return jsonify({"error": "Code module installation is available only to the local application."}), 403
+
+  try:
+    language, package = normalize_module_install_request(data.get("language"), data.get("package"))
+    result = install_code_module(language, package)
+  except ValueError as error:
+    return jsonify({"error": str(error)}), 400
+  except Exception as error:
+    app.logger.exception("Code module installation failed")
+    return jsonify({"error": f"Code module installation failed: {error}"}), 500
+
+  return jsonify(result)
 
 @app.route("/api/tools/execute_code", methods=["POST"])
 def execute_code_route():
