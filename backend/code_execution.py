@@ -4,6 +4,7 @@ import os
 import queue
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -17,6 +18,10 @@ from typing import Any
 DEFAULT_TIMEOUT_SECONDS = 10
 MAX_TIMEOUT_SECONDS = 30
 INSTALL_TIMEOUT_SECONDS = 300
+MAX_CODE_LENGTH = 256 * 1024
+MAX_OUTPUT_BYTES_PER_STREAM = 1024 * 1024
+TIMEOUT_DRAIN_GRACE_SECONDS = 0.5
+TRUNCATION_NOTICE = "\n... [output truncated: exceeded 1 MB limit]\n"
 CODE_PACKAGES_DIR = Path(__file__).resolve().parent / "data" / "code_packages"
 
 PYTHON_PACKAGE_PATTERN = re.compile(
@@ -90,6 +95,8 @@ def normalize_code_execution_request(language: Any, code: Any, timeout_seconds: 
     raise ValueError(f"Unsupported language {received}. Supported languages: {supported}.")
   if not isinstance(code, str) or not code.strip():
     raise ValueError("code must be a non-empty string.")
+  if len(code) > MAX_CODE_LENGTH:
+    raise ValueError(f"code must be at most {MAX_CODE_LENGTH} characters.")
 
   return language.lower(), code, _limit_timeout(timeout_seconds)
 
@@ -199,7 +206,7 @@ def install_code_module(language: Any, package: Any) -> dict[str, Any]:
   }
 
 
-def _execution_env() -> dict[str, str]:
+def _execution_env(language: str | None = None) -> dict[str, str]:
   env = os.environ.copy()
   for key in ("FORCE_COLOR", "CLICOLOR_FORCE", "PY_COLORS", "ANSICON"):
     env.pop(key, None)
@@ -208,7 +215,155 @@ def _execution_env() -> dict[str, str]:
   env["PYTHONUTF8"] = "1"
   env["PYTHONIOENCODING"] = "utf-8"
   env["NODE_DISABLE_COLORS"] = "1"
+  if language == "javascript":
+    node_modules = str(CODE_PACKAGES_DIR / "javascript" / "node_modules")
+    existing_node_path = env.get("NODE_PATH")
+    env["NODE_PATH"] = f"{node_modules}{os.pathsep}{existing_node_path}" if existing_node_path else node_modules
   return env
+
+
+def _create_windows_job_object() -> int | None:
+  if os.name != "nt":
+    return None
+  try:
+    import ctypes
+    from ctypes import wintypes
+
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+
+    class _JobObjectBasicLimitInformation(ctypes.Structure):
+      _fields_ = [
+        ("PerProcessUserTimeLimit", wintypes.LARGE_INTEGER),
+        ("PerJobUserTimeLimit", wintypes.LARGE_INTEGER),
+        ("LimitFlags", wintypes.DWORD),
+        ("MinimumWorkingSetSize", ctypes.c_size_t),
+        ("MaximumWorkingSetSize", ctypes.c_size_t),
+        ("ActiveProcessLimit", wintypes.DWORD),
+        ("Affinity", ctypes.c_size_t),
+        ("PriorityClass", wintypes.DWORD),
+        ("SchedulingClass", wintypes.DWORD),
+      ]
+
+    class _IoCounters(ctypes.Structure):
+      _fields_ = [
+        ("ReadOperationCount", ctypes.c_uint64),
+        ("WriteOperationCount", ctypes.c_uint64),
+        ("OtherOperationCount", ctypes.c_uint64),
+        ("ReadTransferCount", ctypes.c_uint64),
+        ("WriteTransferCount", ctypes.c_uint64),
+        ("OtherTransferCount", ctypes.c_uint64),
+      ]
+
+    class _JobObjectExtendedLimitInformation(ctypes.Structure):
+      _fields_ = [
+        ("BasicLimitInformation", _JobObjectBasicLimitInformation),
+        ("IoInfo", _IoCounters),
+        ("ProcessMemoryLimit", ctypes.c_size_t),
+        ("JobMemoryLimit", ctypes.c_size_t),
+        ("PeakProcessMemoryUsed", ctypes.c_size_t),
+        ("PeakJobMemoryUsed", ctypes.c_size_t),
+      ]
+
+    job_object_extended_limit_information = 9
+    job_object_limit_kill_on_job_close = 0x00002000
+
+    kernel32.CreateJobObjectW.argtypes = [wintypes.LPVOID, wintypes.LPCWSTR]
+    kernel32.CreateJobObjectW.restype = wintypes.HANDLE
+    kernel32.SetInformationJobObject.argtypes = [wintypes.HANDLE, ctypes.c_int, wintypes.LPVOID, wintypes.DWORD]
+    kernel32.SetInformationJobObject.restype = wintypes.BOOL
+    kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+    kernel32.CloseHandle.restype = wintypes.BOOL
+
+    job = kernel32.CreateJobObjectW(None, None)
+    if not job:
+      return None
+
+    info = _JobObjectExtendedLimitInformation()
+    info.BasicLimitInformation.LimitFlags = job_object_limit_kill_on_job_close
+    if not kernel32.SetInformationJobObject(
+      job,
+      job_object_extended_limit_information,
+      ctypes.byref(info),
+      ctypes.sizeof(info),
+    ):
+      kernel32.CloseHandle(job)
+      return None
+
+    return int(job)
+  except (AttributeError, OSError):
+    return None
+
+
+def _assign_process_to_windows_job(job_handle: int | None, process: subprocess.Popen[bytes]) -> bool:
+  if os.name != "nt" or job_handle is None:
+    return False
+  try:
+    import ctypes
+    from ctypes import wintypes
+
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel32.AssignProcessToJobObject.argtypes = [wintypes.HANDLE, wintypes.HANDLE]
+    kernel32.AssignProcessToJobObject.restype = wintypes.BOOL
+    return bool(kernel32.AssignProcessToJobObject(wintypes.HANDLE(job_handle), wintypes.HANDLE(int(process._handle))))
+  except (AttributeError, OSError, ValueError):
+    return False
+
+
+def _close_windows_job_object(job_handle: int | None) -> None:
+  if os.name != "nt" or job_handle is None:
+    return
+  try:
+    import ctypes
+    from ctypes import wintypes
+
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+    kernel32.CloseHandle.restype = wintypes.BOOL
+    kernel32.CloseHandle(wintypes.HANDLE(job_handle))
+  except (AttributeError, OSError, ValueError):
+    pass
+
+
+def _terminate_process_tree(process: subprocess.Popen[bytes], job_handle: int | None = None) -> None:
+  if os.name == "nt":
+    terminated_by_job = False
+    if job_handle is not None:
+      try:
+        import ctypes
+        from ctypes import wintypes
+
+        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        kernel32.TerminateJobObject.argtypes = [wintypes.HANDLE, wintypes.UINT]
+        kernel32.TerminateJobObject.restype = wintypes.BOOL
+        terminated_by_job = bool(kernel32.TerminateJobObject(wintypes.HANDLE(job_handle), 1))
+      except (AttributeError, OSError, ValueError):
+        terminated_by_job = False
+
+    if not terminated_by_job and process.poll() is None:
+      try:
+        subprocess.run(
+          ["taskkill", "/F", "/T", "/PID", str(process.pid)],
+          stdin=subprocess.DEVNULL,
+          stdout=subprocess.DEVNULL,
+          stderr=subprocess.DEVNULL,
+          timeout=5,
+          check=False,
+        )
+      except (OSError, subprocess.SubprocessError):
+        pass
+    if process.poll() is None:
+      try:
+        process.kill()
+      except OSError:
+        pass
+  else:
+    try:
+      os.killpg(process.pid, signal.SIGKILL)
+    except OSError:
+      try:
+        process.kill()
+      except OSError:
+        pass
 
 
 def stream_code_execution(language: Any, code: Any, timeout_seconds: Any = None):
@@ -217,27 +372,37 @@ def stream_code_execution(language: Any, code: Any, timeout_seconds: Any = None)
   started_at = time.perf_counter()
   yield {"type": "started", "language": language, "timeout_seconds": timeout}
 
-  execution_root = CODE_PACKAGES_DIR / language
-  execution_root.mkdir(parents=True, exist_ok=True)
-  with tempfile.TemporaryDirectory(prefix="localmind-code-", dir=execution_root) as directory:
+  with tempfile.TemporaryDirectory(prefix="localmind-code-", ignore_cleanup_errors=True) as directory:
     source_path = Path(directory) / runner.filename
     source_path.write_text(code, encoding="utf-8")
     process = None
-    reader_threads: list[threading.Thread] = []
+    job_handle = _create_windows_job_object()
+    reader_pairs: list[tuple[threading.Thread, Any]] = []
     stop_readers = threading.Event()
     result: dict[str, Any]
+    popen_kwargs: dict[str, Any] = {}
+    if os.name == "nt":
+      popen_kwargs["creationflags"] = subprocess.CREATE_NEW_PROCESS_GROUP
+    else:
+      popen_kwargs["start_new_session"] = True
     try:
       process = subprocess.Popen(
         runner.command(source_path),
         cwd=directory,
-        env=_execution_env(),
+        env=_execution_env(language),
         stdin=subprocess.DEVNULL,
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
         bufsize=0,
         shell=False,
+        **popen_kwargs,
       )
+      if job_handle is not None and not _assign_process_to_windows_job(job_handle, process):
+        _close_windows_job_object(job_handle)
+        job_handle = None
     except (OSError, RuntimeError) as exception:
+      _close_windows_job_object(job_handle)
+      job_handle = None
       result = {
         "language": language,
         "stdout": "",
@@ -250,6 +415,8 @@ def stream_code_execution(language: Any, code: Any, timeout_seconds: Any = None)
     else:
       output_queue: queue.Queue[tuple[str, bytes | None]] = queue.Queue(maxsize=32)
       output = {"stdout": "", "stderr": ""}
+      output_bytes = {"stdout": 0, "stderr": 0}
+      truncated_events = {"stdout": threading.Event(), "stderr": threading.Event()}
       decoders = {
         "stdout": codecs.getincrementaldecoder("utf-8")("replace"),
         "stderr": codecs.getincrementaldecoder("utf-8")("replace"),
@@ -269,26 +436,32 @@ def stream_code_execution(language: Any, code: Any, timeout_seconds: Any = None)
             chunk = pipe.read(4096)
             if not chunk:
               break
-            enqueue((name, chunk))
+            if not truncated_events[name].is_set():
+              enqueue((name, chunk))
+        except (OSError, ValueError):
+          pass
         finally:
           enqueue((name, None))
 
       for name, pipe in (("stdout", process.stdout), ("stderr", process.stderr)):
         thread = threading.Thread(target=read_pipe, args=(name, pipe), daemon=True)
-        reader_threads.append(thread)
+        reader_pairs.append((thread, pipe))
         thread.start()
 
       timed_out = False
       deadline = time.monotonic() + timeout
+      drain_deadline: float | None = None
       finished_streams: set[str] = set()
+      wait_completed = False
       try:
         while len(finished_streams) < 2:
-          if not timed_out and process.poll() is None and time.monotonic() >= deadline:
+          now = time.monotonic()
+          if not timed_out and now >= deadline:
             timed_out = True
-            try:
-              process.kill()
-            except OSError:
-              pass
+            _terminate_process_tree(process, job_handle)
+            drain_deadline = now + TIMEOUT_DRAIN_GRACE_SECONDS
+          elif timed_out and drain_deadline is not None and now >= drain_deadline:
+            break
 
           try:
             name, chunk = output_queue.get(timeout=0.05)
@@ -298,11 +471,35 @@ def stream_code_execution(language: Any, code: Any, timeout_seconds: Any = None)
           if chunk is None:
             finished_streams.add(name)
           text = decoders[name].decode(chunk or b"", final=chunk is None)
-          if text:
-            output[name] += text
-            yield {"type": "output", "stream": name, "text": text}
+          if text and not truncated_events[name].is_set():
+            encoded = text.encode("utf-8")
+            remaining = MAX_OUTPUT_BYTES_PER_STREAM - output_bytes[name]
+            if remaining <= 0:
+              truncated_events[name].set()
+              output[name] += TRUNCATION_NOTICE
+              yield {"type": "output", "stream": name, "text": TRUNCATION_NOTICE}
+            elif len(encoded) > remaining:
+              kept = encoded[:remaining].decode("utf-8", errors="ignore")
+              output_bytes[name] += len(kept.encode("utf-8"))
+              truncated_events[name].set()
+              emitted = kept + TRUNCATION_NOTICE
+              output[name] += emitted
+              yield {"type": "output", "stream": name, "text": emitted}
+            else:
+              output_bytes[name] += len(encoded)
+              output[name] += text
+              yield {"type": "output", "stream": name, "text": text}
 
-        exit_code = process.wait()
+        if timed_out:
+          try:
+            exit_code = process.wait(timeout=TIMEOUT_DRAIN_GRACE_SECONDS)
+            wait_completed = True
+          except subprocess.TimeoutExpired:
+            exit_code = None
+        else:
+          exit_code = process.wait()
+          wait_completed = True
+
         error = f"Execution timed out after {timeout:g} seconds." if timed_out else None
         result = {
           "language": language,
@@ -314,18 +511,22 @@ def stream_code_execution(language: Any, code: Any, timeout_seconds: Any = None)
           "duration_ms": round((time.perf_counter() - started_at) * 1000),
         }
       finally:
-        if process.poll() is None:
+        if not wait_completed or job_handle is not None:
+          _terminate_process_tree(process, job_handle)
+        if not wait_completed:
           try:
-            process.kill()
-          except OSError:
+            process.wait(timeout=TIMEOUT_DRAIN_GRACE_SECONDS)
+          except subprocess.TimeoutExpired:
             pass
-          process.wait()
+        _close_windows_job_object(job_handle)
         stop_readers.set()
-        for pipe in (process.stdout, process.stderr):
-          if pipe:
-            pipe.close()
-        for thread in reader_threads:
-          thread.join(timeout=1)
+        for thread, pipe in reader_pairs:
+          thread.join(timeout=0.5)
+          if pipe and not thread.is_alive():
+            try:
+              pipe.close()
+            except (OSError, ValueError):
+              pass
 
   yield {"type": "complete", "result": result}
 

@@ -9,7 +9,10 @@ from unittest.mock import patch
 
 import backend.code_execution as code_execution
 from backend.code_execution import (
+  MAX_CODE_LENGTH,
+  MAX_OUTPUT_BYTES_PER_STREAM,
   MAX_TIMEOUT_SECONDS,
+  TRUNCATION_NOTICE,
   execute_code,
   install_code_module,
   normalize_code_execution_request,
@@ -88,10 +91,107 @@ class CodeExecutionTests(unittest.TestCase):
       execute_code("python", "print('hello')", float("nan"))
 
   def test_temporary_directory_is_cleaned_up(self):
-    result = execute_code("python", "print('done')")
+    result = execute_code("python", "import os\nprint(os.getcwd())")
 
     self.assertTrue(result["success"])
-    self.assertEqual(os.listdir(Path(self.package_root.name) / "python"), [])
+    temp_dir = Path(result["stdout"].strip())
+    self.assertFalse(temp_dir.exists())
+    package_dir = Path(self.package_root.name) / "python"
+    self.assertFalse(package_dir.exists())
+    self.assertNotIn(Path(self.package_root.name).resolve(), temp_dir.resolve().parents)
+
+  def test_code_length_limit_is_enforced(self):
+    oversized = "x" * (MAX_CODE_LENGTH + 1)
+    with self.assertRaisesRegex(ValueError, "at most"):
+      execute_code("python", oversized)
+
+  def test_timeout_kills_grandchild_holding_stdout_open(self):
+    with tempfile.TemporaryDirectory() as marker_dir:
+      pid_file = Path(marker_dir) / "grandchild.pid"
+      code = (
+        "import subprocess, sys, time\n"
+        f"p = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(30)'])\n"
+        f"open({str(pid_file)!r}, 'w', encoding='utf-8').write(str(p.pid))\n"
+        "time.sleep(30)\n"
+      )
+      started_at = time.monotonic()
+      result = execute_code("python", code, 0.5)
+      elapsed = time.monotonic() - started_at
+
+      self.assertFalse(result["success"])
+      self.assertIsNone(result["exit_code"])
+      self.assertIn("timed out", result["error"])
+      self.assertLess(elapsed, 5.0)
+      self.assertTrue(pid_file.is_file())
+      grandchild_pid = int(pid_file.read_text(encoding="utf-8").strip())
+      self._assert_process_not_running(grandchild_pid)
+
+  def test_timeout_handles_parent_exiting_with_grandchild_holding_stdout_open(self):
+    with tempfile.TemporaryDirectory() as marker_dir:
+      pid_file = Path(marker_dir) / "grandchild.pid"
+      code = (
+        "import subprocess, sys\n"
+        f"p = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(30)'])\n"
+        f"open({str(pid_file)!r}, 'w', encoding='utf-8').write(str(p.pid))\n"
+      )
+      started_at = time.monotonic()
+      result = execute_code("python", code, 0.5)
+      elapsed = time.monotonic() - started_at
+
+      self.assertFalse(result["success"])
+      self.assertIsNone(result["exit_code"])
+      self.assertIn("timed out", result["error"])
+      self.assertLess(elapsed, 5.0)
+      self.assertTrue(pid_file.is_file())
+      grandchild_pid = int(pid_file.read_text(encoding="utf-8").strip())
+      self._assert_process_not_running(grandchild_pid)
+
+  def test_excessive_stdout_is_truncated(self):
+    total_chars = MAX_OUTPUT_BYTES_PER_STREAM + 200_000
+    events = list(stream_code_execution("python", f"import sys\nsys.stdout.write('a' * {total_chars})\n", 5))
+    complete_result = events[-1]["result"]
+    streamed_stdout = "".join(
+      event["text"] for event in events if event["type"] == "output" and event["stream"] == "stdout"
+    )
+
+    self.assertTrue(complete_result["success"])
+    self.assertIn(TRUNCATION_NOTICE, complete_result["stdout"])
+    self.assertEqual(complete_result["stdout"], streamed_stdout)
+    self.assertEqual(len(complete_result["stdout"]), MAX_OUTPUT_BYTES_PER_STREAM + len(TRUNCATION_NOTICE))
+
+  def _assert_process_not_running(self, pid: int):
+    deadline = time.monotonic() + 2.0
+    while time.monotonic() < deadline:
+      if os.name == "nt":
+        import ctypes
+        from ctypes import wintypes
+
+        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        kernel32.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
+        kernel32.OpenProcess.restype = wintypes.HANDLE
+        kernel32.GetExitCodeProcess.argtypes = [wintypes.HANDLE, ctypes.POINTER(wintypes.DWORD)]
+        kernel32.GetExitCodeProcess.restype = wintypes.BOOL
+        kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+        kernel32.CloseHandle.restype = wintypes.BOOL
+
+        process_query_limited_information = 0x1000
+        still_active = 259
+        handle = kernel32.OpenProcess(process_query_limited_information, False, pid)
+        if not handle:
+          return
+        try:
+          exit_code = wintypes.DWORD()
+          if kernel32.GetExitCodeProcess(handle, ctypes.byref(exit_code)) and exit_code.value != still_active:
+            return
+        finally:
+          kernel32.CloseHandle(handle)
+      else:
+        try:
+          os.kill(pid, 0)
+        except ProcessLookupError:
+          return
+      time.sleep(0.1)
+    self.fail(f"Grandchild process {pid} is still running after timeout cleanup.")
 
   def test_python_can_import_persistently_installed_packages(self):
     python_packages = Path(self.package_root.name) / "python"
