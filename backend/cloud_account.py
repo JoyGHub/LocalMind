@@ -8,7 +8,6 @@ never stored in the cache or logged).
 from __future__ import annotations
 
 import hashlib
-import os
 import threading
 import time
 from typing import Any
@@ -42,11 +41,10 @@ def _key_hash(api_key: str) -> str:
 
 
 def resolve_ollama_api_key(header_key: str | None = None) -> str | None:
-  """Return the API key from the request header, falling back to OLLAMA_API_KEY env var."""
+  """Return the API key from the X-Ollama-Api-Key request header."""
   if isinstance(header_key, str) and header_key.strip():
     return header_key.strip()
-  env_key = os.environ.get("OLLAMA_API_KEY", "").strip()
-  return env_key or None
+  return None
 
 
 def clear_account_caches() -> None:

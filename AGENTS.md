@@ -46,9 +46,8 @@ python -m unittest backend.test_web_fetch
 
 Environment:
 
-- `OLLAMA_API_KEY`: Optional Ollama API key.
-- `WHISPER_MODEL`: faster-whisper model override.
-- Web search credentials belong in Settings -> Web Search and browser `localStorage`, not `.env`.
+- `WHISPER_MODEL`: Optional faster-whisper model override (defaults to `small`).
+- Web search and Ollama Cloud API keys belong in Settings and browser `localStorage`, not `.env`.
 
 ## 3. Frontend Layout
 

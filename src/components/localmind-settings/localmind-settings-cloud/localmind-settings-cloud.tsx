@@ -117,7 +117,7 @@ export class LocalMindSettingsCloud {
       Alert.success('Connected to Ollama Cloud.');
       void cloudPricingService.fetchUsage(cloudPricingState.usageRange, true);
     } else {
-      Alert.error('Enter an Ollama API key (or set OLLAMA_API_KEY on the backend) to check live credits.');
+      Alert.error('Enter an Ollama API key to check live credits.');
     }
   }
 

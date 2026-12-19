@@ -51,7 +51,6 @@
     "@types/node": "^16.18.126",
     "concurrently": "^10.0.3",
     "dexie": "^4.4.4",
-    "dotenv": "^17.4.2",
     "eslint": "^10.2.0",
     "eslint-config-prettier": "^10.1.8",
     "globals": "^17.5.0",
