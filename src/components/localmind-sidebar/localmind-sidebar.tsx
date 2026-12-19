@@ -1,4 +1,4 @@
-import { Component, h, Listen, Prop, Event, EventEmitter } from '@stencil/core';
+import { Component, h, Listen, Method, Prop, Event, EventEmitter } from '@stencil/core';
 import state, { storeService } from '../../store/store';
 import { Alert } from '../../services/alert.service';
 
@@ -75,10 +75,15 @@ export class LocalMindSidebar {
     }
   }
 
-  openSettings() {
+  openSettings(tab?: string) {
     if (this.settingsModalEl) {
-      this.settingsModalEl.show();
+      this.settingsModalEl.show(tab);
     }
+  }
+
+  @Method()
+  async openSettingsTab(tab?: string) {
+    this.openSettings(tab);
   }
 
   openAbout() {

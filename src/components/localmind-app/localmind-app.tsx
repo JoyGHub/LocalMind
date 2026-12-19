@@ -14,6 +14,7 @@ import { imageCleanupService } from '../../services/image-cleanup.service';
 import { upscalerService } from '../../services/upscaler.service';
 import { audioRecorderService } from '../../services/speech-recognition.service';
 import { getPendingAskUserMessage } from '../../utils/ask-user';
+import { extractModelContextLength } from '../../utils/context-window';
 
 @Component({
   tag: 'localmind-app',
@@ -39,6 +40,7 @@ export class LocalMindApp {
   pollInterval: any;
   listenCardEl: any;
   modelsCardEl: any;
+  sidebarEl: any;
 
   @Listen('promptEvent')
   async handlePromptEvent(event: CustomEvent<{ text: string; files: File[] }>) {
@@ -249,6 +251,17 @@ export class LocalMindApp {
     this.applyDefaultModel();
   }
 
+  @Listen('newChatRequested')
+  handleNewChatRequested() {
+    storeService.startNewChat();
+    this.handleNewChatEvent();
+  }
+
+  @Listen('openModelSettingsRequested')
+  handleOpenModelSettingsRequested() {
+    this.sidebarEl?.openSettingsTab?.('model');
+  }
+
   @Listen('projectChangeEvent')
   handleProjectChangeEvent() {
     this.cancelActiveRequest();
@@ -453,6 +466,7 @@ export class LocalMindApp {
           return {
             ...model,
             capabilities: info?.capabilities ?? [],
+            contextLength: extractModelContextLength(info),
             formattedSize: size,
             label: `${model.model} | ${size}`,
           };
@@ -537,7 +551,13 @@ export class LocalMindApp {
       <div class="wrapper">
         {this.showSplash && <localmind-splash isReady={this.isAppReady}></localmind-splash>}
         <localmind-attachment-overlay></localmind-attachment-overlay>
-        <localmind-sidebar class={{ collapsed: this.sidebarCollapsed }} collapsed={this.sidebarCollapsed} models={this.models} ollamaRunning={this.ollamaRunning}></localmind-sidebar>
+        <localmind-sidebar
+          ref={el => (this.sidebarEl = el)}
+          class={{ collapsed: this.sidebarCollapsed }}
+          collapsed={this.sidebarCollapsed}
+          models={this.models}
+          ollamaRunning={this.ollamaRunning}
+        ></localmind-sidebar>
         <main class="content" onWheel={event => this.handleMainWheel(event)}>
           {state.activeProjectId && !state.activeConversationId && !state.isTemporaryChat ? (
             <localmind-project-view
@@ -592,6 +612,7 @@ export class LocalMindApp {
                 isWritingAnswer={this.isWritingAnswer}
                 ollamaRunning={this.ollamaRunning}
                 thinkingLevel={this.thinkingLevel}
+                projectSources={state.activeProjectId ? state.activeProjectSources : []}
               ></localmind-composer>
             </div>
           )}

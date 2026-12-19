@@ -123,6 +123,7 @@ export class LocalMindProjectView {
           isWritingAnswer={this.isWritingAnswer}
           ollamaRunning={this.ollamaRunning}
           thinkingLevel={this.thinkingLevel}
+          projectSources={state.activeProjectSources}
         ></localmind-composer>
 
         <section class="project-chats">

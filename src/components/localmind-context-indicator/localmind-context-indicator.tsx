@@ -1,0 +1,224 @@
+import { Component, Event, EventEmitter, h, Prop } from '@stencil/core';
+import { settingsState } from '../../services/settings.service';
+import type { Message, OllamaModel, ProjectSource } from '../../types/interfaces';
+import { calculateContextUsage, formatCompactTokens } from '../../utils/context-window';
+
+const BASE_ENABLED_TOOL_COUNT = 19;
+
+const RING_RADIUS = 6.5;
+const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
+
+@Component({
+  tag: 'localmind-context-indicator',
+  styleUrl: 'localmind-context-indicator.css',
+  shadow: true,
+})
+export class LocalMindContextIndicator {
+  @Prop() messages: Message[] = [];
+  @Prop() selectedModel?: OllamaModel;
+  @Prop() contextWindow: number = 32000;
+  @Prop() draftText: string = '';
+  @Prop() attachedFiles: File[] = [];
+  @Prop() projectSources: ProjectSource[] = [];
+
+  @Event({ bubbles: true, composed: true }) newChatRequested!: EventEmitter<void>;
+  @Event({ bubbles: true, composed: true }) openModelSettingsRequested!: EventEmitter<void>;
+
+  private dropdownEl?: HTMLElement & { hide?: () => void };
+
+  private handleNewChatClick = () => {
+    this.dropdownEl?.hide?.();
+    this.newChatRequested.emit();
+  };
+
+  private handleOpenSettingsClick = () => {
+    this.dropdownEl?.hide?.();
+    this.openModelSettingsRequested.emit();
+  };
+
+  private getEnabledToolCount(): number {
+    let count = BASE_ENABLED_TOOL_COUNT;
+    if (settingsState.saveMemories) count += 1;
+    if (settingsState.readMemories) count += 2;
+    if (settingsState.imageGenEnabled) count += 1;
+    if (settingsState.upscalerEnabled) count += 1;
+    return count;
+  }
+
+  render() {
+    const summary = calculateContextUsage({
+      messages: this.messages,
+      selectedModel: this.selectedModel,
+      contextWindow: this.contextWindow,
+      draftText: this.draftText,
+      attachedFiles: this.attachedFiles,
+      projectSources: this.projectSources,
+      customInstructions: settingsState.instructions,
+      enabledToolCount: this.getEnabledToolCount(),
+    });
+
+    const dashOffset = RING_CIRCUMFERENCE * (1 - summary.clampedPercent / 100);
+    const approxPrefix = summary.isEstimated && !summary.isEmpty ? '~' : '';
+    const pillPercentLabel = `${approxPrefix}${summary.percent}%`;
+    const usedFormatted = `${approxPrefix}${formatCompactTokens(summary.usedTokens)}`;
+    const limitFormatted = formatCompactTokens(summary.limitTokens);
+    const configuredFormatted = formatCompactTokens(summary.configuredLimit);
+    const remainingFormatted = formatCompactTokens(summary.remainingTokens);
+    const showWarningBanner = summary.severity === 'high' || summary.severity === 'danger';
+
+    const ariaLabel = `Context window usage: ${summary.percent} percent (${usedFormatted} of ${limitFormatted} tokens)`;
+
+    return (
+      <sl-dropdown
+        class="context-dropdown"
+        placement="top-end"
+        hoist
+        ref={(el: any) => (this.dropdownEl = el)}
+      >
+        <button
+          slot="trigger"
+          type="button"
+          class={{
+            'context-pill': true,
+            [`severity-${summary.severity}`]: true,
+            'is-empty': summary.isEmpty,
+          }}
+          aria-label={ariaLabel}
+          title={`Context window: ${usedFormatted} / ${limitFormatted} tokens`}
+        >
+          <svg class="context-ring" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+            <circle class="ring-track" cx="8" cy="8" r={RING_RADIUS} fill="none" stroke-width="2" />
+            <circle
+              class="ring-fill"
+              cx="8"
+              cy="8"
+              r={RING_RADIUS}
+              fill="none"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-dasharray={`${RING_CIRCUMFERENCE}`}
+              stroke-dashoffset={`${dashOffset}`}
+            />
+          </svg>
+          <span class="context-percent">{pillPercentLabel}</span>
+        </button>
+
+        <div class="context-popover" role="dialog" aria-label="Context window details">
+          <div class="popover-header">
+            <span class="popover-title">Context Window</span>
+            <span class={{ 'popover-percent-badge': true, [`severity-${summary.severity}`]: true }}>
+              {pillPercentLabel}
+            </span>
+          </div>
+
+          <div class="progress-track" aria-hidden="true">
+            <div
+              class={{ 'progress-fill': true, [`severity-${summary.severity}`]: true }}
+              style={{ width: `${summary.clampedPercent}%` }}
+            ></div>
+            {summary.draftPercent > 0 && (
+              <div
+                class="progress-draft"
+                style={{ width: `${summary.draftPercent}%` }}
+              ></div>
+            )}
+          </div>
+
+          <div class="usage-summary-row">
+            <span class="usage-tokens">
+              {usedFormatted} / {limitFormatted} tokens
+            </span>
+            <span class={{ 'usage-remaining': true, 'is-over': summary.isTruncatedRisk }}>
+              {summary.overflowTokens > 0
+                ? `${formatCompactTokens(summary.overflowTokens)} over limit`
+                : `${remainingFormatted} remaining`}
+            </span>
+          </div>
+
+          {summary.draftEstimateTokens > 0 && (
+            <div class="draft-preview-row">
+              <span>Current draft &amp; attachments</span>
+              <span class="draft-preview-value">+~{formatCompactTokens(summary.draftEstimateTokens)}</span>
+            </div>
+          )}
+
+          <div class="popover-divider"></div>
+
+          <div class="detail-section">
+            <div class="detail-row">
+              <span>Active model</span>
+              <span class="detail-value">{this.selectedModel?.model || 'None selected'}</span>
+            </div>
+            <div class="detail-row">
+              <span>Configured limit</span>
+              <span class="detail-value">
+                {summary.isCappedByModel
+                  ? `${configuredFormatted} (capped at ${limitFormatted} by model)`
+                  : summary.modelMaxContext
+                    ? `${configuredFormatted} (Model max: ${formatCompactTokens(summary.modelMaxContext)})`
+                    : configuredFormatted}
+              </span>
+            </div>
+            <div class="detail-row">
+              <span>Source</span>
+              <span class="detail-value">{summary.sourceLabel}</span>
+            </div>
+          </div>
+
+          <div class="popover-divider"></div>
+
+          <div class="breakdown-section">
+            <div class="breakdown-heading">Estimated breakdown</div>
+            <div class="detail-row">
+              <span>System &amp; tools</span>
+              <span class="detail-value">~{formatCompactTokens(summary.baselineEstimateTokens)}</span>
+            </div>
+            {summary.projectSourcesEstimateTokens > 0 && (
+              <div class="detail-row">
+                <span>Project sources (turn 1)</span>
+                <span class="detail-value">~{formatCompactTokens(summary.projectSourcesEstimateTokens)}</span>
+              </div>
+            )}
+            {!summary.isEmpty && (
+              <div class="detail-row">
+                <span>Chat &amp; files</span>
+                <span class="detail-value">~{formatCompactTokens(summary.chatEstimateTokens)}</span>
+              </div>
+            )}
+          </div>
+
+          {showWarningBanner && (
+            <div class={{ 'warning-banner': true, [`severity-${summary.severity}`]: true }}>
+              <div class="warning-header">
+                <sl-icon name="exclamation-triangle-fill" aria-hidden="true"></sl-icon>
+                <span>
+                  {summary.severity === 'danger'
+                    ? `Context limit reached (${summary.percent}%)`
+                    : `Approaching context limit (${summary.percent}%)`}
+                </span>
+              </div>
+              <p class="warning-text">
+                {summary.severity === 'danger'
+                  ? 'Older messages are being trimmed by Ollama so new messages can fit.'
+                  : 'Older messages will soon be trimmed so new messages can fit.'}
+              </p>
+              <div class="warning-actions">
+                <sl-button size="small" variant="primary" onClick={this.handleNewChatClick}>
+                  <sl-icon slot="prefix" name="plus-lg"></sl-icon>
+                  New chat
+                </sl-button>
+                <sl-button size="small" variant="default" onClick={this.handleOpenSettingsClick}>
+                  Adjust in Settings
+                </sl-button>
+              </div>
+            </div>
+          )}
+
+          <p class="popover-explanation">
+            Context is the model's working memory for this chat. Switching chats resets to that chat's own usage.
+          </p>
+        </div>
+      </sl-dropdown>
+    );
+  }
+}

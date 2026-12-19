@@ -2,6 +2,7 @@ import { Component, h, Method, Prop, State } from '@stencil/core';
 import { settingsService, settingsState } from '../../../services/settings.service';
 import { t } from '../../../services/i18n.service';
 import { LocalMindSettings } from '../../../types/interfaces';
+import { formatCompactTokens } from '../../../utils/context-window';
 
 @Component({
   tag: 'localmind-settings-model',
@@ -60,6 +61,8 @@ export class LocalMindSettingsModel {
   render() {
     const locale = settingsState.language || 'English';
     const currentModel = this.formValues.defaultModel || settingsState.defaultModel || '';
+    const selectedModelObj = this.models?.find((model: any) => model.model === currentModel);
+    const modelMaxContext = typeof selectedModelObj?.contextLength === 'number' && selectedModelObj.contextLength > 0 ? selectedModelObj.contextLength : undefined;
 
     return (
       <div class="settings-section">
@@ -103,7 +106,10 @@ export class LocalMindSettingsModel {
           <div class="setting-card">
             <div class="setting-info">
               <div class="setting-title">{t('settingTitleContextLength', locale)}</div>
-              <div class="setting-description">{t('settingDescriptionContextLength', locale)}</div>
+              <div class="setting-description">
+                {t('settingDescriptionContextLength', locale)}
+                {modelMaxContext && ` Selected model supports up to ${formatCompactTokens(modelMaxContext)} tokens. Higher values use more VRAM.`}
+              </div>
             </div>
             <div class="setting-control">
               <sl-select

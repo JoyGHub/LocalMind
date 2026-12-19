@@ -103,6 +103,7 @@ export interface OllamaModel {
   modified_at: string;
   size: number;
   capabilities: string[];
+  contextLength?: number;
 }
 
 export interface OllamaModelDetails {

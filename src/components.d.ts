@@ -5,10 +5,10 @@
  * It contains typing information for all components that exist in this project.
  */
 import { HTMLStencilElement, JSXBase } from "@stencil/core/internal";
-import { LocalMindSettings, Message, OllamaModel, ThinkingLevel } from "./types/interfaces";
+import { LocalMindSettings, Message, OllamaModel, ProjectSource, ThinkingLevel } from "./types/interfaces";
 import { MapWidgetData } from "./utils/utility";
 import { OllamaModel as OllamaModel1 } from "./components";
-export { LocalMindSettings, Message, OllamaModel, ThinkingLevel } from "./types/interfaces";
+export { LocalMindSettings, Message, OllamaModel, ProjectSource, ThinkingLevel } from "./types/interfaces";
 export { MapWidgetData } from "./utils/utility";
 export { OllamaModel as OllamaModel1 } from "./components";
 export namespace Components {
@@ -44,9 +44,18 @@ export namespace Components {
         "isWritingAnswer": boolean;
         "models": OllamaModel[];
         "ollamaRunning": boolean;
+        "projectSources": ProjectSource[];
         "requestIsPending": boolean;
         "selectedModel": OllamaModel;
         "thinkingLevel": ThinkingLevel;
+    }
+    interface LocalmindContextIndicator {
+        "attachedFiles": File[];
+        "contextWindow": number;
+        "draftText": string;
+        "messages": Message[];
+        "projectSources": ProjectSource[];
+        "selectedModel"?: OllamaModel;
     }
     interface LocalmindCreateProjectModal {
         "hide": () => Promise<void>;
@@ -174,7 +183,7 @@ export namespace Components {
         "models": any[];
         "ollamaRunning": boolean;
         "open": boolean;
-        "show": () => Promise<void>;
+        "show": (initialTab?: string) => Promise<void>;
     }
     interface LocalmindSettingsAppearance {
         "commitCurrentValues": () => Promise<Partial<LocalMindSettings>>;
@@ -210,6 +219,7 @@ export namespace Components {
         "collapsed": boolean;
         "models": any[];
         "ollamaRunning": boolean;
+        "openSettingsTab": (tab?: string) => Promise<void>;
     }
     interface LocalmindSplash {
         "isReady": boolean;
@@ -229,6 +239,10 @@ export interface LocalmindAttachedFilesCustomEvent<T> extends CustomEvent<T> {
 export interface LocalmindComposerCustomEvent<T> extends CustomEvent<T> {
     detail: T;
     target: HTMLLocalmindComposerElement;
+}
+export interface LocalmindContextIndicatorCustomEvent<T> extends CustomEvent<T> {
+    detail: T;
+    target: HTMLLocalmindContextIndicatorElement;
 }
 export interface LocalmindCreateProjectModalCustomEvent<T> extends CustomEvent<T> {
     detail: T;
@@ -365,6 +379,24 @@ declare global {
     var HTMLLocalmindComposerElement: {
         prototype: HTMLLocalmindComposerElement;
         new (): HTMLLocalmindComposerElement;
+    };
+    interface HTMLLocalmindContextIndicatorElementEventMap {
+        "newChatRequested": void;
+        "openModelSettingsRequested": void;
+    }
+    interface HTMLLocalmindContextIndicatorElement extends Components.LocalmindContextIndicator, HTMLStencilElement {
+        addEventListener<K extends keyof HTMLLocalmindContextIndicatorElementEventMap>(type: K, listener: (this: HTMLLocalmindContextIndicatorElement, ev: LocalmindContextIndicatorCustomEvent<HTMLLocalmindContextIndicatorElementEventMap[K]>) => any, options?: boolean | AddEventListenerOptions): void;
+        addEventListener<K extends keyof DocumentEventMap>(type: K, listener: (this: Document, ev: DocumentEventMap[K]) => any, options?: boolean | AddEventListenerOptions): void;
+        addEventListener<K extends keyof HTMLElementEventMap>(type: K, listener: (this: HTMLElement, ev: HTMLElementEventMap[K]) => any, options?: boolean | AddEventListenerOptions): void;
+        addEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | AddEventListenerOptions): void;
+        removeEventListener<K extends keyof HTMLLocalmindContextIndicatorElementEventMap>(type: K, listener: (this: HTMLLocalmindContextIndicatorElement, ev: LocalmindContextIndicatorCustomEvent<HTMLLocalmindContextIndicatorElementEventMap[K]>) => any, options?: boolean | EventListenerOptions): void;
+        removeEventListener<K extends keyof DocumentEventMap>(type: K, listener: (this: Document, ev: DocumentEventMap[K]) => any, options?: boolean | EventListenerOptions): void;
+        removeEventListener<K extends keyof HTMLElementEventMap>(type: K, listener: (this: HTMLElement, ev: HTMLElementEventMap[K]) => any, options?: boolean | EventListenerOptions): void;
+        removeEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | EventListenerOptions): void;
+    }
+    var HTMLLocalmindContextIndicatorElement: {
+        prototype: HTMLLocalmindContextIndicatorElement;
+        new (): HTMLLocalmindContextIndicatorElement;
     };
     interface HTMLLocalmindCreateProjectModalElementEventMap {
         "projectChangeEvent": void;
@@ -815,6 +847,7 @@ declare global {
         "localmind-audio-visualizer": HTMLLocalmindAudioVisualizerElement;
         "localmind-code-download": HTMLLocalmindCodeDownloadElement;
         "localmind-composer": HTMLLocalmindComposerElement;
+        "localmind-context-indicator": HTMLLocalmindContextIndicatorElement;
         "localmind-create-project-modal": HTMLLocalmindCreateProjectModalElement;
         "localmind-delete-modal": HTMLLocalmindDeleteModalElement;
         "localmind-fullscreen-diagram": HTMLLocalmindFullscreenDiagramElement;
@@ -893,9 +926,20 @@ declare namespace LocalJSX {
         "onModelSelectedEvent"?: (event: LocalmindComposerCustomEvent<OllamaModel>) => void;
         "onPromptEvent"?: (event: LocalmindComposerCustomEvent<{ text: string; files: File[] }>) => void;
         "onThinkLevelEvent"?: (event: LocalmindComposerCustomEvent<ThinkingLevel>) => void;
+        "projectSources"?: ProjectSource[];
         "requestIsPending": boolean;
         "selectedModel": OllamaModel;
         "thinkingLevel"?: ThinkingLevel;
+    }
+    interface LocalmindContextIndicator {
+        "attachedFiles"?: File[];
+        "contextWindow"?: number;
+        "draftText"?: string;
+        "messages"?: Message[];
+        "onNewChatRequested"?: (event: LocalmindContextIndicatorCustomEvent<void>) => void;
+        "onOpenModelSettingsRequested"?: (event: LocalmindContextIndicatorCustomEvent<void>) => void;
+        "projectSources"?: ProjectSource[];
+        "selectedModel"?: OllamaModel;
     }
     interface LocalmindCreateProjectModal {
         "onProjectChangeEvent"?: (event: LocalmindCreateProjectModalCustomEvent<void>) => void;
@@ -1085,6 +1129,7 @@ declare namespace LocalJSX {
         "localmind-audio-visualizer": LocalmindAudioVisualizer;
         "localmind-code-download": LocalmindCodeDownload;
         "localmind-composer": LocalmindComposer;
+        "localmind-context-indicator": LocalmindContextIndicator;
         "localmind-create-project-modal": LocalmindCreateProjectModal;
         "localmind-delete-modal": LocalmindDeleteModal;
         "localmind-fullscreen-diagram": LocalmindFullscreenDiagram;
@@ -1138,6 +1183,7 @@ declare module "@stencil/core" {
             "localmind-audio-visualizer": LocalJSX.LocalmindAudioVisualizer & JSXBase.HTMLAttributes<HTMLLocalmindAudioVisualizerElement>;
             "localmind-code-download": LocalJSX.LocalmindCodeDownload & JSXBase.HTMLAttributes<HTMLLocalmindCodeDownloadElement>;
             "localmind-composer": LocalJSX.LocalmindComposer & JSXBase.HTMLAttributes<HTMLLocalmindComposerElement>;
+            "localmind-context-indicator": LocalJSX.LocalmindContextIndicator & JSXBase.HTMLAttributes<HTMLLocalmindContextIndicatorElement>;
             "localmind-create-project-modal": LocalJSX.LocalmindCreateProjectModal & JSXBase.HTMLAttributes<HTMLLocalmindCreateProjectModalElement>;
             "localmind-delete-modal": LocalJSX.LocalmindDeleteModal & JSXBase.HTMLAttributes<HTMLLocalmindDeleteModalElement>;
             "localmind-fullscreen-diagram": LocalJSX.LocalmindFullscreenDiagram & JSXBase.HTMLAttributes<HTMLLocalmindFullscreenDiagramElement>;

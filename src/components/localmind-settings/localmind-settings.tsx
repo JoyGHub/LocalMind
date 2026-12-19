@@ -23,7 +23,10 @@ export class LocalMindSettings {
   }
 
   @Method()
-  async show() {
+  async show(initialTab?: string) {
+    if (initialTab) {
+      this.activeTab = initialTab;
+    }
     this.open = true;
   }
 

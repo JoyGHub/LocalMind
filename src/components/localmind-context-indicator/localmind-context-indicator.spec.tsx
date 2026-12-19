@@ -1,0 +1,158 @@
+import { newSpecPage } from '@stencil/core/testing';
+import { describe, expect, it, jest } from '@jest/globals';
+
+jest.mock('../../services/settings.service', () => ({
+  settingsState: {
+    instructions: [],
+    contextWindow: 32000,
+    saveMemories: true,
+    readMemories: true,
+    imageGenEnabled: false,
+    upscalerEnabled: false,
+  },
+}));
+
+import type { Message, OllamaModel } from '../../types/interfaces';
+import { LocalMindContextIndicator } from './localmind-context-indicator';
+
+const sampleModel: OllamaModel = {
+  details: {},
+  digest: 'sha256:123',
+  formattedSize: '16.2 GB',
+  label: 'gemma4:26b | 16.2 GB',
+  model: 'gemma4:26b',
+  modified_at: '2026-01-01T00:00:00Z',
+  size: 16_200_000_000,
+  capabilities: ['tools', 'vision'],
+  contextLength: 131072,
+};
+
+describe('localmind-context-indicator', () => {
+  it('renders 0% for an empty chat and shows configured limit in popover', async () => {
+    const page = await newSpecPage({
+      components: [LocalMindContextIndicator],
+      html: '<localmind-context-indicator></localmind-context-indicator>',
+    });
+    page.rootInstance.messages = [];
+    page.rootInstance.selectedModel = sampleModel;
+    page.rootInstance.contextWindow = 32000;
+    await page.waitForChanges();
+
+    const pill = page.root!.shadowRoot!.querySelector('.context-pill')!;
+    expect(pill.textContent?.trim()).toBe('0%');
+    expect(pill.classList.contains('severity-normal')).toBe(true);
+
+    const popoverText = page.root!.shadowRoot!.querySelector('.context-popover')!.textContent!;
+    expect(popoverText).toContain('0 / 32k tokens');
+    expect(popoverText).toContain('gemma4:26b');
+    expect(popoverText).toContain('Model max: 131k');
+  });
+
+  it('displays exact usage from the last assistant message generationStats', async () => {
+    const messages: Message[] = [
+      { id: 'u1', role: 'user', content: 'Hello', timestamp: 1 },
+      {
+        id: 'a1',
+        role: 'assistant',
+        content: 'World',
+        timestamp: 2,
+        generationStats: {
+          model: 'gemma4:26b',
+          inputTokens: 12000,
+          outputTokens: 1440,
+          totalTokens: 13440,
+          toolSchemaCount: 15,
+          agentRounds: 1,
+          toolCalls: 0,
+        },
+      },
+    ];
+
+    const page = await newSpecPage({
+      components: [LocalMindContextIndicator],
+      html: '<localmind-context-indicator></localmind-context-indicator>',
+    });
+    page.rootInstance.messages = messages;
+    page.rootInstance.selectedModel = sampleModel;
+    page.rootInstance.contextWindow = 32000;
+    await page.waitForChanges();
+
+    const pill = page.root!.shadowRoot!.querySelector('.context-pill')!;
+    expect(pill.textContent?.trim()).toBe('42%');
+    expect(pill.classList.contains('severity-normal')).toBe(true);
+
+    const popoverText = page.root!.shadowRoot!.querySelector('.context-popover')!.textContent!;
+    expect(popoverText).toContain('13.4k / 32k tokens');
+    expect(popoverText).toContain('Exact (last Ollama turn)');
+    expect(page.root!.shadowRoot!.querySelector('.warning-banner')).toBeNull();
+  });
+
+  it('shows warning banner at >= 85% and emits newChatRequested and openModelSettingsRequested', async () => {
+    const messages: Message[] = [
+      { id: 'u1', role: 'user', content: 'Long conversation', timestamp: 1 },
+      {
+        id: 'a1',
+        role: 'assistant',
+        content: 'Reply',
+        timestamp: 2,
+        generationStats: {
+          model: 'gemma4:26b',
+          totalTokens: 29120,
+          toolSchemaCount: 15,
+          agentRounds: 1,
+          toolCalls: 0,
+        },
+      },
+    ];
+
+    const page = await newSpecPage({
+      components: [LocalMindContextIndicator],
+      html: '<localmind-context-indicator></localmind-context-indicator>',
+    });
+    const newChatSpy = jest.fn();
+    const settingsSpy = jest.fn();
+    page.root!.addEventListener('newChatRequested', newChatSpy);
+    page.root!.addEventListener('openModelSettingsRequested', settingsSpy);
+
+    page.rootInstance.messages = messages;
+    page.rootInstance.selectedModel = sampleModel;
+    page.rootInstance.contextWindow = 32000;
+    await page.waitForChanges();
+
+    const pill = page.root!.shadowRoot!.querySelector('.context-pill')!;
+    expect(pill.textContent?.trim()).toBe('91%');
+    expect(pill.classList.contains('severity-high')).toBe(true);
+
+    const warningBanner = page.root!.shadowRoot!.querySelector('.warning-banner');
+    expect(warningBanner).not.toBeNull();
+    expect(warningBanner!.textContent).toContain('Approaching context limit (91%)');
+
+    const buttons = warningBanner!.querySelectorAll<HTMLElement>('sl-button');
+    expect(buttons).toHaveLength(2);
+    buttons[0].click();
+    buttons[1].click();
+
+    expect(newChatSpy).toHaveBeenCalledTimes(1);
+    expect(settingsSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('notes when configured limit is capped by the selected model native max', async () => {
+    const smallModel: OllamaModel = {
+      ...sampleModel,
+      model: 'small:7b',
+      contextLength: 8192,
+    };
+
+    const page = await newSpecPage({
+      components: [LocalMindContextIndicator],
+      html: '<localmind-context-indicator></localmind-context-indicator>',
+    });
+    page.rootInstance.messages = [];
+    page.rootInstance.selectedModel = smallModel;
+    page.rootInstance.contextWindow = 131072;
+    await page.waitForChanges();
+
+    const popoverText = page.root!.shadowRoot!.querySelector('.context-popover')!.textContent!;
+    expect(popoverText).toContain('131k (capped at 8.2k by model)');
+  });
+});

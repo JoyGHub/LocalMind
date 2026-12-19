@@ -1,5 +1,5 @@
 import { Component, EventEmitter, State, h, Event, Prop, Listen } from '@stencil/core';
-import { Message, OllamaModel, ThinkingLevel } from '../../types/interfaces';
+import { Message, OllamaModel, ProjectSource, ThinkingLevel } from '../../types/interfaces';
 import { Alert } from '../../services/alert.service';
 import { audioRecorderService } from '../../services/speech-recognition.service';
 import { ACCEPTED_FILE_EXTENSIONS, MAX_FILE_SIZE_BYTES, MAX_FILE_SIZE_MB, MAX_FILES_LIMIT } from '../../constants/constants';
@@ -20,6 +20,7 @@ export class LocalMindComposer {
   @Prop() ollamaRunning: boolean;
   @Prop() thinkingLevel: ThinkingLevel = 'off';
   @Prop() inline: boolean = false;
+  @Prop() projectSources: ProjectSource[] = [];
 
   @State() promptText: string = '';
   @State() attachedFiles!: File[];
@@ -503,7 +504,15 @@ export class LocalMindComposer {
               )}
             </div>
             <div class="input-footer-right">
-              {!isRecordingOrTranscribing && (
+              {!isRecordingOrTranscribing && [
+                <localmind-context-indicator
+                  messages={this.chatHistory || []}
+                  selectedModel={this.selectedModel}
+                  contextWindow={settingsState.contextWindow}
+                  draftText={this.promptText}
+                  attachedFiles={this.attachedFiles || []}
+                  projectSources={this.projectSources || []}
+                ></localmind-context-indicator>,
                 <sl-select filled class="models-dropdown" disabled={!this.ollamaRunning} value={this.selectedModel?.model} ref={(el: any) => this.setModelsSelectElement(el as HTMLSelectElement | undefined)} placement="top" hoist>
                   <div slot="prefix" class="selected-value-display">
                     <span class="selected-name">{this.selectedModel?.model || 'Choose a model'}</span>
@@ -519,8 +528,8 @@ export class LocalMindComposer {
                       </div>
                     </sl-option>
                   ))}
-                </sl-select>
-              )}
+                </sl-select>,
+              ]}
 
               {/* Listening State: Cancel + Check (stop & transcribe) buttons */}
               {this.isListening && [

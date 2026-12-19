@@ -1,0 +1,288 @@
+import { SYSTEM_INSTRUCTION } from '../constants/prompts';
+import type { Message, OllamaModel, OllamaModelInfoResponse, ProjectSource } from '../types/interfaces';
+
+export type ContextSeverity = 'normal' | 'warning' | 'high' | 'danger';
+
+export interface ContextUsageSummary {
+  usedTokens: number;
+  limitTokens: number;
+  configuredLimit: number;
+  modelMaxContext?: number;
+  isCappedByModel: boolean;
+  remainingTokens: number;
+  overflowTokens: number;
+  percent: number;
+  clampedPercent: number;
+  draftPercent: number;
+  isEstimated: boolean;
+  isEmpty: boolean;
+  sourceLabel: string;
+  isTruncatedRisk: boolean;
+  severity: ContextSeverity;
+  draftEstimateTokens: number;
+  baselineEstimateTokens: number;
+  chatEstimateTokens: number;
+  projectSourcesEstimateTokens: number;
+}
+
+export interface ContextUsageInput {
+  messages: Message[];
+  selectedModel?: OllamaModel | null;
+  contextWindow?: number;
+  draftText?: string;
+  attachedFiles?: File[];
+  projectSources?: ProjectSource[];
+  customInstructions?: string[];
+  toolSchemas?: unknown[];
+  enabledToolCount?: number;
+}
+
+const DEFAULT_CONTEXT_WINDOW = 32000;
+const TOKENS_PER_IMAGE_ESTIMATE = 512;
+const TOKENS_PER_TOOL_SCHEMA_ESTIMATE = 165;
+const MAX_ESTIMATED_FILE_BYTES = 200_000;
+
+/**
+ * Extracts a model's native context length from Ollama's `/api/show` response.
+ * Prefers `<arch>.context_length` inside `modelinfo` (or `model_info`), falling back
+ * to `num_ctx` in `parameters` when no architecture context length is reported.
+ */
+export function extractModelContextLength(info: OllamaModelInfoResponse | null | undefined): number | undefined {
+  if (!info || typeof info !== 'object') return undefined;
+
+  const modelInfo = info.modelinfo ?? (info as Record<string, unknown>).model_info;
+  if (modelInfo && typeof modelInfo === 'object') {
+    for (const [key, value] of Object.entries(modelInfo as Record<string, unknown>)) {
+      if (key.endsWith('.context_length') && typeof value === 'number' && Number.isFinite(value) && value > 0) {
+        return Math.floor(value);
+      }
+    }
+  }
+
+  if (typeof info.parameters === 'string' && info.parameters.trim().length > 0) {
+    const match = info.parameters.match(/(?:^|\s)num_ctx\s+(\d+)/i);
+    if (match) {
+      const parsed = Number.parseInt(match[1], 10);
+      if (Number.isFinite(parsed) && parsed > 0) {
+        return parsed;
+      }
+    }
+  }
+
+  return undefined;
+}
+
+/**
+ * Formats a token count into a compact human-readable label (e.g. `850`, `13.4k`, `32k`, `128k`).
+ */
+export function formatCompactTokens(tokens: number): string {
+  const safe = Math.max(0, Math.round(Number.isFinite(tokens) ? tokens : 0));
+  if (safe < 1000) return `${safe}`;
+  if (safe < 1_000_000) {
+    const k = safe / 1000;
+    if (k >= 100 || Number.isInteger(k)) {
+      return `${Math.round(k)}k`;
+    }
+    const rounded = Math.round(k * 10) / 10;
+    return Number.isInteger(rounded) ? `${rounded}k` : `${rounded.toFixed(1)}k`;
+  }
+  const m = safe / 1_000_000;
+  const rounded = Math.round(m * 10) / 10;
+  return Number.isInteger(rounded) ? `${rounded}M` : `${rounded.toFixed(1)}M`;
+}
+
+export function estimateTextTokens(text: string | undefined | null): number {
+  if (!text) return 0;
+  return Math.ceil(text.length / 4);
+}
+
+export function estimateMessagesTokens(messages: Message[]): number {
+  let total = 0;
+
+  for (const msg of messages) {
+    // Per-message role/framing overhead
+    total += 4;
+    if (msg.content) {
+      total += estimateTextTokens(msg.content);
+    }
+    if (msg.hiddenContext) {
+      total += estimateTextTokens(msg.hiddenContext);
+    }
+    if (msg.tool_calls && msg.tool_calls.length > 0) {
+      try {
+        total += estimateTextTokens(JSON.stringify(msg.tool_calls));
+      } catch {
+        // Ignore serialization issues
+      }
+    }
+    if (msg.images && msg.images.length > 0) {
+      total += msg.images.length * TOKENS_PER_IMAGE_ESTIMATE;
+    }
+  }
+
+  return total;
+}
+
+export function estimateProjectSourcesTokens(projectSources?: ProjectSource[]): number {
+  if (!projectSources || projectSources.length === 0) return 0;
+  let chars = 120; // Wrapper framing for <project_sources>
+  for (const source of projectSources) {
+    chars += (source.title?.length ?? 0) + (source.content?.length ?? 0) + (source.url?.length ?? 0) + 40;
+  }
+  return Math.ceil(chars / 4);
+}
+
+export function estimateDraftTokens(draftText?: string, attachedFiles?: File[], hasVision: boolean = false): number {
+  let total = estimateTextTokens(draftText?.trim());
+
+  if (attachedFiles && attachedFiles.length > 0) {
+    for (const file of attachedFiles) {
+      if (file.type?.startsWith('image/')) {
+        if (hasVision) {
+          total += TOKENS_PER_IMAGE_ESTIMATE;
+        }
+      } else if (typeof file.size === 'number' && file.size > 0) {
+        const cappedBytes = Math.min(file.size, MAX_ESTIMATED_FILE_BYTES);
+        total += Math.ceil(cappedBytes / 4);
+      }
+    }
+  }
+
+  return total;
+}
+
+export function estimateBaselineTokens(
+  selectedModel?: OllamaModel | null,
+  customInstructions?: string[],
+  toolSchemas?: unknown[],
+  enabledToolCount?: number,
+): number {
+  let total = estimateTextTokens(SYSTEM_INSTRUCTION.content);
+
+  const instructions = customInstructions ?? [];
+  if (instructions.length > 0) {
+    total += estimateTextTokens(instructions.join('\n'));
+  }
+
+  // Tool schemas are only sent when the active model reports the `tools` capability
+  const supportsTools = Boolean(selectedModel?.capabilities?.includes('tools'));
+  if (supportsTools) {
+    if (toolSchemas && toolSchemas.length > 0) {
+      try {
+        total += estimateTextTokens(JSON.stringify(toolSchemas));
+      } catch {
+        // Ignore serialization issues
+      }
+    } else if (typeof enabledToolCount === 'number' && enabledToolCount > 0) {
+      total += enabledToolCount * TOKENS_PER_TOOL_SCHEMA_ESTIMATE;
+    }
+  }
+
+  return total;
+}
+
+export function getContextSeverity(percent: number): ContextSeverity {
+  if (percent >= 100) return 'danger';
+  if (percent >= 85) return 'high';
+  if (percent >= 60) return 'warning';
+  return 'normal';
+}
+
+export function calculateContextUsage(input: ContextUsageInput): ContextUsageSummary {
+  const messages = input.messages ?? [];
+  const selectedModel = input.selectedModel ?? undefined;
+  const rawConfigured = input.contextWindow ?? DEFAULT_CONTEXT_WINDOW;
+  const configuredLimit = Number.isFinite(rawConfigured) && rawConfigured > 0 ? Math.floor(rawConfigured) : DEFAULT_CONTEXT_WINDOW;
+  const modelMaxContext =
+    typeof selectedModel?.contextLength === 'number' && Number.isFinite(selectedModel.contextLength) && selectedModel.contextLength > 0
+      ? Math.floor(selectedModel.contextLength)
+      : undefined;
+
+  const isCappedByModel = Boolean(modelMaxContext && configuredLimit > modelMaxContext);
+  const limitTokens = modelMaxContext ? Math.min(configuredLimit, modelMaxContext) : configuredLimit;
+
+  const baselineEstimateTokens = estimateBaselineTokens(
+    selectedModel,
+    input.customInstructions,
+    input.toolSchemas,
+    input.enabledToolCount,
+  );
+  const hasAssistantMessage = messages.some(msg => msg.role === 'assistant');
+  const projectSourcesEstimateTokens = !hasAssistantMessage ? estimateProjectSourcesTokens(input.projectSources) : 0;
+  const hasVision = Boolean(selectedModel?.capabilities?.includes('vision'));
+  const draftEstimateTokens = estimateDraftTokens(input.draftText, input.attachedFiles, hasVision);
+
+  let usedTokens = 0;
+  let isEstimated = true;
+  let sourceLabel = 'Ready';
+  const isEmpty = messages.length === 0;
+
+  if (!isEmpty) {
+    let lastStatsIndex = -1;
+    for (let i = messages.length - 1; i >= 0; i--) {
+      const msg = messages[i];
+      if (msg.role === 'assistant' && typeof msg.generationStats?.totalTokens === 'number' && Number.isFinite(msg.generationStats.totalTokens)) {
+        lastStatsIndex = i;
+        break;
+      }
+    }
+
+    if (lastStatsIndex >= 0) {
+      const lastStatsMessage = messages[lastStatsIndex];
+      const baseTokens = Math.max(0, Math.round(lastStatsMessage.generationStats!.totalTokens!));
+      const newerMessages = messages.slice(lastStatsIndex + 1);
+      const newerTokens = estimateMessagesTokens(newerMessages);
+      const statsModel = lastStatsMessage.generationStats?.model;
+      const modelSwitched = Boolean(selectedModel?.model && statsModel && statsModel !== selectedModel.model);
+
+      usedTokens = baseTokens + newerTokens;
+
+      if (!modelSwitched && newerMessages.length === 0) {
+        isEstimated = false;
+        sourceLabel = 'Exact (last Ollama turn)';
+      } else if (modelSwitched) {
+        isEstimated = true;
+        sourceLabel = 'Estimated (model switched)';
+      } else {
+        isEstimated = true;
+        sourceLabel = 'Estimated (pending turn)';
+      }
+    } else {
+      usedTokens = baselineEstimateTokens + projectSourcesEstimateTokens + estimateMessagesTokens(messages);
+      isEstimated = true;
+      sourceLabel = 'Estimated (no Ollama stats)';
+    }
+  }
+
+  const rawPercent = limitTokens > 0 ? (usedTokens / limitTokens) * 100 : 0;
+  const percent = Math.round(rawPercent);
+  const clampedPercent = Math.min(100, Math.max(0, rawPercent));
+  const draftPercent = limitTokens > 0 ? Math.min(100 - clampedPercent, (draftEstimateTokens / limitTokens) * 100) : 0;
+  const remainingTokens = Math.max(0, limitTokens - usedTokens);
+  const overflowTokens = Math.max(0, usedTokens - limitTokens);
+  const isTruncatedRisk = usedTokens >= limitTokens;
+  const severity = getContextSeverity(rawPercent);
+  const chatEstimateTokens = usedTokens > 0 ? Math.max(0, usedTokens - baselineEstimateTokens) : 0;
+
+  return {
+    usedTokens,
+    limitTokens,
+    configuredLimit,
+    modelMaxContext,
+    isCappedByModel,
+    remainingTokens,
+    overflowTokens,
+    percent,
+    clampedPercent,
+    draftPercent,
+    isEstimated,
+    isEmpty,
+    sourceLabel,
+    isTruncatedRisk,
+    severity,
+    draftEstimateTokens,
+    baselineEstimateTokens,
+    chatEstimateTokens,
+    projectSourcesEstimateTokens,
+  };
+}
