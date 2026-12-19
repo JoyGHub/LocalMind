@@ -188,6 +188,17 @@ export class DatabaseService {
     });
   }
 
+  async deleteMessages(ids: string[]): Promise<Message[]> {
+    if (ids.length === 0) return [];
+    return db.transaction('rw', db.messages, async () => {
+      const messages = (await db.messages.bulkGet(ids)).filter((message): message is Message => Boolean(message));
+      if (messages.length > 0) {
+        await db.messages.bulkDelete(messages.map(message => message.id));
+      }
+      return messages;
+    });
+  }
+
   async getSetting<T>(key: string, defaultValue: T): Promise<T> {
     const setting = await db.settings.get(key);
     return setting ? setting.value : defaultValue;

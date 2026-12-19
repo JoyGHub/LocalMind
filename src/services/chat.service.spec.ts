@@ -19,6 +19,10 @@ jest.mock('../store/store', () => ({
       mockState.activeMessages = [...mockState.activeMessages, msg];
     }),
     commitMessageToDB: jest.fn(async () => {}),
+    removeMessagesFrom: jest.fn(async (ids: string[]) => {
+      const idSet = new Set(ids);
+      mockState.activeMessages = mockState.activeMessages.filter((msg: any) => !idSet.has(msg.id));
+    }),
   },
 }));
 jest.mock('./alert.service', () => ({
@@ -614,5 +618,69 @@ describe('ChatService BUG-06 and BUG-07 fixes', () => {
       .map(msg => msg.attachments ?? [])
       .filter(list => list.length > 0);
     expect(allCommittedAttachments).toEqual([[img1, diag1], [img2]]);
+  });
+});
+
+describe('ChatService.editAndRegenerate', () => {
+  const model = {
+    model: 'qwen3:8b',
+    label: 'qwen3:8b',
+    size: 1,
+    formattedSize: '1 GB',
+    digest: 'd',
+    modified_at: '',
+    details: {},
+    capabilities: ['tools'],
+  };
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+    mockState.activeMessages = [];
+  });
+
+  it('removes trailing messages, updates the user message preserving attachments, and executes the workflow', async () => {
+    const editedUser = {
+      id: 'u1',
+      conversationId: 'conv-1',
+      role: 'user',
+      content: 'Old prompt',
+      timestamp: 1,
+      attachedFiles: [{ name: 'notes.txt', size: 100, type: 'text/plain' }],
+    };
+    const oldAssistant = { id: 'a1', conversationId: 'conv-1', role: 'assistant', content: 'Old answer', timestamp: 2 };
+    const laterUser = { id: 'u2', conversationId: 'conv-1', role: 'user', content: 'Follow-up', timestamp: 3 };
+    const laterAssistant = { id: 'a2', conversationId: 'conv-1', role: 'assistant', content: 'Follow-up answer', timestamp: 4 };
+    mockState.activeMessages = [editedUser, oldAssistant, laterUser, laterAssistant];
+
+    const removeSpy = jest.spyOn(storeService, 'removeMessagesFrom').mockClear();
+    const updateSpy = jest.spyOn(storeService, 'updateMessageInUI').mockClear();
+    const commitSpy = jest.spyOn(storeService, 'commitMessageToDB').mockClear();
+
+    const chatService = new ChatService();
+    const workflowSpy = jest.spyOn(chatService, 'executeWorkflow').mockResolvedValue();
+    const onComplete = jest.fn();
+
+    await chatService.editAndRegenerate('u1', 'Edited prompt', model, 'off', onComplete);
+
+    expect(removeSpy).toHaveBeenCalledWith(['a1', 'u2', 'a2']);
+    expect(updateSpy).toHaveBeenCalledWith('u1', { content: 'Edited prompt' });
+    expect(commitSpy).toHaveBeenCalledWith({
+      ...editedUser,
+      content: 'Edited prompt',
+    });
+    expect(mockState.activeMessages).toEqual([{ ...editedUser, content: 'Edited prompt' }]);
+    expect(workflowSpy).toHaveBeenCalledWith(model, 'off', onComplete);
+  });
+
+  it('rejects editing a non-user message or missing message', async () => {
+    mockState.activeMessages = [{ id: 'a1', conversationId: 'conv-1', role: 'assistant', content: 'Reply', timestamp: 1 }];
+    const chatService = new ChatService();
+
+    await expect(chatService.editAndRegenerate('missing', 'New', model, 'off', () => {})).rejects.toThrow(
+      'The selected message could not be found.',
+    );
+    await expect(chatService.editAndRegenerate('a1', 'New', model, 'off', () => {})).rejects.toThrow(
+      'Only user messages can be edited.',
+    );
   });
 });

@@ -14,6 +14,12 @@
   pointer-events: auto;
 }
 
+.actions.user-actions {
+  justify-content: flex-end;
+  font-size: 16px;
+  padding-top: 4px;
+}
+
 .usedModel {
   font-size: 13px;
   color: #a9a9a9;

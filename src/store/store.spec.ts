@@ -14,6 +14,7 @@ jest.mock('../services/database.service', () => ({
     deleteConversation: jest.fn(async () => []),
     deleteProject: jest.fn(async () => []),
     deleteMessage: jest.fn(async () => undefined),
+    deleteMessages: jest.fn(async () => []),
   },
 }));
 
@@ -209,5 +210,89 @@ describe('StoreService BUG-08 race-condition fixes', () => {
     state.isTemporaryChat = false;
     await storeService.commitMessageToDB({ id: 'tm1', role: 'assistant', content: 'Temp', timestamp: 60 });
     expect(dbService.addMessage).not.toHaveBeenCalled();
+  });
+});
+
+describe('StoreService.removeMessagesFrom', () => {
+  beforeEach(() => {
+    state.conversations = [];
+    state.projects = [];
+    state.activeProjectSources = [];
+    state.projectConversations = [];
+    state.activeProjectId = null;
+    state.activeConversationId = null;
+    state.activeMessages = [];
+    state.isGenerating = false;
+    state.isTemporaryChat = false;
+  });
+
+  afterEach(() => {
+    jest.clearAllMocks();
+  });
+
+  it('removes trailing messages from UI and DB and cleans up their generated and staged images', async () => {
+    const keptUser: Message = {
+      id: 'u1',
+      conversationId: 'conv-1',
+      role: 'user',
+      content: 'First prompt',
+      timestamp: 1,
+      stagedImages: [{ imageId: 'keep-1', fileName: 'keep-1.png', imageUrl: 'http://localhost:5000/api/upscale/uploads/keep-1.png', width: 100, height: 100 }],
+    };
+    const trailingAssistant: Message = {
+      id: 'a1',
+      conversationId: 'conv-1',
+      role: 'assistant',
+      content: 'First answer',
+      timestamp: 2,
+      attachment: { type: 'generated-image', name: 'gen.png', url: 'http://localhost:5000/api/image-gen/images/gen.png' },
+    };
+    const trailingUser: Message = {
+      id: 'u2',
+      conversationId: 'conv-1',
+      role: 'user',
+      content: 'Second prompt',
+      timestamp: 3,
+      stagedImages: [{ imageId: 'drop-1', fileName: 'drop-1.png', imageUrl: 'http://localhost:5000/api/upscale/uploads/drop-1.png', width: 200, height: 200 }],
+    };
+
+    state.activeConversationId = 'conv-1';
+    state.activeMessages = [keptUser, trailingAssistant, trailingUser];
+    (dbService.deleteMessages as jest.MockedFunction<typeof dbService.deleteMessages>).mockResolvedValueOnce([
+      trailingAssistant,
+      trailingUser,
+    ]);
+
+    await storeService.removeMessagesFrom(['a1', 'u2']);
+
+    expect(state.activeMessages).toEqual([keptUser]);
+    expect(dbService.deleteMessages).toHaveBeenCalledWith(['a1', 'u2']);
+    expect(dbService.getSavedConversations).toHaveBeenCalled();
+    expect(imageCleanupService.deleteImagesForMessages).toHaveBeenCalledWith(
+      [trailingAssistant, trailingUser],
+      { excludeMessages: [keptUser] },
+    );
+  });
+
+  it('skips DB deletion in temporary chats while still cleaning up server image refs', async () => {
+    const keptUser: Message = { id: 'u1', role: 'user', content: 'Hello', timestamp: 1 };
+    const trailingAssistant: Message = {
+      id: 'a1',
+      role: 'assistant',
+      content: 'Image',
+      timestamp: 2,
+      attachment: { type: 'generated-image', name: 'temp.png', url: 'http://localhost:5000/api/image-gen/images/temp.png' },
+    };
+
+    state.isTemporaryChat = true;
+    state.activeMessages = [keptUser, trailingAssistant];
+
+    await storeService.removeMessagesFrom(['a1']);
+
+    expect(state.activeMessages).toEqual([keptUser]);
+    expect(dbService.deleteMessages).not.toHaveBeenCalled();
+    expect(imageCleanupService.deleteImagesForMessages).toHaveBeenCalledWith([trailingAssistant], {
+      excludeMessages: [keptUser],
+    });
   });
 });

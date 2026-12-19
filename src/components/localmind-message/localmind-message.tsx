@@ -1,4 +1,4 @@
-import { Component, Element, h, Prop, State, Watch } from '@stencil/core';
+import { Component, Element, Event, EventEmitter, h, Listen, Prop, State, Watch } from '@stencil/core';
 import hljs from 'highlight.js';
 import { Message, MessageAttachment, MessagePart, ToolCall } from '../../types/interfaces';
 import { MarkdownService } from '../../services/markdown.service';
@@ -42,8 +42,13 @@ export class LocalMindMessage {
   @State() openCodeExecutionBlocks: Record<number, boolean> = {};
   @State() fullscreenImage: { src: string; alt: string; fileName?: string } | null = null;
   @State() fullscreenDiagram: { svg: string; title: string; fileName: string } | null = null;
+  @State() isEditing = false;
+  @State() editDraft = '';
+
+  @Event({ bubbles: true, composed: true }) editUserMessageEvent!: EventEmitter<{ messageId: string; content: string }>;
 
   previousResponseText: string | null = null;
+  private editTextareaEl?: HTMLElement & { value?: string };
   private downloadMenuListeners = new Map<HTMLElement, EventListener>();
   private diagramRenderKeys = new Map<number, string>();
   private diagramRenderTokens = new Map<number, number>();
@@ -53,8 +58,61 @@ export class LocalMindMessage {
     if (newMessage?.id !== oldMessage?.id) {
       this.openCodeExecutionBlocks = {};
       this.diagramRenderKeys.clear();
+      this.isEditing = false;
+      this.editDraft = '';
     }
   }
+
+  @Listen('editRequestedEvent')
+  handleEditRequested(event: CustomEvent<string>) {
+    if (this.message?.role !== 'user' || event.detail !== this.message.id) return;
+    event.stopPropagation();
+    this.editDraft = this.message.content;
+    this.isEditing = true;
+  }
+
+  private handleEditCancel = () => {
+    this.isEditing = false;
+    this.editDraft = '';
+  };
+
+  private registerEditTextarea = (el: Element | undefined) => {
+    const textarea = el as (HTMLElement & { value?: string }) | undefined;
+    if (this.editTextareaEl === textarea) return;
+    if (this.editTextareaEl) {
+      this.editTextareaEl.removeEventListener('sl-input', this.handleEditInput);
+    }
+    this.editTextareaEl = textarea;
+    if (this.editTextareaEl) {
+      this.editTextareaEl.addEventListener('sl-input', this.handleEditInput);
+    }
+  };
+
+  private handleEditSave = () => {
+    if (!this.message || this.message.role !== 'user') return;
+    const rawValue = this.editTextareaEl?.value ?? this.editDraft;
+    const trimmed = rawValue.trim();
+    const hasAttachments = Boolean(this.message.images?.length || this.message.attachedFiles?.length);
+    if (!trimmed && !hasAttachments) return;
+
+    this.isEditing = false;
+    this.editUserMessageEvent.emit({ messageId: this.message.id, content: trimmed });
+  };
+
+  private handleEditKeyDown = (event: KeyboardEvent) => {
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      this.handleEditCancel();
+    } else if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
+      event.preventDefault();
+      this.handleEditSave();
+    }
+  };
+
+  private handleEditInput = (event: Event) => {
+    const target = event.target as HTMLTextAreaElement & { value?: string };
+    this.editDraft = target?.value ?? '';
+  };
 
   componentDidLoad() {
     this.el.shadowRoot?.addEventListener('sl-show', this.boundHandleCodeExecutionToggle);
@@ -62,6 +120,10 @@ export class LocalMindMessage {
   }
 
   disconnectedCallback() {
+    if (this.editTextareaEl) {
+      this.editTextareaEl.removeEventListener('sl-input', this.handleEditInput);
+      this.editTextareaEl = undefined;
+    }
     for (const [menu, listener] of this.downloadMenuListeners) {
       menu.removeEventListener('sl-select', listener);
     }
@@ -172,8 +234,8 @@ export class LocalMindMessage {
   private async renderDiagramAttachment() {
     const diagrams = this.message
       ? getMessageAttachments(this.message).filter(
-          (attachment): attachment is Extract<MessageAttachment, { type: 'diagram' }> => attachment.type === 'diagram',
-        )
+        (attachment): attachment is Extract<MessageAttachment, { type: 'diagram' }> => attachment.type === 'diagram',
+      )
       : [];
     if (diagrams.length === 0) {
       this.diagramRenderKeys.clear();
@@ -522,65 +584,120 @@ export class LocalMindMessage {
     const nonImageAttachedFiles = this.message.images?.length
       ? (this.message.attachedFiles ?? []).filter(file => !file.type?.startsWith('image/'))
       : (this.message.attachedFiles ?? []);
+    const hasUserAttachments = Boolean(this.message.images?.length || this.message.attachedFiles?.length);
+    const canSaveEdit = Boolean(this.editDraft.trim() || hasUserAttachments);
+
+    if (this.message.role === 'user') {
+      return (
+        <div
+          class="user-message-wrapper"
+          onMouseEnter={() => (this.isHovered = true)}
+          onMouseLeave={() => (this.isHovered = false)}
+          id={this.message.id}
+        >
+          <div
+            class={{
+              'message': true,
+              'user-message': true,
+              'editing': this.isEditing,
+            }}
+          >
+            {this.isEditing ? (
+              <div class="user-edit-container">
+                <sl-textarea
+                  class="user-edit-textarea"
+                  resize="auto"
+                  rows={2}
+                  value={this.editDraft}
+                  ref={this.registerEditTextarea}
+                  onKeyDown={this.handleEditKeyDown}
+                ></sl-textarea>
+                <div class="user-edit-actions">
+                  <sl-button size="small" variant="default" onClick={this.handleEditCancel}>
+                    Cancel
+                  </sl-button>
+                  <sl-button size="small" variant="primary" disabled={!canSaveEdit} onClick={this.handleEditSave}>
+                    Save &amp; Regenerate
+                  </sl-button>
+                </div>
+              </div>
+            ) : (
+              this.message.content.trim() !== '' && <p>{this.message.content}</p>
+            )}
+
+            {/* User Attached Images */}
+            {attachedImageUris.length > 0 && (
+              <div class="user-attached-images">
+                {attachedImageUris.map((img, idx) => (
+                  <img
+                    key={idx}
+                    class="user-attached-image"
+                    src={img.src}
+                    alt={img.name}
+                    title={img.name}
+                    onClick={() => this.openFullscreenImage(img.src, img.name, img.name)}
+                  />
+                ))}
+              </div>
+            )}
+
+            {/* User Attached Files (Read-Only) */}
+            {nonImageAttachedFiles.length > 0 && (
+              <div class="attached-files-container">
+                {nonImageAttachedFiles.map(file => {
+                  const extension = file.name.split('.').pop()?.toLowerCase();
+
+                  let iconName = 'file-earmark';
+                  if (extension === 'pdf') iconName = 'file-earmark-pdf';
+                  else if (['txt', 'md', 'csv', 'json', 'xml', 'js', 'ts', 'html', 'css', 'py'].includes(extension || '')) iconName = 'file-earmark-code';
+
+                  return (
+                    <div class="file-card read-only">
+                      <div class="file-icon-container">
+                        <sl-icon name={iconName} class="icon-preview"></sl-icon>
+                      </div>
+                      <div class="file-details">
+                        <span class="file-name">{file.name}</span>
+                        <span class="file-size">{(file.size / 1024).toFixed(2)} KB</span>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          {!this.isEditing && (
+            <localmind-message-actions message={this.message} visible={this.isHovered} isLastMessage={this.isLastMessage}></localmind-message-actions>
+          )}
+
+          {this.fullscreenImage && (
+            <localmind-fullscreen-image
+              src={this.fullscreenImage.src}
+              alt={this.fullscreenImage.alt}
+              fileName={this.fullscreenImage.fileName}
+              onCloseFullscreen={this.handleCloseFullscreen}
+            ></localmind-fullscreen-image>
+          )}
+        </div>
+      );
+    }
+
     return (
       <div
         class={{
           'message': true,
-          'user-message': this.message.role === 'user',
-          'assistant-message': this.message.role === 'assistant',
+          'assistant-message': true,
         }}
         onMouseEnter={() => (this.isHovered = true)}
         onMouseLeave={() => (this.isHovered = false)}
         id={this.message.id}
       >
-        {this.message.role === 'user'
-          ? this.message.content.trim() !== '' && <p>{this.message.content}</p>
-          : messageParts.map((part, index) => {
-              const callResult =
-                part.type === 'tool_call' && part.call.function.name === 'execute_code' ? this.getCodeExecutionResult(this.executionMessages[codeExecutionIndex++]) : null;
-              return this.renderPart(part, index, callResult);
-            })}
-
-        {/* User Attached Images */}
-        {attachedImageUris.length > 0 && (
-          <div class="user-attached-images">
-            {attachedImageUris.map((img, idx) => (
-              <img
-                key={idx}
-                class="user-attached-image"
-                src={img.src}
-                alt={img.name}
-                title={img.name}
-                onClick={() => this.openFullscreenImage(img.src, img.name, img.name)}
-              />
-            ))}
-          </div>
-        )}
-
-        {/* User Attached Files (Read-Only) */}
-        {nonImageAttachedFiles.length > 0 && (
-          <div class="attached-files-container">
-            {nonImageAttachedFiles.map(file => {
-              const extension = file.name.split('.').pop()?.toLowerCase();
-
-              let iconName = 'file-earmark';
-              if (extension === 'pdf') iconName = 'file-earmark-pdf';
-              else if (['txt', 'md', 'csv', 'json', 'xml', 'js', 'ts', 'html', 'css', 'py'].includes(extension || '')) iconName = 'file-earmark-code';
-
-              return (
-                <div class="file-card read-only">
-                  <div class="file-icon-container">
-                    <sl-icon name={iconName} class="icon-preview"></sl-icon>
-                  </div>
-                  <div class="file-details">
-                    <span class="file-name">{file.name}</span>
-                    <span class="file-size">{(file.size / 1024).toFixed(2)} KB</span>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
+        {messageParts.map((part, index) => {
+          const callResult =
+            part.type === 'tool_call' && part.call.function.name === 'execute_code' ? this.getCodeExecutionResult(this.executionMessages[codeExecutionIndex++]) : null;
+          return this.renderPart(part, index, callResult);
+        })}
 
         {/* File Attachment Cards (Ensure they're outside the text elements) */}
         {generatedImages.map((generatedImage, index) => (
@@ -592,7 +709,7 @@ export class LocalMindMessage {
                   <span slot="trigger" class="image-download-icon-btn" role="button" tabindex={0} aria-label="Download image">
                     <sl-icon name="download"></sl-icon>
                   </span>
-                  <sl-menu ref={el => this.registerDownloadMenu(el, generatedImage)}>
+                  <sl-menu ref={(el: Element | undefined) => this.registerDownloadMenu(el, generatedImage)}>
                     <sl-menu-item value="png">PNG</sl-menu-item>
                     <sl-menu-item value="jpg">JPG</sl-menu-item>
                     <sl-menu-item value="webp">WEBP</sl-menu-item>
@@ -668,7 +785,7 @@ export class LocalMindMessage {
           ></localmind-fullscreen-diagram>
         )}
 
-        {/* Actions: Hidden while streaming is active, and only visible if actual content exists */}
+        {/* Actions: Hidden while streaming */}
         {this.message.role === 'assistant' && !this.isWritingAnswer && this.message.content && (
           <localmind-message-actions message={this.message} visible={this.isHovered} isLastMessage={this.isLastMessage}></localmind-message-actions>
         )}

@@ -16,6 +16,13 @@
 | `message` _(required)_         | --                  |             | `Message`   | `undefined` |
 
 
+## Events
+
+| Event                  | Description | Type                                                   |
+| ---------------------- | ----------- | ------------------------------------------------------ |
+| `editUserMessageEvent` |             | `CustomEvent<{ messageId: string; content: string; }>` |
+
+
 ## Dependencies
 
 ### Used by
@@ -27,9 +34,9 @@
 - [localmind-code-download](../localmind-code-download)
 - [localmind-question-card](../localmind-question-card)
 - [localmind-map](../localmind-map)
+- [localmind-message-actions](../localmind-message-actions)
 - [localmind-fullscreen-image](../localmind-fullscreen-image)
 - [localmind-fullscreen-diagram](../localmind-fullscreen-diagram)
-- [localmind-message-actions](../localmind-message-actions)
 
 ### Graph
 ```mermaid
@@ -37,9 +44,9 @@ graph TD;
   localmind-message --> localmind-code-download
   localmind-message --> localmind-question-card
   localmind-message --> localmind-map
+  localmind-message --> localmind-message-actions
   localmind-message --> localmind-fullscreen-image
   localmind-message --> localmind-fullscreen-diagram
-  localmind-message --> localmind-message-actions
   localmind-message-actions --> localmind-message-stats
   localmind-message-actions --> localmind-message-share-card
   localmind-app --> localmind-message

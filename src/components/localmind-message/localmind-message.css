@@ -15,6 +15,17 @@
   font-weight: 500;
 }
 
+.user-message-wrapper {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  margin-bottom: 15px;
+}
+
+.user-message-wrapper .user-message {
+  margin-bottom: 0;
+}
+
 .user-message {
   margin-left: auto;
   padding: 15px;
@@ -56,6 +67,27 @@
 
 .user-message p {
   margin: 3px;
+}
+
+.user-message.editing {
+  width: 100%;
+  max-width: 720px;
+}
+
+.user-edit-container {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.user-edit-textarea {
+  width: 100%;
+}
+
+.user-edit-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
 }
 
 .message a {

@@ -226,6 +226,11 @@ export class LocalMindApp {
     await this.retryMessage(event.detail);
   }
 
+  @Listen('editUserMessageEvent')
+  async handleEditUserMessage(event: CustomEvent<{ messageId: string; content: string }>) {
+    await this.editUserMessage(event.detail.messageId, event.detail.content);
+  }
+
   @Listen('modelsCardEvent')
   handleModelsCardEvent() {
     this.modelsCardEl.show();
@@ -274,18 +279,61 @@ export class LocalMindApp {
     this.initializeLocalMind();
   }
 
+  async editUserMessage(messageId: string, content: string) {
+    if (!this.selectedModel) {
+      Alert.error('Please select a model first.');
+      return;
+    }
+
+    if (!state.activeConversationId && !state.isTemporaryChat) {
+      Alert.error('Start a conversation before editing.');
+      return;
+    }
+
+    const requestId = ++this.requestId;
+    if (this.requestIsPending || this.isWritingAnswer) {
+      chatService.cancelWorkflow();
+    }
+
+    this.requestIsPending = true;
+    this.isWritingAnswer = true;
+    try {
+      await chatService.editAndRegenerate(
+        messageId,
+        content,
+        this.selectedModel,
+        this.thinkingLevel,
+        () => {
+          if (requestId !== this.requestId) return;
+          this.requestIsPending = false;
+          this.isWritingAnswer = false;
+        },
+      );
+    } catch (error) {
+      if (requestId === this.requestId) {
+        Alert.error(error instanceof Error ? error.message : String(error));
+      }
+    } finally {
+      if (requestId === this.requestId) {
+        this.requestIsPending = false;
+        this.isWritingAnswer = false;
+      }
+    }
+  }
+
   async retryMessage(messageId: string) {
     if (!this.selectedModel) {
       Alert.error('Please select a model first.');
       return;
     }
 
-    if (!state.activeConversationId) {
+    if (!state.activeConversationId && !state.isTemporaryChat) {
       Alert.error('Start a conversation before retrying.');
       return;
     }
 
-    const targetMessage = state.activeMessages.find(msg => msg.id === messageId);
+    const targetIndex = state.activeMessages.findIndex(msg => msg.id === messageId);
+    const targetMessage = targetIndex >= 0 ? state.activeMessages[targetIndex] : undefined;
     if (!targetMessage) {
       Alert.error('The selected response could not be found.');
       return;
@@ -296,41 +344,44 @@ export class LocalMindApp {
       return;
     }
 
-    const lastAssistantMessage = [...state.activeMessages].reverse().find(msg => msg.role === 'assistant');
-    if (targetMessage.workflowId ? lastAssistantMessage?.workflowId !== targetMessage.workflowId : lastAssistantMessage?.id !== messageId) {
-      Alert.error('You can only retry the most recent assistant reply.');
-      return;
-    }
-
     const requestId = ++this.requestId;
     if (this.requestIsPending || this.isWritingAnswer) {
       chatService.cancelWorkflow();
     }
 
-    const messagesToRemove = targetMessage.workflowId
-      ? state.activeMessages.filter(message => message.workflowId === targetMessage.workflowId)
-      : [targetMessage];
+    const startIndex = targetMessage.workflowId
+      ? state.activeMessages.findIndex(message => message.workflowId === targetMessage.workflowId)
+      : targetIndex;
+    const removalStartIndex = startIndex >= 0 ? startIndex : targetIndex;
+    const messageIdsToRemove = state.activeMessages.slice(removalStartIndex).map(message => message.id);
 
-    for (const message of messagesToRemove) {
-      storeService.removeMessageFromUI(message.id);
-      await storeService.removeMessageFromDB(message.id);
-      if (requestId !== this.requestId) return;
-    }
-
+    await storeService.removeMessagesFrom(messageIdsToRemove);
     if (requestId !== this.requestId) return;
+
     this.requestIsPending = true;
     this.isWritingAnswer = true;
 
-    await chatService.retryAssistantResponse(
-      messageId,
-      this.selectedModel,
-      this.thinkingLevel,
-      () => {
-        if (requestId !== this.requestId) return;
+    try {
+      await chatService.retryAssistantResponse(
+        messageId,
+        this.selectedModel,
+        this.thinkingLevel,
+        () => {
+          if (requestId !== this.requestId) return;
+          this.requestIsPending = false;
+          this.isWritingAnswer = false;
+        },
+      );
+    } catch (error) {
+      if (requestId === this.requestId) {
+        Alert.error(error instanceof Error ? error.message : String(error));
+      }
+    } finally {
+      if (requestId === this.requestId) {
         this.requestIsPending = false;
         this.isWritingAnswer = false;
-      },
-    );
+      }
+    }
   }
 
   async initializeLocalMind() {

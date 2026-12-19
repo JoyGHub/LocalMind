@@ -250,6 +250,10 @@ export interface LocalmindHistoryCustomEvent<T> extends CustomEvent<T> {
     detail: T;
     target: HTMLLocalmindHistoryElement;
 }
+export interface LocalmindMessageCustomEvent<T> extends CustomEvent<T> {
+    detail: T;
+    target: HTMLLocalmindMessageElement;
+}
 export interface LocalmindMessageActionsCustomEvent<T> extends CustomEvent<T> {
     detail: T;
     target: HTMLLocalmindMessageActionsElement;
@@ -461,7 +465,18 @@ declare global {
         prototype: HTMLLocalmindMapElement;
         new (): HTMLLocalmindMapElement;
     };
+    interface HTMLLocalmindMessageElementEventMap {
+        "editUserMessageEvent": { messageId: string; content: string };
+    }
     interface HTMLLocalmindMessageElement extends Components.LocalmindMessage, HTMLStencilElement {
+        addEventListener<K extends keyof HTMLLocalmindMessageElementEventMap>(type: K, listener: (this: HTMLLocalmindMessageElement, ev: LocalmindMessageCustomEvent<HTMLLocalmindMessageElementEventMap[K]>) => any, options?: boolean | AddEventListenerOptions): void;
+        addEventListener<K extends keyof DocumentEventMap>(type: K, listener: (this: Document, ev: DocumentEventMap[K]) => any, options?: boolean | AddEventListenerOptions): void;
+        addEventListener<K extends keyof HTMLElementEventMap>(type: K, listener: (this: HTMLElement, ev: HTMLElementEventMap[K]) => any, options?: boolean | AddEventListenerOptions): void;
+        addEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | AddEventListenerOptions): void;
+        removeEventListener<K extends keyof HTMLLocalmindMessageElementEventMap>(type: K, listener: (this: HTMLLocalmindMessageElement, ev: LocalmindMessageCustomEvent<HTMLLocalmindMessageElementEventMap[K]>) => any, options?: boolean | EventListenerOptions): void;
+        removeEventListener<K extends keyof DocumentEventMap>(type: K, listener: (this: Document, ev: DocumentEventMap[K]) => any, options?: boolean | EventListenerOptions): void;
+        removeEventListener<K extends keyof HTMLElementEventMap>(type: K, listener: (this: HTMLElement, ev: HTMLElementEventMap[K]) => any, options?: boolean | EventListenerOptions): void;
+        removeEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | EventListenerOptions): void;
     }
     var HTMLLocalmindMessageElement: {
         prototype: HTMLLocalmindMessageElement;
@@ -470,6 +485,7 @@ declare global {
     interface HTMLLocalmindMessageActionsElementEventMap {
         "listenRequestedEvent": { text: string };
         "retryRequestedEvent": string;
+        "editRequestedEvent": string;
     }
     interface HTMLLocalmindMessageActionsElement extends Components.LocalmindMessageActions, HTMLStencilElement {
         addEventListener<K extends keyof HTMLLocalmindMessageActionsElementEventMap>(type: K, listener: (this: HTMLLocalmindMessageActionsElement, ev: LocalmindMessageActionsCustomEvent<HTMLLocalmindMessageActionsElementEventMap[K]>) => any, options?: boolean | AddEventListenerOptions): void;
@@ -920,10 +936,12 @@ declare namespace LocalJSX {
         "isLastMessage": boolean;
         "isWritingAnswer": boolean;
         "message": Message;
+        "onEditUserMessageEvent"?: (event: LocalmindMessageCustomEvent<{ messageId: string; content: string }>) => void;
     }
     interface LocalmindMessageActions {
         "isLastMessage"?: boolean;
         "message"?: Message;
+        "onEditRequestedEvent"?: (event: LocalmindMessageActionsCustomEvent<string>) => void;
         "onListenRequestedEvent"?: (event: LocalmindMessageActionsCustomEvent<{ text: string }>) => void;
         "onRetryRequestedEvent"?: (event: LocalmindMessageActionsCustomEvent<string>) => void;
         "visible"?: boolean;

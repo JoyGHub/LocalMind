@@ -18,6 +18,7 @@
 
 | Event                  | Description | Type                             |
 | ---------------------- | ----------- | -------------------------------- |
+| `editRequestedEvent`   |             | `CustomEvent<string>`            |
 | `listenRequestedEvent` |             | `CustomEvent<{ text: string; }>` |
 | `retryRequestedEvent`  |             | `CustomEvent<string>`            |
 

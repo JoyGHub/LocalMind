@@ -18,6 +18,7 @@ export class LocalMindMessageActions {
 
   @Event({ bubbles: true, composed: true }) listenRequestedEvent: EventEmitter<{ text: string }>;
   @Event({ bubbles: true, composed: true }) retryRequestedEvent: EventEmitter<string>;
+  @Event({ bubbles: true, composed: true }) editRequestedEvent: EventEmitter<string>;
 
   handleShareClick() {
     this.isShareModalOpen = true;
@@ -36,7 +37,27 @@ export class LocalMindMessageActions {
     this.retryRequestedEvent.emit(this.message.id);
   }
 
+  handleEditClick() {
+    this.editRequestedEvent.emit(this.message.id);
+  }
+
   render() {
+    if (this.message?.role === 'user') {
+      return (
+        <div
+          class={{
+            actions: true,
+            'user-actions': true,
+            visible: this.visible,
+          }}
+        >
+          <sl-tooltip content="Edit" placement="bottom">
+            <sl-icon-button name="pencil-fill" label="Edit" onClick={() => this.handleEditClick()}></sl-icon-button>
+          </sl-tooltip>
+        </div>
+      );
+    }
+
     return (
       <div>
         <div
@@ -54,11 +75,9 @@ export class LocalMindMessageActions {
             <sl-icon-button name="volume-up-fill" label="Listen" onClick={() => this.handleListenClick()}></sl-icon-button>
           </sl-tooltip>
           <localmind-message-stats message={this.message}></localmind-message-stats>
-          {this.isLastMessage && (
-            <sl-tooltip content="Retry" placement="bottom">
-              <sl-icon-button name="arrow-clockwise" label="Retry" onClick={() => this.handleRetryClick()}></sl-icon-button>
-            </sl-tooltip>
-          )}
+          <sl-tooltip content="Retry" placement="bottom">
+            <sl-icon-button name="arrow-clockwise" label="Retry" onClick={() => this.handleRetryClick()}></sl-icon-button>
+          </sl-tooltip>
           <div class="usedModel">
             {this.message.modelUsed?.model} | {formatAssistantTimestamp(this.message.timestamp)}
           </div>

@@ -44,6 +44,44 @@ export class ChatService {
     await this.executeWorkflow(model, thinkingLevel, onComplete);
   }
 
+  async editAndRegenerate(
+    messageId: string,
+    newContent: string,
+    model: OllamaModel,
+    thinkingLevel: ThinkingLevel,
+    onComplete: () => void,
+  ): Promise<void> {
+    const targetIndex = state.activeMessages.findIndex(msg => msg.id === messageId);
+    if (targetIndex === -1) {
+      throw new Error('The selected message could not be found.');
+    }
+
+    const targetMessage = state.activeMessages[targetIndex];
+    if (targetMessage.role !== 'user') {
+      throw new Error('Only user messages can be edited.');
+    }
+
+    if (this.chatController) {
+      this.chatController.abort();
+      this.chatController = null;
+    }
+
+    const trailingIds = state.activeMessages.slice(targetIndex + 1).map(msg => msg.id);
+    if (trailingIds.length > 0) {
+      await storeService.removeMessagesFrom(trailingIds);
+    }
+
+    const updatedMessage: Message = {
+      ...targetMessage,
+      content: newContent,
+    };
+    storeService.updateMessageInUI(messageId, { content: newContent });
+    await storeService.commitMessageToDB(updatedMessage);
+
+    this.autoScrollEnabled = true;
+    await this.executeWorkflow(model, thinkingLevel, onComplete);
+  }
+
   async recordAskUserAnswer(answer: string, bypassedCard = false, assistantMessageId?: string): Promise<Message> {
     const currentPendingMessage = getPendingAskUserMessage(state.activeMessages);
     const pendingMessage = assistantMessageId ? state.activeMessages.find(message => message.id === assistantMessageId) : currentPendingMessage;

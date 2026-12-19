@@ -293,6 +293,40 @@ export class StoreService {
     }
   }
 
+  async removeMessagesFrom(ids: string[]) {
+    if (ids.length === 0) return;
+
+    const idSet = new Set(ids);
+    const uiRemoved = state.activeMessages.filter(msg => idSet.has(msg.id));
+    state.activeMessages = state.activeMessages.filter(msg => !idSet.has(msg.id));
+
+    if (state.isTemporaryChat) {
+      await imageCleanupService.deleteImagesForMessages(uiRemoved, {
+        excludeMessages: state.activeMessages,
+      });
+      return;
+    }
+
+    const dbRemoved = await dbService.deleteMessages(ids);
+    await this.loadConversations();
+
+    const deletedById = new Map<string, Message>();
+    for (const msg of [...uiRemoved, ...dbRemoved]) {
+      deletedById.set(msg.id, msg);
+    }
+    const deletedMessages = Array.from(deletedById.values());
+    if (deletedMessages.length > 0) {
+      const targetConversationId = deletedMessages[0].conversationId;
+      const remainingMessages =
+        targetConversationId && targetConversationId !== state.activeConversationId
+          ? await dbService.getMessagesForConversation(targetConversationId)
+          : state.activeMessages;
+      await imageCleanupService.deleteImagesForMessages(deletedMessages, {
+        excludeMessages: remainingMessages,
+      });
+    }
+  }
+
   async commitMessageToDB(message: Message) {
     const conversationId = message.conversationId;
     if (!conversationId) {
