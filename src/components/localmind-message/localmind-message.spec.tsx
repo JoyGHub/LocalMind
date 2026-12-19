@@ -282,6 +282,40 @@ describe('localmind-message', () => {
     expect(codeExecution?.textContent).toContain('Exit code: 1');
   });
 
+  it('renders clean failure status when execute_code fails without exit_code or duration_ms', async () => {
+    const page = await newSpecPage({
+      components: [LocalMindMessage],
+      html: '<localmind-message></localmind-message>',
+    });
+    page.rootInstance.message = {
+      id: 'assistant-message',
+      role: 'assistant',
+      content: '',
+      timestamp: 0,
+      workflowId: 'workflow-1',
+      tool_calls: [{ function: { name: 'execute_code', arguments: { language: 'python', code: 'import time; time.sleep(20)' } } }],
+    };
+    page.rootInstance.executionMessages = [
+      {
+        id: 'tool-message',
+        role: 'tool',
+        name: 'execute_code',
+        content: JSON.stringify({ error: 'network error', running: false }),
+        timestamp: 0,
+        workflowId: 'workflow-1',
+      },
+    ];
+    await page.waitForChanges();
+
+    const codeExecution = page.root!.shadowRoot!.querySelector('.code-execution');
+    expect(codeExecution?.classList.contains('code-execution-failed')).toBe(true);
+    expect(codeExecution?.classList.contains('code-execution-running')).toBe(false);
+    expect(codeExecution?.textContent).toContain('network error');
+    expect(codeExecution?.textContent).toContain('Execution failed');
+    expect(codeExecution?.textContent).not.toContain('undefined');
+    expect(codeExecution?.querySelector('.code-execution-badge')?.textContent?.trim()).toBe('Failed');
+  });
+
   it('preserves user collapse state across execution updates', async () => {
     const page = await newSpecPage({
       components: [LocalMindMessage],

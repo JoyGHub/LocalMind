@@ -1,0 +1,199 @@
+import { afterEach, describe, expect, it, jest } from '@jest/globals';
+
+const mockState: any = {
+  activeConversationId: 'conv-1',
+  activeMessages: [],
+};
+
+let idCounter = 0;
+jest.mock('nanoid', () => ({ nanoid: () => `tool-msg-${++idCounter}` }));
+
+jest.mock('../store/store', () => ({
+  __esModule: true,
+  default: mockState,
+  storeService: {
+    updateMessageInUI: jest.fn((id: string, updates: any) => {
+      mockState.activeMessages = mockState.activeMessages.map((msg: any) => (msg.id === id ? { ...msg, ...updates } : msg));
+    }),
+    pushMessageToUI: jest.fn((msg: any) => {
+      mockState.activeMessages = [...mockState.activeMessages, msg];
+    }),
+    commitMessageToDB: jest.fn(async () => {}),
+  },
+}));
+
+const mockToolRegistry = new Map<string, any>();
+jest.mock('./tools', () => ({
+  toolRegistry: mockToolRegistry,
+}));
+
+jest.mock('./llm-attachment.service', () => ({
+  llmAttachmentService: {
+    processGeneratedAttachment: jest.fn(async (attachment: any) => attachment),
+  },
+}));
+
+jest.mock('./image-cleanup.service', () => ({
+  imageCleanupService: {
+    deleteImageRefs: jest.fn(async () => {}),
+  },
+}));
+
+import { storeService } from '../store/store';
+import { ToolService } from './tool.service';
+
+describe('ToolService.executeToolCalls', () => {
+  afterEach(() => {
+    jest.clearAllMocks();
+    mockToolRegistry.clear();
+    mockState.activeMessages = [];
+    idCounter = 0;
+  });
+
+  it('updates an existing progress message with running: false when a tool throws and continues with remaining calls', async () => {
+    mockToolRegistry.set('execute_code', {
+      name: 'execute_code',
+      execute: jest.fn(async (_args: any, context: any) => {
+        context.onProgress({ running: true, stdout: 'starting...' });
+        throw new Error('Backend crashed');
+      }),
+    });
+    mockToolRegistry.set('calculator', {
+      name: 'calculator',
+      execute: jest.fn(async () => ({ result: 4 })),
+    });
+
+    const service = new ToolService();
+    await service.executeToolCalls(
+      [
+        { function: { name: 'execute_code', arguments: { language: 'python', code: 'print(1)' } } },
+        { function: { name: 'calculator', arguments: { expression: '2+2' } } },
+      ],
+      'conv-1',
+      'wf-1',
+    );
+
+    expect(mockState.activeMessages).toHaveLength(2);
+    expect(mockState.activeMessages[0]).toMatchObject({
+      role: 'tool',
+      name: 'execute_code',
+      conversationId: 'conv-1',
+      workflowId: 'wf-1',
+      content: JSON.stringify({ error: 'Backend crashed', running: false }),
+    });
+    expect(mockState.activeMessages[1]).toMatchObject({
+      role: 'tool',
+      name: 'calculator',
+      content: JSON.stringify({ result: 4 }),
+    });
+    expect(storeService.commitMessageToDB).toHaveBeenCalledTimes(2);
+    expect(storeService.commitMessageToDB).toHaveBeenNthCalledWith(1, mockState.activeMessages[0]);
+    expect(storeService.commitMessageToDB).toHaveBeenNthCalledWith(2, mockState.activeMessages[1]);
+  });
+
+  it('pushes and commits an error tool message when a tool throws without prior progress', async () => {
+    mockToolRegistry.set('get_system_info', {
+      name: 'get_system_info',
+      execute: jest.fn(async () => {
+        throw 'Permission denied';
+      }),
+    });
+
+    const service = new ToolService();
+    await service.executeToolCalls(
+      [{ function: { name: 'get_system_info', arguments: {} } }],
+      'conv-1',
+      'wf-1',
+    );
+
+    expect(mockState.activeMessages).toHaveLength(1);
+    expect(mockState.activeMessages[0]).toMatchObject({
+      role: 'tool',
+      name: 'get_system_info',
+      conversationId: 'conv-1',
+      workflowId: 'wf-1',
+      content: JSON.stringify({ error: 'Permission denied', running: false }),
+    });
+    expect(storeService.commitMessageToDB).toHaveBeenCalledTimes(1);
+    expect(storeService.commitMessageToDB).toHaveBeenCalledWith(mockState.activeMessages[0]);
+  });
+
+  it('re-throws AbortError without persisting an error tool message', async () => {
+    const abortError = new Error('The operation was aborted.');
+    abortError.name = 'AbortError';
+    mockToolRegistry.set('fetch_web_page', {
+      name: 'fetch_web_page',
+      execute: jest.fn(async (_args: any, context: any) => {
+        context.onProgress({ running: true });
+        throw abortError;
+      }),
+    });
+
+    const service = new ToolService();
+    await expect(
+      service.executeToolCalls(
+        [{ function: { name: 'fetch_web_page', arguments: { url: 'https://example.com' } } }],
+        'conv-1',
+        'wf-1',
+      ),
+    ).rejects.toThrow('The operation was aborted.');
+
+    expect(storeService.commitMessageToDB).not.toHaveBeenCalled();
+  });
+
+  it('re-throws any error when signal is already aborted', async () => {
+    const controller = new AbortController();
+    mockToolRegistry.set('fetch_web_page', {
+      name: 'fetch_web_page',
+      execute: jest.fn(async () => {
+        controller.abort();
+        throw new Error('Network interrupted');
+      }),
+    });
+
+    const service = new ToolService();
+    await expect(
+      service.executeToolCalls(
+        [{ function: { name: 'fetch_web_page', arguments: { url: 'https://example.com' } } }],
+        'conv-1',
+        'wf-1',
+        controller.signal,
+      ),
+    ).rejects.toThrow('Network interrupted');
+
+    expect(storeService.commitMessageToDB).not.toHaveBeenCalled();
+  });
+
+  it('emits and commits a tool error message for an unknown tool name', async () => {
+    mockToolRegistry.set('calculator', {
+      name: 'calculator',
+      execute: jest.fn(async () => ({ result: 42 })),
+    });
+
+    const service = new ToolService();
+    await service.executeToolCalls(
+      [
+        { function: { name: 'nonexistent_tool', arguments: {} } },
+        { function: { name: 'calculator', arguments: { expression: '6*7' } } },
+      ],
+      'conv-1',
+      'wf-1',
+    );
+
+    expect(mockState.activeMessages).toHaveLength(2);
+    expect(mockState.activeMessages[0]).toMatchObject({
+      role: 'tool',
+      name: 'nonexistent_tool',
+      conversationId: 'conv-1',
+      workflowId: 'wf-1',
+      content: JSON.stringify({ error: 'Unknown tool "nonexistent_tool"' }),
+    });
+    expect(mockState.activeMessages[1]).toMatchObject({
+      role: 'tool',
+      name: 'calculator',
+      content: JSON.stringify({ result: 42 }),
+    });
+    expect(storeService.commitMessageToDB).toHaveBeenCalledTimes(2);
+    expect(storeService.commitMessageToDB).toHaveBeenNthCalledWith(1, mockState.activeMessages[0]);
+  });
+});

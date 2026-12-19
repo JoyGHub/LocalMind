@@ -331,9 +331,12 @@ export class LocalMindMessage {
 
   getExecutionSummaryStatus(result: CodeExecutionResult | null): string {
     if (!result || result.running) return 'Running...';
-    if (result.success) return `Completed · ${result.duration_ms} ms`;
-    if (result.exit_code === null) return `Timed out · ${result.duration_ms} ms`;
-    return `Failed (exit ${result.exit_code}) · ${result.duration_ms} ms`;
+    const hasDuration = typeof result.duration_ms === 'number' && Number.isFinite(result.duration_ms);
+    const durationSuffix = hasDuration ? ` · ${result.duration_ms} ms` : '';
+    if (result.success) return `Completed${durationSuffix}`;
+    if (result.exit_code === null) return `Timed out${durationSuffix}`;
+    if (typeof result.exit_code !== 'number') return `Failed${durationSuffix}`;
+    return `Failed (exit ${result.exit_code})${durationSuffix}`;
   }
 
   renderExecutionOutput(result: CodeExecutionResult | null) {
@@ -349,7 +352,13 @@ export class LocalMindMessage {
         ? hasStdout || hasStderr
           ? 'Execution in progress...'
           : 'Waiting for output...'
-        : `Exit code: ${result.exit_code === null ? 'timed out' : result.exit_code}`
+        : result.exit_code === null
+          ? 'Exit code: timed out'
+          : typeof result.exit_code === 'number'
+            ? `Exit code: ${result.exit_code}`
+            : result.success
+              ? 'Completed'
+              : 'Execution failed'
       : 'Waiting for output...';
 
     return (

@@ -50,7 +50,7 @@ This document catalogs concrete bugs, race conditions, memory/resource leaks, cr
 
 ---
 
-### BUG-03: Infinite Hang & Grandchild Process Leak in `stream_code_execution`
+### BUG-03 (fixed): Infinite Hang & Grandchild Process Leak in `stream_code_execution`
 - **Area:** Backend (`backend/code_execution.py`)
 - **Location:** `backend/code_execution.py:215-328` (`stream_code_execution`)
 - **Root Cause:**
@@ -89,7 +89,7 @@ This document catalogs concrete bugs, race conditions, memory/resource leaks, cr
 
 ## 2. High-Severity Bugs
 
-### BUG-05: Unhandled Tool Exceptions Crash Chat Workflow & Leave Stuck `running: true` Tool Cards
+### BUG-05 (fixed): Unhandled Tool Exceptions Crash Chat Workflow & Leave Stuck `running: true` Tool Cards
 - **Area:** Frontend (`src/services/tool.service.ts`)
 - **Location:** `src/services/tool.service.ts:20-91` (`ToolService.executeToolCalls`)
 - **Root Cause:**
