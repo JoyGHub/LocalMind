@@ -58,6 +58,10 @@ const defaultSettings: LocalMindSettings = {
   webSearchTimeRange: 'any',
   webSearchIncludeDomains: '',
   webSearchExcludeDomains: '',
+  ollamaCloudApiKey: '',
+  showInlineMessageCost: true,
+  customCloudPricing: {},
+  conversationCostWarningUsd: 0,
 };
 
 const { state: settingsState } = createStore<LocalMindSettings>(defaultSettings);
@@ -159,12 +163,25 @@ class SettingsService {
       typeof settingsState.webSearchIncludeDomains === 'string' ? settingsState.webSearchIncludeDomains : defaultSettings.webSearchIncludeDomains;
     settingsState.webSearchExcludeDomains =
       typeof settingsState.webSearchExcludeDomains === 'string' ? settingsState.webSearchExcludeDomains : defaultSettings.webSearchExcludeDomains;
+    settingsState.ollamaCloudApiKey =
+      typeof settingsState.ollamaCloudApiKey === 'string' ? settingsState.ollamaCloudApiKey : defaultSettings.ollamaCloudApiKey;
+    settingsState.showInlineMessageCost =
+      typeof settingsState.showInlineMessageCost === 'boolean' ? settingsState.showInlineMessageCost : defaultSettings.showInlineMessageCost;
+    settingsState.customCloudPricing =
+      settingsState.customCloudPricing && typeof settingsState.customCloudPricing === 'object' && !Array.isArray(settingsState.customCloudPricing)
+        ? settingsState.customCloudPricing
+        : {};
+    settingsState.conversationCostWarningUsd =
+      typeof settingsState.conversationCostWarningUsd === 'number' && Number.isFinite(settingsState.conversationCostWarningUsd)
+        ? Math.max(0, settingsState.conversationCostWarningUsd)
+        : 0;
   }
 
   loadSettings() {
     Object.assign(settingsState, defaultSettings, {
       instructions: [...defaultSettings.instructions],
       webSearchApiKeys: { ...defaultSettings.webSearchApiKeys },
+      customCloudPricing: {},
     });
     const stored = localStorage.getItem(this.storageKey);
     if (stored) {

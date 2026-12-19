@@ -57,6 +57,14 @@ export namespace Components {
         "projectSources": ProjectSource[];
         "selectedModel"?: OllamaModel;
     }
+    interface LocalmindCostIndicator {
+        "attachedFiles": File[];
+        "contextWindow": number;
+        "draftText": string;
+        "messages": Message[];
+        "projectSources": ProjectSource[];
+        "selectedModel"?: OllamaModel;
+    }
     interface LocalmindCreateProjectModal {
         "hide": () => Promise<void>;
         "open": boolean;
@@ -188,6 +196,10 @@ export namespace Components {
     interface LocalmindSettingsAppearance {
         "commitCurrentValues": () => Promise<Partial<LocalMindSettings>>;
     }
+    interface LocalmindSettingsCloud {
+        "commitCurrentValues": () => Promise<void>;
+        "models": OllamaModel[];
+    }
     interface LocalmindSettingsGeneral {
         "commitCurrentValues": () => Promise<Partial<LocalMindSettings>>;
     }
@@ -243,6 +255,10 @@ export interface LocalmindComposerCustomEvent<T> extends CustomEvent<T> {
 export interface LocalmindContextIndicatorCustomEvent<T> extends CustomEvent<T> {
     detail: T;
     target: HTMLLocalmindContextIndicatorElement;
+}
+export interface LocalmindCostIndicatorCustomEvent<T> extends CustomEvent<T> {
+    detail: T;
+    target: HTMLLocalmindCostIndicatorElement;
 }
 export interface LocalmindCreateProjectModalCustomEvent<T> extends CustomEvent<T> {
     detail: T;
@@ -397,6 +413,23 @@ declare global {
     var HTMLLocalmindContextIndicatorElement: {
         prototype: HTMLLocalmindContextIndicatorElement;
         new (): HTMLLocalmindContextIndicatorElement;
+    };
+    interface HTMLLocalmindCostIndicatorElementEventMap {
+        "openCloudSettingsRequested": void;
+    }
+    interface HTMLLocalmindCostIndicatorElement extends Components.LocalmindCostIndicator, HTMLStencilElement {
+        addEventListener<K extends keyof HTMLLocalmindCostIndicatorElementEventMap>(type: K, listener: (this: HTMLLocalmindCostIndicatorElement, ev: LocalmindCostIndicatorCustomEvent<HTMLLocalmindCostIndicatorElementEventMap[K]>) => any, options?: boolean | AddEventListenerOptions): void;
+        addEventListener<K extends keyof DocumentEventMap>(type: K, listener: (this: Document, ev: DocumentEventMap[K]) => any, options?: boolean | AddEventListenerOptions): void;
+        addEventListener<K extends keyof HTMLElementEventMap>(type: K, listener: (this: HTMLElement, ev: HTMLElementEventMap[K]) => any, options?: boolean | AddEventListenerOptions): void;
+        addEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | AddEventListenerOptions): void;
+        removeEventListener<K extends keyof HTMLLocalmindCostIndicatorElementEventMap>(type: K, listener: (this: HTMLLocalmindCostIndicatorElement, ev: LocalmindCostIndicatorCustomEvent<HTMLLocalmindCostIndicatorElementEventMap[K]>) => any, options?: boolean | EventListenerOptions): void;
+        removeEventListener<K extends keyof DocumentEventMap>(type: K, listener: (this: Document, ev: DocumentEventMap[K]) => any, options?: boolean | EventListenerOptions): void;
+        removeEventListener<K extends keyof HTMLElementEventMap>(type: K, listener: (this: HTMLElement, ev: HTMLElementEventMap[K]) => any, options?: boolean | EventListenerOptions): void;
+        removeEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | EventListenerOptions): void;
+    }
+    var HTMLLocalmindCostIndicatorElement: {
+        prototype: HTMLLocalmindCostIndicatorElement;
+        new (): HTMLLocalmindCostIndicatorElement;
     };
     interface HTMLLocalmindCreateProjectModalElementEventMap {
         "projectChangeEvent": void;
@@ -741,6 +774,12 @@ declare global {
         prototype: HTMLLocalmindSettingsAppearanceElement;
         new (): HTMLLocalmindSettingsAppearanceElement;
     };
+    interface HTMLLocalmindSettingsCloudElement extends Components.LocalmindSettingsCloud, HTMLStencilElement {
+    }
+    var HTMLLocalmindSettingsCloudElement: {
+        prototype: HTMLLocalmindSettingsCloudElement;
+        new (): HTMLLocalmindSettingsCloudElement;
+    };
     interface HTMLLocalmindSettingsGeneralElement extends Components.LocalmindSettingsGeneral, HTMLStencilElement {
     }
     var HTMLLocalmindSettingsGeneralElement: {
@@ -848,6 +887,7 @@ declare global {
         "localmind-code-download": HTMLLocalmindCodeDownloadElement;
         "localmind-composer": HTMLLocalmindComposerElement;
         "localmind-context-indicator": HTMLLocalmindContextIndicatorElement;
+        "localmind-cost-indicator": HTMLLocalmindCostIndicatorElement;
         "localmind-create-project-modal": HTMLLocalmindCreateProjectModalElement;
         "localmind-delete-modal": HTMLLocalmindDeleteModalElement;
         "localmind-fullscreen-diagram": HTMLLocalmindFullscreenDiagramElement;
@@ -874,6 +914,7 @@ declare global {
         "localmind-setting-tab": HTMLLocalmindSettingTabElement;
         "localmind-settings": HTMLLocalmindSettingsElement;
         "localmind-settings-appearance": HTMLLocalmindSettingsAppearanceElement;
+        "localmind-settings-cloud": HTMLLocalmindSettingsCloudElement;
         "localmind-settings-general": HTMLLocalmindSettingsGeneralElement;
         "localmind-settings-image-gen": HTMLLocalmindSettingsImageGenElement;
         "localmind-settings-memories": HTMLLocalmindSettingsMemoriesElement;
@@ -938,6 +979,15 @@ declare namespace LocalJSX {
         "messages"?: Message[];
         "onNewChatRequested"?: (event: LocalmindContextIndicatorCustomEvent<void>) => void;
         "onOpenModelSettingsRequested"?: (event: LocalmindContextIndicatorCustomEvent<void>) => void;
+        "projectSources"?: ProjectSource[];
+        "selectedModel"?: OllamaModel;
+    }
+    interface LocalmindCostIndicator {
+        "attachedFiles"?: File[];
+        "contextWindow"?: number;
+        "draftText"?: string;
+        "messages"?: Message[];
+        "onOpenCloudSettingsRequested"?: (event: LocalmindCostIndicatorCustomEvent<void>) => void;
         "projectSources"?: ProjectSource[];
         "selectedModel"?: OllamaModel;
     }
@@ -1080,6 +1130,9 @@ declare namespace LocalJSX {
     }
     interface LocalmindSettingsAppearance {
     }
+    interface LocalmindSettingsCloud {
+        "models"?: OllamaModel[];
+    }
     interface LocalmindSettingsGeneral {
     }
     interface LocalmindSettingsImageGen {
@@ -1130,6 +1183,7 @@ declare namespace LocalJSX {
         "localmind-code-download": LocalmindCodeDownload;
         "localmind-composer": LocalmindComposer;
         "localmind-context-indicator": LocalmindContextIndicator;
+        "localmind-cost-indicator": LocalmindCostIndicator;
         "localmind-create-project-modal": LocalmindCreateProjectModal;
         "localmind-delete-modal": LocalmindDeleteModal;
         "localmind-fullscreen-diagram": LocalmindFullscreenDiagram;
@@ -1156,6 +1210,7 @@ declare namespace LocalJSX {
         "localmind-setting-tab": LocalmindSettingTab;
         "localmind-settings": LocalmindSettings;
         "localmind-settings-appearance": LocalmindSettingsAppearance;
+        "localmind-settings-cloud": LocalmindSettingsCloud;
         "localmind-settings-general": LocalmindSettingsGeneral;
         "localmind-settings-image-gen": LocalmindSettingsImageGen;
         "localmind-settings-memories": LocalmindSettingsMemories;
@@ -1184,6 +1239,7 @@ declare module "@stencil/core" {
             "localmind-code-download": LocalJSX.LocalmindCodeDownload & JSXBase.HTMLAttributes<HTMLLocalmindCodeDownloadElement>;
             "localmind-composer": LocalJSX.LocalmindComposer & JSXBase.HTMLAttributes<HTMLLocalmindComposerElement>;
             "localmind-context-indicator": LocalJSX.LocalmindContextIndicator & JSXBase.HTMLAttributes<HTMLLocalmindContextIndicatorElement>;
+            "localmind-cost-indicator": LocalJSX.LocalmindCostIndicator & JSXBase.HTMLAttributes<HTMLLocalmindCostIndicatorElement>;
             "localmind-create-project-modal": LocalJSX.LocalmindCreateProjectModal & JSXBase.HTMLAttributes<HTMLLocalmindCreateProjectModalElement>;
             "localmind-delete-modal": LocalJSX.LocalmindDeleteModal & JSXBase.HTMLAttributes<HTMLLocalmindDeleteModalElement>;
             "localmind-fullscreen-diagram": LocalJSX.LocalmindFullscreenDiagram & JSXBase.HTMLAttributes<HTMLLocalmindFullscreenDiagramElement>;
@@ -1210,6 +1266,7 @@ declare module "@stencil/core" {
             "localmind-setting-tab": LocalJSX.LocalmindSettingTab & JSXBase.HTMLAttributes<HTMLLocalmindSettingTabElement>;
             "localmind-settings": LocalJSX.LocalmindSettings & JSXBase.HTMLAttributes<HTMLLocalmindSettingsElement>;
             "localmind-settings-appearance": LocalJSX.LocalmindSettingsAppearance & JSXBase.HTMLAttributes<HTMLLocalmindSettingsAppearanceElement>;
+            "localmind-settings-cloud": LocalJSX.LocalmindSettingsCloud & JSXBase.HTMLAttributes<HTMLLocalmindSettingsCloudElement>;
             "localmind-settings-general": LocalJSX.LocalmindSettingsGeneral & JSXBase.HTMLAttributes<HTMLLocalmindSettingsGeneralElement>;
             "localmind-settings-image-gen": LocalJSX.LocalmindSettingsImageGen & JSXBase.HTMLAttributes<HTMLLocalmindSettingsImageGenElement>;
             "localmind-settings-memories": LocalJSX.LocalmindSettingsMemories & JSXBase.HTMLAttributes<HTMLLocalmindSettingsMemoriesElement>;

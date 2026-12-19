@@ -45,6 +45,7 @@ graph TD;
   localmind-settings --> localmind-setting-tab
   localmind-settings --> localmind-settings-general
   localmind-settings --> localmind-settings-model
+  localmind-settings --> localmind-settings-cloud
   localmind-settings --> localmind-settings-appearance
   localmind-settings --> localmind-settings-memories
   localmind-settings --> localmind-settings-tts
@@ -61,6 +62,8 @@ graph TD;
   localmind-composer --> localmind-welcome
   localmind-composer --> localmind-attached-files
   localmind-composer --> localmind-audio-visualizer
+  localmind-composer --> localmind-cost-indicator
+  localmind-composer --> localmind-context-indicator
   localmind-project-sources-modal --> localmind-project-source-entry-modal
   localmind-message --> localmind-code-download
   localmind-message --> localmind-question-card

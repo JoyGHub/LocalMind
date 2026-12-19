@@ -56,7 +56,7 @@ export class LocalMindSettings {
 
     try {
       const settingsPanels = this.el.shadowRoot?.querySelectorAll(
-        'localmind-settings-general, localmind-settings-model, localmind-settings-appearance, localmind-settings-image-gen, localmind-settings-upscaler, localmind-settings-tts, localmind-settings-voice',
+        'localmind-settings-general, localmind-settings-model, localmind-settings-cloud, localmind-settings-appearance, localmind-settings-image-gen, localmind-settings-upscaler, localmind-settings-tts, localmind-settings-voice',
       );
       for (const panel of Array.from(settingsPanels ?? []) as any[]) {
         if (panel.commitCurrentValues) {
@@ -96,6 +96,7 @@ export class LocalMindSettings {
     const tabs = [
       { id: 'general', title: 'General', subtitle: 'Language and instructions', icon: 'gear' },
       { id: 'model', title: 'Model', subtitle: 'Model defaults and generation', icon: 'boxes' },
+      { id: 'cloud', title: 'Ollama Cloud', subtitle: 'Credits, usage and pricing', icon: 'cloud' },
       { id: 'image-gen', title: 'Image Generation', subtitle: 'Local diffusion engine & models', icon: 'image' },
       { id: 'upscaler', title: 'Image Upscaler', subtitle: 'Local AI upscaling & models', icon: 'arrows-angle-expand' },
       { id: 'web-search', title: 'Web Search', subtitle: 'Search provider and API keys', icon: 'globe' },
@@ -140,6 +141,8 @@ export class LocalMindSettings {
             <localmind-settings-general></localmind-settings-general>
           ) : this.activeTab === 'model' ? (
             <localmind-settings-model models={this.models} ollamaRunning={this.ollamaRunning}></localmind-settings-model>
+          ) : this.activeTab === 'cloud' ? (
+            <localmind-settings-cloud models={this.models}></localmind-settings-cloud>
           ) : this.activeTab === 'appearance' ? (
             <localmind-settings-appearance></localmind-settings-appearance>
           ) : this.activeTab === 'memories' ? (

@@ -26,9 +26,15 @@ Type: `Promise<void>`
 
 
 
-### `show() => Promise<void>`
+### `show(initialTab?: string) => Promise<void>`
 
 
+
+#### Parameters
+
+| Name         | Type     | Description |
+| ------------ | -------- | ----------- |
+| `initialTab` | `string` |             |
 
 #### Returns
 
@@ -48,6 +54,7 @@ Type: `Promise<void>`
 - [localmind-setting-tab](localmind-setting-tab)
 - [localmind-settings-general](localmind-settings-general)
 - [localmind-settings-model](localmind-settings-model)
+- [localmind-settings-cloud](localmind-settings-cloud)
 - [localmind-settings-appearance](localmind-settings-appearance)
 - [localmind-settings-memories](localmind-settings-memories)
 - [localmind-settings-tts](localmind-settings-tts)
@@ -62,6 +69,7 @@ graph TD;
   localmind-settings --> localmind-setting-tab
   localmind-settings --> localmind-settings-general
   localmind-settings --> localmind-settings-model
+  localmind-settings --> localmind-settings-cloud
   localmind-settings --> localmind-settings-appearance
   localmind-settings --> localmind-settings-memories
   localmind-settings --> localmind-settings-tts

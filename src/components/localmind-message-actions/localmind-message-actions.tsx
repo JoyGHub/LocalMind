@@ -2,6 +2,8 @@ import { Component, h, Prop, Event, EventEmitter, State } from '@stencil/core';
 import { Message } from '../../types/interfaces';
 import { TtsService } from '../../services/tts.service';
 import { formatAssistantTimestamp } from '../../utils/utils';
+import { settingsState } from '../../services/settings.service';
+import { formatUsd, formatUsdExact } from '../../utils/cloud-cost';
 
 @Component({
   tag: 'localmind-message-actions',
@@ -79,7 +81,19 @@ export class LocalMindMessageActions {
             <sl-icon-button name="arrow-clockwise" label="Retry" onClick={() => this.handleRetryClick()}></sl-icon-button>
           </sl-tooltip>
           <div class="usedModel">
-            {this.message.modelUsed?.model} | {formatAssistantTimestamp(this.message.timestamp)}
+            {this.message.modelUsed?.model}
+            {settingsState.showInlineMessageCost && (this.message.generationStats?.workflowCost ?? this.message.generationStats?.cost) && (
+              <span
+                class="inline-cost"
+                title={formatUsdExact((this.message.generationStats?.workflowCost ?? this.message.generationStats?.cost)?.totalUsd)}
+              >
+                {' · '}
+                {(this.message.generationStats?.workflowCost ?? this.message.generationStats?.cost)?.isEstimated ? '≈' : ''}
+                {formatUsd((this.message.generationStats?.workflowCost ?? this.message.generationStats?.cost)?.totalUsd, { compact: true })}
+              </span>
+            )}
+            {' | '}
+            {formatAssistantTimestamp(this.message.timestamp)}
           </div>
         </div>
         <localmind-message-share-card open={this.isShareModalOpen} message={this.message} onClosed={() => this.handleShareModalClosed()}></localmind-message-share-card>

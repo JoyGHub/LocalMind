@@ -14,6 +14,7 @@
 | `isWritingAnswer` _(required)_  | `is-writing-answer`  |             | `boolean`                              | `undefined` |
 | `models` _(required)_           | --                   |             | `OllamaModel[]`                        | `undefined` |
 | `ollamaRunning`                 | `ollama-running`     |             | `boolean`                              | `undefined` |
+| `projectSources`                | --                   |             | `ProjectSource[]`                      | `[]`        |
 | `requestIsPending` _(required)_ | `request-is-pending` |             | `boolean`                              | `undefined` |
 | `selectedModel` _(required)_    | --                   |             | `OllamaModel`                          | `undefined` |
 | `thinkingLevel`                 | `thinking-level`     |             | `"high" \| "low" \| "medium" \| "off"` | `'off'`     |
@@ -41,6 +42,8 @@
 - [localmind-welcome](../localmind-welcome)
 - [localmind-attached-files](../localmind-attached-files)
 - [localmind-audio-visualizer](../localmind-audio-visualizer)
+- [localmind-cost-indicator](../localmind-cost-indicator)
+- [localmind-context-indicator](../localmind-context-indicator)
 
 ### Graph
 ```mermaid
@@ -48,6 +51,8 @@ graph TD;
   localmind-composer --> localmind-welcome
   localmind-composer --> localmind-attached-files
   localmind-composer --> localmind-audio-visualizer
+  localmind-composer --> localmind-cost-indicator
+  localmind-composer --> localmind-context-indicator
   localmind-app --> localmind-composer
   localmind-project-view --> localmind-composer
   style localmind-composer fill:#f9f,stroke:#333,stroke-width:4px

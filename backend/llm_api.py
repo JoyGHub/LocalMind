@@ -7,6 +7,8 @@ import subprocess
 from urllib.parse import urlsplit
 
 if __package__:
+  from .cloud_account import CloudAccountError, get_cloud_balance, get_cloud_usage, resolve_ollama_api_key
+  from .cloud_pricing import get_cloud_pricing
   from .code_execution import (
     install_code_module,
     normalize_code_execution_request,
@@ -18,6 +20,8 @@ if __package__:
   from .web_fetch import fetch_web_page
   from .web_search import SearchProviderError, search_web
 else:
+  from cloud_account import CloudAccountError, get_cloud_balance, get_cloud_usage, resolve_ollama_api_key
+  from cloud_pricing import get_cloud_pricing
   from code_execution import (
     install_code_module,
     normalize_code_execution_request,
@@ -264,8 +268,19 @@ def stream_ollama_response(model, messages, think, tools=None, options=None):
       message_obj = getattr(chunk, 'message', None)
 
       event = {}
-      for field in ('model', 'total_duration', 'prompt_eval_count', 'prompt_eval_duration', 'eval_count', 'eval_duration'):
+      model_extra = getattr(chunk, 'model_extra', None)
+      for field in (
+        'model',
+        'total_duration',
+        'prompt_eval_count',
+        'prompt_eval_cached_count',
+        'prompt_eval_duration',
+        'eval_count',
+        'eval_duration',
+      ):
         value = getattr(chunk, field, None)
+        if value is None and isinstance(model_extra, dict):
+          value = model_extra.get(field)
         if value is not None:
           event[field] = value
 
@@ -308,8 +323,11 @@ def list_models():
       if isinstance(m, dict):
         models.append(m)
       else:
-        # Convert the top-level Model object to a dictionary
-        model_dict = dict(m)
+        # Preserve extra metadata fields (e.g., remote_host / remote_model for cloud models)
+        if hasattr(m, 'model_dump'):
+          model_dict = m.model_dump(mode='json')
+        else:
+          model_dict = dict(m)
         # Check for the nested 'details' object and convert it too
         if 'details' in model_dict and not isinstance(model_dict['details'], dict):
             model_dict['details'] = dict(model_dict['details'])
@@ -368,6 +386,56 @@ def show_model():
         return jsonify(res.model_dump())
     except Exception as e:
         return jsonify({"error": str(e)}), 500
+
+def _is_local_request_origin() -> bool:
+  origin = request.headers.get("Origin")
+  if not origin:
+    return True
+  try:
+    origin_host = urlsplit(origin).hostname
+  except ValueError:
+    return False
+  return origin_host in {"localhost", "127.0.0.1", "::1"}
+
+@app.route("/api/cloud/pricing", methods=["GET"])
+def cloud_pricing_route():
+  if not _is_local_request_origin():
+    return jsonify({"error": "Cloud pricing lookup is available only to the local application."}), 403
+
+  refresh = request.args.get("refresh", "0").strip().lower() in {"1", "true", "yes"}
+  models_param = request.args.get("models", "")
+  requested_models = [item.strip() for item in models_param.split(",") if item.strip()] if models_param else None
+  try:
+    return jsonify(get_cloud_pricing(models=requested_models, force_refresh=refresh))
+  except Exception as error:
+    app.logger.exception("Cloud pricing lookup failed")
+    return jsonify({"error": f"Cloud pricing lookup failed: {error}"}), 500
+
+@app.route("/api/cloud/balance", methods=["GET"])
+def cloud_balance_route():
+  if not _is_local_request_origin():
+    return jsonify({"error": "Cloud balance lookup is available only to the local application."}), 403
+
+  refresh = request.args.get("refresh", "0").strip().lower() in {"1", "true", "yes"}
+  api_key = resolve_ollama_api_key(request.headers.get("X-Ollama-Api-Key"))
+  try:
+    return jsonify(get_cloud_balance(api_key=api_key, force_refresh=refresh))
+  except CloudAccountError as error:
+    return jsonify({"error": str(error)}), error.status_code
+
+@app.route("/api/cloud/usage", methods=["GET"])
+def cloud_usage_route():
+  if not _is_local_request_origin():
+    return jsonify({"error": "Cloud usage lookup is available only to the local application."}), 403
+
+  range_value = request.args.get("range", "24h").strip().lower()
+  scope = request.args.get("scope", "self").strip().lower()
+  refresh = request.args.get("refresh", "0").strip().lower() in {"1", "true", "yes"}
+  api_key = resolve_ollama_api_key(request.headers.get("X-Ollama-Api-Key"))
+  try:
+    return jsonify(get_cloud_usage(api_key=api_key, range_value=range_value, scope=scope, force_refresh=refresh))
+  except CloudAccountError as error:
+    return jsonify({"error": str(error)}), error.status_code
 
 @app.route('/api/open-explorer', methods=['POST'])
 def open_explorer():

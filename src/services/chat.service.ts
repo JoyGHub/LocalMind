@@ -10,11 +10,18 @@ import { settingsState } from './settings.service';
 import { appendMessagePart, getMessageAttachments, getMessageParts } from '../utils/message-parts';
 import { collectConversationImages, formatConversationImagesContext } from '../utils/conversation-images';
 import { getPendingAskUserMessage } from '../utils/ask-user';
+import { calculateMessageCost, isCloudModelName } from '../utils/cloud-cost';
+import { cloudPricingService } from './cloud-pricing.service';
 
 interface ChatStreamResult {
   toolCalls: ToolCall[];
   doneReason?: string;
-  generationMetrics: Partial<Pick<MessageGenerationStats, 'model' | 'inputTokens' | 'outputTokens' | 'totalTokens' | 'speedTokensPerSecond' | 'speedIsEstimated' | 'totalDurationSeconds' | 'ttftSeconds'>>;
+  generationMetrics: Partial<
+    Pick<
+      MessageGenerationStats,
+      'model' | 'inputTokens' | 'cachedInputTokens' | 'outputTokens' | 'totalTokens' | 'speedTokensPerSecond' | 'speedIsEstimated' | 'totalDurationSeconds' | 'ttftSeconds'
+    >
+  >;
 }
 
 const MAX_TOOL_EXECUTION_ITERATIONS = 5;
@@ -336,16 +343,35 @@ export class ChatService {
           ? state.activeMessages.find(m => m.id === assistantMessageId)
           : undefined;
         if (finalizedMessage) {
+          const resolvedModelName = streamResult.generationMetrics.model || model.model;
+          const isCloud = isCloudModelName(resolvedModelName, model);
+          const pricing = isCloud ? cloudPricingService.resolvePricingForModel(resolvedModelName) : null;
+          const cost = pricing
+            ? calculateMessageCost(
+                {
+                  inputTokens: streamResult.generationMetrics.inputTokens,
+                  cachedInputTokens: streamResult.generationMetrics.cachedInputTokens,
+                  outputTokens: streamResult.generationMetrics.outputTokens,
+                  hasExplicitCachedCount: streamResult.generationMetrics.cachedInputTokens !== undefined,
+                },
+                pricing,
+              )
+            : null;
           const generationStats: MessageGenerationStats = {
             ...streamResult.generationMetrics,
-            model: streamResult.generationMetrics.model || model.model,
+            model: resolvedModelName,
             toolSchemaCount: activeToolsSchema?.length ?? 0,
             agentRounds,
             toolCalls: workflowToolCalls,
+            ...(isCloud ? { isCloudModel: true } : {}),
+            ...(cost ? { cost } : {}),
           };
           storeService.updateMessageInUI(assistantMessageId, { generationStats });
           finalizedMessage = state.activeMessages.find(m => m.id === assistantMessageId);
           lastAssistantMessage = finalizedMessage;
+          if (isCloud) {
+            cloudPricingService.scheduleBalanceRefresh();
+          }
         }
         const turnHasOutput = Boolean(finalizedMessage?.content.trim() || toolCallsDetected?.length);
         workflowHasOutput ||= turnHasOutput;
@@ -551,6 +577,7 @@ export class ChatService {
       }
 
       const inputTokens = readMetric(json.prompt_eval_count);
+      const cachedInputTokens = readMetric(json.prompt_eval_cached_count);
       const outputTokens = readMetric(json.eval_count);
       const evaluationDuration = readMetric(json.eval_duration);
       const totalDuration = readMetric(json.total_duration);
@@ -559,6 +586,7 @@ export class ChatService {
         ...generationMetrics,
         ...(typeof json.model === 'string' && json.model ? { model: json.model } : {}),
         ...(inputTokens !== undefined ? { inputTokens } : {}),
+        ...(cachedInputTokens !== undefined ? { cachedInputTokens } : {}),
         ...(outputTokens !== undefined ? { outputTokens } : {}),
         ...(inputTokens !== undefined && outputTokens !== undefined ? { totalTokens: inputTokens + outputTokens } : {}),
         ...(outputTokens !== undefined && evaluationDuration !== undefined && evaluationDuration > 0

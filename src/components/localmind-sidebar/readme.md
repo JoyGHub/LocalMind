@@ -24,6 +24,25 @@
 | `sidebarToggleEvent` |             | `CustomEvent<void>` |
 
 
+## Methods
+
+### `openSettingsTab(tab?: string) => Promise<void>`
+
+
+
+#### Parameters
+
+| Name  | Type     | Description |
+| ----- | -------- | ----------- |
+| `tab` | `string` |             |
+
+#### Returns
+
+Type: `Promise<void>`
+
+
+
+
 ## Dependencies
 
 ### Used by
@@ -55,6 +74,7 @@ graph TD;
   localmind-settings --> localmind-setting-tab
   localmind-settings --> localmind-settings-general
   localmind-settings --> localmind-settings-model
+  localmind-settings --> localmind-settings-cloud
   localmind-settings --> localmind-settings-appearance
   localmind-settings --> localmind-settings-memories
   localmind-settings --> localmind-settings-tts

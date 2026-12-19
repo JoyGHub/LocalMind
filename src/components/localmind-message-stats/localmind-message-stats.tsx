@@ -1,5 +1,6 @@
 import { Component, Element, h, Prop } from '@stencil/core';
 import { Message } from '../../types/interfaces';
+import { formatUsd, formatUsdExact } from '../../utils/cloud-cost';
 
 @Component({
   tag: 'localmind-message-stats',
@@ -41,6 +42,18 @@ export class LocalMindMessageStats {
 
   render() {
     const stats = this.message.generationStats;
+    const cost = stats?.workflowCost ?? stats?.cost;
+    const totalInput = stats?.inputTokens;
+    const cachedInput = stats?.cachedInputTokens;
+    const cachePercent =
+      totalInput && totalInput > 0 && cachedInput && cachedInput > 0
+        ? Math.round((Math.min(cachedInput, totalInput) / totalInput) * 100)
+        : undefined;
+    const savingsPercent =
+      cost && cost.cacheSavingsUsd > 0 && cost.inputUsd + cost.cachedInputUsd + cost.cacheSavingsUsd > 0
+        ? Math.round((cost.cacheSavingsUsd / (cost.inputUsd + cost.cachedInputUsd + cost.cacheSavingsUsd)) * 100)
+        : undefined;
+    const showCostSection = Boolean(cost || stats?.isCloudModel);
 
     return (
       <div
@@ -57,10 +70,47 @@ export class LocalMindMessageStats {
           <div class="stats-divider"></div>
           <div class="stats-section">
             <div class="stats-row"><span>Model</span><span>{stats?.model || this.message.modelUsed?.model || '—'}</span></div>
-            <div class="stats-row"><span>Input</span><span>{this.formatTokenCount(stats?.inputTokens)}</span></div>
+            <div class="stats-row">
+              <span>Input</span>
+              <span>
+                {this.formatTokenCount(stats?.inputTokens)}
+                {cachePercent !== undefined ? ` (${cachePercent}% cached)` : ''}
+              </span>
+            </div>
             <div class="stats-row"><span>Output</span><span>{this.formatTokenCount(stats?.outputTokens)}</span></div>
             <div class="stats-row"><span>Total</span><span>{this.formatTokenCount(stats?.totalTokens)}</span></div>
           </div>
+          {showCostSection && [
+            <div class="stats-divider"></div>,
+            <div class="stats-section">
+              <div class="stats-row stats-row-cost">
+                <span>
+                  Cost{cost?.roundCount && cost.roundCount > 1 ? ` (${cost.roundCount} rounds)` : ''}
+                </span>
+                <span
+                  class="cost-total"
+                  title={
+                    cost
+                      ? `${formatUsdExact(cost.totalUsd)} (${cost.pricingSnapshot.source}${cost.isEstimated ? ', est.' : ''})`
+                      : 'Pricing unavailable'
+                  }
+                >
+                  {cost ? `${cost.isEstimated ? '≈' : ''}${formatUsd(cost.totalUsd)}` : '—'}
+                </span>
+              </div>
+              {cost && [
+                <div class="stats-row stats-row-sub"><span>Uncached in</span><span>{formatUsd(cost.inputUsd)}</span></div>,
+                <div class="stats-row stats-row-sub"><span>Cached in</span><span>{formatUsd(cost.cachedInputUsd)}</span></div>,
+                <div class="stats-row stats-row-sub"><span>Output</span><span>{formatUsd(cost.outputUsd)}</span></div>,
+                cost.cacheSavingsUsd > 0 && (
+                  <div class="stats-row stats-row-sub stats-savings">
+                    <span>Cache saved</span>
+                    <span>-{formatUsd(cost.cacheSavingsUsd)}{savingsPercent !== undefined ? ` (${savingsPercent}%)` : ''}</span>
+                  </div>
+                ),
+              ]}
+            </div>,
+          ]}
           <div class="stats-divider"></div>
           <div class="stats-section">
             <div class="stats-row">

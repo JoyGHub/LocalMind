@@ -78,3 +78,21 @@
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
+
+.stats-row-cost {
+  font-weight: 600;
+}
+
+.stats-row-cost .cost-total {
+  color: #5b3ac4;
+}
+
+.stats-row-sub {
+  font-size: 12px;
+  padding-left: 8px;
+}
+
+.stats-savings span:last-child {
+  color: #16a34a;
+  font-weight: 600;
+}

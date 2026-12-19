@@ -26,3 +26,8 @@
   user-select: none;
   padding-left: 10px;
 }
+
+.inline-cost {
+  color: #7c5ce6;
+  font-variant-numeric: tabular-nums;
+}

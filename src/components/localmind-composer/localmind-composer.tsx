@@ -4,6 +4,8 @@ import { Alert } from '../../services/alert.service';
 import { audioRecorderService } from '../../services/speech-recognition.service';
 import { ACCEPTED_FILE_EXTENSIONS, MAX_FILE_SIZE_BYTES, MAX_FILE_SIZE_MB, MAX_FILES_LIMIT } from '../../constants/constants';
 import { settingsState } from '../../services/settings.service';
+import { cloudPricingService, cloudPricingState } from '../../services/cloud-pricing.service';
+import { formatRateCompact, isCloudModelName } from '../../utils/cloud-cost';
 
 @Component({
   tag: 'localmind-composer',
@@ -505,6 +507,14 @@ export class LocalMindComposer {
             </div>
             <div class="input-footer-right">
               {!isRecordingOrTranscribing && [
+                <localmind-cost-indicator
+                  messages={this.chatHistory || []}
+                  selectedModel={this.selectedModel}
+                  contextWindow={settingsState.contextWindow}
+                  draftText={this.promptText}
+                  attachedFiles={this.attachedFiles || []}
+                  projectSources={this.projectSources || []}
+                ></localmind-cost-indicator>,
                 <localmind-context-indicator
                   messages={this.chatHistory || []}
                   selectedModel={this.selectedModel}
@@ -517,17 +527,30 @@ export class LocalMindComposer {
                   <div slot="prefix" class="selected-value-display">
                     <span class="selected-name">{this.selectedModel?.model || 'Choose a model'}</span>
                     {this.selectedModel && <span class="selected-divider">|</span>}
-                    <span class="selected-size">{this.selectedModel?.formattedSize}</span>
+                    <span class="selected-size">
+                      {this.selectedModel && isCloudModelName(this.selectedModel.model, this.selectedModel)
+                        ? (() => {
+                            void cloudPricingState.pricingMap;
+                            const rate = cloudPricingService.resolvePricingForModel(this.selectedModel.model);
+                            return rate ? `Cloud · ${formatRateCompact(rate)}` : 'Cloud';
+                          })()
+                        : this.selectedModel?.formattedSize}
+                    </span>
                   </div>
 
-                  {this.models.map((model: OllamaModel) => (
-                    <sl-option key={model.model} value={model.model}>
-                      <div class="dropdown-option">
-                        <span>{model.model}</span>
-                        <span class="dropdown-option-size">{model.formattedSize}</span>
-                      </div>
-                    </sl-option>
-                  ))}
+                  {this.models.map((model: OllamaModel) => {
+                    const isCloud = isCloudModelName(model.model, model);
+                    void cloudPricingState.pricingMap;
+                    const rate = isCloud ? cloudPricingService.resolvePricingForModel(model.model) : null;
+                    return (
+                      <sl-option key={model.model} value={model.model}>
+                        <div class="dropdown-option">
+                          <span>{model.model}</span>
+                          <span class="dropdown-option-size">{isCloud ? (rate ? `Cloud · ${formatRateCompact(rate)}` : 'Cloud') : model.formattedSize}</span>
+                        </div>
+                      </sl-option>
+                    );
+                  })}
                 </sl-select>,
               ]}
 

@@ -15,6 +15,8 @@ import { upscalerService } from '../../services/upscaler.service';
 import { audioRecorderService } from '../../services/speech-recognition.service';
 import { getPendingAskUserMessage } from '../../utils/ask-user';
 import { extractModelContextLength } from '../../utils/context-window';
+import { isCloudModelName, mergeCostBreakdowns } from '../../utils/cloud-cost';
+import { cloudPricingService } from '../../services/cloud-pricing.service';
 
 @Component({
   tag: 'localmind-app',
@@ -262,6 +264,11 @@ export class LocalMindApp {
     this.sidebarEl?.openSettingsTab?.('model');
   }
 
+  @Listen('openCloudSettingsRequested')
+  handleOpenCloudSettingsRequested() {
+    this.sidebarEl?.openSettingsTab?.('cloud');
+  }
+
   @Listen('projectChangeEvent')
   handleProjectChangeEvent() {
     this.cancelActiveRequest();
@@ -405,6 +412,10 @@ export class LocalMindApp {
 
     this.applyDefaultModel();
 
+    if (settingsState.ollamaCloudApiKey || this.models.some(m => m.isCloud)) {
+      void cloudPricingService.refreshBalance();
+    }
+
     if (settingsState.keepWhisperLoaded) {
       void this.preloadInstalledWhisperModel();
     }
@@ -461,10 +472,12 @@ export class LocalMindApp {
       this.models = await Promise.all(
         modelsResponse.models.map(async (model: OllamaModel) => {
           const info = await ollamaService.getModelInfo(model.model);
-          const size = bytesToGbMb(model.size);
+          const isCloud = isCloudModelName(model.model, model);
+          const size = isCloud ? 'Cloud' : bytesToGbMb(model.size);
 
           return {
             ...model,
+            isCloud,
             capabilities: info?.capabilities ?? [],
             contextLength: extractModelContextLength(info),
             formattedSize: size,
@@ -472,6 +485,9 @@ export class LocalMindApp {
           };
         }),
       );
+
+      const cloudModelNames = this.models.filter(m => m.isCloud).map(m => m.model);
+      void cloudPricingService.loadPricing({ models: cloudModelNames });
     } catch (error: any) {
       this.ollamaRunning = false;
       this.models = [];
@@ -514,7 +530,16 @@ export class LocalMindApp {
           }
           groupedMessage.parts = incomingParts.reduce((parts, part) => appendMessagePart(parts, part), groupedParts);
           if (message.generationStats) {
-            groupedMessage.generationStats = message.generationStats;
+            const previousWorkflowCost = groupedMessage.generationStats?.workflowCost ?? groupedMessage.generationStats?.cost;
+            const incomingCost = message.generationStats.cost;
+            const workflowCost =
+              previousWorkflowCost && incomingCost
+                ? mergeCostBreakdowns(previousWorkflowCost, incomingCost)
+                : (incomingCost ?? previousWorkflowCost);
+            groupedMessage.generationStats = {
+              ...message.generationStats,
+              ...(workflowCost ? { workflowCost } : {}),
+            };
           }
           const incomingAttachments = getMessageAttachments(message);
           if (incomingAttachments.length > 0) {

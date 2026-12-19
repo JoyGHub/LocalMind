@@ -52,9 +52,93 @@ export type MessageAttachment =
       type: 'pdf';
     };
 
+export interface CloudModelPricing {
+  model: string;
+  inputPerMillion: number;
+  cachedInputPerMillion?: number;
+  outputPerMillion: number;
+  source: 'ollama' | 'models.dev' | 'bundled' | 'custom';
+  updatedAt: string;
+}
+
+export interface CustomCloudModelRate {
+  inputPerMillion: number;
+  cachedInputPerMillion?: number;
+  outputPerMillion: number;
+}
+
+export interface MessageCostBreakdown {
+  totalUsd: number;
+  inputUsd: number;
+  cachedInputUsd: number;
+  outputUsd: number;
+  cacheSavingsUsd: number;
+  uncachedInputTokens: number;
+  cachedInputTokens: number;
+  outputTokens: number;
+  isEstimated: boolean;
+  roundCount?: number;
+  pricingSnapshot: {
+    inputPerMillion: number;
+    cachedInputPerMillion?: number;
+    outputPerMillion: number;
+    source: CloudModelPricing['source'];
+  };
+}
+
+export interface OllamaCloudCreditBalance {
+  included?: {
+    balance_usd?: number;
+    allowance_usd?: number;
+    period?: {
+      from: string;
+      until: string;
+    };
+    session?: {
+      remaining_percent: number;
+      resets_at: string;
+    };
+    weekly?: {
+      remaining_percent: number;
+      resets_at: string;
+    };
+  };
+  purchased?: {
+    balance_usd: number;
+  };
+}
+
+export interface OllamaCloudUsageBucket {
+  from: string;
+  until: string;
+  partial?: boolean;
+  request_count: number;
+  usage_usd: number;
+  input_tokens: number;
+  cached_input_tokens: number;
+  output_tokens: number;
+}
+
+export interface OllamaCloudUsage {
+  range: '24h' | '7d' | '30d';
+  scope: 'self' | 'team';
+  granularity: 'hour' | 'day';
+  from: string;
+  until: string;
+  totals: {
+    request_count: number;
+    usage_usd: number;
+    input_tokens: number;
+    cached_input_tokens: number;
+    output_tokens: number;
+  };
+  buckets: OllamaCloudUsageBucket[];
+}
+
 export interface MessageGenerationStats {
   model: string;
   inputTokens?: number;
+  cachedInputTokens?: number;
   outputTokens?: number;
   totalTokens?: number;
   speedTokensPerSecond?: number;
@@ -64,6 +148,9 @@ export interface MessageGenerationStats {
   toolSchemaCount: number;
   agentRounds: number;
   toolCalls: number;
+  isCloudModel?: boolean;
+  cost?: MessageCostBreakdown;
+  workflowCost?: MessageCostBreakdown;
 }
 
 type Role = 'user' | 'assistant' | 'tool' | 'system';
@@ -104,6 +191,9 @@ export interface OllamaModel {
   size: number;
   capabilities: string[];
   contextLength?: number;
+  remote_host?: string;
+  remote_model?: string;
+  isCloud?: boolean;
 }
 
 export interface OllamaModelDetails {
@@ -218,6 +308,10 @@ export interface LocalMindSettings {
   webSearchTimeRange: WebSearchTimeRange;
   webSearchIncludeDomains: string;
   webSearchExcludeDomains: string;
+  ollamaCloudApiKey: string;
+  showInlineMessageCost: boolean;
+  customCloudPricing: Record<string, CustomCloudModelRate>;
+  conversationCostWarningUsd: number;
 }
 
 export type WebSearchProviderId = 'tavily' | 'brave' | 'serper' | 'searxng' | 'duckduckgo';
