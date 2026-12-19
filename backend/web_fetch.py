@@ -4,8 +4,10 @@ from dataclasses import dataclass, field
 from html.parser import HTMLParser
 import ipaddress
 import json
+import math
 import re
 import socket
+import time
 from typing import Any
 from urllib.parse import urljoin, urlsplit
 
@@ -18,6 +20,7 @@ MIN_MAX_LENGTH = 500
 MAX_MAX_LENGTH = 50_000
 MAX_RESPONSE_BYTES = 2 * 1024 * 1024
 MAX_REDIRECTS = 5
+MAX_HTML_DEPTH = 128
 USER_AGENT = "LocalMind/1.0 (+https://github.com/JoyGHub/LocalMind)"
 ACCEPT_HEADER = (
   "text/html,application/xhtml+xml,application/xml;q=0.9,"
@@ -92,17 +95,18 @@ class _HtmlNode:
 
 
 class _SimpleTreeBuilder(HTMLParser):
-  def __init__(self) -> None:
+  def __init__(self, max_depth: int = MAX_HTML_DEPTH) -> None:
     super().__init__(convert_charrefs=True)
     self.root = _HtmlNode(tag="document")
     self._stack: list[_HtmlNode] = [self.root]
+    self._max_depth = max_depth
 
   def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
     lowered = tag.lower()
     attr_map = {k.lower(): (v if v is not None else "") for k, v in attrs}
     node = _HtmlNode(tag=lowered, attrs=attr_map)
     self._stack[-1].children.append(node)
-    if lowered not in _VOID_TAGS:
+    if lowered not in _VOID_TAGS and len(self._stack) < self._max_depth:
       self._stack.append(node)
 
   def handle_startendtag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
@@ -201,12 +205,12 @@ def _normalize_options(
   if fmt not in {"markdown", "text"}:
     fmt = "markdown"
 
-  if isinstance(max_length, bool) or not isinstance(max_length, (int, float)):
+  if isinstance(max_length, bool) or not isinstance(max_length, (int, float)) or not math.isfinite(max_length):
     resolved_max_length = DEFAULT_MAX_LENGTH
   else:
     resolved_max_length = max(MIN_MAX_LENGTH, min(MAX_MAX_LENGTH, int(max_length)))
 
-  if isinstance(start_index, bool) or not isinstance(start_index, (int, float)):
+  if isinstance(start_index, bool) or not isinstance(start_index, (int, float)) or not math.isfinite(start_index):
     resolved_start = 0
   else:
     resolved_start = max(0, int(start_index))
@@ -552,11 +556,17 @@ def extract_html_content(
   }
 
 
-def _read_limited_response(response: httpx.Response, max_bytes: int = MAX_RESPONSE_BYTES) -> tuple[bytes, bool]:
+def _read_limited_response(
+  response: httpx.Response,
+  max_bytes: int = MAX_RESPONSE_BYTES,
+  deadline: float | None = None,
+) -> tuple[bytes, bool]:
   chunks: list[bytes] = []
   total = 0
   truncated_bytes = False
   for chunk in response.iter_bytes():
+    if deadline is not None and time.monotonic() > deadline:
+      raise httpx.TimeoutException("Request timed out while reading response body.")
     if not chunk:
       continue
     remaining = max_bytes - total
@@ -621,7 +631,10 @@ def fetch_web_page(
 ) -> dict[str, Any]:
   raw_url = url.strip() if isinstance(url, str) else ""
   fmt, resolved_max_length, resolved_start = _normalize_options(output_format, max_length, start_index)
-  timeout = max(1.0, min(MAX_TIMEOUT_SECONDS, float(timeout_seconds)))
+  if isinstance(timeout_seconds, bool) or not isinstance(timeout_seconds, (int, float)) or not math.isfinite(timeout_seconds):
+    timeout = DEFAULT_TIMEOUT_SECONDS
+  else:
+    timeout = max(1.0, min(MAX_TIMEOUT_SECONDS, float(timeout_seconds)))
 
   def error_payload(message: str, status_code: int | None = None, final_url: str | None = None, content_type: str | None = None) -> dict[str, Any]:
     return {
@@ -653,6 +666,8 @@ def fetch_web_page(
     "Accept-Language": "en-US,en;q=0.9",
   }
 
+  deadline = time.monotonic() + timeout
+
   try:
     with httpx.Client(follow_redirects=False, timeout=timeout) as client:
       response_bytes = b""
@@ -663,7 +678,10 @@ def fetch_web_page(
       redirects = 0
 
       while True:
-        with client.stream("GET", current_url, headers=headers) as response:
+        remaining_timeout = deadline - time.monotonic()
+        if remaining_timeout <= 0:
+          raise httpx.TimeoutException("Request timed out.")
+        with client.stream("GET", current_url, headers=headers, timeout=remaining_timeout) as response:
           if response.is_redirect:
             location = response.headers.get("location")
             if not location:
@@ -697,7 +715,7 @@ def fetch_web_page(
               content_type=mime,
             )
 
-          response_bytes, _ = _read_limited_response(response, MAX_RESPONSE_BYTES)
+          response_bytes, _ = _read_limited_response(response, MAX_RESPONSE_BYTES, deadline=deadline)
           break
   except ValueError as exc:
     return error_payload(str(exc), final_url=current_url)
@@ -707,7 +725,10 @@ def fetch_web_page(
     return error_payload(f"Failed to fetch web page: {exc}", final_url=current_url)
 
   mime = response_content_type.split(";", 1)[0].strip().lower() or "text/plain"
-  decoded_text = response_bytes.decode(response_encoding, errors="replace")
+  try:
+    decoded_text = response_bytes.decode(response_encoding, errors="replace")
+  except LookupError:
+    decoded_text = response_bytes.decode("utf-8", errors="replace")
 
   title: str | None = None
   description: str | None = None

@@ -1,18 +1,15 @@
+import inspect
 import unittest
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
-from backend.tts_api import list_transcribe_models, transcribe_status
+from backend.tts_api import (
+    delete_transcribe_model,
+    list_transcribe_models,
+    transcribe_status,
+    unload_transcribe_model,
+)
 from backend.whisper_stt import WHISPER_MODELS, WhisperSTTManager, resolve_repo_id
-
-
-def _run_coro_sync(coro):
-    """Drive an async endpoint coroutine without asyncio.run (no IocpProactor)."""
-    try:
-        coro.send(None)
-    except StopIteration as exc:
-        return exc.value
-    raise AssertionError("Coroutine did not complete synchronously")
 
 
 class TestWhisperSTTManager(unittest.TestCase):
@@ -126,14 +123,26 @@ class TestWhisperEndpoints(unittest.TestCase):
             "fallbackReason": None,
             "isLoaded": True,
         }
-        resp = _run_coro_sync(transcribe_status())
+        resp = transcribe_status()
         self.assertEqual(resp["gpuName"], "NVIDIA GeForce RTX 3060")
 
     @patch("backend.tts_api.whisper_manager")
     def test_models_endpoint(self, mock_mgr: MagicMock) -> None:
         mock_mgr.get_models.return_value = [{"id": "small", "installed": True}]
-        resp = _run_coro_sync(list_transcribe_models())
+        resp = list_transcribe_models()
         self.assertEqual(resp["models"][0]["id"], "small")
+
+    def test_blocking_whisper_endpoints_are_sync_for_threadpool_execution(self) -> None:
+        for fn in (
+            transcribe_status,
+            list_transcribe_models,
+            delete_transcribe_model,
+            unload_transcribe_model,
+        ):
+            self.assertFalse(
+                inspect.iscoroutinefunction(fn),
+                f"{fn.__name__} should be a sync def so FastAPI runs it in its threadpool",
+            )
 
 
 if __name__ == "__main__":

@@ -116,6 +116,17 @@ def read_meta() -> Optional[Dict]:
         return None
 
 
+def find_cli_binary() -> Optional[Path]:
+    install_dir = _active_install_dir()
+    if not install_dir.is_dir():
+        return None
+    binary_name = "sd-cli.exe" if platform.system().lower() == "windows" else "sd-cli"
+    for path in install_dir.rglob(binary_name):
+        if path.is_file():
+            return path
+    return None
+
+
 def find_binary() -> Optional[Path]:
     install_dir = _active_install_dir()
     if not install_dir.is_dir():
@@ -130,7 +141,7 @@ def find_binary() -> Optional[Path]:
 def get_status() -> Dict:
     hardware = detect_hardware()
     install_dir = _active_install_dir()
-    binary = find_binary()
+    binary = find_cli_binary() or find_binary()
     meta = read_meta()
     installed = binary is not None
     active_meta = meta if installed else None
@@ -261,13 +272,27 @@ def select_assets(release: Dict, requested_backend: str) -> tuple[str, Optional[
 
 def safe_extract(zip_path: Path, destination: Path) -> None:
     destination.mkdir(parents=True, exist_ok=True)
+    is_posix = platform.system().lower() in {"darwin", "linux"}
     with zipfile.ZipFile(zip_path) as archive:
         destination_resolved = destination.resolve()
-        for member in archive.infolist():
+        members = archive.infolist()
+        for member in members:
             target = (destination / member.filename).resolve()
             if destination_resolved != target and destination_resolved not in target.parents:
                 raise RuntimeError("Release archive contains an unsafe file path.")
         archive.extractall(destination)
+        if is_posix:
+            for member in members:
+                if member.is_dir():
+                    continue
+                unix_mode = (member.external_attr >> 16) & 0o777
+                if unix_mode:
+                    target = destination / member.filename
+                    if target.is_file():
+                        try:
+                            os.chmod(target, unix_mode)
+                        except OSError:
+                            pass
 
 
 def download_asset(asset_name: str, release: Dict, callback: Callable[[Dict], None],
@@ -374,17 +399,20 @@ def install(
             if temp_dir.exists():
                 shutil.rmtree(temp_dir, ignore_errors=True)
 
-        binary = find_binary()
-        if not binary:
-            raise RuntimeError("Installation completed but sd-server binary was not found.")
+        cli_binary = find_cli_binary()
+        server_binary = find_binary()
+        if not cli_binary:
+            raise RuntimeError("Installation completed but sd-cli binary was not found.")
 
         if platform.system().lower() in {"darwin", "linux"}:
-            os.chmod(binary, binary.stat().st_mode | 0o111)
+            for bin_path in (cli_binary, server_binary):
+                if bin_path is not None and bin_path.is_file():
+                    os.chmod(bin_path, bin_path.stat().st_mode | 0o111)
 
         try:
-            binary_path_str = str(binary.relative_to(PROJECT_ROOT).as_posix())
+            binary_path_str = str(cli_binary.relative_to(PROJECT_ROOT).as_posix())
         except ValueError:
-            binary_path_str = str(binary.as_posix())
+            binary_path_str = str(cli_binary.as_posix())
 
         version = str(release.get("tag_name") or release.get("name") or "unknown")
         meta = {

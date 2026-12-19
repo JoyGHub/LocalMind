@@ -184,6 +184,60 @@ class WebFetchSecurityAndFetchingTests(unittest.TestCase):
     self.assertFalse(pdf_result["success"])
     self.assertIn("Unsupported content type", pdf_result["error"])
 
+  def test_deeply_nested_html_does_not_raise_recursion_error(self):
+    depth = 1500
+    html = ("<div>" * depth) + "<p>Deep content</p>" + ("</div>" * depth)
+    extracted = web_fetch.extract_html_content(html, "https://example.com/deep", output_format="markdown")
+    self.assertIn("Deep content", extracted["content"])
+
+  def test_unknown_charset_falls_back_to_utf8(self):
+    resp = _make_stream_response(
+      "https://example.com/weird-charset",
+      status_code=200,
+      headers={"content-type": "text/html; charset=bogus-encoding-999"},
+      chunks=[b"<html><body><p>Hello UTF-8</p></body></html>"],
+      encoding="bogus-encoding-999",
+    )
+    mock_client = MagicMock()
+    mock_client.__enter__ = MagicMock(return_value=mock_client)
+    mock_client.__exit__ = MagicMock(return_value=False)
+    mock_client.stream.return_value = resp
+
+    with patch("backend.web_fetch.socket.getaddrinfo", side_effect=_public_addrinfo), \
+         patch("backend.web_fetch.httpx.Client", return_value=mock_client):
+      result = web_fetch.fetch_web_page("https://example.com/weird-charset")
+
+    self.assertTrue(result["success"])
+    self.assertIn("Hello UTF-8", result["content"])
+
+  def test_non_finite_numeric_options_fall_back_safely(self):
+    for bad_val in [float("inf"), float("-inf"), float("nan")]:
+      fmt, max_len, start_idx = web_fetch._normalize_options("markdown", bad_val, bad_val)
+      self.assertEqual(fmt, "markdown")
+      self.assertEqual(max_len, web_fetch.DEFAULT_MAX_LENGTH)
+      self.assertEqual(start_idx, 0)
+
+  def test_tarpit_deadline_aborts_slow_stream(self):
+    resp = _make_stream_response(
+      "https://example.com/slow",
+      status_code=200,
+      chunks=[b"<html><body>", b"still dripping...</body></html>"],
+    )
+    mock_client = MagicMock()
+    mock_client.__enter__ = MagicMock(return_value=mock_client)
+    mock_client.__exit__ = MagicMock(return_value=False)
+    mock_client.stream.return_value = resp
+
+    # Monotonic returns: 100.0 (deadline=101.0), 100.1 (before stream), 100.2 (chunk 1), 102.0 (chunk 2 -> past deadline)
+    clock_values = iter([100.0, 100.1, 100.2, 102.0])
+    with patch("backend.web_fetch.socket.getaddrinfo", side_effect=_public_addrinfo), \
+         patch("backend.web_fetch.httpx.Client", return_value=mock_client), \
+         patch("backend.web_fetch.time.monotonic", side_effect=lambda: next(clock_values)):
+      result = web_fetch.fetch_web_page("https://example.com/slow", timeout_seconds=1.0)
+
+    self.assertFalse(result["success"])
+    self.assertIn("timed out", result["error"].lower())
+
 
 class WebFetchRouteTests(unittest.TestCase):
   def setUp(self):

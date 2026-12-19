@@ -38,7 +38,7 @@ This document catalogs concrete bugs, race conditions, memory/resource leaks, cr
 
 ---
 
-### BUG-02: `move_storage` Rollback Causes Permanent Data Loss on Post-Commit Cleanup Error
+### BUG-02 (fixed): `move_storage` Rollback Causes Permanent Data Loss on Post-Commit Cleanup Error
 - **Area:** Backend (`backend/image_gen/storage.py`)
 - **Location:** `backend/image_gen/storage.py:689-745` (`move_storage`)
 - **Root Cause:** `_write_config()` commits the new storage drive at lines 689–694 and deletes source files at lines 707–711, all inside the same `try ... except Exception:` block. If an error occurs after source files have been deleted (e.g., during the second `_write_config()` at lines 726–731 or `_remove_empty_dirs`), the `except Exception:` rollback handler (lines 733–745) unlinks all newly copied destination files (`created_dest_files`), destroying both copies.
@@ -69,7 +69,7 @@ This document catalogs concrete bugs, race conditions, memory/resource leaks, cr
 
 ---
 
-### BUG-04: `image_gen` Broken on Linux/macOS (`sd-cli` Not Executable & Wrong Fallback Binary)
+### BUG-04 (fixed): `image_gen` Broken on Linux/macOS (`sd-cli` Not Executable & Wrong Fallback Binary)
 - **Area:** Backend (`backend/image_gen/`)
 - **Location:**
   - `backend/image_gen/installer.py:114-122, 380-381` (`find_binary`, `install`)
@@ -149,7 +149,7 @@ This document catalogs concrete bugs, race conditions, memory/resource leaks, cr
 
 ---
 
-### BUG-09: FastAPI Event-Loop Blocking in `tts_api.py`
+### BUG-09 (fixed): FastAPI Event-Loop Blocking in `tts_api.py`
 - **Area:** Backend (`backend/tts_api.py`)
 - **Location:** `backend/tts_api.py:162, 185-193, 199, 211-221, 229, 244-248` (`transcribe_status`, `list_transcribe_models`, `delete_transcribe_model`, `unload_transcribe_model`)
 - **Root Cause:** All four routes are `async def` yet call synchronous blocking methods directly on the asyncio event loop (`self._lock` acquisition blocked during long transcriptions, `subprocess.run(["nvidia-smi"])`, 6 synchronous `download_model(..., local_files_only=True)` calls, `shutil.rmtree()` on up to 1.6 GB, and `gc.collect()`). This freezes `/health`, `/tts`, and all concurrent requests. Additionally, lines 162, 199, and 229 use deprecated `asyncio.get_event_loop()`.
@@ -160,7 +160,7 @@ This document catalogs concrete bugs, race conditions, memory/resource leaks, cr
 
 ---
 
-### BUG-10: Unhandled `RecursionError`, `LookupError`, `OverflowError`, and Tarpit Timeout in `web_fetch.py`
+### BUG-10 (fixed): Unhandled `RecursionError`, `LookupError`, `OverflowError`, and Tarpit Timeout in `web_fetch.py`
 - **Area:** Backend (`backend/web_fetch.py`)
 - **Location:** `backend/web_fetch.py:92-120, 194-207, 222-511, 568-587, 659-712` (`_SimpleTreeBuilder`, `_normalize_options`, `_render_node`, `_read_limited_response`, `fetch_web_page`)
 - **Root Cause:**
@@ -177,7 +177,7 @@ This document catalogs concrete bugs, race conditions, memory/resource leaks, cr
 
 ---
 
-### BUG-11: 32-bit Integer Overflow in Windows Uptime & Locale Decode Failures in `system_info.py`
+### BUG-11 (fixed): 32-bit Integer Overflow in Windows Uptime & Locale Decode Failures in `system_info.py`
 - **Area:** Backend (`backend/system_info.py`)
 - **Location:** `backend/system_info.py:47-61, 389-404` (`_run_cmd`, `_get_uptime_seconds`)
 - **Root Cause:**

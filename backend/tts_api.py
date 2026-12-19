@@ -162,7 +162,7 @@ async def transcribe_audio(
         contents = await file.read()
         tmp_path.write_bytes(contents)
 
-        loop = asyncio.get_event_loop()
+        loop = asyncio.get_running_loop()
         result = await loop.run_in_executor(
             None,
             lambda: whisper_manager.transcribe_file(
@@ -184,13 +184,13 @@ async def transcribe_audio(
 
 
 @app.get("/api/transcribe/status")
-async def transcribe_status():
+def transcribe_status():
     """Return current faster-whisper runtime, GPU, and model status."""
     return whisper_manager.get_status()
 
 
 @app.get("/api/transcribe/models")
-async def list_transcribe_models():
+def list_transcribe_models():
     """Return curated Whisper models with local installation status."""
     return {"models": whisper_manager.get_models()}
 
@@ -199,7 +199,7 @@ async def list_transcribe_models():
 async def download_transcribe_model(payload: DownloadWhisperModelRequest):
     """Download and cache a Whisper model from Hugging Face."""
     try:
-        loop = asyncio.get_event_loop()
+        loop = asyncio.get_running_loop()
         status = await loop.run_in_executor(
             None, lambda: whisper_manager.download_model_by_id(payload.modelId)
         )
@@ -212,7 +212,7 @@ async def download_transcribe_model(payload: DownloadWhisperModelRequest):
 
 
 @app.delete("/api/transcribe/models/{model_id}")
-async def delete_transcribe_model(model_id: str):
+def delete_transcribe_model(model_id: str):
     """Delete a cached Whisper model from the Hugging Face cache."""
     try:
         return whisper_manager.delete_model_by_id(model_id)
@@ -227,7 +227,7 @@ async def delete_transcribe_model(model_id: str):
 async def preload_transcribe_model(payload: Optional[PreloadWhisperRequest] = Body(default=None)):
     """Preload/warm up a Whisper model in memory."""
     try:
-        loop = asyncio.get_event_loop()
+        loop = asyncio.get_running_loop()
         req = payload or PreloadWhisperRequest()
         return await loop.run_in_executor(
             None,
@@ -243,6 +243,6 @@ async def preload_transcribe_model(payload: Optional[PreloadWhisperRequest] = Bo
 
 
 @app.post("/api/transcribe/unload")
-async def unload_transcribe_model():
+def unload_transcribe_model():
     """Unload the active Whisper model from memory to free VRAM."""
     return whisper_manager.unload()

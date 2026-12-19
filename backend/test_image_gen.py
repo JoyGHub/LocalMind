@@ -926,6 +926,93 @@ class ImageGenStorageTests(unittest.TestCase):
         self.assertTrue(gitignore_file.is_file())
         self.assertIn("*", gitignore_file.read_text(encoding="utf-8"))
 
+  def test_move_storage_post_commit_cleanup_error_preserves_destination_files(self):
+    with tempfile.TemporaryDirectory() as tmp:
+      env = self._build_storage_patch(Path(tmp))
+      env["default_install"].mkdir(parents=True, exist_ok=True)
+      (env["default_install"] / "sd-cli.exe").write_bytes(b"cli-binary")
+      model_file = env["default_models"] / "checkpoints" / "model.safetensors"
+      model_file.parent.mkdir(parents=True, exist_ok=True)
+      model_file.write_bytes(b"model-weights")
+
+      write_calls = {"count": 0}
+      real_write_config = storage._write_config
+
+      def failing_second_write(cfg):
+        write_calls["count"] += 1
+        if write_calls["count"] >= 2:
+          raise OSError("Simulated config write failure during post-commit cleanup")
+        return real_write_config(cfg)
+
+      with (
+        patch.object(storage, "PROJECT_ROOT", env["project_root"]),
+        patch.object(storage, "CONFIG_FILE", env["config_file"]),
+        patch.object(storage, "DEFAULT_INSTALL_DIR", env["default_install"]),
+        patch.object(storage, "DEFAULT_MODELS_DIR", env["default_models"]),
+        patch.object(storage, "DEFAULT_GENERATED_IMAGES_DIR", env["default_generated"]),
+        patch.object(storage, "DEFAULT_TEMP_DIR", env["default_temp"]),
+        patch.object(storage, "_get_app_drive_id", return_value="D:\\"),
+        patch.object(storage, "_compute_drive_paths", side_effect=env["fake_compute_paths"]),
+        patch.object(storage, "list_drives", side_effect=env["fake_list_drives"]),
+        patch.object(storage, "get_drive_disk_usage", return_value=(850 * 1024 ** 3, 1000 * 1024 ** 3)),
+        patch.object(storage, "_check_drive_writable", return_value=None),
+        patch.object(storage, "_remove_empty_dirs", side_effect=OSError("Simulated cleanup failure")),
+        patch.object(storage, "_write_config", side_effect=failing_second_write),
+      ):
+        events = []
+        status = storage.move_storage("E:\\", events.append)
+        self.assertEqual(status["selectedDrive"], "E:\\")
+        custom_root = env["drive_e_root"] / "LocalMind" / "image-gen"
+        self.assertTrue((custom_root / "sdcpp" / "sd-cli.exe").is_file())
+        self.assertEqual((custom_root / "models" / "checkpoints" / "model.safetensors").read_bytes(), b"model-weights")
+
+  def test_find_binary_does_not_fallback_to_sd_server(self):
+    from backend.image_gen import generator
+
+    with tempfile.TemporaryDirectory() as tmp:
+      install_dir = Path(tmp) / "sdcpp"
+      install_dir.mkdir(parents=True, exist_ok=True)
+      (install_dir / "sd-server").write_bytes(b"server")
+      (install_dir / "sd-server.exe").write_bytes(b"server-exe")
+
+      with patch.object(generator, "INSTALL_DIR", install_dir):
+        self.assertIsNone(generator._find_binary())
+
+        cli_path = install_dir / "sd-cli"
+        cli_path.write_bytes(b"cli")
+        self.assertEqual(generator._find_binary(), cli_path)
+
+  def test_move_storage_preserves_file_mode_bits(self):
+    with tempfile.TemporaryDirectory() as tmp:
+      env = self._build_storage_patch(Path(tmp))
+      env["default_install"].mkdir(parents=True, exist_ok=True)
+      src_bin = env["default_install"] / "sd-cli"
+      src_bin.write_bytes(b"cli-binary")
+
+      copymode_calls = []
+      real_copymode = storage.shutil.copymode
+
+      def tracking_copymode(src, dst):
+        copymode_calls.append((Path(src), Path(dst)))
+        return real_copymode(src, dst)
+
+      with (
+        patch.object(storage, "PROJECT_ROOT", env["project_root"]),
+        patch.object(storage, "CONFIG_FILE", env["config_file"]),
+        patch.object(storage, "DEFAULT_INSTALL_DIR", env["default_install"]),
+        patch.object(storage, "DEFAULT_MODELS_DIR", env["default_models"]),
+        patch.object(storage, "DEFAULT_GENERATED_IMAGES_DIR", env["default_generated"]),
+        patch.object(storage, "DEFAULT_TEMP_DIR", env["default_temp"]),
+        patch.object(storage, "_get_app_drive_id", return_value="D:\\"),
+        patch.object(storage, "_compute_drive_paths", side_effect=env["fake_compute_paths"]),
+        patch.object(storage, "list_drives", side_effect=env["fake_list_drives"]),
+        patch.object(storage, "get_drive_disk_usage", return_value=(850 * 1024 ** 3, 1000 * 1024 ** 3)),
+        patch.object(storage, "_check_drive_writable", return_value=None),
+        patch.object(storage.shutil, "copymode", side_effect=tracking_copymode),
+      ):
+        storage.move_storage("E:\\", lambda _event: None)
+        self.assertTrue(any(src.name == "sd-cli" for src, _ in copymode_calls))
+
 
 if __name__ == "__main__":
   unittest.main()

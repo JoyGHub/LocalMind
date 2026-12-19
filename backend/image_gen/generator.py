@@ -293,7 +293,7 @@ def _find_binary() -> Optional[Path]:
     install_dir = _get_install_dir()
     if not install_dir.is_dir():
         return None
-    for name in ("sd-cli.exe", "sd-cli", "sd-server.exe", "sd-server"):
+    for name in ("sd-cli.exe", "sd-cli"):
         for path in install_dir.rglob(name):
             if path.is_file():
                 return path

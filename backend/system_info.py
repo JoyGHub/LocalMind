@@ -51,6 +51,8 @@ def _run_cmd(args: list[str], timeout: float = _SUBPROCESS_TIMEOUT_S) -> str | N
       args,
       capture_output=True,
       text=True,
+      encoding="utf-8",
+      errors="replace",
       timeout=timeout,
       check=False,
       creationflags=creationflags,
@@ -409,7 +411,9 @@ def _get_uptime_seconds() -> int | None:
     try:
       import ctypes
 
-      ms = ctypes.windll.kernel32.GetTickCount64()
+      get_tick = ctypes.windll.kernel32.GetTickCount64
+      get_tick.restype = ctypes.c_ulonglong
+      ms = get_tick()
       return int(ms // 1000)
     except Exception:
       return None

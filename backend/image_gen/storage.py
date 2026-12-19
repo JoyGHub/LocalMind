@@ -1,5 +1,6 @@
 import ctypes
 import json
+import logging
 import os
 import platform
 import shutil
@@ -25,6 +26,7 @@ LOW_DISK_SPACE_BYTES = 10 * 1024 ** 3  # 10 GB
 _ACTIVE_OP_LOCK = threading.Lock()
 _EXCLUSIVE_OPERATION: Optional[str] = None
 _SHARED_OPERATIONS: Dict[str, int] = {}
+logger = logging.getLogger(__name__)
 
 
 def _is_windows() -> bool:
@@ -631,6 +633,7 @@ def move_storage(raw_drive: str, callback: Callable[[Dict], None]) -> Dict:
         copied_bytes = 0
         created_dest_files: List[Path] = []
         created_part_files: List[Path] = []
+        committed = False
 
         try:
             for src_file, dst_file, file_size in file_pairs:
@@ -659,6 +662,7 @@ def move_storage(raw_drive: str, callback: Callable[[Dict], None]) -> Dict:
 
                 if part_file.stat().st_size != file_size:
                     raise RuntimeError(f"Size verification failed after copying {src_file.name}.")
+                shutil.copymode(src_file, part_file)
                 existed_before = dst_file.exists()
                 os.replace(part_file, dst_file)
                 created_part_files.remove(part_file)
@@ -692,24 +696,43 @@ def move_storage(raw_drive: str, callback: Callable[[Dict], None]) -> Dict:
                 "storageRoot": str(dst_paths["storageRoot"]),
                 "knownGeneratedImageDirs": known_dirs,
             })
+            committed = True
 
-            callback({
-                "status": "moving",
-                "stage": "cleaning_up",
-                "percent": 96,
-                "currentItem": "",
-                "copiedBytes": total_bytes,
-                "totalBytes": total_bytes,
-                "message": f"Cleaning up files on {current_drive}",
-                "error": None,
-            })
+        except Exception:
+            if not committed:
+                for part_file in created_part_files:
+                    try:
+                        part_file.unlink(missing_ok=True)
+                    except OSError:
+                        pass
+                for dst_file in created_dest_files:
+                    try:
+                        dst_file.unlink(missing_ok=True)
+                    except OSError:
+                        pass
+                _remove_empty_dirs(dst_paths["storageRoot"], preserve_root=False)
+            raise
 
-            for src_file, _, _ in file_pairs:
-                try:
-                    src_file.unlink(missing_ok=True)
-                except OSError:
-                    pass
+        # Post-commit cleanup is non-destructive: destination files and config
+        # are already committed, so cleanup failures must never roll them back.
+        callback({
+            "status": "moving",
+            "stage": "cleaning_up",
+            "percent": 96,
+            "currentItem": "",
+            "copiedBytes": total_bytes,
+            "totalBytes": total_bytes,
+            "message": f"Cleaning up files on {current_drive}",
+            "error": None,
+        })
 
+        for src_file, _, _ in file_pairs:
+            try:
+                src_file.unlink(missing_ok=True)
+            except OSError as exc:
+                logger.warning("Failed to remove moved source file %s: %s", src_file, exc)
+
+        try:
             for key in ("installDir", "modelsDir", "generatedImagesDir", "tempDir"):
                 preserve_root = key == "generatedImagesDir" and src_paths[key] == DEFAULT_GENERATED_IMAGES_DIR
                 _remove_empty_dirs(src_paths[key], preserve_root=preserve_root)
@@ -718,7 +741,10 @@ def move_storage(raw_drive: str, callback: Callable[[Dict], None]) -> Dict:
                 _remove_empty_dirs(src_paths["storageRoot"], preserve_root=False)
             else:
                 _remove_empty_dirs(PROJECT_ROOT / "modules" / "image-gen", preserve_root=False)
+        except OSError as exc:
+            logger.warning("Failed to remove empty source directories during storage move: %s", exc)
 
+        try:
             if not src_paths["generatedImagesDir"].is_dir() or not any(src_paths["generatedImagesDir"].iterdir()):
                 pruned_known = [d for d in known_dirs if d != old_gen_dir_str and Path(d).is_dir()]
                 if pruned_known != known_dirs:
@@ -728,20 +754,8 @@ def move_storage(raw_drive: str, callback: Callable[[Dict], None]) -> Dict:
                         "storageRoot": str(dst_paths["storageRoot"]),
                         "knownGeneratedImageDirs": pruned_known,
                     })
-
-        except Exception:
-            for part_file in created_part_files:
-                try:
-                    part_file.unlink(missing_ok=True)
-                except OSError:
-                    pass
-            for dst_file in created_dest_files:
-                try:
-                    dst_file.unlink(missing_ok=True)
-                except OSError:
-                    pass
-            _remove_empty_dirs(dst_paths["storageRoot"], preserve_root=False)
-            raise
+        except OSError as exc:
+            logger.warning("Failed to prune knownGeneratedImageDirs after storage move: %s", exc)
 
     callback({
         "status": "completed",
