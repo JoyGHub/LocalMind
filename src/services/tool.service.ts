@@ -13,11 +13,13 @@ export class ToolService {
     workflowId?: string,
     signal?: AbortSignal,
     ollamaModelName?: string,
-  ): Promise<MessageAttachment | null> {
-    let detectedAttachment: MessageAttachment | null = null;
+  ): Promise<MessageAttachment[]> {
+    const detectedAttachments: MessageAttachment[] = [];
+    const targetConversationId = conversationId ?? null;
+    const isActiveConversation = () => state.activeConversationId === targetConversationId;
 
     for (const call of toolCalls) {
-      if (signal?.aborted) return detectedAttachment;
+      if (signal?.aborted) return detectedAttachments;
       const targetTool = toolRegistry.get(call.function.name);
 
       if (!targetTool) {
@@ -30,19 +32,24 @@ export class ToolService {
           timestamp: Date.now(),
           workflowId,
         };
-        storeService.pushMessageToUI(unknownToolMessage);
+        if (isActiveConversation()) {
+          storeService.pushMessageToUI(unknownToolMessage);
+        }
         await storeService.commitMessageToDB(unknownToolMessage);
         continue;
       }
 
-      const callingMessage = state.activeMessages.find(
-        message => message.role === 'assistant' && message.workflowId === workflowId,
-      );
+      const callingMessage = isActiveConversation()
+        ? [...state.activeMessages].reverse().find(message => message.role === 'assistant' && message.workflowId === workflowId)
+        : undefined;
       let toolMessage: Message | undefined;
       const publishProgress = (progress: unknown) => {
         const content = JSON.stringify(progress ?? null);
         if (toolMessage) {
-          storeService.updateMessageInUI(toolMessage.id, { content });
+          toolMessage = { ...toolMessage, content };
+          if (isActiveConversation()) {
+            storeService.updateMessageInUI(toolMessage.id, { content });
+          }
           return;
         }
 
@@ -55,13 +62,21 @@ export class ToolService {
           timestamp: Date.now(),
           workflowId,
         };
-        storeService.pushMessageToUI(toolMessage);
+        if (isActiveConversation()) {
+          storeService.pushMessageToUI(toolMessage);
+        }
       };
       const persistToolMessage = async (content: string) => {
         if (toolMessage) {
-          storeService.updateMessageInUI(toolMessage.id, { content, timestamp: Date.now() });
-          const updatedToolMessage = state.activeMessages.find(message => message.id === toolMessage?.id);
-          if (updatedToolMessage) await storeService.commitMessageToDB(updatedToolMessage);
+          const timestamp = Date.now();
+          toolMessage = { ...toolMessage, content, timestamp };
+          if (isActiveConversation()) {
+            storeService.updateMessageInUI(toolMessage.id, { content, timestamp });
+          }
+          const updatedToolMessage = isActiveConversation()
+            ? (state.activeMessages.find(message => message.id === toolMessage?.id) ?? toolMessage)
+            : toolMessage;
+          await storeService.commitMessageToDB(updatedToolMessage);
         } else {
           const completedToolMessage: Message = {
             id: nanoid(),
@@ -72,11 +87,13 @@ export class ToolService {
             timestamp: Date.now(),
             workflowId,
           };
-          storeService.pushMessageToUI(completedToolMessage);
+          if (isActiveConversation()) {
+            storeService.pushMessageToUI(completedToolMessage);
+          }
           await storeService.commitMessageToDB(completedToolMessage);
         }
       };
-      const conversationImages = collectConversationImages(state.activeMessages).entries;
+      const conversationImages = isActiveConversation() ? collectConversationImages(state.activeMessages).entries : [];
       const latestImage = conversationImages[conversationImages.length - 1];
       const activeImageId = latestImage?.stagedImageId || latestImage?.id;
 
@@ -103,16 +120,19 @@ export class ToolService {
         if (toolResult?.attachment?.type === 'generated-image' && toolResult.attachment.url) {
           void imageCleanupService.deleteImageRefs([toolResult.attachment.url]);
         }
-        return detectedAttachment;
+        return detectedAttachments;
       }
 
       if (toolResult?.attachment) {
-        detectedAttachment = await llmAttachmentService.processGeneratedAttachment(toolResult.attachment);
+        const processedAttachment = await llmAttachmentService.processGeneratedAttachment(toolResult.attachment);
         if (signal?.aborted) {
-          if (detectedAttachment?.type === 'generated-image' && detectedAttachment.url) {
-            void imageCleanupService.deleteImageRefs([detectedAttachment.url]);
+          if (processedAttachment?.type === 'generated-image' && processedAttachment.url) {
+            void imageCleanupService.deleteImageRefs([processedAttachment.url]);
           }
-          return detectedAttachment;
+          return detectedAttachments;
+        }
+        if (processedAttachment) {
+          detectedAttachments.push(processedAttachment);
         }
       }
 
@@ -120,7 +140,7 @@ export class ToolService {
       await persistToolMessage(content);
     }
 
-    return detectedAttachment;
+    return detectedAttachments;
   }
 }
 

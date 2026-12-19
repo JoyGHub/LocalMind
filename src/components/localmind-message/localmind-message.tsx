@@ -1,8 +1,8 @@
 import { Component, Element, h, Prop, State, Watch } from '@stencil/core';
 import hljs from 'highlight.js';
-import { Message, MessagePart, ToolCall } from '../../types/interfaces';
+import { Message, MessageAttachment, MessagePart, ToolCall } from '../../types/interfaces';
 import { MarkdownService } from '../../services/markdown.service';
-import { getMessageParts } from '../../utils/message-parts';
+import { getMessageAttachments, getMessageParts } from '../../utils/message-parts';
 import { downloadImageAsFormat, ImageDownloadFormat } from '../../utils/image-download';
 import { toImageDataUri } from '../../utils/conversation-images';
 import { sanitizeTerminalOutput } from '../../utils/ansi';
@@ -43,30 +43,29 @@ export class LocalMindMessage {
   @State() fullscreenImage: { src: string; alt: string; fileName?: string } | null = null;
   @State() fullscreenDiagram: { svg: string; title: string; fileName: string } | null = null;
 
-  downloadMenuEl!: HTMLElement;
   previousResponseText: string | null = null;
-  private diagramRenderKey?: string;
-  private diagramRenderToken = 0;
+  private downloadMenuListeners = new Map<HTMLElement, EventListener>();
+  private diagramRenderKeys = new Map<number, string>();
+  private diagramRenderTokens = new Map<number, number>();
 
   @Watch('message')
   handleMessageChange(newMessage: Message | undefined, oldMessage: Message | undefined) {
     if (newMessage?.id !== oldMessage?.id) {
       this.openCodeExecutionBlocks = {};
+      this.diagramRenderKeys.clear();
     }
   }
 
   componentDidLoad() {
-    if (this.downloadMenuEl) {
-      this.downloadMenuEl.addEventListener('sl-select', this.boundHandleDownloadSelect);
-    }
     this.el.shadowRoot?.addEventListener('sl-show', this.boundHandleCodeExecutionToggle);
     this.el.shadowRoot?.addEventListener('sl-hide', this.boundHandleCodeExecutionToggle);
   }
 
   disconnectedCallback() {
-    if (this.downloadMenuEl) {
-      this.downloadMenuEl.removeEventListener('sl-select', this.boundHandleDownloadSelect);
+    for (const [menu, listener] of this.downloadMenuListeners) {
+      menu.removeEventListener('sl-select', listener);
     }
+    this.downloadMenuListeners.clear();
     this.el.shadowRoot?.removeEventListener('sl-show', this.boundHandleCodeExecutionToggle);
     this.el.shadowRoot?.removeEventListener('sl-hide', this.boundHandleCodeExecutionToggle);
   }
@@ -85,16 +84,22 @@ export class LocalMindMessage {
     }
   };
 
-  boundHandleDownloadSelect = (event: Event) => {
-    const generatedImage = this.message?.attachment?.type === 'generated-image' ? this.message.attachment : null;
-    if (!generatedImage) return;
-
-    const customEvent = event as CustomEvent<{ item: { value?: string } }>;
-    const format = customEvent.detail?.item?.value as ImageDownloadFormat | undefined;
-    if (!format) return;
-
-    downloadImageAsFormat(generatedImage.url, format, generatedImage.name);
-  };
+  private registerDownloadMenu(el: Element | undefined, generatedImage: Extract<MessageAttachment, { type: 'generated-image' }>) {
+    const menu = el as HTMLElement | undefined;
+    if (!menu) return;
+    const existing = this.downloadMenuListeners.get(menu);
+    if (existing) {
+      menu.removeEventListener('sl-select', existing);
+    }
+    const listener: EventListener = (event: Event) => {
+      const customEvent = event as CustomEvent<{ item: { value?: string } }>;
+      const format = customEvent.detail?.item?.value as ImageDownloadFormat | undefined;
+      if (!format) return;
+      downloadImageAsFormat(generatedImage.url, format, generatedImage.name);
+    };
+    menu.addEventListener('sl-select', listener);
+    this.downloadMenuListeners.set(menu, listener);
+  }
 
   getAssistantMessageForToolCall(call: ToolCall): Message {
     return this.history.find(message => message.role === 'assistant' && message.tool_calls?.includes(call)) ?? this.message;
@@ -104,9 +109,7 @@ export class LocalMindMessage {
     this.fullscreenImage = { src, alt, fileName };
   };
 
-  handleImageClick = () => {
-    const generatedImage = this.message?.attachment?.type === 'generated-image' ? this.message.attachment : null;
-    if (!generatedImage) return;
+  handleImageClick = (generatedImage: Extract<MessageAttachment, { type: 'generated-image' }>) => {
     this.openFullscreenImage(generatedImage.url, generatedImage.prompt || 'Generated image', generatedImage.name);
   };
 
@@ -119,17 +122,15 @@ export class LocalMindMessage {
     this.fullscreenDiagram = null;
   };
 
-  openFullscreenDiagram = () => {
-    const diagram = this.message?.attachment?.type === 'diagram' ? this.message.attachment : null;
-    const svg = this.el.shadowRoot?.querySelector<SVGElement>('.diagram-render svg');
-    if (!diagram || !svg) return;
+  openFullscreenDiagram = (diagram: Extract<MessageAttachment, { type: 'diagram' }>, index: number) => {
+    const svg = this.el.shadowRoot?.querySelector<SVGElement>(`.diagram-render[data-diagram-index="${index}"] svg`);
+    if (!svg) return;
     this.fullscreenDiagram = { svg: svg.outerHTML, title: diagram.title, fileName: diagram.title };
   };
 
-  downloadDiagram = () => {
-    const diagram = this.message?.attachment?.type === 'diagram' ? this.message.attachment : null;
-    const svg = this.el.shadowRoot?.querySelector<SVGElement>('.diagram-render svg');
-    if (!diagram || !svg) return;
+  downloadDiagram = (diagram: Extract<MessageAttachment, { type: 'diagram' }>, index: number) => {
+    const svg = this.el.shadowRoot?.querySelector<SVGElement>(`.diagram-render[data-diagram-index="${index}"] svg`);
+    if (!svg) return;
     downloadSvg(svg.outerHTML, diagram.title);
   };
 
@@ -169,29 +170,43 @@ export class LocalMindMessage {
   }
 
   private async renderDiagramAttachment() {
-    const diagram = this.message?.attachment?.type === 'diagram' ? this.message.attachment : null;
-    const container = this.el.shadowRoot?.querySelector<HTMLElement>('.diagram-render');
-    if (!diagram || !container) {
-      this.diagramRenderKey = undefined;
+    const diagrams = this.message
+      ? getMessageAttachments(this.message).filter(
+          (attachment): attachment is Extract<MessageAttachment, { type: 'diagram' }> => attachment.type === 'diagram',
+        )
+      : [];
+    if (diagrams.length === 0) {
+      this.diagramRenderKeys.clear();
       return;
     }
 
-    const renderKey = `${this.message.id}:${diagram.mermaidCode}`;
-    if (this.diagramRenderKey === renderKey) return;
+    await Promise.all(
+      diagrams.map(async (diagram, index) => {
+        const container = this.el.shadowRoot?.querySelector<HTMLElement>(`.diagram-render[data-diagram-index="${index}"]`);
+        if (!container) {
+          this.diagramRenderKeys.delete(index);
+          return;
+        }
 
-    this.diagramRenderKey = renderKey;
-    const renderToken = ++this.diagramRenderToken;
-    container.textContent = 'Rendering diagram...';
+        const renderKey = `${this.message.id}:${index}:${diagram.mermaidCode}`;
+        if (this.diagramRenderKeys.get(index) === renderKey) return;
 
-    try {
-      const svg = await renderDiagram(diagram.mermaidCode, `localmind-diagram-${++nextDiagramRenderId}`);
-      if (renderToken !== this.diagramRenderToken || !container.isConnected) return;
-      container.innerHTML = svg;
-    } catch (error) {
-      if (renderToken !== this.diagramRenderToken || !container.isConnected) return;
-      const message = error instanceof Error ? error.message : String(error);
-      container.textContent = `Unable to render diagram: ${message}`;
-    }
+        this.diagramRenderKeys.set(index, renderKey);
+        const renderToken = (this.diagramRenderTokens.get(index) ?? 0) + 1;
+        this.diagramRenderTokens.set(index, renderToken);
+        container.textContent = 'Rendering diagram...';
+
+        try {
+          const svg = await renderDiagram(diagram.mermaidCode, `localmind-diagram-${++nextDiagramRenderId}`);
+          if (renderToken !== this.diagramRenderTokens.get(index) || !container.isConnected) return;
+          container.innerHTML = svg;
+        } catch (error) {
+          if (renderToken !== this.diagramRenderTokens.get(index) || !container.isConnected) return;
+          const message = error instanceof Error ? error.message : String(error);
+          container.textContent = `Unable to render diagram: ${message}`;
+        }
+      }),
+    );
   }
 
   animateTextFrom(content: Element, startIndex: number) {
@@ -492,8 +507,13 @@ export class LocalMindMessage {
 
     const messageParts = getMessageParts(this.message);
     let codeExecutionIndex = 0;
-    const generatedImage = this.message.attachment?.type === 'generated-image' ? this.message.attachment : null;
-    const diagram = this.message.attachment?.type === 'diagram' ? this.message.attachment : null;
+    const attachments = getMessageAttachments(this.message);
+    const generatedImages = attachments.filter(
+      (attachment): attachment is Extract<MessageAttachment, { type: 'generated-image' }> => attachment.type === 'generated-image',
+    );
+    const diagrams = attachments.filter(
+      (attachment): attachment is Extract<MessageAttachment, { type: 'diagram' }> => attachment.type === 'diagram',
+    );
     const attachedImageFiles = (this.message.attachedFiles ?? []).filter(file => file.type?.startsWith('image/'));
     const attachedImageUris = (this.message.images ?? []).map((img, idx) => ({
       src: toImageDataUri(img, attachedImageFiles[idx]?.type),
@@ -562,17 +582,17 @@ export class LocalMindMessage {
           </div>
         )}
 
-        {/* File Attachment Card (Ensure it's outside the text elements) */}
-        {generatedImage ? (
-          <div class="generated-image-card">
-            <div class="generated-image-media" onClick={this.handleImageClick}>
+        {/* File Attachment Cards (Ensure they're outside the text elements) */}
+        {generatedImages.map((generatedImage, index) => (
+          <div key={`${generatedImage.url}-${index}`} class="generated-image-card">
+            <div class="generated-image-media" onClick={() => this.handleImageClick(generatedImage)}>
               <img class="generated-image-preview" src={generatedImage.url} alt={generatedImage.prompt || 'Generated image'} />
               <div class="generated-image-download-overlay" onClick={this.handleDownloadControlClick}>
                 <sl-dropdown placement="top-end" hoist>
                   <span slot="trigger" class="image-download-icon-btn" role="button" tabindex={0} aria-label="Download image">
                     <sl-icon name="download"></sl-icon>
                   </span>
-                  <sl-menu ref={(el: any) => (this.downloadMenuEl = el as any)}>
+                  <sl-menu ref={el => this.registerDownloadMenu(el, generatedImage)}>
                     <sl-menu-item value="png">PNG</sl-menu-item>
                     <sl-menu-item value="jpg">JPG</sl-menu-item>
                     <sl-menu-item value="webp">WEBP</sl-menu-item>
@@ -597,28 +617,38 @@ export class LocalMindMessage {
               </div>
             </div>
           </div>
-        ) : null}
+        ))}
 
-        {diagram && (
-          <section class="diagram-card" aria-label={diagram.title}>
+        {diagrams.map((diagram, index) => (
+          <section key={`${diagram.title}-${index}`} class="diagram-card" aria-label={diagram.title}>
             <div class="diagram-header">
               <h3 class="diagram-title">{diagram.title}</h3>
               <div class="diagram-actions">
-                <button class="diagram-action-button" type="button" aria-label="View diagram fullscreen" onClick={this.openFullscreenDiagram}>
+                <button
+                  class="diagram-action-button"
+                  type="button"
+                  aria-label="View diagram fullscreen"
+                  onClick={() => this.openFullscreenDiagram(diagram, index)}
+                >
                   <sl-icon name="arrows-fullscreen"></sl-icon>
                 </button>
-                <button class="diagram-action-button" type="button" aria-label="Download diagram as SVG" onClick={this.downloadDiagram}>
+                <button
+                  class="diagram-action-button"
+                  type="button"
+                  aria-label="Download diagram as SVG"
+                  onClick={() => this.downloadDiagram(diagram, index)}
+                >
                   <sl-icon name="download"></sl-icon>
                 </button>
               </div>
             </div>
-            <div class="diagram-render" role="img" aria-label={diagram.title}></div>
+            <div class="diagram-render" data-diagram-index={String(index)} role="img" aria-label={diagram.title}></div>
             <details class="diagram-source">
               <summary>Mermaid source</summary>
               <pre><code>{diagram.mermaidCode}</code></pre>
             </details>
           </section>
-        )}
+        ))}
 
         {this.fullscreenImage && (
           <localmind-fullscreen-image

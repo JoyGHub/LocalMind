@@ -129,4 +129,41 @@ describe('conversation-images', () => {
       '/api/upscale/images/upscaled.png',
     ]);
   });
+
+  it('indexes and extracts multiple generated-image attachments on a single message', () => {
+    const messages: Message[] = [
+      {
+        id: 'multi-a1',
+        role: 'assistant',
+        content: 'Created two images.',
+        timestamp: 1,
+        attachments: [
+          {
+            type: 'generated-image',
+            name: 'first.png',
+            url: 'http://localhost:5000/api/image-gen/images/first.png',
+            prompt: 'first',
+          },
+          {
+            type: 'diagram',
+            title: 'Flow',
+            mermaidCode: 'flowchart LR\nA-->B',
+          },
+          {
+            type: 'generated-image',
+            name: 'second.png',
+            url: 'http://localhost:5000/api/image-gen/images/second.png',
+            prompt: 'second',
+          },
+        ],
+      },
+    ];
+
+    const index = collectConversationImages(messages);
+    expect(index.entries.map(entry => entry.fileName)).toEqual(['first.png', 'second.png']);
+    expect(extractServerImagePathsFromMessages(messages)).toEqual([
+      '/api/image-gen/images/first.png',
+      '/api/image-gen/images/second.png',
+    ]);
+  });
 });

@@ -269,4 +269,23 @@ describe('LocalMindApp tool-enabled prompts', () => {
       workflowId: 'workflow-question',
     });
   });
+
+  it('merges attachments across multiple workflow assistant messages in getDisplayMessages', async () => {
+    const page = await newSpecPage({
+      components: [LocalMindApp],
+      html: '<localmind-app></localmind-app>',
+    });
+    const app = page.rootInstance as LocalMindApp;
+    const img1 = { type: 'generated-image' as const, name: 'one.png', url: 'http://localhost:5000/api/image-gen/images/one.png' };
+    const img2 = { type: 'generated-image' as const, name: 'two.png', url: 'http://localhost:5000/api/image-gen/images/two.png' };
+    mockState.activeMessages = [
+      { id: 'a1', conversationId: 'conv-1', role: 'assistant', content: 'First', timestamp: 1, workflowId: 'wf-1', attachment: img1, attachments: [img1] },
+      { id: 'a2', conversationId: 'conv-1', role: 'assistant', content: 'Second', timestamp: 2, workflowId: 'wf-1', attachment: img2, attachments: [img2] },
+    ];
+
+    const displayed = app.getDisplayMessages();
+    expect(displayed).toHaveLength(1);
+    expect(displayed[0].attachments).toEqual([img1, img2]);
+    expect(displayed[0].attachment).toEqual(img2);
+  });
 });

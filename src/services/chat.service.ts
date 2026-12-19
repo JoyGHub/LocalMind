@@ -1,5 +1,5 @@
 import { nanoid } from 'nanoid';
-import { Message, MessageGenerationStats, MessagePart, OllamaModel, ThinkingLevel, ToolCall } from '../types/interfaces';
+import { Message, MessageAttachment, MessageGenerationStats, MessagePart, OllamaModel, ThinkingLevel, ToolCall } from '../types/interfaces';
 import { ollamaService } from './ollama.service';
 import { getOllamaToolsSchema } from './tools';
 import { toolService } from './tool.service';
@@ -7,7 +7,7 @@ import state, { storeService } from '../store/store';
 import { NotificationService } from './notification.service';
 import { Alert } from './alert.service';
 import { settingsState } from './settings.service';
-import { appendMessagePart, getMessageParts } from '../utils/message-parts';
+import { appendMessagePart, getMessageAttachments, getMessageParts } from '../utils/message-parts';
 import { collectConversationImages, formatConversationImagesContext } from '../utils/conversation-images';
 import { getPendingAskUserMessage } from '../utils/ask-user';
 
@@ -96,12 +96,15 @@ export class ChatService {
         )
       : undefined;
 
+    this.chatController?.abort();
     const controller = new AbortController();
     this.chatController = controller;
     const conversationId = state.activeConversationId;
+    const isActiveConversation = () => state.activeConversationId === conversationId;
     const workflowId = nanoid();
     let workflowHasOutput = false;
-    let detectedAttachment: any = null;
+    let lastAssistantMessage: Message | undefined;
+    const detectedAttachments: MessageAttachment[] = [];
     let continuationAttempts = 0;
     let emptyResponseAttempts = 0;
     let agentRounds = 0;
@@ -162,7 +165,7 @@ export class ChatService {
 
     try {
       while (true) {
-        if (controller.signal.aborted) return;
+        if (controller.signal.aborted || !isActiveConversation()) return;
 
         const { entries: conversationImages, byMessageId: imagesByMessageId } = collectConversationImages(state.activeMessages);
         const visionNote = hasVision
@@ -275,21 +278,25 @@ export class ChatService {
         const assistantMessageId = nanoid();
         const assistantMessage: Message = {
           id: assistantMessageId,
-          conversationId: conversationId!,
+          conversationId: conversationId ?? undefined,
           role: 'assistant',
           content: '',
           timestamp: Date.now(),
           modelUsed: model,
           workflowId,
         };
+        lastAssistantMessage = assistantMessage;
 
+        if (!isActiveConversation()) return;
         storeService.pushMessageToUI(assistantMessage);
 
-        const streamResult = await this.readChatStream(chatStream, assistantMessageId, controller.signal, generationStartedAt);
+        const streamResult = await this.readChatStream(chatStream, assistantMessageId, controller.signal, generationStartedAt, conversationId);
         if (controller.signal.aborted) return;
         const toolCallsDetected = streamResult.toolCalls;
         workflowToolCalls += toolCallsDetected.length;
-        let finalizedMessage = state.activeMessages.find(m => m.id === assistantMessageId);
+        let finalizedMessage = isActiveConversation()
+          ? state.activeMessages.find(m => m.id === assistantMessageId)
+          : undefined;
         if (finalizedMessage) {
           const generationStats: MessageGenerationStats = {
             ...streamResult.generationMetrics,
@@ -300,6 +307,7 @@ export class ChatService {
           };
           storeService.updateMessageInUI(assistantMessageId, { generationStats });
           finalizedMessage = state.activeMessages.find(m => m.id === assistantMessageId);
+          lastAssistantMessage = finalizedMessage;
         }
         const turnHasOutput = Boolean(finalizedMessage?.content.trim() || toolCallsDetected?.length);
         workflowHasOutput ||= turnHasOutput;
@@ -309,15 +317,37 @@ export class ChatService {
           if (controller.signal.aborted) return;
         }
 
+        const persistRoundAttachments = async (roundAttachments: MessageAttachment[]) => {
+          if (roundAttachments.length === 0) return;
+          detectedAttachments.push(...roundAttachments);
+          const baseMessage = isActiveConversation()
+            ? (state.activeMessages.find(message => message.id === assistantMessageId) ?? finalizedMessage ?? assistantMessage)
+            : (finalizedMessage ?? assistantMessage);
+          const mergedAttachments = [...getMessageAttachments(baseMessage), ...roundAttachments];
+          const attachmentUpdates: Partial<Message> = {
+            attachment: mergedAttachments[mergedAttachments.length - 1],
+            attachments: mergedAttachments,
+          };
+          if (isActiveConversation()) {
+            storeService.updateMessageInUI(assistantMessageId, attachmentUpdates);
+          }
+          const messageToCommit = isActiveConversation()
+            ? (state.activeMessages.find(message => message.id === assistantMessageId) ?? { ...baseMessage, ...attachmentUpdates })
+            : { ...baseMessage, ...attachmentUpdates };
+          finalizedMessage = messageToCommit;
+          lastAssistantMessage = messageToCommit;
+          await storeService.commitMessageToDB(messageToCommit);
+        };
+
         if (toolCallsDetected.length > 0) {
           const askUserCalls = toolCallsDetected.filter(call => call.function.name === 'ask_user');
           if (askUserCalls.length > 0) {
             const otherToolCalls = toolCallsDetected.filter(call => call.function.name !== 'ask_user');
             if (otherToolCalls.length > 0) {
               toolExecutionIterations++;
-              const attachment = await toolService.executeToolCalls(otherToolCalls, conversationId!, workflowId, controller.signal, model.model);
+              const roundAttachments = await toolService.executeToolCalls(otherToolCalls, conversationId!, workflowId, controller.signal, model.model);
               if (controller.signal.aborted) return;
-              detectedAttachment = attachment ?? detectedAttachment;
+              await persistRoundAttachments(roundAttachments);
             }
             break;
           }
@@ -325,21 +355,29 @@ export class ChatService {
           if (toolExecutionIterations >= MAX_TOOL_EXECUTION_ITERATIONS) {
             const prefix = finalizedMessage?.content.trim() ?? '';
             const suffix = `${prefix ? '\n\n' : ''}I reached the five-step tool execution limit, so I could not run additional tools.`;
-            storeService.updateMessageInUI(assistantMessageId, {
+            const limitUpdates: Partial<Message> = {
               content: `${prefix}${suffix}`,
               parts: appendMessagePart(finalizedMessage ? getMessageParts(finalizedMessage) : [], { type: 'text', content: suffix }),
               tool_calls: undefined,
-            });
-            const limitedMessage = state.activeMessages.find(message => message.id === assistantMessageId);
+            };
+            if (isActiveConversation()) {
+              storeService.updateMessageInUI(assistantMessageId, limitUpdates);
+            }
+            const limitedMessage = isActiveConversation()
+              ? state.activeMessages.find(message => message.id === assistantMessageId)
+              : finalizedMessage
+                ? { ...finalizedMessage, ...limitUpdates }
+                : undefined;
             if (limitedMessage) {
+              lastAssistantMessage = limitedMessage;
               await storeService.commitMessageToDB(limitedMessage);
             }
             break;
           }
           toolExecutionIterations++;
-          const attachment = await toolService.executeToolCalls(toolCallsDetected, conversationId!, workflowId, controller.signal, model.model);
+          const roundAttachments = await toolService.executeToolCalls(toolCallsDetected, conversationId!, workflowId, controller.signal, model.model);
           if (controller.signal.aborted) return;
-          detectedAttachment = attachment ?? detectedAttachment;
+          await persistRoundAttachments(roundAttachments);
           continue;
         }
 
@@ -354,7 +392,7 @@ export class ChatService {
         }
 
         const finalContent = finalizedMessage?.content.trim() ?? '';
-        if ((!finalContent || this.isProgressOnlyResponse(finalContent)) && !detectedAttachment) {
+        if ((!finalContent || this.isProgressOnlyResponse(finalContent)) && detectedAttachments.length === 0) {
           if (emptyResponseAttempts >= maxEmptyResponseAttempts) {
             throw new Error('The model did not produce a user-facing answer. Please try again or use a different model.');
           }
@@ -366,17 +404,6 @@ export class ChatService {
 
         break;
       }
-
-      if (detectedAttachment) {
-        const lastWorkflowMessage = [...state.activeMessages].reverse().find(message => message.workflowId === workflowId && message.role === 'assistant');
-        if (lastWorkflowMessage) {
-          storeService.updateMessageInUI(lastWorkflowMessage.id, { attachment: detectedAttachment });
-          const finalizedMessage = state.activeMessages.find(message => message.id === lastWorkflowMessage.id);
-          if (finalizedMessage) {
-            await storeService.commitMessageToDB(finalizedMessage);
-          }
-        }
-      }
     } catch (error: any) {
       if (controller.signal.aborted || error?.name === 'AbortError') {
         return;
@@ -384,42 +411,51 @@ export class ChatService {
 
       const message = error instanceof Error ? error.message : String(error);
       Alert.error(message);
-      const lastWorkflowMessage = [...state.activeMessages].reverse().find(item => item.role === 'assistant' && item.workflowId === workflowId);
+      const lastWorkflowMessage = isActiveConversation()
+        ? [...state.activeMessages].reverse().find(item => item.role === 'assistant' && item.workflowId === workflowId)
+        : lastAssistantMessage;
       const hasWorkflowOutput =
         workflowHasOutput || Boolean(lastWorkflowMessage?.content.trim() || lastWorkflowMessage?.thinking?.trim() || lastWorkflowMessage?.tool_calls?.length);
       workflowHasOutput = hasWorkflowOutput;
       if (hasWorkflowOutput && lastWorkflowMessage) {
         const errorText = `${lastWorkflowMessage.content ? '\n\n' : ''}Error: ${message}`;
         const content = `${lastWorkflowMessage.content}${errorText}`;
-        storeService.updateMessageInUI(lastWorkflowMessage.id, {
+        const errorUpdates: Partial<Message> = {
           content,
           parts: appendMessagePart(getMessageParts(lastWorkflowMessage), { type: 'text', content: errorText }),
-        });
-        const updatedMessage = state.activeMessages.find(item => item.id === lastWorkflowMessage.id);
-        if (updatedMessage) {
-          await storeService.commitMessageToDB(updatedMessage);
+        };
+        if (isActiveConversation()) {
+          storeService.updateMessageInUI(lastWorkflowMessage.id, errorUpdates);
         }
+        const updatedMessage = isActiveConversation()
+          ? (state.activeMessages.find(item => item.id === lastWorkflowMessage.id) ?? { ...lastWorkflowMessage, ...errorUpdates })
+          : { ...lastWorkflowMessage, ...errorUpdates };
+        await storeService.commitMessageToDB(updatedMessage);
       } else {
-        await this.addMessage(`Error: ${message}`, false);
+        await this.addMessage(`Error: ${message}`, false, undefined, {
+          conversationId: conversationId ?? undefined,
+        });
       }
     } finally {
-      const lastWorkflowMessage = [...state.activeMessages]
-        .reverse()
-        .find(message => message.role === 'assistant' && message.workflowId === workflowId && message.generationStats);
-      if (lastWorkflowMessage?.generationStats) {
-        storeService.updateMessageInUI(lastWorkflowMessage.id, {
-          generationStats: {
-            ...lastWorkflowMessage.generationStats,
-            totalDurationSeconds: (performance.now() - workflowStartedAt) / 1000,
-          },
-        });
-        const updatedMessage = state.activeMessages.find(message => message.id === lastWorkflowMessage.id);
-        if (updatedMessage) {
-          try {
-            await storeService.commitMessageToDB(updatedMessage);
-          } catch (error) {
-            const message = error instanceof Error ? error.message : String(error);
-            Alert.error(`Could not save message timing statistics: ${message}`);
+      if (isActiveConversation()) {
+        const lastWorkflowMessage = [...state.activeMessages]
+          .reverse()
+          .find(message => message.role === 'assistant' && message.workflowId === workflowId && message.generationStats);
+        if (lastWorkflowMessage?.generationStats) {
+          storeService.updateMessageInUI(lastWorkflowMessage.id, {
+            generationStats: {
+              ...lastWorkflowMessage.generationStats,
+              totalDurationSeconds: (performance.now() - workflowStartedAt) / 1000,
+            },
+          });
+          const updatedMessage = state.activeMessages.find(message => message.id === lastWorkflowMessage.id);
+          if (updatedMessage) {
+            try {
+              await storeService.commitMessageToDB(updatedMessage);
+            } catch (error) {
+              const message = error instanceof Error ? error.message : String(error);
+              Alert.error(`Could not save message timing statistics: ${message}`);
+            }
           }
         }
       }
@@ -439,7 +475,10 @@ export class ChatService {
     assistantMessageId: string,
     signal?: AbortSignal,
     startedAt = performance.now(),
+    conversationId?: string | null,
   ): Promise<ChatStreamResult> {
+    const targetConversationId = conversationId !== undefined ? conversationId : state.activeConversationId;
+    const isActiveConversation = () => state.activeConversationId === targetConversationId;
     const reader = chatStream.getReader();
     const decoder = new TextDecoder();
     let responseText = '';
@@ -505,7 +544,9 @@ export class ChatService {
         messageParts = appendMessagePart(messageParts, { type: 'text', content: json.message.content });
         updates.content = responseText;
         updates.parts = messageParts;
-        this.scrollToBottom();
+        if (isActiveConversation()) {
+          this.scrollToBottom();
+        }
       }
 
       if (Array.isArray(json.message?.tool_calls) && json.message.tool_calls.length > 0) {
@@ -518,7 +559,7 @@ export class ChatService {
         updates.parts = messageParts;
       }
 
-      if (Object.keys(updates).length > 0) {
+      if (Object.keys(updates).length > 0 && isActiveConversation()) {
         storeService.updateMessageInUI(assistantMessageId, updates);
       }
     };
@@ -532,19 +573,40 @@ export class ChatService {
       }
     };
 
-    while (true) {
-      if (signal?.aborted) break;
-      const { done, value } = await reader.read();
-      if (signal?.aborted) break;
-      if (done) {
-        processChunk(decoder.decode());
-        if (lineBuffer) {
-          processLine(lineBuffer);
-        }
-        break;
+    const onAbort = () => {
+      void reader.cancel().catch(() => {});
+    };
+    if (signal) {
+      if (signal.aborted) {
+        void reader.cancel().catch(() => {});
+      } else {
+        signal.addEventListener('abort', onAbort, { once: true });
       }
+    }
 
-      processChunk(decoder.decode(value, { stream: true }));
+    let streamDone = false;
+    try {
+      while (true) {
+        if (signal?.aborted) break;
+        const { done, value } = await reader.read();
+        if (signal?.aborted) break;
+        if (done) {
+          streamDone = true;
+          processChunk(decoder.decode());
+          if (lineBuffer) {
+            processLine(lineBuffer);
+          }
+          break;
+        }
+
+        processChunk(decoder.decode(value, { stream: true }));
+      }
+    } finally {
+      signal?.removeEventListener('abort', onAbort);
+      if (!streamDone) {
+        await reader.cancel().catch(() => {});
+      }
+      reader.releaseLock();
     }
 
     if (firstContentAt !== undefined) {
@@ -583,9 +645,10 @@ export class ChatService {
   }
 
   async addMessage(content: string, isUser: boolean, modelUsed?: OllamaModel, optionalProps: Partial<Message> = {}) {
+    const conversationId = optionalProps.conversationId !== undefined ? optionalProps.conversationId : (state.activeConversationId ?? undefined);
     const newMessage: Message = {
       id: nanoid(),
-      conversationId: state.activeConversationId!,
+      conversationId,
       role: isUser ? 'user' : 'assistant',
       content,
       timestamp: Date.now(),
@@ -593,22 +656,35 @@ export class ChatService {
       ...optionalProps,
     };
 
-    storeService.pushMessageToUI(newMessage);
+    const isTargetActive = state.activeConversationId === (conversationId ?? null);
+    if (isTargetActive) {
+      storeService.pushMessageToUI(newMessage);
+    }
     if (isUser || content !== '') {
       await storeService.commitMessageToDB(newMessage);
     }
-    if (isUser) {
-      this.autoScrollEnabled = true;
+    if (isTargetActive) {
+      if (isUser) {
+        this.autoScrollEnabled = true;
+      }
+      this.scrollToBottom();
     }
-    this.scrollToBottom();
   }
 
-  attachToLastMessage(attachment: any) {
+  async attachToLastMessage(attachment: MessageAttachment): Promise<void> {
     const lastMessage = state.activeMessages[state.activeMessages.length - 1];
-    if (lastMessage) {
-      storeService.updateMessageInUI(lastMessage.id, { attachment });
-      const updatedFinalMsg = state.activeMessages.find(m => m.id === lastMessage.id);
-      if (updatedFinalMsg) storeService.commitMessageToDB(updatedFinalMsg);
+    if (!lastMessage) return;
+
+    const attachments = [...getMessageAttachments(lastMessage), attachment];
+    storeService.updateMessageInUI(lastMessage.id, { attachment, attachments });
+    const updatedFinalMsg = state.activeMessages.find(m => m.id === lastMessage.id);
+    if (updatedFinalMsg) {
+      try {
+        await storeService.commitMessageToDB(updatedFinalMsg);
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        Alert.error(`Could not save attachment: ${message}`);
+      }
     }
   }
 

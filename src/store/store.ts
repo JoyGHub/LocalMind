@@ -1,7 +1,7 @@
 import { createStore } from '@stencil/store';
 import { dbService } from '../services/database.service';
 import { imageCleanupService } from '../services/image-cleanup.service';
-import { LocalMindState, Message, ProjectSource } from '../types/interfaces';
+import { Conversation, LocalMindState, Message, ProjectSource } from '../types/interfaces';
 import { nanoid } from 'nanoid';
 import type { MapWidgetData } from '../utils/utility';
 import { appendMessagePart, getMessageParts } from '../utils/message-parts';
@@ -119,6 +119,10 @@ export class StoreService {
   startTempChat() {
     this.cleanupTemporaryChatImages();
     this.conversationSelectionId++;
+    this.projectSelectionId++;
+    state.activeProjectId = null;
+    state.projectConversations = [];
+    state.activeProjectSources = [];
     state.activeConversationId = null;
     state.activeMessages = [];
     state.isTemporaryChat = true;
@@ -210,11 +214,16 @@ export class StoreService {
   }
 
   async deleteConversation(id: string) {
-    const activeMessagesSnapshot = state.activeConversationId === id ? [...state.activeMessages] : [];
+    const wasActive = state.activeConversationId === id;
+    const activeMessagesSnapshot = wasActive ? [...state.activeMessages] : [];
+    if (wasActive) {
+      this.conversationSelectionId++;
+    }
     const deletedMessages = await dbService.deleteConversation(id);
     await this.loadConversations();
 
     if (state.activeConversationId === id) {
+      this.conversationSelectionId++;
       state.activeConversationId = null;
       state.activeMessages = [];
     }
@@ -285,12 +294,36 @@ export class StoreService {
   }
 
   async commitMessageToDB(message: Message) {
-    if (state.isTemporaryChat) {
+    const conversationId = message.conversationId;
+    if (!conversationId) {
+      return;
+    }
+
+    const existingConv = state.conversations.find(conv => conv.id === conversationId);
+    if (existingConv?.isTemporary) {
       return;
     }
 
     await dbService.addMessage(message);
-    await this.loadConversations();
+
+    const updateConversationList = (list: Conversation[]): Conversation[] => {
+      const index = list.findIndex(conv => conv.id === conversationId);
+      if (index === -1) return list;
+      const current = list[index];
+      const nextUpdatedAt = Math.max(current.updatedAt, message.timestamp);
+      if (nextUpdatedAt === current.updatedAt && index === 0) return list;
+      const updated: Conversation = { ...current, updatedAt: nextUpdatedAt };
+      return [updated, ...list.slice(0, index), ...list.slice(index + 1)].sort((a, b) => b.updatedAt - a.updatedAt);
+    };
+
+    const nextConversations = updateConversationList(state.conversations);
+    if (nextConversations !== state.conversations) {
+      state.conversations = nextConversations;
+    }
+    const nextProjectConversations = updateConversationList(state.projectConversations);
+    if (nextProjectConversations !== state.projectConversations) {
+      state.projectConversations = nextProjectConversations;
+    }
   }
 }
 

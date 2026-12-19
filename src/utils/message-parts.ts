@@ -1,6 +1,14 @@
-import { Message, MessagePart } from '../types/interfaces';
+import { Message, MessageAttachment, MessagePart } from '../types/interfaces';
 
 type MessagePartSource = Pick<Message, 'parts' | 'thinking' | 'content' | 'tool_calls' | 'mapWidgets'>;
+type MessageAttachmentSource = Pick<Message, 'attachment' | 'attachments'>;
+
+export function getMessageAttachments(message: MessageAttachmentSource): MessageAttachment[] {
+  if (message.attachments && message.attachments.length > 0) {
+    return message.attachments;
+  }
+  return message.attachment ? [message.attachment] : [];
+}
 
 export function getMessageParts(message: MessagePartSource): MessagePart[] {
   if (message.parts) return message.parts;

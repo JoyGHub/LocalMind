@@ -10,6 +10,7 @@ jest.mock('../services/database.service', () => ({
     getProjectConversations: jest.fn(async () => []),
     getProjectSources: jest.fn(async () => []),
     getMessagesForConversation: jest.fn(async () => []),
+    addMessage: jest.fn(async () => {}),
     deleteConversation: jest.fn(async () => []),
     deleteProject: jest.fn(async () => []),
     deleteMessage: jest.fn(async () => undefined),
@@ -135,5 +136,78 @@ describe('StoreService image cleanup on chat & project deletion', () => {
     expect(imageCleanupService.deleteImagesForMessages).toHaveBeenCalledWith([removedMsg], {
       excludeMessages: [remainingUserMsg],
     });
+  });
+});
+
+describe('StoreService BUG-08 race-condition fixes', () => {
+  beforeEach(() => {
+    state.conversations = [];
+    state.projects = [];
+    state.activeProjectSources = [];
+    state.projectConversations = [];
+    state.activeProjectId = null;
+    state.activeConversationId = null;
+    state.activeMessages = [];
+    state.isGenerating = false;
+    state.isTemporaryChat = false;
+  });
+
+  afterEach(() => {
+    jest.clearAllMocks();
+  });
+
+  it('clears project state and increments projectSelectionId on startTempChat', () => {
+    state.activeProjectId = 'proj-1';
+    state.projectConversations = [{ id: 'c1', name: 'Chat', createdAt: 1, updatedAt: 1, isTemporary: false, projectId: 'proj-1' }];
+    state.activeProjectSources = [{ id: 's1', projectId: 'proj-1', type: 'text', title: 'Doc', content: 'abc', createdAt: 1 }];
+    const prevProjectSelectionId = storeService.projectSelectionId;
+    const prevConversationSelectionId = storeService.conversationSelectionId;
+
+    storeService.startTempChat();
+
+    expect(state.isTemporaryChat).toBe(true);
+    expect(state.activeProjectId).toBeNull();
+    expect(state.projectConversations).toEqual([]);
+    expect(state.activeProjectSources).toEqual([]);
+    expect(state.activeConversationId).toBeNull();
+    expect(state.activeMessages).toEqual([]);
+    expect(storeService.projectSelectionId).toBe(prevProjectSelectionId + 1);
+    expect(storeService.conversationSelectionId).toBe(prevConversationSelectionId + 1);
+  });
+
+  it('increments conversationSelectionId when deleting the active conversation so in-flight switchConversation is ignored', async () => {
+    let resolveMessages!: (msgs: Message[]) => void;
+    (dbService.getMessagesForConversation as jest.MockedFunction<typeof dbService.getMessagesForConversation>).mockImplementationOnce(
+      () => new Promise(resolve => { resolveMessages = resolve; }),
+    );
+    const switchPromise = storeService.switchConversation('conv-1', null);
+    await storeService.deleteConversation('conv-1');
+
+    resolveMessages([{ id: 'stale', conversationId: 'conv-1', role: 'user', content: 'stale', timestamp: 1 }]);
+    await switchPromise;
+
+    expect(state.activeConversationId).toBeNull();
+    expect(state.activeMessages).toEqual([]);
+  });
+
+  it('commits based on message.conversationId and updates conversation ordering in memory without reloading DB', async () => {
+    state.conversations = [
+      { id: 'conv-2', name: 'Newer', createdAt: 10, updatedAt: 20, isTemporary: false },
+      { id: 'conv-1', name: 'Older', createdAt: 5, updatedAt: 10, isTemporary: false },
+    ];
+    state.isTemporaryChat = true; // Simulate user opening a temp chat while conv-1 finishes persisting
+
+    const regularMsg: Message = { id: 'm1', conversationId: 'conv-1', role: 'assistant', content: 'Saved', timestamp: 50 };
+    await storeService.commitMessageToDB(regularMsg);
+
+    expect(dbService.addMessage).toHaveBeenCalledWith(regularMsg);
+    expect(dbService.getSavedConversations).not.toHaveBeenCalled();
+    expect(state.conversations.map(c => c.id)).toEqual(['conv-1', 'conv-2']);
+    expect(state.conversations[0].updatedAt).toBe(50);
+
+    (dbService.addMessage as jest.Mock).mockClear();
+    state.isTemporaryChat = false;
+    await storeService.commitMessageToDB({ id: 'tm1', role: 'assistant', content: 'Temp', timestamp: 60 });
+    expect(dbService.addMessage).not.toHaveBeenCalled();
   });
 });

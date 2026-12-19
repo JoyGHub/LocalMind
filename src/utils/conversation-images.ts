@@ -1,4 +1,5 @@
 import { Message } from '../types/interfaces';
+import { getMessageAttachments } from './message-parts';
 
 export interface ConversationImageEntry {
   id: string;
@@ -91,11 +92,13 @@ export function extractServerImagePathsFromMessages(messages: Message[]): string
   };
 
   for (const message of messages) {
-    if (message.attachment?.type === 'generated-image') {
-      if (message.attachment.url) {
-        addRef(message.attachment.url);
-      } else if (message.attachment.name && !message.attachment.name.includes('/') && !message.attachment.name.includes('\\')) {
-        addRef(`/api/image-gen/images/${message.attachment.name}`);
+    for (const attachment of getMessageAttachments(message)) {
+      if (attachment.type === 'generated-image') {
+        if (attachment.url) {
+          addRef(attachment.url);
+        } else if (attachment.name && !attachment.name.includes('/') && !attachment.name.includes('\\')) {
+          addRef(`/api/image-gen/images/${attachment.name}`);
+        }
       }
     }
 
@@ -172,22 +175,24 @@ export function collectConversationImages(messages: Message[]): ConversationImag
       });
     }
 
-    if (message.attachment?.type === 'generated-image' && message.attachment.url) {
-      const stagedImageId = extractServerImageId(message.attachment.url) ?? extractServerImageId(message.attachment.name);
-      const entry: ConversationImageEntry = {
-        id: `img_${++counter}`,
-        source: 'generated',
-        messageId: message.id,
-        role: message.role,
-        fileName: message.attachment.name,
-        prompt: message.attachment.prompt,
-        imageData: message.attachment.url,
-        ...(stagedImageId ? { stagedImageId } : {}),
-        ...(message.attachment.width ? { width: message.attachment.width } : {}),
-        ...(message.attachment.height ? { height: message.attachment.height } : {}),
-      };
-      entries.push(entry);
-      messageEntries.push(entry);
+    for (const attachment of getMessageAttachments(message)) {
+      if (attachment.type === 'generated-image' && attachment.url) {
+        const stagedImageId = extractServerImageId(attachment.url) ?? extractServerImageId(attachment.name);
+        const entry: ConversationImageEntry = {
+          id: `img_${++counter}`,
+          source: 'generated',
+          messageId: message.id,
+          role: message.role,
+          fileName: attachment.name,
+          prompt: attachment.prompt,
+          imageData: attachment.url,
+          ...(stagedImageId ? { stagedImageId } : {}),
+          ...(attachment.width ? { width: attachment.width } : {}),
+          ...(attachment.height ? { height: attachment.height } : {}),
+        };
+        entries.push(entry);
+        messageEntries.push(entry);
+      }
     }
 
     if (messageEntries.length > 0) {

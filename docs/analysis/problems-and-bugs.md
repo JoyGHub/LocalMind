@@ -104,7 +104,7 @@ This document catalogs concrete bugs, race conditions, memory/resource leaks, cr
 
 ---
 
-### BUG-06: Streaming, Abort, and Conversation-Switch Race Conditions in `ChatService`
+### BUG-06 (fixed): Streaming, Abort, and Conversation-Switch Race Conditions in `ChatService`
 - **Area:** Frontend (`src/services/chat.service.ts`)
 - **Location:** `src/services/chat.service.ts:79-407, 410-532, 547-570` (`executeWorkflow`, `readChatStream`, `addMessage`, `attachToLastMessage`)
 - **Root Cause:**
@@ -121,7 +121,7 @@ This document catalogs concrete bugs, race conditions, memory/resource leaks, cr
 
 ---
 
-### BUG-07: Multi-Round Tool Calls Attach Map Widgets to Wrong Message & Overwrite Earlier Attachments
+### BUG-07 (fixed): Multi-Round Tool Calls Attach Map Widgets to Wrong Message & Overwrite Earlier Attachments
 - **Area:** Frontend (`src/services/tool.service.ts`, `src/services/chat.service.ts`)
 - **Location:**
   - `src/services/tool.service.ts:17, 23-25, 67` (`executeToolCalls`)
@@ -135,7 +135,7 @@ This document catalogs concrete bugs, race conditions, memory/resource leaks, cr
 
 ---
 
-### BUG-08: `StoreService` Races on `startTempChat`, `deleteConversation`, and `commitMessageToDB`
+### BUG-08 (fixed): `StoreService` Races on `startTempChat`, `deleteConversation`, and `commitMessageToDB`
 - **Area:** Frontend (`src/store/store.ts`)
 - **Location:** `src/store/store.ts:125-131, 222-232, 287-294` (`startTempChat`, `deleteConversation`, `commitMessageToDB`)
 - **Root Cause:**

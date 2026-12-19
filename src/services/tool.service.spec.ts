@@ -196,4 +196,81 @@ describe('ToolService.executeToolCalls', () => {
     expect(storeService.commitMessageToDB).toHaveBeenCalledTimes(2);
     expect(storeService.commitMessageToDB).toHaveBeenNthCalledWith(1, mockState.activeMessages[0]);
   });
+
+  it('passes the latest workflow assistant messageId (not the first) to tools', async () => {
+    mockState.activeMessages = [
+      { id: 'assistant-round-1', conversationId: 'conv-1', role: 'assistant', content: 'round 1', timestamp: 1, workflowId: 'wf-1' },
+      { id: 'tool-round-1', conversationId: 'conv-1', role: 'tool', name: 'search_web', content: '{}', timestamp: 2, workflowId: 'wf-1' },
+      { id: 'assistant-round-2', conversationId: 'conv-1', role: 'assistant', content: 'round 2', timestamp: 3, workflowId: 'wf-1' },
+    ];
+    let capturedMessageId: string | undefined;
+    mockToolRegistry.set('search_nearby_places', {
+      name: 'search_nearby_places',
+      execute: jest.fn(async (_args: any, context: any) => {
+        capturedMessageId = context.messageId;
+        return { places: [] };
+      }),
+    });
+
+    const service = new ToolService();
+    await service.executeToolCalls(
+      [{ function: { name: 'search_nearby_places', arguments: { category: 'cafe' } } }],
+      'conv-1',
+      'wf-1',
+    );
+
+    expect(capturedMessageId).toBe('assistant-round-2');
+  });
+
+  it('returns all attachments produced within a single tool round', async () => {
+    const imgAttachment = { type: 'generated-image', name: 'a.png', url: 'http://localhost:5000/api/image-gen/images/a.png' };
+    const diagramAttachment = { type: 'diagram', title: 'Arch', mermaidCode: 'flowchart LR; A-->B' };
+    mockToolRegistry.set('generate_image', {
+      name: 'generate_image',
+      execute: jest.fn(async () => ({ status: 'ok', attachment: imgAttachment })),
+    });
+    mockToolRegistry.set('render_diagram', {
+      name: 'render_diagram',
+      execute: jest.fn(async () => ({ status: 'ok', attachment: diagramAttachment })),
+    });
+
+    const service = new ToolService();
+    const attachments = await service.executeToolCalls(
+      [
+        { function: { name: 'generate_image', arguments: {} } },
+        { function: { name: 'render_diagram', arguments: {} } },
+      ],
+      'conv-1',
+      'wf-1',
+    );
+
+    expect(attachments).toEqual([imgAttachment, diagramAttachment]);
+  });
+
+  it('does not push or update tool messages in UI after switching conversations mid-execution', async () => {
+    mockState.activeConversationId = 'conv-1';
+    mockToolRegistry.set('slow_tool', {
+      name: 'slow_tool',
+      execute: jest.fn(async (_args: any, context: any) => {
+        context.onProgress({ running: true });
+        mockState.activeConversationId = 'conv-2';
+        mockState.activeMessages = [{ id: 'other-msg', conversationId: 'conv-2', role: 'user', content: 'hi', timestamp: 1 }];
+        return { ok: true };
+      }),
+    });
+
+    const service = new ToolService();
+    await service.executeToolCalls([{ function: { name: 'slow_tool', arguments: {} } }], 'conv-1', 'wf-1');
+
+    expect(mockState.activeMessages).toEqual([{ id: 'other-msg', conversationId: 'conv-2', role: 'user', content: 'hi', timestamp: 1 }]);
+    expect(storeService.commitMessageToDB).toHaveBeenCalledWith(
+      expect.objectContaining({
+        conversationId: 'conv-1',
+        role: 'tool',
+        name: 'slow_tool',
+        content: JSON.stringify({ ok: true }),
+      }),
+    );
+    mockState.activeConversationId = 'conv-1';
+  });
 });

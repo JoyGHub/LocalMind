@@ -13,6 +13,7 @@ export interface Message {
   name?: string;
   thinking?: string;
   attachment?: MessageAttachment;
+  attachments?: MessageAttachment[];
   images?: string[];
   stagedImages?: StagedImageInfo[];
   attachedFiles?: {

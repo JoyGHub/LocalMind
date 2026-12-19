@@ -3,7 +3,7 @@ import { bytesToGbMb } from '../../utils/utils';
 import { ollamaService } from '../../services/ollama.service';
 import { Alert } from '../../services/alert.service';
 import { Message, OllamaModel, StagedImageInfo, ThinkingLevel } from '../../types/interfaces';
-import { appendMessagePart, getMessageParts } from '../../utils/message-parts';
+import { appendMessagePart, getMessageAttachments, getMessageParts } from '../../utils/message-parts';
 import { attachmentService } from '../../services/attachment.service';
 import state, { storeService } from '../../store/store';
 import { NotificationService } from '../../services/notification.service';
@@ -451,8 +451,11 @@ export class LocalMindApp {
           if (message.generationStats) {
             groupedMessage.generationStats = message.generationStats;
           }
-          if (message.attachment) {
-            groupedMessage.attachment = message.attachment;
+          const incomingAttachments = getMessageAttachments(message);
+          if (incomingAttachments.length > 0) {
+            const mergedAttachments = [...getMessageAttachments(groupedMessage), ...incomingAttachments];
+            groupedMessage.attachments = mergedAttachments;
+            groupedMessage.attachment = mergedAttachments[mergedAttachments.length - 1];
           }
           groupedMessage.timestamp = message.timestamp;
           continue;
@@ -464,6 +467,7 @@ export class LocalMindApp {
         message.thinking ||
         message.parts?.length ||
         message.attachment ||
+        (message.attachments && message.attachments.length > 0) ||
         (message.tool_calls && message.tool_calls.length > 0) ||
         (message.attachedFiles && message.attachedFiles.length > 0) ||
         (message.images && message.images.length > 0)

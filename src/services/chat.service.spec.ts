@@ -24,7 +24,8 @@ jest.mock('../store/store', () => ({
 jest.mock('./alert.service', () => ({
   Alert: { error: jest.fn(), success: jest.fn() },
 }));
-jest.mock('nanoid', () => ({ nanoid: () => 'test-id' }));
+let mockIdCounter = 0;
+jest.mock('nanoid', () => ({ nanoid: () => `test-id-${++mockIdCounter}` }));
 jest.mock('./tools', () => ({
   getOllamaToolsSchema: () => [
     {
@@ -437,5 +438,181 @@ describe('ChatService.ask_user workflow', () => {
     expect(chatSpy).toHaveBeenCalledTimes(1);
     expect(chatSpy.mock.calls[0][1]).toContainEqual(expect.objectContaining({ role: 'tool', name: 'ask_user', content: JSON.stringify({ answer: 'Web' }) }));
     expect(onComplete).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('ChatService BUG-06 and BUG-07 fixes', () => {
+  afterEach(() => {
+    jest.restoreAllMocks();
+    (storeService.commitMessageToDB as jest.Mock).mockClear();
+    mockState.activeConversationId = 'conv-1';
+    mockState.activeMessages = [];
+    mockState.isTemporaryChat = false;
+  });
+
+  const model = {
+    model: 'qwen3:8b',
+    label: 'qwen3:8b',
+    size: 1,
+    formattedSize: '1 GB',
+    digest: 'd',
+    modified_at: '',
+    details: {},
+    capabilities: ['tools'],
+  };
+
+  it('aborts the previously active workflow controller when starting a new executeWorkflow', async () => {
+    mockState.activeMessages = [{ id: 'u1', conversationId: 'conv-1', role: 'user', content: 'hi', timestamp: 1 }];
+    let firstSignal: AbortSignal | undefined;
+    let resolveFirst!: (stream: ReadableStream<Uint8Array>) => void;
+    const firstChatPromise = new Promise<ReadableStream<Uint8Array>>(resolve => {
+      resolveFirst = resolve;
+    });
+    const secondStream = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(new TextEncoder().encode(`data: ${JSON.stringify({ message: { content: 'second' }, done: true })}\n\n`));
+        controller.close();
+      },
+    });
+    jest.spyOn(ollamaService, 'chat')
+      .mockImplementationOnce((_m, _msgs, _think, _tools, signal) => {
+        firstSignal = signal;
+        return firstChatPromise;
+      })
+      .mockResolvedValueOnce(secondStream);
+
+    const chatService = new ChatService();
+    jest.spyOn(chatService, 'scrollToBottom').mockImplementation(() => {});
+    const p1 = chatService.executeWorkflow(model, 'off', () => {});
+    expect(firstSignal?.aborted).toBe(false);
+
+    const p2 = chatService.executeWorkflow(model, 'off', () => {});
+    expect(firstSignal?.aborted).toBe(true);
+
+    resolveFirst(
+      new ReadableStream<Uint8Array>({
+        start(controller) {
+          controller.close();
+        },
+      }),
+    );
+    await Promise.all([p1, p2]);
+  });
+
+  it('does not mutate the newly active conversation UI and commits errors to the original conversationId', async () => {
+    mockState.activeConversationId = 'conv-1';
+    mockState.activeMessages = [{ id: 'u1', conversationId: 'conv-1', role: 'user', content: 'hello', timestamp: 1 }];
+    const commitSpy = jest.spyOn(storeService, 'commitMessageToDB').mockResolvedValue();
+    jest.spyOn(Alert, 'error').mockImplementation(() => {});
+    jest.spyOn(ollamaService, 'chat').mockImplementationOnce(async () => {
+      // Simulate switching to conv-2 before the error fires
+      mockState.activeConversationId = 'conv-2';
+      mockState.activeMessages = [{ id: 'u2', conversationId: 'conv-2', role: 'user', content: 'other chat', timestamp: 2 }];
+      throw new Error('Model crashed');
+    });
+
+    const chatService = new ChatService();
+    jest.spyOn(chatService, 'scrollToBottom').mockImplementation(() => {});
+    await chatService.executeWorkflow(model, 'off', () => {});
+
+    expect(mockState.activeMessages).toEqual([{ id: 'u2', conversationId: 'conv-2', role: 'user', content: 'other chat', timestamp: 2 }]);
+    expect(commitSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        conversationId: 'conv-1',
+        role: 'assistant',
+        content: 'Error: Model crashed',
+      }),
+    );
+  });
+
+  it('cancels the stream and releases the reader lock on abort and on parse error', async () => {
+    const cancelAbort = jest.fn(async () => {});
+    const controller = new AbortController();
+    const abortableStream = new ReadableStream<Uint8Array>({
+      pull() {
+        return new Promise<void>(() => {});
+      },
+      cancel: cancelAbort,
+    });
+
+    const chatService = new ChatService();
+    jest.spyOn(chatService, 'scrollToBottom').mockImplementation(() => {});
+    const readPromise = chatService.readChatStream(abortableStream, 'assistant-1', controller.signal);
+    controller.abort();
+    await readPromise;
+
+    expect(cancelAbort).toHaveBeenCalled();
+    expect(abortableStream.locked).toBe(false);
+
+    const cancelError = jest.fn(async () => {});
+    const badStream = new ReadableStream<Uint8Array>({
+      start(streamController) {
+        streamController.enqueue(new TextEncoder().encode('data: {invalid json\n\n'));
+      },
+      cancel: cancelError,
+    });
+    await expect(chatService.readChatStream(badStream, 'assistant-2')).rejects.toThrow('Invalid response from the model service');
+    expect(cancelError).toHaveBeenCalled();
+    expect(badStream.locked).toBe(false);
+  });
+
+  it('awaits commitMessageToDB and catches errors in attachToLastMessage', async () => {
+    const attachment = { type: 'diagram' as const, title: 'T', mermaidCode: 'graph TD; A-->B' };
+    mockState.activeMessages = [{ id: 'a1', conversationId: 'conv-1', role: 'assistant', content: 'Done', timestamp: 1 }];
+    let resolved = false;
+    jest.spyOn(storeService, 'commitMessageToDB').mockImplementationOnce(async () => {
+      await Promise.resolve();
+      resolved = true;
+    });
+    const chatService = new ChatService();
+    await chatService.attachToLastMessage(attachment);
+    expect(resolved).toBe(true);
+    expect(mockState.activeMessages[0].attachments).toEqual([attachment]);
+    expect(mockState.activeMessages[0].attachment).toEqual(attachment);
+
+    const alertSpy = jest.spyOn(Alert, 'error').mockImplementation(() => {});
+    jest.spyOn(storeService, 'commitMessageToDB').mockRejectedValueOnce(new Error('DB write failed'));
+    await expect(chatService.attachToLastMessage(attachment)).resolves.toBeUndefined();
+    expect(alertSpy).toHaveBeenCalledWith('Could not save attachment: DB write failed');
+  });
+
+  it('persists attachments from every tool round without overwriting earlier ones', async () => {
+    mockState.activeMessages = [{ id: 'u1', conversationId: 'conv-1', role: 'user', content: 'Make image and diagram', timestamp: 1 }];
+    const img1 = { type: 'generated-image' as const, name: 'img1.png', url: 'http://localhost:5000/api/image-gen/images/img1.png' };
+    const diag1 = { type: 'diagram' as const, title: 'Flow', mermaidCode: 'flowchart LR\nA-->B' };
+    const img2 = { type: 'generated-image' as const, name: 'img2.png', url: 'http://localhost:5000/api/image-gen/images/img2.png' };
+
+    const makeStream = (payload: any) =>
+      new ReadableStream<Uint8Array>({
+        start(controller) {
+          controller.enqueue(new TextEncoder().encode(`data: ${JSON.stringify(payload)}\n\n`));
+          controller.close();
+        },
+      });
+
+    jest.spyOn(ollamaService, 'chat')
+      .mockResolvedValueOnce(makeStream({ message: { tool_calls: [{ function: { name: 'generate_image', arguments: {} } }] }, done: true }))
+      .mockResolvedValueOnce(makeStream({ message: { tool_calls: [{ function: { name: 'generate_image', arguments: {} } }] }, done: true }))
+      .mockResolvedValueOnce(makeStream({ message: { content: 'All set!' }, done: true }));
+
+    jest.spyOn(toolService, 'executeToolCalls')
+      .mockResolvedValueOnce([img1, diag1])
+      .mockResolvedValueOnce([img2]);
+
+    const commitSpy = jest.spyOn(storeService, 'commitMessageToDB').mockResolvedValue();
+    commitSpy.mockClear();
+    const chatService = new ChatService();
+    jest.spyOn(chatService, 'scrollToBottom').mockImplementation(() => {});
+
+    await chatService.executeWorkflow(model, 'off', () => {});
+
+    const messagesById = new Map<string, any>();
+    for (const [msg] of commitSpy.mock.calls) {
+      messagesById.set(msg.id, msg);
+    }
+    const allCommittedAttachments = Array.from(messagesById.values())
+      .map(msg => msg.attachments ?? [])
+      .filter(list => list.length > 0);
+    expect(allCommittedAttachments).toEqual([[img1, diag1], [img2]]);
   });
 });
