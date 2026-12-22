@@ -53,56 +53,21 @@
   color: #6d28d9;
 }
 
-.icon-box.purple {
-  background: #faf5ff;
-  color: #9333ea;
-}
-
-.icon-box.blue {
-  background: #eff6ff;
-  color: #3b82f6;
-}
-
-.icon-box.green {
-  background: #f0fdf4;
-  color: #22c55e;
-}
-
-.icon-box.orange {
-  background: #fff7ed;
-  color: #f97316;
-}
-
-.stats-container {
+.actions-bar {
   display: flex;
-  gap: 16px;
-  margin-bottom: 24px;
+  justify-content: flex-end;
+  margin-bottom: 16px;
   user-select: none;
 }
 
-.stat-card {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  padding: 16px;
-  border: 1px solid var(--border-color);
-  border-radius: 12px;
+.add-model-btn {
+  --sl-color-primary-600: #6d28d9;
+  --sl-color-primary-500: #7c3aed;
+  --sl-color-primary-700: #5b21b6;
 }
 
-.stat-info {
-  display: flex;
-  flex-direction: column;
-}
-
-.stat-value {
-  font-size: 18px;
-  font-weight: 600;
-  color: var(--text-main);
-}
-
-.stat-label {
-  font-size: 13px;
-  color: var(--text-muted);
-  margin-top: 2px;
+.add-model-btn::part(base) {
+  background-color: var(--sl-color-primary-600);
+  border-color: var(--sl-color-primary-600);
+  color: white;
 }

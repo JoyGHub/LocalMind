@@ -51,3 +51,56 @@
   padding: 24px 32px 0 32px;
   overflow: hidden;
 }
+
+.add-model-page {
+  padding-bottom: 24px;
+  overflow-y: auto;
+}
+
+.page-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: 24px;
+  user-select: none;
+}
+
+.page-header-left {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.back-btn::part(base),
+.close-btn::part(base) {
+  background: #f5f5f5;
+  border-radius: 50%;
+  color: #666;
+}
+
+.icon-box {
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  font-size: 24px;
+}
+
+.icon-box.primary {
+  background: #f5f3ff;
+  color: #6d28d9;
+}
+
+.main-title {
+  font-size: 20px;
+  font-weight: 600;
+  color: var(--text-main);
+  margin-bottom: 4px;
+}
+
+.sub-title {
+  font-size: 14px;
+  color: var(--text-muted);
+}

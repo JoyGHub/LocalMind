@@ -16,6 +16,7 @@ export class LocalMindModels {
   @Prop({ mutable: true, reflect: true }) open: boolean = false;
 
   @State() modelDownloadVisible!: boolean;
+  @State() activePage: 'installed' | 'add' = 'installed';
   @State() modelToDelete: string | null = null;
   @State() progress: number = 0;
   @State() statusMessage: string = '';
@@ -98,6 +99,7 @@ export class LocalMindModels {
   @Method()
   async hide() {
     this.open = false;
+    this.activePage = 'installed';
   }
 
   handleBackdropClick(event: MouseEvent) {
@@ -176,26 +178,49 @@ export class LocalMindModels {
     return (
       <div class="backdrop modal-backdrop-enter" onClick={event => this.handleBackdropClick(event)}>
         <div class="card modal-surface-enter">
-          <div class="card-content">
-            <localmind-model-overview models={this.models} onCloseEvent={() => this.hide()} />
-            <localmind-model-table
-              models={this.models}
-              defaultModel={settingsState.defaultModel}
-              onCopyModelEvent={event => this.copyModelName(event.detail)}
-              onViewModelfileEvent={event => this.viewModelfile(event.detail)}
-              onOpenLibraryEvent={event => this.openModelOnOllamaSite(event.detail)}
-              onSetDefaultEvent={event => this.setModelAsDefault(event.detail)}
-              onDeleteModelEvent={event => this.deleteModel(event.detail)}
-            ></localmind-model-table>
-          </div>
-          <localmind-model-download-section
-            modelName={this.modelName}
-            isInstalling={this.isInstalling}
-            progress={this.progress}
-            statusMessage={this.statusMessage}
-            onModelInputEvent={event => (this.modelName = event.detail)}
-            onInstallRequestedEvent={() => this.installOllamaModel()}
-          ></localmind-model-download-section>
+          {this.activePage === 'installed' ? (
+            <div class="card-content">
+              <localmind-model-overview onCloseEvent={() => this.hide()} onAddModelEvent={() => (this.activePage = 'add')} />
+              <localmind-model-table
+                models={this.models}
+                defaultModel={settingsState.defaultModel}
+                onCopyModelEvent={event => this.copyModelName(event.detail)}
+                onViewModelfileEvent={event => this.viewModelfile(event.detail)}
+                onOpenLibraryEvent={event => this.openModelOnOllamaSite(event.detail)}
+                onSetDefaultEvent={event => this.setModelAsDefault(event.detail)}
+                onDeleteModelEvent={event => this.deleteModel(event.detail)}
+              ></localmind-model-table>
+            </div>
+          ) : (
+            <div class="card-content add-model-page">
+              <div class="page-header">
+                <div class="page-header-left">
+                  <sl-icon-button
+                    name="arrow-left"
+                    class="back-btn"
+                    label="Back to installed models"
+                    onClick={() => (this.activePage = 'installed')}
+                  ></sl-icon-button>
+                  <div class="icon-box primary">
+                    <sl-icon name="plus-lg"></sl-icon>
+                  </div>
+                  <div>
+                    <div class="main-title">Add model</div>
+                    <div class="sub-title">Download and install models from the Ollama library</div>
+                  </div>
+                </div>
+                <sl-icon-button name="x" class="close-btn" onClick={() => this.hide()}></sl-icon-button>
+              </div>
+              <localmind-model-download-section
+                modelName={this.modelName}
+                isInstalling={this.isInstalling}
+                progress={this.progress}
+                statusMessage={this.statusMessage}
+                onModelInputEvent={event => (this.modelName = event.detail)}
+                onInstallRequestedEvent={() => this.installOllamaModel()}
+              ></localmind-model-download-section>
+            </div>
+          )}
         </div>
         <localmind-model-delete-dialog
           modelName={this.modelToDelete}

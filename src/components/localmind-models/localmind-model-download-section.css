@@ -5,7 +5,8 @@
 
 .download-section {
   padding: 24px 32px;
-  border-top: 1px solid var(--border-color);
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
   background: #fafafa;
   user-select: none;
 }

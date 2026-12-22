@@ -129,7 +129,6 @@ export namespace Components {
         "statusMessage": string;
     }
     interface LocalmindModelOverview {
-        "models": OllamaModel1[];
     }
     interface LocalmindModelTable {
         "defaultModel": string;
@@ -627,6 +626,7 @@ declare global {
     };
     interface HTMLLocalmindModelOverviewElementEventMap {
         "closeEvent": void;
+        "addModelEvent": void;
     }
     interface HTMLLocalmindModelOverviewElement extends Components.LocalmindModelOverview, HTMLStencilElement {
         addEventListener<K extends keyof HTMLLocalmindModelOverviewElementEventMap>(type: K, listener: (this: HTMLLocalmindModelOverviewElement, ev: LocalmindModelOverviewCustomEvent<HTMLLocalmindModelOverviewElementEventMap[K]>) => any, options?: boolean | AddEventListenerOptions): void;
@@ -1063,7 +1063,7 @@ declare namespace LocalJSX {
         "statusMessage"?: string;
     }
     interface LocalmindModelOverview {
-        "models"?: OllamaModel1[];
+        "onAddModelEvent"?: (event: LocalmindModelOverviewCustomEvent<void>) => void;
         "onCloseEvent"?: (event: LocalmindModelOverviewCustomEvent<void>) => void;
     }
     interface LocalmindModelTable {
