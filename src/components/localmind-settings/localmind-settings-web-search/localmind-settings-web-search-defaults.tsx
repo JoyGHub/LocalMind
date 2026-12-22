@@ -128,7 +128,6 @@ export class LocalMindSettingsWebSearchDefaults {
               <sl-select
                 id="web-search-depth"
                 value={this.formValues.webSearchDepth}
-                hoist
                 ref={(el: any) =>
                   (this.depthSelectEl = this.bindElementEvent(
                     this.depthSelectEl,
@@ -148,7 +147,6 @@ export class LocalMindSettingsWebSearchDefaults {
               <sl-select
                 id="web-search-result-count"
                 value={String(this.formValues.webSearchMaxResults)}
-                hoist
                 ref={(el: any) =>
                   (this.maxResultsSelectEl = this.bindElementEvent(
                     this.maxResultsSelectEl,
@@ -170,7 +168,6 @@ export class LocalMindSettingsWebSearchDefaults {
               <sl-select
                 id="web-search-time-range"
                 value={this.formValues.webSearchTimeRange}
-                hoist
                 ref={(el: any) =>
                   (this.timeRangeSelectEl = this.bindElementEvent(
                     this.timeRangeSelectEl,

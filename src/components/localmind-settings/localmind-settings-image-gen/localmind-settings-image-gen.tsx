@@ -478,7 +478,6 @@ export class LocalMindSettingsImageGen {
             {drives.length > 0 && (
               <sl-select
                 value={currentSelection}
-                hoist
                 disabled={this.isBusy || !this.status.backendOnline}
                 ref={(el: any) => (this.driveSelectEl = this.bindElementEvent(this.driveSelectEl, el as HTMLElement | undefined, 'sl-change', this.boundHandleDriveChange))}
               >
@@ -703,7 +702,6 @@ export class LocalMindSettingsImageGen {
                 <label>Acceleration</label>
                 <sl-select
                   value={settingsState.imageGenBackend}
-                  hoist
                   disabled={this.isBusy || !this.status.backendOnline}
                   ref={(el: any) => (this.backendSelectEl = this.bindElementEvent(this.backendSelectEl, el as HTMLElement | undefined, 'sl-change', this.boundHandleBackendChange))}
                 >

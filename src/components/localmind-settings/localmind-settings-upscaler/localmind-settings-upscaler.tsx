@@ -437,7 +437,6 @@ export class LocalMindSettingsUpscaler {
           <div class="setting-control">
             <sl-select
               value={String(this.defaultUpscaleScale)}
-              hoist
               ref={(el: any) =>
                 (this.scaleSelectEl = this.bindElementEvent(
                   this.scaleSelectEl,
@@ -462,7 +461,6 @@ export class LocalMindSettingsUpscaler {
           <div class="setting-control">
             <sl-select
               value={this.upscalerOutputFormat}
-              hoist
               ref={(el: any) =>
                 (this.formatSelectEl = this.bindElementEvent(
                   this.formatSelectEl,
@@ -487,7 +485,6 @@ export class LocalMindSettingsUpscaler {
           <div class="setting-control">
             <sl-select
               value={String(this.upscalerTileSize)}
-              hoist
               ref={(el: any) =>
                 (this.tileSizeSelectEl = this.bindElementEvent(
                   this.tileSizeSelectEl,
@@ -513,7 +510,6 @@ export class LocalMindSettingsUpscaler {
           <div class="setting-control">
             <sl-select
               value={this.upscalerGpuId}
-              hoist
               ref={(el: any) =>
                 (this.gpuIdSelectEl = this.bindElementEvent(
                   this.gpuIdSelectEl,

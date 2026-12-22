@@ -395,7 +395,6 @@ export class LocalMindSettingsWebSearchProvider {
             <sl-select
               id="web-search-provider"
               value={this.selectedProvider}
-              hoist
               ref={(el: any) =>
                 (this.providerSelectEl = this.bindElementEvent(
                   this.providerSelectEl,

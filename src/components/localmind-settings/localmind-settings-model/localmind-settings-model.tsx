@@ -80,7 +80,6 @@ export class LocalMindSettingsModel {
                 value={currentModel}
                 ref={(el: any) => (this.modelsSelectEl = el as any)}
                 placement="bottom"
-                hoist
                 disabled={!this.models || !this.ollamaRunning}
                 onSlChange={(event: any) => this.handleSettingChange('defaultModel', event.target?.value ?? '')}
               >

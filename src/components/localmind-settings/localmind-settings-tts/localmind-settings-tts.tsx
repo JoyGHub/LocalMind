@@ -383,7 +383,6 @@ export class LocalMindSettingsTts {
               disabled={installed.length === 0}
               ref={(el: any) => (this.ttsSelectEl = el as any)}
               placement="bottom"
-              hoist
               onSlChange={(event: any) => this.handleVoiceChange(event)}
             >
               {installed.map(voice => (
