@@ -1,0 +1,5265 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-22T23:12:41Z",
+  "models": [
+    {
+      "slug": "qwen4",
+      "name": "qwen4",
+      "description": "Qwen 4 is Alibaba's newest open model, is fast and efficient, built for long, multi-step work like coding, agents and everyday knowledge tasks.",
+      "capabilities": [
+        "vision",
+        "tools",
+        "thinking"
+      ],
+      "parameterPills": [],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "2M",
+      "tagCount": 8,
+      "updatedLabel": "1w",
+      "url": "https://ollama.com/library/qwen4"
+    },
+    {
+      "slug": "muse-glimmer-1.5",
+      "name": "muse-glimmer-1.5",
+      "description": "Meta's open model for coding and agents that runs on a single 24 GB GPU or a 32 GB Mac, with image input and a 1M-token context.",
+      "capabilities": [
+        "vision",
+        "tools",
+        "thinking"
+      ],
+      "parameterPills": [
+        "30b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "87.6K",
+      "tagCount": 6,
+      "updatedLabel": "3d",
+      "url": "https://ollama.com/library/muse-glimmer-1.5"
+    },
+    {
+      "slug": "mistral-5-nano",
+      "name": "mistral-5-nano",
+      "description": "Mistral's 95B open-weight model with 6.7B active parameters, a 1M-token context and text and image input.",
+      "capabilities": [
+        "tools",
+        "thinking"
+      ],
+      "parameterPills": [],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "23.3K",
+      "tagCount": 7,
+      "updatedLabel": "3d",
+      "url": "https://ollama.com/library/mistral-5-nano"
+    },
+    {
+      "slug": "molmoweb2",
+      "name": "molmoweb2",
+      "description": "Ai2's open browser agents, in four sizes from 2B to 27B, that complete tasks on websites by reading screenshots.",
+      "capabilities": [
+        "vision"
+      ],
+      "parameterPills": [
+        "2b",
+        "4b",
+        "9b",
+        "27b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "20.1K",
+      "tagCount": 21,
+      "updatedLabel": "5d",
+      "url": "https://ollama.com/library/molmoweb2"
+    },
+    {
+      "slug": "mistral-5-flash",
+      "name": "mistral-5-flash",
+      "description": "Mistral's 422B open-weight model for agentic and coding work, with 24.1B active parameters, a 1M-token context and text and image input.",
+      "capabilities": [
+        "tools",
+        "thinking"
+      ],
+      "parameterPills": [],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "8,867",
+      "tagCount": 7,
+      "updatedLabel": "3d",
+      "url": "https://ollama.com/library/mistral-5-flash"
+    },
+    {
+      "slug": "molmo3",
+      "name": "molmo3",
+      "description": "Ai2's fully open vision-language model, with stronger multi-image, 3D and spatial understanding.",
+      "capabilities": [
+        "vision"
+      ],
+      "parameterPills": [
+        "4b",
+        "8b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "137.1K",
+      "tagCount": 7,
+      "updatedLabel": "2w",
+      "url": "https://ollama.com/library/molmo3"
+    },
+    {
+      "slug": "nemotron-3.5-decision",
+      "name": "nemotron-3.5-decision",
+      "description": "NVIDIA's open 8B decision model returns choices, yes/no probabilities, and scores for the questions you supply",
+      "capabilities": [
+        "decision"
+      ],
+      "parameterPills": [
+        "8b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "38.8K",
+      "tagCount": 6,
+      "updatedLabel": "6d",
+      "url": "https://ollama.com/library/nemotron-3.5-decision"
+    },
+    {
+      "slug": "medgemma2",
+      "name": "medgemma2",
+      "description": "Google's most advanced open model for health AI, built for real-world clinical workflows.",
+      "capabilities": [
+        "vision",
+        "tools",
+        "thinking",
+        "audio"
+      ],
+      "parameterPills": [
+        "e4b",
+        "26b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "87.3K",
+      "tagCount": 18,
+      "updatedLabel": "2w",
+      "url": "https://ollama.com/library/medgemma2"
+    },
+    {
+      "slug": "flint-1.1",
+      "name": "flint-1.1",
+      "description": "Recursive's mixture-of-experts model for coding agents, with 39.8B total parameters, about 2.5B active per token, and a 256K context window.",
+      "capabilities": [
+        "tools",
+        "thinking"
+      ],
+      "parameterPills": [],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "49K",
+      "tagCount": 7,
+      "updatedLabel": "2w",
+      "url": "https://ollama.com/library/flint-1.1"
+    },
+    {
+      "slug": "embeddinggemma-biomed",
+      "name": "embeddinggemma-biomed",
+      "description": "Google DeepMind’s open embedding model for medical text and images, built on EmbeddingGemma 2 and designed to run on hardware you control.",
+      "capabilities": [
+        "vision",
+        "embedding",
+        "audio"
+      ],
+      "parameterPills": [
+        "740m"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "13.3K",
+      "tagCount": 9,
+      "updatedLabel": "6d",
+      "url": "https://ollama.com/library/embeddinggemma-biomed"
+    },
+    {
+      "slug": "qwen3.8",
+      "name": "qwen3.8",
+      "description": "Qwen3.8 delivers substantial gains across coding, professional work, research, and long-horizon agentic tasks.",
+      "capabilities": [
+        "vision",
+        "tools",
+        "thinking"
+      ],
+      "parameterPills": [
+        "27b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "9.4M",
+      "tagCount": 13,
+      "updatedLabel": "1w",
+      "url": "https://ollama.com/library/qwen3.8"
+    },
+    {
+      "slug": "inkling-2-mini",
+      "name": "inkling-2-mini",
+      "description": "Thinking Machines' small open-weights model: 26B parameters, 5.4B active, with looped layers for more computation per token.",
+      "capabilities": [
+        "vision",
+        "tools",
+        "thinking"
+      ],
+      "parameterPills": [],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "615.9K",
+      "tagCount": 5,
+      "updatedLabel": "1w",
+      "url": "https://ollama.com/library/inkling-2-mini"
+    },
+    {
+      "slug": "ripple-preview",
+      "name": "ripple-preview",
+      "description": "65B dense model built for agentic coding, with up to 1M tokens of context.",
+      "capabilities": [
+        "tools",
+        "thinking"
+      ],
+      "parameterPills": [
+        "65b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "243.7K",
+      "tagCount": 7,
+      "updatedLabel": "1mo",
+      "url": "https://ollama.com/library/ripple-preview"
+    },
+    {
+      "slug": "nemotron-3.5-lightning",
+      "name": "nemotron-3.5-lightning",
+      "description": "NVIDIA Nemotron 3.5 Lightning is an open 30B mixture-of-experts (MoE) model with 3B active parameters built for always-on agents.",
+      "capabilities": [
+        "tools",
+        "thinking"
+      ],
+      "parameterPills": [
+        "30b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "1M",
+      "tagCount": 11,
+      "updatedLabel": "2mo",
+      "url": "https://ollama.com/library/nemotron-3.5-lightning"
+    },
+    {
+      "slug": "mimo-v2.6",
+      "name": "mimo-v2.6",
+      "description": "MiMo-V2.6-Distill-Qwen-9B is Xiaomi MiMo’s 9B model for code and agent workflows",
+      "capabilities": [
+        "vision",
+        "tools",
+        "thinking"
+      ],
+      "parameterPills": [
+        "9b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "279.1K",
+      "tagCount": 8,
+      "updatedLabel": "1mo",
+      "url": "https://ollama.com/library/mimo-v2.6"
+    },
+    {
+      "slug": "bonsai-2",
+      "name": "bonsai-2",
+      "description": "Bonsai 2 from Prism ML is a family of vision models built for ternary weights – smaller models with close to full-precision quality.",
+      "capabilities": [
+        "vision",
+        "tools",
+        "thinking"
+      ],
+      "parameterPills": [
+        "2b",
+        "4b",
+        "9b",
+        "27b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "325.4K",
+      "tagCount": 9,
+      "updatedLabel": "2mo",
+      "url": "https://ollama.com/library/bonsai-2"
+    },
+    {
+      "slug": "embeddinggemma-2",
+      "name": "embeddinggemma-2",
+      "description": "EmbeddingGemma 2 is a multimodal embedding model from Google built on the Gemma 4 architecture.",
+      "capabilities": [
+        "vision",
+        "embedding",
+        "audio"
+      ],
+      "parameterPills": [
+        "270m",
+        "440m",
+        "570m",
+        "740m"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "377.8K",
+      "tagCount": 21,
+      "updatedLabel": "2mo",
+      "url": "https://ollama.com/library/embeddinggemma-2"
+    },
+    {
+      "slug": "d3",
+      "name": "d3",
+      "description": "Turn text, structured data, and images into scored choices, yes/no answers, and ratings.",
+      "capabilities": [
+        "vision",
+        "decision"
+      ],
+      "parameterPills": [
+        "2b",
+        "4b",
+        "9b",
+        "27b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "258.7K",
+      "tagCount": 16,
+      "updatedLabel": "1mo",
+      "url": "https://ollama.com/library/d3"
+    },
+    {
+      "slug": "ornith-1.5",
+      "name": "ornith-1.5",
+      "description": "Chirp Chirp! 🐦 We are introducing Ornith-1.5, a major step toward building foundation models through end-to-end self-improvement.",
+      "capabilities": [
+        "vision",
+        "tools",
+        "thinking"
+      ],
+      "parameterPills": [
+        "9b",
+        "35b",
+        "122b",
+        "397b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "629.5K",
+      "tagCount": 6,
+      "updatedLabel": "2mo",
+      "url": "https://ollama.com/library/ornith-1.5"
+    },
+    {
+      "slug": "ornith",
+      "name": "ornith",
+      "description": "A self-improving family of open-source models for agentic coding",
+      "capabilities": [
+        "tools",
+        "thinking"
+      ],
+      "parameterPills": [
+        "9b",
+        "35b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "889.4K",
+      "tagCount": 9,
+      "updatedLabel": "5mo",
+      "url": "https://ollama.com/library/ornith"
+    },
+    {
+      "slug": "lfm3",
+      "name": "lfm3",
+      "description": "LFM3-1.7B is a tri-hybrid model for local agents and specialized applications.",
+      "capabilities": [
+        "tools",
+        "thinking"
+      ],
+      "parameterPills": [
+        "1.7b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "194.9K",
+      "tagCount": 9,
+      "updatedLabel": "1mo",
+      "url": "https://ollama.com/library/lfm3"
+    },
+    {
+      "slug": "phonon",
+      "name": "phonon",
+      "description": "Phonon is Gradium’s text-to-speech family. It turns written text into spoken audio as it generates, making it useful for reading assistant replies, narrating passages, and adding a voice to local apps.",
+      "capabilities": [],
+      "parameterPills": [],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "221.2K",
+      "tagCount": 14,
+      "updatedLabel": "1mo",
+      "url": "https://ollama.com/library/phonon"
+    },
+    {
+      "slug": "muse-glimmer",
+      "name": "muse-glimmer",
+      "description": "Meta's latest open model built for always-on local agents. 30B parameters, licensed under Apache 2.0 and runs on a single GPU — tuned for tool use, long tasks, and failure recovery.",
+      "capabilities": [
+        "vision",
+        "tools",
+        "thinking"
+      ],
+      "parameterPills": [
+        "30b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "556.1K",
+      "tagCount": 15,
+      "updatedLabel": "3mo",
+      "url": "https://ollama.com/library/muse-glimmer"
+    },
+    {
+      "slug": "autotrust-jev",
+      "name": "autotrust-jev",
+      "description": "AutoTrust’s decision models return choices, yes/no probabilities, and ratings for the questions you supply",
+      "capabilities": [
+        "vision",
+        "decision"
+      ],
+      "parameterPills": [
+        "9b",
+        "35b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "139.2K",
+      "tagCount": 11,
+      "updatedLabel": "1mo",
+      "url": "https://ollama.com/library/autotrust-jev"
+    },
+    {
+      "slug": "granite4.2",
+      "name": "granite4.2",
+      "description": "IBM Granite Models are a family of enterprise-ready, open foundation models that support multilingual capabilities, coding, retrieval-augmented generation (RAG), tool use, thinking and structured JSON output. Released under Apache 2.0 license.",
+      "capabilities": [],
+      "parameterPills": [
+        "3b",
+        "8b",
+        "30b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "436.9K",
+      "tagCount": 49,
+      "updatedLabel": "3mo",
+      "url": "https://ollama.com/library/granite4.2"
+    },
+    {
+      "slug": "tev1",
+      "name": "tev1",
+      "description": "A 4B decision model from Together AI for fast classification.",
+      "capabilities": [
+        "tools",
+        "decision",
+        "thinking"
+      ],
+      "parameterPills": [
+        "0.8b",
+        "4b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "261K",
+      "tagCount": 13,
+      "updatedLabel": "2mo",
+      "url": "https://ollama.com/library/tev1"
+    },
+    {
+      "slug": "qwen3.8-flash-next",
+      "name": "qwen3.8-flash-next",
+      "description": "This experimental preview of the architecture that will underpin Qwen4.",
+      "capabilities": [
+        "vision",
+        "tools",
+        "thinking"
+      ],
+      "parameterPills": [],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "351K",
+      "tagCount": 6,
+      "updatedLabel": "1mo",
+      "url": "https://ollama.com/library/qwen3.8-flash-next"
+    },
+    {
+      "slug": "flint",
+      "name": "flint",
+      "description": "Flint is a 39.8 billion-parameter mixture-of-experts model from Recursive, built for coding agents.",
+      "capabilities": [
+        "tools",
+        "thinking"
+      ],
+      "parameterPills": [
+        "40b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "164.1K",
+      "tagCount": 7,
+      "updatedLabel": "2mo",
+      "url": "https://ollama.com/library/flint"
+    },
+    {
+      "slug": "lfm3-omni",
+      "name": "lfm3-omni",
+      "description": "a single end-to-end model that understands text, images, video and audio, and answers in text and speech",
+      "capabilities": [
+        "vision",
+        "tools",
+        "audio"
+      ],
+      "parameterPills": [
+        "2b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "134.1K",
+      "tagCount": 8,
+      "updatedLabel": "1mo",
+      "url": "https://ollama.com/library/lfm3-omni"
+    },
+    {
+      "slug": "d1",
+      "name": "d1",
+      "description": "d1 is a 3B decision model from Liquid AI, built on LFM2.5-VL-3B",
+      "capabilities": [
+        "vision",
+        "decision"
+      ],
+      "parameterPills": [
+        "2b",
+        "3b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "169.3K",
+      "tagCount": 7,
+      "updatedLabel": "1mo",
+      "url": "https://ollama.com/library/d1"
+    },
+    {
+      "slug": "clef",
+      "name": "clef",
+      "description": "Clef is a 27B multimodal model created by Cloudflare that turns a state and a schema of typed questions into decisions.",
+      "capabilities": [
+        "vision",
+        "decision"
+      ],
+      "parameterPills": [
+        "27b"
+      ],
+      "hasLocal": true,
+      "hasCloud": true,
+      "cloudTags": [
+        "clef:27b"
+      ],
+      "pulls": "199.1K",
+      "tagCount": 9,
+      "updatedLabel": "2mo",
+      "url": "https://ollama.com/library/clef"
+    },
+    {
+      "slug": "nemotron-3.5-bolt",
+      "name": "nemotron-3.5-bolt",
+      "description": "Nemotron 3.5 Bolt is NVIDIA’s compact vision-language model for local coding, reasoning, and tool use.",
+      "capabilities": [
+        "vision",
+        "tools",
+        "thinking",
+        "audio"
+      ],
+      "parameterPills": [
+        "e2b",
+        "e4b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "169.6K",
+      "tagCount": 17,
+      "updatedLabel": "1w",
+      "url": "https://ollama.com/library/nemotron-3.5-bolt"
+    },
+    {
+      "slug": "d1-omni",
+      "name": "d1-omni",
+      "description": "d1-omni is a multimodal 600M decision model from Liquid AI",
+      "capabilities": [
+        "vision",
+        "decision",
+        "audio"
+      ],
+      "parameterPills": [
+        "600m",
+        "2b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "137.5K",
+      "tagCount": 8,
+      "updatedLabel": "1mo",
+      "url": "https://ollama.com/library/d1-omni"
+    },
+    {
+      "slug": "lfm3-vl",
+      "name": "lfm3-vl",
+      "description": "LFM3-VL-2B is a vision-language model for on-device visual understanding.",
+      "capabilities": [
+        "vision",
+        "tools",
+        "thinking"
+      ],
+      "parameterPills": [
+        "2b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "113.6K",
+      "tagCount": 9,
+      "updatedLabel": "1mo",
+      "url": "https://ollama.com/library/lfm3-vl"
+    },
+    {
+      "slug": "pplx-decider-flash",
+      "name": "pplx-decider-flash",
+      "description": "pplx-decider-flash is a 4B decision model from Perplexity, built on Qwen3.5-4B",
+      "capabilities": [
+        "vision",
+        "decision"
+      ],
+      "parameterPills": [
+        "4b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "96.1K",
+      "tagCount": 5,
+      "updatedLabel": "1mo",
+      "url": "https://ollama.com/library/pplx-decider-flash"
+    },
+    {
+      "slug": "strands-decider",
+      "name": "strands-decider",
+      "description": "A 2B decision model from Strands Agents for fast classification, routing, and scoring.",
+      "capabilities": [
+        "decision"
+      ],
+      "parameterPills": [
+        "2b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "158.6K",
+      "tagCount": 5,
+      "updatedLabel": "2mo",
+      "url": "https://ollama.com/library/strands-decider"
+    },
+    {
+      "slug": "nimble",
+      "name": "nimble",
+      "description": "A 9B decision model from Bespoke Labs for fast, typed classification.",
+      "capabilities": [
+        "tools",
+        "decision",
+        "thinking"
+      ],
+      "parameterPills": [
+        "9b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "166.7K",
+      "tagCount": 8,
+      "updatedLabel": "2mo",
+      "url": "https://ollama.com/library/nimble"
+    },
+    {
+      "slug": "clef-flash",
+      "name": "clef-flash",
+      "description": "Clef-Flash is a 9B multimodal model that turns a state and a schema of typed questions into decisions.",
+      "capabilities": [
+        "vision",
+        "decision"
+      ],
+      "parameterPills": [
+        "9b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "157.2K",
+      "tagCount": 5,
+      "updatedLabel": "2mo",
+      "url": "https://ollama.com/library/clef-flash"
+    },
+    {
+      "slug": "lfm3-audio",
+      "name": "lfm3-audio",
+      "description": "LFM3-Audio-2B is a compact, fully featured audio model.",
+      "capabilities": [
+        "vision",
+        "tools",
+        "audio"
+      ],
+      "parameterPills": [
+        "2b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "95.8K",
+      "tagCount": 8,
+      "updatedLabel": "1mo",
+      "url": "https://ollama.com/library/lfm3-audio"
+    },
+    {
+      "slug": "pplx-decider",
+      "name": "pplx-decider",
+      "description": "pplx-decider is a 27B decision model from Perplexity, fine-tuned from Qwen3.8-27B",
+      "capabilities": [
+        "vision",
+        "decision"
+      ],
+      "parameterPills": [
+        "27b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "97.1K",
+      "tagCount": 6,
+      "updatedLabel": "2mo",
+      "url": "https://ollama.com/library/pplx-decider"
+    },
+    {
+      "slug": "laguna-s-2.1",
+      "name": "laguna-s-2.1",
+      "description": "Our most capable model to date, designed for long-horizon work. 70.2% on Terminal-Bench 2.1 at 118B-A8B.",
+      "capabilities": [
+        "tools",
+        "thinking"
+      ],
+      "parameterPills": [],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "234.6K",
+      "tagCount": 8,
+      "updatedLabel": "3mo",
+      "url": "https://ollama.com/library/laguna-s-2.1"
+    },
+    {
+      "slug": "kev",
+      "name": "kev",
+      "description": "Kev scores answers to structured questions about a supplied text state in a single forward pass.",
+      "capabilities": [
+        "decision"
+      ],
+      "parameterPills": [],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "83.2K",
+      "tagCount": 16,
+      "updatedLabel": "2mo",
+      "url": "https://ollama.com/library/kev"
+    },
+    {
+      "slug": "laguna-xs-2.1",
+      "name": "laguna-xs-2.1",
+      "description": "Laguna XS 2.1 is a 33B total parameter Mixture-of-Experts model with 3B activated parameters per token designed for agentic coding and long-horizon work on a local machine.",
+      "capabilities": [
+        "tools",
+        "thinking"
+      ],
+      "parameterPills": [],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "201.8K",
+      "tagCount": 7,
+      "updatedLabel": "3mo",
+      "url": "https://ollama.com/library/laguna-xs-2.1"
+    },
+    {
+      "slug": "nimble-v3",
+      "name": "nimble-v3",
+      "description": "A 9B decision model from Bespoke Labs for fast classification, routing, and scoring.",
+      "capabilities": [
+        "tools",
+        "decision",
+        "thinking"
+      ],
+      "parameterPills": [
+        "9b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "68.6K",
+      "tagCount": 8,
+      "updatedLabel": "2mo",
+      "url": "https://ollama.com/library/nimble-v3"
+    },
+    {
+      "slug": "laya",
+      "name": "laya",
+      "description": "Laya is a 421M decision model from Convai Innovations, fine-tuned from ModernBERT-large.",
+      "capabilities": [
+        "embedding",
+        "decision"
+      ],
+      "parameterPills": [],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "81.1K",
+      "tagCount": 7,
+      "updatedLabel": "2mo",
+      "url": "https://ollama.com/library/laya"
+    },
+    {
+      "slug": "nemotron-3.5-super",
+      "name": "nemotron-3.5-super",
+      "description": "Nemotron 3.5 Super is NVIDIA’s vision-language model for coding, reasoning, tool use, and document understanding",
+      "capabilities": [
+        "vision",
+        "tools",
+        "thinking"
+      ],
+      "parameterPills": [
+        "120b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "86.7K",
+      "tagCount": 9,
+      "updatedLabel": "2mo",
+      "url": "https://ollama.com/library/nemotron-3.5-super"
+    },
+    {
+      "slug": "d3.1-nano",
+      "name": "d3.1-nano",
+      "description": "A 2.2B decision model from Semantic Router Labs that answers multiple-choice, yes-or-no and rating questions about text and images.",
+      "capabilities": [
+        "vision",
+        "decision"
+      ],
+      "parameterPills": [
+        "2b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "10.4K",
+      "tagCount": 4,
+      "updatedLabel": "1w",
+      "url": "https://ollama.com/library/d3.1-nano"
+    },
+    {
+      "slug": "gemma4",
+      "name": "gemma4",
+      "description": "Gemma 4 models are designed to deliver frontier-level performance at each size. They are well-suited for reasoning, agentic workflows, coding, and multimodal understanding.",
+      "capabilities": [
+        "vision",
+        "tools",
+        "thinking",
+        "audio",
+        "completion"
+      ],
+      "parameterPills": [
+        "e2b",
+        "e4b",
+        "12b",
+        "26b",
+        "31b"
+      ],
+      "hasLocal": true,
+      "hasCloud": true,
+      "cloudTags": [
+        "gemma4:31b"
+      ],
+      "pulls": "31.9M",
+      "tagCount": 51,
+      "updatedLabel": "2mo",
+      "url": "https://ollama.com/library/gemma4"
+    },
+    {
+      "slug": "qwen3.5",
+      "name": "qwen3.5",
+      "description": "Qwen 3.5 is a family of open-source multimodal models that delivers exceptional utility and performance.",
+      "capabilities": [
+        "vision",
+        "tools",
+        "thinking"
+      ],
+      "parameterPills": [
+        "0.8b",
+        "2b",
+        "4b",
+        "9b",
+        "27b",
+        "35b",
+        "122b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "31M",
+      "tagCount": 72,
+      "updatedLabel": "2mo",
+      "url": "https://ollama.com/library/qwen3.5"
+    },
+    {
+      "slug": "qwen3.6",
+      "name": "qwen3.6",
+      "description": "Qwen3.6 delivers substantial upgrades in agentic coding and thinking preservation than previous Qwen models.",
+      "capabilities": [
+        "vision",
+        "tools",
+        "thinking"
+      ],
+      "parameterPills": [
+        "27b",
+        "35b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "8.4M",
+      "tagCount": 35,
+      "updatedLabel": "1mo",
+      "url": "https://ollama.com/library/qwen3.6"
+    },
+    {
+      "slug": "glm-ocr",
+      "name": "glm-ocr",
+      "description": "GLM-OCR is a multimodal OCR model for complex document understanding, built on the GLM-V encoder–decoder architecture.",
+      "capabilities": [
+        "vision",
+        "tools"
+      ],
+      "parameterPills": [],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "9.8M",
+      "tagCount": 3,
+      "updatedLabel": "2mo",
+      "url": "https://ollama.com/library/glm-ocr"
+    },
+    {
+      "slug": "nemotron-3-super",
+      "name": "nemotron-3-super",
+      "description": "NVIDIA Nemotron 3 Super is a 120B open MoE model activating just 12B parameters to deliver maximum compute efficiency and accuracy for complex multi-agent applications.",
+      "capabilities": [
+        "tools",
+        "thinking",
+        "completion"
+      ],
+      "parameterPills": [
+        "120b"
+      ],
+      "hasLocal": true,
+      "hasCloud": true,
+      "cloudTags": [
+        "nemotron-3-super"
+      ],
+      "pulls": "3.1M",
+      "tagCount": 7,
+      "updatedLabel": "9mo",
+      "url": "https://ollama.com/library/nemotron-3-super"
+    },
+    {
+      "slug": "translategemma",
+      "name": "translategemma",
+      "description": "A new collection of open translation models built on Gemma 3, helping people communicate across 55 languages.",
+      "capabilities": [
+        "vision"
+      ],
+      "parameterPills": [
+        "4b",
+        "12b",
+        "27b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "3.1M",
+      "tagCount": 13,
+      "updatedLabel": "11mo",
+      "url": "https://ollama.com/library/translategemma"
+    },
+    {
+      "slug": "glm-4.7-flash",
+      "name": "glm-4.7-flash",
+      "description": "As the strongest model in the 30B class, GLM-4.7-Flash offers a new option for lightweight deployment that balances performance and efficiency.",
+      "capabilities": [
+        "tools",
+        "thinking"
+      ],
+      "parameterPills": [],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "2.3M",
+      "tagCount": 4,
+      "updatedLabel": "6mo",
+      "url": "https://ollama.com/library/glm-4.7-flash"
+    },
+    {
+      "slug": "lfm2",
+      "name": "lfm2",
+      "description": "LFM2 is a family of hybrid models designed for on-device deployment. LFM2-24B-A2B is the largest model in the family, scaling the architecture to 24 billion parameters while keeping inference efficient.",
+      "capabilities": [
+        "tools"
+      ],
+      "parameterPills": [
+        "24b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "1.2M",
+      "tagCount": 6,
+      "updatedLabel": "10mo",
+      "url": "https://ollama.com/library/lfm2"
+    },
+    {
+      "slug": "lfm2.5-thinking",
+      "name": "lfm2.5-thinking",
+      "description": "LFM2.5 is a new family of hybrid models designed for on-device deployment.",
+      "capabilities": [
+        "tools",
+        "thinking"
+      ],
+      "parameterPills": [
+        "1.2b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "1.3M",
+      "tagCount": 5,
+      "updatedLabel": "11mo",
+      "url": "https://ollama.com/library/lfm2.5-thinking"
+    },
+    {
+      "slug": "nemotron3",
+      "name": "nemotron3",
+      "description": "NVIDIA Nemotron 3 Nano Omni is a multimodal large language model that unifies video, audio, image, and text understanding to support enterprise-grade Q&A, summarization, transcription, and document intelligence workflows.",
+      "capabilities": [
+        "vision",
+        "tools",
+        "thinking",
+        "audio"
+      ],
+      "parameterPills": [
+        "33b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "814.4K",
+      "tagCount": 9,
+      "updatedLabel": "2mo",
+      "url": "https://ollama.com/library/nemotron3"
+    },
+    {
+      "slug": "granite4.1",
+      "name": "granite4.1",
+      "description": "IBM Granite Models are a family of enterprise-ready, open foundation models that support multilingual capabilities, coding, retrieval-augmented generation (RAG), tool use, and structured JSON output. Released under Apache 2.0 license.",
+      "capabilities": [
+        "tools"
+      ],
+      "parameterPills": [
+        "3b",
+        "8b",
+        "30b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "796K",
+      "tagCount": 48,
+      "updatedLabel": "7mo",
+      "url": "https://ollama.com/library/granite4.1"
+    },
+    {
+      "slug": "lfm2.5",
+      "name": "lfm2.5",
+      "description": "LFM2.5-8B-A1B, an edge model built for fast, reliable tool calling on consumer hardware.",
+      "capabilities": [
+        "tools",
+        "thinking"
+      ],
+      "parameterPills": [
+        "8b",
+        "24b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "475.9K",
+      "tagCount": 10,
+      "updatedLabel": "2mo",
+      "url": "https://ollama.com/library/lfm2.5"
+    },
+    {
+      "slug": "medgemma",
+      "name": "medgemma",
+      "description": "MedGemma is a collection of Gemma 3 variants that are trained for performance on medical text and image comprehension.",
+      "capabilities": [
+        "vision"
+      ],
+      "parameterPills": [
+        "4b",
+        "27b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "540.8K",
+      "tagCount": 9,
+      "updatedLabel": "8mo",
+      "url": "https://ollama.com/library/medgemma"
+    },
+    {
+      "slug": "mistral-medium-3.5",
+      "name": "mistral-medium-3.5",
+      "description": "Mistral Medium 3.5 is the first flagship model of Mistral AI that merged instruction-following, reasoning, and coding in a single set of 128B weights.",
+      "capabilities": [
+        "vision",
+        "tools",
+        "thinking"
+      ],
+      "parameterPills": [
+        "128b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "465.2K",
+      "tagCount": 5,
+      "updatedLabel": "7mo",
+      "url": "https://ollama.com/library/mistral-medium-3.5"
+    },
+    {
+      "slug": "medgemma1.5",
+      "name": "medgemma1.5",
+      "description": "MedGemma 1.5 4B is an updated version of the MedGemma 4B model.",
+      "capabilities": [
+        "vision"
+      ],
+      "parameterPills": [
+        "4b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "270.7K",
+      "tagCount": 5,
+      "updatedLabel": "8mo",
+      "url": "https://ollama.com/library/medgemma1.5"
+    },
+    {
+      "slug": "nemotron-cascade-2",
+      "name": "nemotron-cascade-2",
+      "description": "An open 30B MoE model from NVIDIA with 3B activated parameters that delivers strong reasoning and agentic capabilities.",
+      "capabilities": [
+        "tools",
+        "thinking"
+      ],
+      "parameterPills": [
+        "30b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "223.8K",
+      "tagCount": 9,
+      "updatedLabel": "2mo",
+      "url": "https://ollama.com/library/nemotron-cascade-2"
+    },
+    {
+      "slug": "minicpm-v4.6",
+      "name": "minicpm-v4.6",
+      "description": "A Pocket-Sized MLLM for Ultra-Efficient Image and Video Understanding on Your Phone",
+      "capabilities": [
+        "vision"
+      ],
+      "parameterPills": [
+        "1b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "143.9K",
+      "tagCount": 13,
+      "updatedLabel": "6mo",
+      "url": "https://ollama.com/library/minicpm-v4.6"
+    },
+    {
+      "slug": "north-mini-code-1.0",
+      "name": "north-mini-code-1.0",
+      "description": "North Mini Code is Cohere's first model for developers — a 30B Mixture-of-Experts model with 3B active parameters, built for agentic software engineering.",
+      "capabilities": [
+        "tools",
+        "thinking"
+      ],
+      "parameterPills": [],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "120.9K",
+      "tagCount": 7,
+      "updatedLabel": "6mo",
+      "url": "https://ollama.com/library/north-mini-code-1.0"
+    },
+    {
+      "slug": "minicpm-v4.5",
+      "name": "minicpm-v4.5",
+      "description": "A GPT-4o Level MLLM for Single Image, Multi Image and High-FPS Video Understanding on Your Phone",
+      "capabilities": [
+        "vision"
+      ],
+      "parameterPills": [
+        "8b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "110.7K",
+      "tagCount": 13,
+      "updatedLabel": "6mo",
+      "url": "https://ollama.com/library/minicpm-v4.5"
+    },
+    {
+      "slug": "granite4.1-guardian",
+      "name": "granite4.1-guardian",
+      "description": "Granite Guardian 4.1 is a specialized safety and judging model from IBM Research that evaluates whether LLM prompts and responses meet specified harm criteria.",
+      "capabilities": [
+        "tools",
+        "thinking"
+      ],
+      "parameterPills": [
+        "8b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "76.2K",
+      "tagCount": 16,
+      "updatedLabel": "6mo",
+      "url": "https://ollama.com/library/granite4.1-guardian"
+    },
+    {
+      "slug": "laguna-xs.2",
+      "name": "laguna-xs.2",
+      "description": "Laguna XS.2 is a 33B total parameter Mixture-of-Experts model with 3B activated parameters per token designed for agentic coding and long-horizon work on a local machine.",
+      "capabilities": [
+        "tools",
+        "thinking"
+      ],
+      "parameterPills": [],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "72.1K",
+      "tagCount": 7,
+      "updatedLabel": "5mo",
+      "url": "https://ollama.com/library/laguna-xs.2"
+    },
+    {
+      "slug": "deepseek-r1",
+      "name": "deepseek-r1",
+      "description": "DeepSeek-R1 is a family of open reasoning models with performance approaching that of leading models, such as O3 and Gemini 2.5 Pro.",
+      "capabilities": [
+        "tools",
+        "thinking"
+      ],
+      "parameterPills": [
+        "1.5b",
+        "7b",
+        "8b",
+        "14b",
+        "32b",
+        "70b",
+        "671b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "96.2M",
+      "tagCount": 35,
+      "updatedLabel": "1y",
+      "url": "https://ollama.com/library/deepseek-r1"
+    },
+    {
+      "slug": "llama3.1",
+      "name": "llama3.1",
+      "description": "Llama 3.1 is a new state-of-the-art model from Meta available in 8B, 70B and 405B parameter sizes.",
+      "capabilities": [
+        "tools"
+      ],
+      "parameterPills": [
+        "8b",
+        "70b",
+        "405b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "122M",
+      "tagCount": 93,
+      "updatedLabel": "2y",
+      "url": "https://ollama.com/library/llama3.1"
+    },
+    {
+      "slug": "llama3.2",
+      "name": "llama3.2",
+      "description": "Meta's Llama 3.2 goes small with 1B and 3B models.",
+      "capabilities": [
+        "tools"
+      ],
+      "parameterPills": [
+        "1b",
+        "3b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "90.2M",
+      "tagCount": 63,
+      "updatedLabel": "2y",
+      "url": "https://ollama.com/library/llama3.2"
+    },
+    {
+      "slug": "qwen3",
+      "name": "qwen3",
+      "description": "Qwen3 is the latest generation of large language models in Qwen series, offering a comprehensive suite of dense and mixture-of-experts (MoE) models.",
+      "capabilities": [
+        "tools",
+        "thinking"
+      ],
+      "parameterPills": [
+        "0.6b",
+        "1.7b",
+        "4b",
+        "8b",
+        "14b",
+        "30b",
+        "32b",
+        "235b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "48.8M",
+      "tagCount": 58,
+      "updatedLabel": "1y",
+      "url": "https://ollama.com/library/qwen3"
+    },
+    {
+      "slug": "nomic-embed-text",
+      "name": "nomic-embed-text",
+      "description": "A high-performing open embedding model with a large token context window.",
+      "capabilities": [
+        "embedding"
+      ],
+      "parameterPills": [],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "101.5M",
+      "tagCount": 3,
+      "updatedLabel": "2y",
+      "url": "https://ollama.com/library/nomic-embed-text"
+    },
+    {
+      "slug": "gemma3",
+      "name": "gemma3",
+      "description": "The current, most capable model that runs on a single GPU.",
+      "capabilities": [
+        "vision"
+      ],
+      "parameterPills": [
+        "270m",
+        "1b",
+        "4b",
+        "12b",
+        "27b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "42.8M",
+      "tagCount": 29,
+      "updatedLabel": "2mo",
+      "url": "https://ollama.com/library/gemma3"
+    },
+    {
+      "slug": "qwen2.5",
+      "name": "qwen2.5",
+      "description": "Qwen2.5 models are pretrained on Alibaba's latest large-scale dataset, encompassing up to 18 trillion tokens. The model supports up to 128K tokens and has multilingual support.",
+      "capabilities": [
+        "tools"
+      ],
+      "parameterPills": [
+        "0.5b",
+        "1.5b",
+        "3b",
+        "7b",
+        "14b",
+        "32b",
+        "72b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "52.5M",
+      "tagCount": 133,
+      "updatedLabel": "2y",
+      "url": "https://ollama.com/library/qwen2.5"
+    },
+    {
+      "slug": "gpt-oss",
+      "name": "gpt-oss",
+      "description": "OpenAI’s open-weight models designed for powerful reasoning, agentic tasks, and versatile developer use cases.",
+      "capabilities": [
+        "tools",
+        "thinking",
+        "completion"
+      ],
+      "parameterPills": [
+        "20b",
+        "120b"
+      ],
+      "hasLocal": true,
+      "hasCloud": true,
+      "cloudTags": [
+        "gpt-oss:20b",
+        "gpt-oss:120b"
+      ],
+      "pulls": "16.8M",
+      "tagCount": 5,
+      "updatedLabel": "2mo",
+      "url": "https://ollama.com/library/gpt-oss"
+    },
+    {
+      "slug": "gemma2",
+      "name": "gemma2",
+      "description": "Google Gemma 2 is a high-performing and efficient model available in three sizes: 2B, 9B, and 27B.",
+      "capabilities": [],
+      "parameterPills": [
+        "2b",
+        "9b",
+        "27b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "38.4M",
+      "tagCount": 94,
+      "updatedLabel": "2y",
+      "url": "https://ollama.com/library/gemma2"
+    },
+    {
+      "slug": "qwen3-coder",
+      "name": "qwen3-coder",
+      "description": "Alibaba's performant long context models for agentic and coding tasks.",
+      "capabilities": [
+        "tools"
+      ],
+      "parameterPills": [
+        "30b",
+        "480b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "12.2M",
+      "tagCount": 9,
+      "updatedLabel": "1y",
+      "url": "https://ollama.com/library/qwen3-coder"
+    },
+    {
+      "slug": "qwen2.5-coder",
+      "name": "qwen2.5-coder",
+      "description": "The latest series of Code-Specific Qwen models, with significant improvements in code generation, code reasoning, and code fixing.",
+      "capabilities": [
+        "tools"
+      ],
+      "parameterPills": [
+        "0.5b",
+        "1.5b",
+        "3b",
+        "7b",
+        "14b",
+        "32b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "25.5M",
+      "tagCount": 199,
+      "updatedLabel": "1y",
+      "url": "https://ollama.com/library/qwen2.5-coder"
+    },
+    {
+      "slug": "qwen3-vl",
+      "name": "qwen3-vl",
+      "description": "The most powerful vision-language model in the Qwen model family to date.",
+      "capabilities": [
+        "vision",
+        "tools",
+        "thinking"
+      ],
+      "parameterPills": [
+        "2b",
+        "4b",
+        "8b",
+        "30b",
+        "32b",
+        "235b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "8.4M",
+      "tagCount": 57,
+      "updatedLabel": "2mo",
+      "url": "https://ollama.com/library/qwen3-vl"
+    },
+    {
+      "slug": "llama3",
+      "name": "llama3",
+      "description": "Meta Llama 3: The most capable openly available LLM to date",
+      "capabilities": [],
+      "parameterPills": [
+        "8b",
+        "70b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "26.2M",
+      "tagCount": 68,
+      "updatedLabel": "2y",
+      "url": "https://ollama.com/library/llama3"
+    },
+    {
+      "slug": "mistral",
+      "name": "mistral",
+      "description": "The 7B model released by Mistral AI, updated to version 0.3.",
+      "capabilities": [
+        "tools"
+      ],
+      "parameterPills": [
+        "7b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "34.5M",
+      "tagCount": 84,
+      "updatedLabel": "1y",
+      "url": "https://ollama.com/library/mistral"
+    },
+    {
+      "slug": "phi3",
+      "name": "phi3",
+      "description": "Phi-3 is a family of lightweight 3B (Mini) and 14B (Medium) state-of-the-art open models by Microsoft.",
+      "capabilities": [],
+      "parameterPills": [
+        "3.8b",
+        "14b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "18.5M",
+      "tagCount": 72,
+      "updatedLabel": "2y",
+      "url": "https://ollama.com/library/phi3"
+    },
+    {
+      "slug": "qwen3-embedding",
+      "name": "qwen3-embedding",
+      "description": "Building upon the foundational models of the Qwen3 series, Qwen3 Embedding provides a comprehensive range of text embeddings models in various sizes",
+      "capabilities": [
+        "embedding"
+      ],
+      "parameterPills": [
+        "0.6b",
+        "4b",
+        "8b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "5.4M",
+      "tagCount": 12,
+      "updatedLabel": "1y",
+      "url": "https://ollama.com/library/qwen3-embedding"
+    },
+    {
+      "slug": "mxbai-embed-large",
+      "name": "mxbai-embed-large",
+      "description": "State-of-the-art large embedding model from mixedbread.ai",
+      "capabilities": [
+        "embedding"
+      ],
+      "parameterPills": [
+        "335m"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "18.4M",
+      "tagCount": 4,
+      "updatedLabel": "2y",
+      "url": "https://ollama.com/library/mxbai-embed-large"
+    },
+    {
+      "slug": "qwen2.5vl",
+      "name": "qwen2.5vl",
+      "description": "Flagship vision-language model of Qwen and also a significant leap from the previous Qwen2-VL.",
+      "capabilities": [
+        "vision"
+      ],
+      "parameterPills": [
+        "3b",
+        "7b",
+        "32b",
+        "72b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "7.2M",
+      "tagCount": 17,
+      "updatedLabel": "1y",
+      "url": "https://ollama.com/library/qwen2.5vl"
+    },
+    {
+      "slug": "devstral-small-2",
+      "name": "devstral-small-2",
+      "description": "24B model that excels at using tools to explore codebases, editing multiple files and power software engineering agents.",
+      "capabilities": [
+        "vision",
+        "tools"
+      ],
+      "parameterPills": [
+        "24b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "3M",
+      "tagCount": 6,
+      "updatedLabel": "1y",
+      "url": "https://ollama.com/library/devstral-small-2"
+    },
+    {
+      "slug": "phi4",
+      "name": "phi4",
+      "description": "Phi-4 is a 14B parameter, state-of-the-art open model from Microsoft.",
+      "capabilities": [],
+      "parameterPills": [
+        "14b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "7.9M",
+      "tagCount": 5,
+      "updatedLabel": "1y",
+      "url": "https://ollama.com/library/phi4"
+    },
+    {
+      "slug": "llava",
+      "name": "llava",
+      "description": "🌋 LLaVA is a novel end-to-end trained large multimodal model that combines a vision encoder and Vicuna for general-purpose visual and language understanding. Updated to version 1.6.",
+      "capabilities": [
+        "vision"
+      ],
+      "parameterPills": [
+        "7b",
+        "13b",
+        "34b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "15.6M",
+      "tagCount": 98,
+      "updatedLabel": "2y",
+      "url": "https://ollama.com/library/llava"
+    },
+    {
+      "slug": "bge-m3",
+      "name": "bge-m3",
+      "description": "BGE-M3 is a new model from BAAI distinguished for its versatility in Multi-Functionality, Multi-Linguality, and Multi-Granularity.",
+      "capabilities": [
+        "embedding"
+      ],
+      "parameterPills": [
+        "567m"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "9.9M",
+      "tagCount": 3,
+      "updatedLabel": "2y",
+      "url": "https://ollama.com/library/bge-m3"
+    },
+    {
+      "slug": "embeddinggemma",
+      "name": "embeddinggemma",
+      "description": "EmbeddingGemma is a 300M parameter embedding model from Google.",
+      "capabilities": [
+        "embedding"
+      ],
+      "parameterPills": [
+        "300m"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "3.3M",
+      "tagCount": 5,
+      "updatedLabel": "1y",
+      "url": "https://ollama.com/library/embeddinggemma"
+    },
+    {
+      "slug": "llama3.2-vision",
+      "name": "llama3.2-vision",
+      "description": "Llama 3.2 Vision is a collection of instruction-tuned image reasoning generative models in 11B and 90B sizes.",
+      "capabilities": [
+        "vision"
+      ],
+      "parameterPills": [
+        "11b",
+        "90b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "5.8M",
+      "tagCount": 9,
+      "updatedLabel": "1y",
+      "url": "https://ollama.com/library/llama3.2-vision"
+    },
+    {
+      "slug": "gemma",
+      "name": "gemma",
+      "description": "Gemma is a family of lightweight, state-of-the-art open models built by Google DeepMind. Updated to version 1.1",
+      "capabilities": [],
+      "parameterPills": [
+        "2b",
+        "7b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "8.6M",
+      "tagCount": 102,
+      "updatedLabel": "2y",
+      "url": "https://ollama.com/library/gemma"
+    },
+    {
+      "slug": "minicpm-v",
+      "name": "minicpm-v",
+      "description": "A series of multimodal LLMs (MLLMs) designed for vision-language understanding.",
+      "capabilities": [
+        "vision"
+      ],
+      "parameterPills": [
+        "8b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "5.9M",
+      "tagCount": 17,
+      "updatedLabel": "2y",
+      "url": "https://ollama.com/library/minicpm-v"
+    },
+    {
+      "slug": "qwen",
+      "name": "qwen",
+      "description": "Qwen 1.5 is a series of large language models by Alibaba Cloud spanning from 0.5B to 110B parameters",
+      "capabilities": [],
+      "parameterPills": [
+        "0.5b",
+        "1.8b",
+        "4b",
+        "7b",
+        "14b",
+        "32b",
+        "72b",
+        "110b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "8.6M",
+      "tagCount": 379,
+      "updatedLabel": "2y",
+      "url": "https://ollama.com/library/qwen"
+    },
+    {
+      "slug": "ministral-3",
+      "name": "ministral-3",
+      "description": "The Ministral 3 family is designed for edge deployment, capable of running on a wide range of hardware.",
+      "capabilities": [
+        "vision",
+        "tools"
+      ],
+      "parameterPills": [
+        "3b",
+        "8b",
+        "14b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "1.8M",
+      "tagCount": 13,
+      "updatedLabel": "1y",
+      "url": "https://ollama.com/library/ministral-3"
+    },
+    {
+      "slug": "qwen2",
+      "name": "qwen2",
+      "description": "Qwen2 is a new series of large language models from Alibaba group",
+      "capabilities": [
+        "tools"
+      ],
+      "parameterPills": [
+        "0.5b",
+        "1.5b",
+        "7b",
+        "72b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "6.5M",
+      "tagCount": 97,
+      "updatedLabel": "2y",
+      "url": "https://ollama.com/library/qwen2"
+    },
+    {
+      "slug": "dolphin3",
+      "name": "dolphin3",
+      "description": "Dolphin 3.0 Llama 3.1 8B 🐬 is the next generation of the Dolphin series of instruct-tuned models designed to be the ultimate general purpose local model, enabling coding, math, agentic, function calling, and general use cases.",
+      "capabilities": [],
+      "parameterPills": [
+        "8b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "4.3M",
+      "tagCount": 5,
+      "updatedLabel": "1y",
+      "url": "https://ollama.com/library/dolphin3"
+    },
+    {
+      "slug": "llama3.3",
+      "name": "llama3.3",
+      "description": "New state of the art 70B model. Llama 3.3 70B offers similar performance compared to the Llama 3.1 405B model.",
+      "capabilities": [
+        "tools"
+      ],
+      "parameterPills": [
+        "70b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "4.6M",
+      "tagCount": 14,
+      "updatedLabel": "2y",
+      "url": "https://ollama.com/library/llama3.3"
+    },
+    {
+      "slug": "mistral-nemo",
+      "name": "mistral-nemo",
+      "description": "A state-of-the-art 12B model with 128k context length, built by Mistral AI in collaboration with NVIDIA.",
+      "capabilities": [
+        "tools"
+      ],
+      "parameterPills": [
+        "12b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "5.9M",
+      "tagCount": 17,
+      "updatedLabel": "1y",
+      "url": "https://ollama.com/library/mistral-nemo"
+    },
+    {
+      "slug": "gemma3n",
+      "name": "gemma3n",
+      "description": "Gemma 3n models are designed for efficient execution on everyday devices such as laptops, tablets or phones.",
+      "capabilities": [
+        "vision"
+      ],
+      "parameterPills": [
+        "e2b",
+        "e4b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "2.7M",
+      "tagCount": 11,
+      "updatedLabel": "2mo",
+      "url": "https://ollama.com/library/gemma3n"
+    },
+    {
+      "slug": "codellama",
+      "name": "codellama",
+      "description": "A large language model that can use text prompts to generate and discuss code.",
+      "capabilities": [],
+      "parameterPills": [
+        "7b",
+        "13b",
+        "34b",
+        "70b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "9M",
+      "tagCount": 199,
+      "updatedLabel": "2y",
+      "url": "https://ollama.com/library/codellama"
+    },
+    {
+      "slug": "deepseek-v3",
+      "name": "deepseek-v3",
+      "description": "A strong Mixture-of-Experts (MoE) language model with 671B total parameters with 37B activated for each token.",
+      "capabilities": [],
+      "parameterPills": [
+        "671b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "3.9M",
+      "tagCount": 5,
+      "updatedLabel": "1y",
+      "url": "https://ollama.com/library/deepseek-v3"
+    },
+    {
+      "slug": "mistral-small3.2",
+      "name": "mistral-small3.2",
+      "description": "An update to Mistral Small that improves on function calling, instruction following, and less repetition errors.",
+      "capabilities": [
+        "vision",
+        "tools"
+      ],
+      "parameterPills": [
+        "24b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "2.6M",
+      "tagCount": 5,
+      "updatedLabel": "1y",
+      "url": "https://ollama.com/library/mistral-small3.2"
+    },
+    {
+      "slug": "olmo2",
+      "name": "olmo2",
+      "description": "OLMo 2 is a new family of 7B and 13B models trained on up to 5T tokens. These models are on par with or better than equivalently sized fully open models, and competitive with open-weight models such as Llama 3.1 on English academic benchmarks.",
+      "capabilities": [],
+      "parameterPills": [
+        "7b",
+        "13b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "3.8M",
+      "tagCount": 9,
+      "updatedLabel": "1y",
+      "url": "https://ollama.com/library/olmo2"
+    },
+    {
+      "slug": "nomic-embed-text-v2-moe",
+      "name": "nomic-embed-text-v2-moe",
+      "description": "nomic-embed-text-v2-moe is a multilingual MoE text embedding model that excels at multilingual retrieval.",
+      "capabilities": [
+        "embedding"
+      ],
+      "parameterPills": [],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "1.5M",
+      "tagCount": 0,
+      "updatedLabel": "1y",
+      "url": "https://ollama.com/library/nomic-embed-text-v2-moe"
+    },
+    {
+      "slug": "smollm2",
+      "name": "smollm2",
+      "description": "SmolLM2 is a family of compact language models available in three size: 135M, 360M, and 1.7B parameters.",
+      "capabilities": [
+        "tools"
+      ],
+      "parameterPills": [
+        "135m",
+        "360m",
+        "1.7b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "4.4M",
+      "tagCount": 49,
+      "updatedLabel": "2y",
+      "url": "https://ollama.com/library/smollm2"
+    },
+    {
+      "slug": "tinyllama",
+      "name": "tinyllama",
+      "description": "The TinyLlama project is an open endeavor to train a compact 1.1B Llama model on 3 trillion tokens.",
+      "capabilities": [],
+      "parameterPills": [
+        "1.1b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "7.2M",
+      "tagCount": 36,
+      "updatedLabel": "2y",
+      "url": "https://ollama.com/library/tinyllama"
+    },
+    {
+      "slug": "llama2",
+      "name": "llama2",
+      "description": "Llama 2 is a collection of foundation language models ranging from 7B to 70B parameters.",
+      "capabilities": [],
+      "parameterPills": [
+        "7b",
+        "13b",
+        "70b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "7.7M",
+      "tagCount": 102,
+      "updatedLabel": "2y",
+      "url": "https://ollama.com/library/llama2"
+    },
+    {
+      "slug": "granite4",
+      "name": "granite4",
+      "description": "Granite 4 features improved instruction following (IF) and tool-calling capabilities, making them more effective in enterprise applications.",
+      "capabilities": [
+        "tools"
+      ],
+      "parameterPills": [
+        "350m",
+        "1b",
+        "3b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "1.7M",
+      "tagCount": 17,
+      "updatedLabel": "1y",
+      "url": "https://ollama.com/library/granite4"
+    },
+    {
+      "slug": "granite3.1-moe",
+      "name": "granite3.1-moe",
+      "description": "The IBM Granite 1B and 3B models are long-context mixture of experts (MoE) Granite models from IBM designed for low latency usage.",
+      "capabilities": [
+        "tools"
+      ],
+      "parameterPills": [
+        "1b",
+        "3b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "3.2M",
+      "tagCount": 33,
+      "updatedLabel": "1y",
+      "url": "https://ollama.com/library/granite3.1-moe"
+    },
+    {
+      "slug": "nemotron-3-nano",
+      "name": "nemotron-3-nano",
+      "description": "Nemotron-3-Nano is a new Standard for Efficient, Open, and Intelligent Agentic Models, now updated with a 4B parameter count model.",
+      "capabilities": [
+        "tools",
+        "thinking"
+      ],
+      "parameterPills": [
+        "4b",
+        "30b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "1.1M",
+      "tagCount": 19,
+      "updatedLabel": "2mo",
+      "url": "https://ollama.com/library/nemotron-3-nano"
+    },
+    {
+      "slug": "cogito",
+      "name": "cogito",
+      "description": "Cogito v1 Preview is a family of hybrid reasoning models by Deep Cogito that outperform the best available open models of the same size, including counterparts from LLaMA, DeepSeek, and Qwen across most standard benchmarks.",
+      "capabilities": [
+        "tools"
+      ],
+      "parameterPills": [
+        "3b",
+        "8b",
+        "14b",
+        "32b",
+        "70b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "2.2M",
+      "tagCount": 20,
+      "updatedLabel": "1y",
+      "url": "https://ollama.com/library/cogito"
+    },
+    {
+      "slug": "mistral-small",
+      "name": "mistral-small",
+      "description": "Mistral Small 3 sets a new benchmark in the “small” Large Language Models category below 70B.",
+      "capabilities": [
+        "tools"
+      ],
+      "parameterPills": [
+        "22b",
+        "24b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "3.2M",
+      "tagCount": 21,
+      "updatedLabel": "1y",
+      "url": "https://ollama.com/library/mistral-small"
+    },
+    {
+      "slug": "falcon3",
+      "name": "falcon3",
+      "description": "A family of efficient AI models under 10B parameters performant in science, math, and coding through innovative training techniques.",
+      "capabilities": [],
+      "parameterPills": [
+        "1b",
+        "3b",
+        "7b",
+        "10b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "2.7M",
+      "tagCount": 17,
+      "updatedLabel": "2y",
+      "url": "https://ollama.com/library/falcon3"
+    },
+    {
+      "slug": "deepseek-coder",
+      "name": "deepseek-coder",
+      "description": "DeepSeek Coder is a capable coding model trained on two trillion code and natural language tokens.",
+      "capabilities": [],
+      "parameterPills": [
+        "1.3b",
+        "6.7b",
+        "33b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "5.1M",
+      "tagCount": 102,
+      "updatedLabel": "2y",
+      "url": "https://ollama.com/library/deepseek-coder"
+    },
+    {
+      "slug": "qwen3-coder-next",
+      "name": "qwen3-coder-next",
+      "description": "Qwen3-Coder-Next is a coding-focused language model from Alibaba's Qwen team, optimized for agentic coding workflows and local development.",
+      "capabilities": [
+        "tools"
+      ],
+      "parameterPills": [],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "2.3M",
+      "tagCount": 3,
+      "updatedLabel": "10mo",
+      "url": "https://ollama.com/library/qwen3-coder-next"
+    },
+    {
+      "slug": "deepseek-coder-v2",
+      "name": "deepseek-coder-v2",
+      "description": "An open-source Mixture-of-Experts code language model that achieves performance comparable to GPT4-Turbo in code-specific tasks.",
+      "capabilities": [],
+      "parameterPills": [
+        "16b",
+        "236b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "3.5M",
+      "tagCount": 64,
+      "updatedLabel": "2y",
+      "url": "https://ollama.com/library/deepseek-coder-v2"
+    },
+    {
+      "slug": "llama4",
+      "name": "llama4",
+      "description": "Meta's latest collection of multimodal models.",
+      "capabilities": [
+        "vision",
+        "tools"
+      ],
+      "parameterPills": [
+        "16x17b",
+        "128x17b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "2M",
+      "tagCount": 11,
+      "updatedLabel": "1y",
+      "url": "https://ollama.com/library/llama4"
+    },
+    {
+      "slug": "all-minilm",
+      "name": "all-minilm",
+      "description": "Embedding models on very large sentence level datasets.",
+      "capabilities": [
+        "embedding"
+      ],
+      "parameterPills": [
+        "22m",
+        "33m"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "4.1M",
+      "tagCount": 10,
+      "updatedLabel": "2y",
+      "url": "https://ollama.com/library/all-minilm"
+    },
+    {
+      "slug": "phi4-mini",
+      "name": "phi4-mini",
+      "description": "Phi-4-mini brings significant enhancements in multilingual support, reasoning, and mathematics, and now, the long-awaited function calling feature is finally supported.",
+      "capabilities": [
+        "tools"
+      ],
+      "parameterPills": [
+        "3.8b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "2.1M",
+      "tagCount": 5,
+      "updatedLabel": "1y",
+      "url": "https://ollama.com/library/phi4-mini"
+    },
+    {
+      "slug": "phi4-reasoning",
+      "name": "phi4-reasoning",
+      "description": "Phi 4 reasoning and reasoning plus are 14-billion parameter open-weight reasoning models that rival much larger models on complex reasoning tasks.",
+      "capabilities": [],
+      "parameterPills": [
+        "14b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "1.8M",
+      "tagCount": 9,
+      "updatedLabel": "1y",
+      "url": "https://ollama.com/library/phi4-reasoning"
+    },
+    {
+      "slug": "qwq",
+      "name": "qwq",
+      "description": "QwQ is the reasoning model of the Qwen series.",
+      "capabilities": [
+        "tools"
+      ],
+      "parameterPills": [
+        "32b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "2.3M",
+      "tagCount": 8,
+      "updatedLabel": "1y",
+      "url": "https://ollama.com/library/qwq"
+    },
+    {
+      "slug": "magistral",
+      "name": "magistral",
+      "description": "Magistral is a small, efficient reasoning model with 24B parameters.",
+      "capabilities": [
+        "tools",
+        "thinking"
+      ],
+      "parameterPills": [
+        "24b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "1.5M",
+      "tagCount": 5,
+      "updatedLabel": "1y",
+      "url": "https://ollama.com/library/magistral"
+    },
+    {
+      "slug": "codegemma",
+      "name": "codegemma",
+      "description": "CodeGemma is a collection of powerful, lightweight models that can perform a variety of coding tasks like fill-in-the-middle code completion, code generation, natural language understanding, mathematical reasoning, and instruction following.",
+      "capabilities": [],
+      "parameterPills": [
+        "2b",
+        "7b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "3.4M",
+      "tagCount": 85,
+      "updatedLabel": "2y",
+      "url": "https://ollama.com/library/codegemma"
+    },
+    {
+      "slug": "smollm",
+      "name": "smollm",
+      "description": "🪐 A family of small models with 135M, 360M, and 1.7B parameters, trained on a new high-quality dataset.",
+      "capabilities": [],
+      "parameterPills": [
+        "135m",
+        "360m",
+        "1.7b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "2.7M",
+      "tagCount": 94,
+      "updatedLabel": "2y",
+      "url": "https://ollama.com/library/smollm"
+    },
+    {
+      "slug": "snowflake-arctic-embed",
+      "name": "snowflake-arctic-embed",
+      "description": "A suite of text embedding models by Snowflake, optimized for performance.",
+      "capabilities": [
+        "embedding"
+      ],
+      "parameterPills": [
+        "22m",
+        "33m",
+        "110m",
+        "137m",
+        "335m"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "3.3M",
+      "tagCount": 16,
+      "updatedLabel": "2y",
+      "url": "https://ollama.com/library/snowflake-arctic-embed"
+    },
+    {
+      "slug": "starcoder2",
+      "name": "starcoder2",
+      "description": "StarCoder2 is the next generation of transparently trained open code LLMs that comes in three sizes: 3B, 7B and 15B parameters.",
+      "capabilities": [],
+      "parameterPills": [
+        "3b",
+        "7b",
+        "15b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "3.2M",
+      "tagCount": 67,
+      "updatedLabel": "2y",
+      "url": "https://ollama.com/library/starcoder2"
+    },
+    {
+      "slug": "deepseek-ocr",
+      "name": "deepseek-ocr",
+      "description": "DeepSeek-OCR is a vision-language model that can perform token-efficient OCR.",
+      "capabilities": [
+        "vision"
+      ],
+      "parameterPills": [
+        "3b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "758.9K",
+      "tagCount": 3,
+      "updatedLabel": "1y",
+      "url": "https://ollama.com/library/deepseek-ocr"
+    },
+    {
+      "slug": "devstral",
+      "name": "devstral",
+      "description": "Devstral: the best open source model for coding agents",
+      "capabilities": [
+        "tools"
+      ],
+      "parameterPills": [
+        "24b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "1.2M",
+      "tagCount": 5,
+      "updatedLabel": "1y",
+      "url": "https://ollama.com/library/devstral"
+    },
+    {
+      "slug": "mixtral",
+      "name": "mixtral",
+      "description": "A set of Mixture of Experts (MoE) model with open weights by Mistral AI in 8x7b and 8x22b parameter sizes.",
+      "capabilities": [
+        "tools"
+      ],
+      "parameterPills": [
+        "8x7b",
+        "8x22b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "3M",
+      "tagCount": 70,
+      "updatedLabel": "2y",
+      "url": "https://ollama.com/library/mixtral"
+    },
+    {
+      "slug": "llava-llama3",
+      "name": "llava-llama3",
+      "description": "A LLaVA model fine-tuned from Llama 3 Instruct with better scores in several benchmarks.",
+      "capabilities": [
+        "vision"
+      ],
+      "parameterPills": [
+        "8b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "2.4M",
+      "tagCount": 4,
+      "updatedLabel": "2y",
+      "url": "https://ollama.com/library/llava-llama3"
+    },
+    {
+      "slug": "moondream",
+      "name": "moondream",
+      "description": "moondream2 is a small vision language model designed to run efficiently on edge devices.",
+      "capabilities": [
+        "vision"
+      ],
+      "parameterPills": [
+        "1.8b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "2.4M",
+      "tagCount": 18,
+      "updatedLabel": "2y",
+      "url": "https://ollama.com/library/moondream"
+    },
+    {
+      "slug": "orca-mini",
+      "name": "orca-mini",
+      "description": "A general-purpose model ranging from 3 billion parameters to 70 billion, suitable for entry-level hardware.",
+      "capabilities": [],
+      "parameterPills": [
+        "3b",
+        "7b",
+        "13b",
+        "70b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "3.3M",
+      "tagCount": 119,
+      "updatedLabel": "3y",
+      "url": "https://ollama.com/library/orca-mini"
+    },
+    {
+      "slug": "granite3.3",
+      "name": "granite3.3",
+      "description": "IBM Granite 2B and 8B models are 128K context length language models that have been fine-tuned for improved reasoning and instruction-following capabilities.",
+      "capabilities": [
+        "tools"
+      ],
+      "parameterPills": [
+        "2b",
+        "8b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "1.2M",
+      "tagCount": 3,
+      "updatedLabel": "1y",
+      "url": "https://ollama.com/library/granite3.3"
+    },
+    {
+      "slug": "hermes3",
+      "name": "hermes3",
+      "description": "Hermes 3 is the latest version of the flagship Hermes series of LLMs by Nous Research",
+      "capabilities": [
+        "tools"
+      ],
+      "parameterPills": [
+        "3b",
+        "8b",
+        "70b",
+        "405b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "1.9M",
+      "tagCount": 65,
+      "updatedLabel": "2y",
+      "url": "https://ollama.com/library/hermes3"
+    },
+    {
+      "slug": "dolphin-llama3",
+      "name": "dolphin-llama3",
+      "description": "Dolphin 2.9 is a new model with 8B and 70B sizes by Eric Hartford based on Llama 3 that has a variety of instruction, conversational, and coding skills.",
+      "capabilities": [],
+      "parameterPills": [
+        "8b",
+        "70b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "2.3M",
+      "tagCount": 53,
+      "updatedLabel": "2y",
+      "url": "https://ollama.com/library/dolphin-llama3"
+    },
+    {
+      "slug": "deepscaler",
+      "name": "deepscaler",
+      "description": "A fine-tuned version of Deepseek-R1-Distilled-Qwen-1.5B that surpasses the performance of OpenAI’s o1-preview with just 1.5B parameters on popular math evaluations.",
+      "capabilities": [],
+      "parameterPills": [
+        "1.5b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "1.3M",
+      "tagCount": 5,
+      "updatedLabel": "1y",
+      "url": "https://ollama.com/library/deepscaler"
+    },
+    {
+      "slug": "mistral-small3.1",
+      "name": "mistral-small3.1",
+      "description": "Building upon Mistral Small 3, Mistral Small 3.1 (2503) adds state-of-the-art vision understanding and enhances long context capabilities up to 128k tokens without compromising text performance.",
+      "capabilities": [
+        "vision",
+        "tools"
+      ],
+      "parameterPills": [
+        "24b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "1.1M",
+      "tagCount": 5,
+      "updatedLabel": "1y",
+      "url": "https://ollama.com/library/mistral-small3.1"
+    },
+    {
+      "slug": "rnj-1",
+      "name": "rnj-1",
+      "description": "Rnj-1 is a family of 8B parameter open-weight, dense models trained from scratch by Essential AI, optimized for code and STEM with capabilities on par with SOTA open-weight models.",
+      "capabilities": [
+        "tools"
+      ],
+      "parameterPills": [
+        "8b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "564.1K",
+      "tagCount": 5,
+      "updatedLabel": "1y",
+      "url": "https://ollama.com/library/rnj-1"
+    },
+    {
+      "slug": "deepseek-v3.1",
+      "name": "deepseek-v3.1",
+      "description": "DeepSeek-V3.1-Terminus is a hybrid model that supports both thinking mode and non-thinking mode.",
+      "capabilities": [
+        "tools",
+        "thinking"
+      ],
+      "parameterPills": [
+        "671b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "785.4K",
+      "tagCount": 7,
+      "updatedLabel": "1y",
+      "url": "https://ollama.com/library/deepseek-v3.1"
+    },
+    {
+      "slug": "llama2-uncensored",
+      "name": "llama2-uncensored",
+      "description": "Uncensored Llama 2 model by George Sung and Jarrad Hope.",
+      "capabilities": [],
+      "parameterPills": [
+        "7b",
+        "70b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "2.8M",
+      "tagCount": 34,
+      "updatedLabel": "3y",
+      "url": "https://ollama.com/library/llama2-uncensored"
+    },
+    {
+      "slug": "sqlcoder",
+      "name": "sqlcoder",
+      "description": "SQLCoder is a code completion model fined-tuned on StarCoder for SQL generation tasks",
+      "capabilities": [],
+      "parameterPills": [
+        "7b",
+        "15b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "2.7M",
+      "tagCount": 48,
+      "updatedLabel": "2y",
+      "url": "https://ollama.com/library/sqlcoder"
+    },
+    {
+      "slug": "openthinker",
+      "name": "openthinker",
+      "description": "A fully open-source family of reasoning models built using a dataset derived by distilling DeepSeek-R1.",
+      "capabilities": [],
+      "parameterPills": [
+        "7b",
+        "32b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "1.2M",
+      "tagCount": 15,
+      "updatedLabel": "1y",
+      "url": "https://ollama.com/library/openthinker"
+    },
+    {
+      "slug": "olmo-3",
+      "name": "olmo-3",
+      "description": "Olmo is a series of Open language models designed to enable the science of language models. These models are pre-trained on the Dolma 3 dataset and post-trained on the Dolci datasets.",
+      "capabilities": [
+        "tools",
+        "thinking"
+      ],
+      "parameterPills": [
+        "7b",
+        "32b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "523K",
+      "tagCount": 15,
+      "updatedLabel": "1y",
+      "url": "https://ollama.com/library/olmo-3"
+    },
+    {
+      "slug": "deepcoder",
+      "name": "deepcoder",
+      "description": "DeepCoder is a fully open-Source 14B coder model at O3-mini level, with a 1.5B version also available.",
+      "capabilities": [],
+      "parameterPills": [
+        "1.5b",
+        "14b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "1M",
+      "tagCount": 9,
+      "updatedLabel": "1y",
+      "url": "https://ollama.com/library/deepcoder"
+    },
+    {
+      "slug": "granite-code",
+      "name": "granite-code",
+      "description": "A family of open foundation models by IBM for Code Intelligence",
+      "capabilities": [],
+      "parameterPills": [
+        "3b",
+        "8b",
+        "20b",
+        "34b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "1.8M",
+      "tagCount": 162,
+      "updatedLabel": "2y",
+      "url": "https://ollama.com/library/granite-code"
+    },
+    {
+      "slug": "granite3.2-vision",
+      "name": "granite3.2-vision",
+      "description": "A compact and efficient vision-language model, specifically designed for visual document understanding, enabling automated content extraction from tables, charts, infographics, plots, diagrams, and more.",
+      "capabilities": [
+        "vision",
+        "tools"
+      ],
+      "parameterPills": [
+        "2b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "1.1M",
+      "tagCount": 5,
+      "updatedLabel": "1y",
+      "url": "https://ollama.com/library/granite3.2-vision"
+    },
+    {
+      "slug": "openhermes",
+      "name": "openhermes",
+      "description": "OpenHermes 2.5 is a 7B model fine-tuned by Teknium on Mistral with fully open datasets.",
+      "capabilities": [],
+      "parameterPills": [],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "2.1M",
+      "tagCount": 35,
+      "updatedLabel": "2y",
+      "url": "https://ollama.com/library/openhermes"
+    },
+    {
+      "slug": "qwen3-next",
+      "name": "qwen3-next",
+      "description": "The first installment in the Qwen3-Next series with strong performance in terms of both parameter efficiency and inference speed.",
+      "capabilities": [
+        "tools",
+        "thinking"
+      ],
+      "parameterPills": [
+        "80b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "644.2K",
+      "tagCount": 9,
+      "updatedLabel": "1y",
+      "url": "https://ollama.com/library/qwen3-next"
+    },
+    {
+      "slug": "starcoder",
+      "name": "starcoder",
+      "description": "StarCoder is a code generation model trained on 80+ programming languages.",
+      "capabilities": [],
+      "parameterPills": [
+        "1b",
+        "3b",
+        "7b",
+        "15b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "2.3M",
+      "tagCount": 100,
+      "updatedLabel": "3y",
+      "url": "https://ollama.com/library/starcoder"
+    },
+    {
+      "slug": "dolphin-mixtral",
+      "name": "dolphin-mixtral",
+      "description": "Uncensored, 8x7b and 8x22b fine-tuned models based on the Mixtral mixture of experts models that excels at coding tasks. Created by Eric Hartford.",
+      "capabilities": [],
+      "parameterPills": [
+        "8x7b",
+        "8x22b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "2.1M",
+      "tagCount": 70,
+      "updatedLabel": "2y",
+      "url": "https://ollama.com/library/dolphin-mixtral"
+    },
+    {
+      "slug": "dolphin-mistral",
+      "name": "dolphin-mistral",
+      "description": "The uncensored Dolphin model based on Mistral that excels at coding tasks. Updated to version 2.8.",
+      "capabilities": [],
+      "parameterPills": [
+        "7b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "2M",
+      "tagCount": 120,
+      "updatedLabel": "2y",
+      "url": "https://ollama.com/library/dolphin-mistral"
+    },
+    {
+      "slug": "granite3.1-dense",
+      "name": "granite3.1-dense",
+      "description": "The IBM Granite 2B and 8B models are text-only dense LLMs trained on over 12 trillion tokens of data, demonstrated significant improvements over their predecessors in performance and speed in IBM’s initial testing.",
+      "capabilities": [
+        "tools"
+      ],
+      "parameterPills": [
+        "2b",
+        "8b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "1.1M",
+      "tagCount": 33,
+      "updatedLabel": "1y",
+      "url": "https://ollama.com/library/granite3.1-dense"
+    },
+    {
+      "slug": "devstral-2",
+      "name": "devstral-2",
+      "description": "123B model that excels at using tools to explore codebases, editing multiple files and power software engineering agents.",
+      "capabilities": [
+        "tools"
+      ],
+      "parameterPills": [
+        "123b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "458.5K",
+      "tagCount": 5,
+      "updatedLabel": "1y",
+      "url": "https://ollama.com/library/devstral-2"
+    },
+    {
+      "slug": "wizardcoder",
+      "name": "wizardcoder",
+      "description": "State-of-the-art code generation model",
+      "capabilities": [],
+      "parameterPills": [
+        "33b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "2.2M",
+      "tagCount": 67,
+      "updatedLabel": "2y",
+      "url": "https://ollama.com/library/wizardcoder"
+    },
+    {
+      "slug": "mistral-large",
+      "name": "mistral-large",
+      "description": "Mistral Large 2 is Mistral's new flagship model that is significantly more capable in code generation, mathematics, and reasoning with 128k context window and support for dozens of languages.",
+      "capabilities": [
+        "tools"
+      ],
+      "parameterPills": [
+        "123b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "1.4M",
+      "tagCount": 32,
+      "updatedLabel": "2y",
+      "url": "https://ollama.com/library/mistral-large"
+    },
+    {
+      "slug": "command-r",
+      "name": "command-r",
+      "description": "Command R is a Large Language Model optimized for conversational interaction and long context tasks.",
+      "capabilities": [
+        "tools"
+      ],
+      "parameterPills": [
+        "35b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "1.6M",
+      "tagCount": 32,
+      "updatedLabel": "2y",
+      "url": "https://ollama.com/library/command-r"
+    },
+    {
+      "slug": "aya-expanse",
+      "name": "aya-expanse",
+      "description": "Cohere For AI's language models trained to perform well across 23 different languages.",
+      "capabilities": [
+        "tools"
+      ],
+      "parameterPills": [
+        "8b",
+        "32b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "1.2M",
+      "tagCount": 33,
+      "updatedLabel": "2y",
+      "url": "https://ollama.com/library/aya-expanse"
+    },
+    {
+      "slug": "qwen2-math",
+      "name": "qwen2-math",
+      "description": "Qwen2 Math is a series of specialized math language models built upon the Qwen2 LLMs, which significantly outperforms the mathematical capabilities of open-source models and even closed-source models (e.g., GPT4o).",
+      "capabilities": [],
+      "parameterPills": [
+        "1.5b",
+        "7b",
+        "72b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "1.3M",
+      "tagCount": 52,
+      "updatedLabel": "2y",
+      "url": "https://ollama.com/library/qwen2-math"
+    },
+    {
+      "slug": "llama-guard3",
+      "name": "llama-guard3",
+      "description": "Llama Guard 3 is a series of models fine-tuned for content safety classification of LLM inputs and responses.",
+      "capabilities": [],
+      "parameterPills": [
+        "1b",
+        "8b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "1.2M",
+      "tagCount": 33,
+      "updatedLabel": "2y",
+      "url": "https://ollama.com/library/llama-guard3"
+    },
+    {
+      "slug": "glm4",
+      "name": "glm4",
+      "description": "A strong multi-lingual general language model with competitive performance to Llama 3.",
+      "capabilities": [],
+      "parameterPills": [
+        "9b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "1.4M",
+      "tagCount": 32,
+      "updatedLabel": "2y",
+      "url": "https://ollama.com/library/glm4"
+    },
+    {
+      "slug": "granite3-dense",
+      "name": "granite3-dense",
+      "description": "The IBM Granite 2B and 8B models are designed to support tool-based use cases and support for retrieval augmented generation (RAG), streamlining code generation, translation and bug fixing.",
+      "capabilities": [
+        "tools"
+      ],
+      "parameterPills": [
+        "2b",
+        "8b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "1.1M",
+      "tagCount": 33,
+      "updatedLabel": "2y",
+      "url": "https://ollama.com/library/granite3-dense"
+    },
+    {
+      "slug": "codestral",
+      "name": "codestral",
+      "description": "Codestral is Mistral AI’s first-ever code model designed for code generation tasks.",
+      "capabilities": [],
+      "parameterPills": [
+        "22b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "1.4M",
+      "tagCount": 17,
+      "updatedLabel": "2y",
+      "url": "https://ollama.com/library/codestral"
+    },
+    {
+      "slug": "yi-coder",
+      "name": "yi-coder",
+      "description": "Yi-Coder is a series of open-source code language models that delivers state-of-the-art coding performance with fewer than 10 billion parameters.",
+      "capabilities": [],
+      "parameterPills": [
+        "1.5b",
+        "9b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "1.2M",
+      "tagCount": 67,
+      "updatedLabel": "2y",
+      "url": "https://ollama.com/library/yi-coder"
+    },
+    {
+      "slug": "exaone-deep",
+      "name": "exaone-deep",
+      "description": "EXAONE Deep exhibits superior capabilities in various reasoning tasks including math and coding benchmarks, ranging from 2.4B to 32B parameters developed and released by LG AI Research.",
+      "capabilities": [],
+      "parameterPills": [
+        "2.4b",
+        "7.8b",
+        "32b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "822.7K",
+      "tagCount": 13,
+      "updatedLabel": "1y",
+      "url": "https://ollama.com/library/exaone-deep"
+    },
+    {
+      "slug": "dolphin-phi",
+      "name": "dolphin-phi",
+      "description": "2.7B uncensored Dolphin model by Eric Hartford, based on the Phi language model by Microsoft Research.",
+      "capabilities": [],
+      "parameterPills": [
+        "2.7b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "1.7M",
+      "tagCount": 15,
+      "updatedLabel": "2y",
+      "url": "https://ollama.com/library/dolphin-phi"
+    },
+    {
+      "slug": "granite3-moe",
+      "name": "granite3-moe",
+      "description": "The IBM Granite 1B and 3B models are the first mixture of experts (MoE) Granite models from IBM designed for low latency usage.",
+      "capabilities": [
+        "tools"
+      ],
+      "parameterPills": [
+        "1b",
+        "3b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "1M",
+      "tagCount": 33,
+      "updatedLabel": "2y",
+      "url": "https://ollama.com/library/granite3-moe"
+    },
+    {
+      "slug": "llava-phi3",
+      "name": "llava-phi3",
+      "description": "A new small LLaVA model fine-tuned from Phi 3 Mini.",
+      "capabilities": [
+        "vision"
+      ],
+      "parameterPills": [
+        "3.8b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "1.4M",
+      "tagCount": 4,
+      "updatedLabel": "2y",
+      "url": "https://ollama.com/library/llava-phi3"
+    },
+    {
+      "slug": "yi",
+      "name": "yi",
+      "description": "Yi 1.5 is a high-performing, bilingual language model.",
+      "capabilities": [],
+      "parameterPills": [
+        "6b",
+        "9b",
+        "34b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "1.7M",
+      "tagCount": 174,
+      "updatedLabel": "2y",
+      "url": "https://ollama.com/library/yi"
+    },
+    {
+      "slug": "deepseek-v2",
+      "name": "deepseek-v2",
+      "description": "A strong, economical, and efficient Mixture-of-Experts language model.",
+      "capabilities": [],
+      "parameterPills": [
+        "16b",
+        "236b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "1.3M",
+      "tagCount": 34,
+      "updatedLabel": "2y",
+      "url": "https://ollama.com/library/deepseek-v2"
+    },
+    {
+      "slug": "shieldgemma",
+      "name": "shieldgemma",
+      "description": "ShieldGemma is set of instruction tuned models for evaluating the safety of text prompt input and text output responses against a set of defined safety policies.",
+      "capabilities": [],
+      "parameterPills": [
+        "2b",
+        "9b",
+        "27b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "1M",
+      "tagCount": 49,
+      "updatedLabel": "2y",
+      "url": "https://ollama.com/library/shieldgemma"
+    },
+    {
+      "slug": "phi3.5",
+      "name": "phi3.5",
+      "description": "A lightweight AI model with 3.8 billion parameters with performance overtaking similarly and larger sized models.",
+      "capabilities": [],
+      "parameterPills": [
+        "3.8b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "1.1M",
+      "tagCount": 17,
+      "updatedLabel": "2y",
+      "url": "https://ollama.com/library/phi3.5"
+    },
+    {
+      "slug": "phi",
+      "name": "phi",
+      "description": "Phi-2: a 2.7B language model by Microsoft Research that demonstrates outstanding reasoning and language understanding capabilities.",
+      "capabilities": [],
+      "parameterPills": [
+        "2.7b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "1.6M",
+      "tagCount": 18,
+      "updatedLabel": "2y",
+      "url": "https://ollama.com/library/phi"
+    },
+    {
+      "slug": "internlm2",
+      "name": "internlm2",
+      "description": "InternLM2.5 is a 7B parameter model tailored for practical scenarios with outstanding reasoning capability.",
+      "capabilities": [],
+      "parameterPills": [
+        "1m",
+        "1.8b",
+        "7b",
+        "20b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "1.2M",
+      "tagCount": 65,
+      "updatedLabel": "2y",
+      "url": "https://ollama.com/library/internlm2"
+    },
+    {
+      "slug": "wizardlm2",
+      "name": "wizardlm2",
+      "description": "State of the art large language model from Microsoft AI with improved performance on complex chat, multilingual, reasoning and agent use cases.",
+      "capabilities": [],
+      "parameterPills": [
+        "7b",
+        "8x22b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "1.3M",
+      "tagCount": 22,
+      "updatedLabel": "2y",
+      "url": "https://ollama.com/library/wizardlm2"
+    },
+    {
+      "slug": "reader-lm",
+      "name": "reader-lm",
+      "description": "A series of models that convert HTML content to Markdown content, which is useful for content conversion tasks.",
+      "capabilities": [],
+      "parameterPills": [
+        "0.5b",
+        "1.5b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "1M",
+      "tagCount": 33,
+      "updatedLabel": "2y",
+      "url": "https://ollama.com/library/reader-lm"
+    },
+    {
+      "slug": "aya",
+      "name": "aya",
+      "description": "Aya 23, released by Cohere, is a new family of state-of-the-art, multilingual models that support 23 languages.",
+      "capabilities": [],
+      "parameterPills": [
+        "8b",
+        "35b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "1.2M",
+      "tagCount": 33,
+      "updatedLabel": "2y",
+      "url": "https://ollama.com/library/aya"
+    },
+    {
+      "slug": "olmo-3.1",
+      "name": "olmo-3.1",
+      "description": "Olmo is a series of Open language models designed to enable the science of language models. These models are pre-trained on the Dolma 3 dataset and post-trained on the Dolci datasets.",
+      "capabilities": [
+        "tools",
+        "thinking"
+      ],
+      "parameterPills": [
+        "32b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "346K",
+      "tagCount": 10,
+      "updatedLabel": "1y",
+      "url": "https://ollama.com/library/olmo-3.1"
+    },
+    {
+      "slug": "mistral-openorca",
+      "name": "mistral-openorca",
+      "description": "Mistral OpenOrca is a 7 billion parameter model, fine-tuned on top of the Mistral 7B model using the OpenOrca dataset.",
+      "capabilities": [],
+      "parameterPills": [
+        "7b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "1.6M",
+      "tagCount": 17,
+      "updatedLabel": "3y",
+      "url": "https://ollama.com/library/mistral-openorca"
+    },
+    {
+      "slug": "llama3-groq-tool-use",
+      "name": "llama3-groq-tool-use",
+      "description": "A series of models from Groq that represent a significant advancement in open-source AI capabilities for tool use/function calling.",
+      "capabilities": [
+        "tools"
+      ],
+      "parameterPills": [
+        "8b",
+        "70b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "1.1M",
+      "tagCount": 33,
+      "updatedLabel": "2y",
+      "url": "https://ollama.com/library/llama3-groq-tool-use"
+    },
+    {
+      "slug": "codeqwen",
+      "name": "codeqwen",
+      "description": "CodeQwen1.5 is a large language model pretrained on a large amount of code data.",
+      "capabilities": [],
+      "parameterPills": [
+        "7b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "1.2M",
+      "tagCount": 30,
+      "updatedLabel": "2y",
+      "url": "https://ollama.com/library/codeqwen"
+    },
+    {
+      "slug": "openchat",
+      "name": "openchat",
+      "description": "A family of open-source models trained on a wide variety of data, surpassing ChatGPT on various benchmarks. Updated to version 3.5-0106.",
+      "capabilities": [],
+      "parameterPills": [
+        "7b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "1.5M",
+      "tagCount": 50,
+      "updatedLabel": "2y",
+      "url": "https://ollama.com/library/openchat"
+    },
+    {
+      "slug": "paraphrase-multilingual",
+      "name": "paraphrase-multilingual",
+      "description": "Sentence-transformers model that can be used for tasks like clustering or semantic search.",
+      "capabilities": [
+        "embedding"
+      ],
+      "parameterPills": [
+        "278m"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "995.8K",
+      "tagCount": 3,
+      "updatedLabel": "2y",
+      "url": "https://ollama.com/library/paraphrase-multilingual"
+    },
+    {
+      "slug": "llama3-chatqa",
+      "name": "llama3-chatqa",
+      "description": "A model from NVIDIA based on Llama 3 that excels at conversational question answering (QA) and retrieval-augmented generation (RAG).",
+      "capabilities": [],
+      "parameterPills": [
+        "8b",
+        "70b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "1.1M",
+      "tagCount": 35,
+      "updatedLabel": "2y",
+      "url": "https://ollama.com/library/llama3-chatqa"
+    },
+    {
+      "slug": "deepseek-llm",
+      "name": "deepseek-llm",
+      "description": "An advanced language model crafted with 2 trillion bilingual tokens.",
+      "capabilities": [],
+      "parameterPills": [
+        "7b",
+        "67b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "1.4M",
+      "tagCount": 64,
+      "updatedLabel": "3y",
+      "url": "https://ollama.com/library/deepseek-llm"
+    },
+    {
+      "slug": "llama3-gradient",
+      "name": "llama3-gradient",
+      "description": "This model extends LLama-3 8B's context length from 8k to over 1m tokens.",
+      "capabilities": [],
+      "parameterPills": [
+        "8b",
+        "70b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "1.1M",
+      "tagCount": 35,
+      "updatedLabel": "2y",
+      "url": "https://ollama.com/library/llama3-gradient"
+    },
+    {
+      "slug": "stablelm2",
+      "name": "stablelm2",
+      "description": "Stable LM 2 is a state-of-the-art 1.6B and 12B parameter language model trained on multilingual data in English, Spanish, German, Italian, French, Portuguese, and Dutch.",
+      "capabilities": [],
+      "parameterPills": [
+        "1.6b",
+        "12b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "1.2M",
+      "tagCount": 84,
+      "updatedLabel": "2y",
+      "url": "https://ollama.com/library/stablelm2"
+    },
+    {
+      "slug": "neural-chat",
+      "name": "neural-chat",
+      "description": "A fine-tuned model based on Mistral with good coverage of domain and language.",
+      "capabilities": [],
+      "parameterPills": [
+        "7b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "1.3M",
+      "tagCount": 50,
+      "updatedLabel": "3y",
+      "url": "https://ollama.com/library/neural-chat"
+    },
+    {
+      "slug": "falcon",
+      "name": "falcon",
+      "description": "A large language model built by the Technology Innovation Institute (TII) for use in summarization, text generation, and chat bots.",
+      "capabilities": [],
+      "parameterPills": [
+        "7b",
+        "40b",
+        "180b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "1.4M",
+      "tagCount": 38,
+      "updatedLabel": "3y",
+      "url": "https://ollama.com/library/falcon"
+    },
+    {
+      "slug": "dolphincoder",
+      "name": "dolphincoder",
+      "description": "A 7B and 15B uncensored variant of the Dolphin model family that excels at coding, based on StarCoder2.",
+      "capabilities": [],
+      "parameterPills": [
+        "7b",
+        "15b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "1.1M",
+      "tagCount": 35,
+      "updatedLabel": "2y",
+      "url": "https://ollama.com/library/dolphincoder"
+    },
+    {
+      "slug": "zephyr",
+      "name": "zephyr",
+      "description": "Zephyr is a series of fine-tuned versions of the Mistral and Mixtral models that are trained to act as helpful assistants.",
+      "capabilities": [],
+      "parameterPills": [
+        "7b",
+        "141b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "1.4M",
+      "tagCount": 40,
+      "updatedLabel": "2y",
+      "url": "https://ollama.com/library/zephyr"
+    },
+    {
+      "slug": "vicuna",
+      "name": "vicuna",
+      "description": "General use chat model based on Llama and Llama 2 with 2K to 16K context sizes.",
+      "capabilities": [],
+      "parameterPills": [
+        "7b",
+        "13b",
+        "33b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "1.4M",
+      "tagCount": 111,
+      "updatedLabel": "3y",
+      "url": "https://ollama.com/library/vicuna"
+    },
+    {
+      "slug": "wizard-vicuna-uncensored",
+      "name": "wizard-vicuna-uncensored",
+      "description": "Wizard Vicuna Uncensored is a 7B, 13B, and 30B parameter model based on Llama 2 uncensored by Eric Hartford.",
+      "capabilities": [],
+      "parameterPills": [
+        "7b",
+        "13b",
+        "30b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "1.4M",
+      "tagCount": 49,
+      "updatedLabel": "3y",
+      "url": "https://ollama.com/library/wizard-vicuna-uncensored"
+    },
+    {
+      "slug": "stable-code",
+      "name": "stable-code",
+      "description": "Stable Code 3B is a coding model with instruct and code completion variants on par with models such as Code Llama 7B that are 2.5x larger.",
+      "capabilities": [],
+      "parameterPills": [
+        "3b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "1.2M",
+      "tagCount": 36,
+      "updatedLabel": "2y",
+      "url": "https://ollama.com/library/stable-code"
+    },
+    {
+      "slug": "nous-hermes2",
+      "name": "nous-hermes2",
+      "description": "The powerful family of models by Nous Research that excels at scientific discussion and coding tasks.",
+      "capabilities": [],
+      "parameterPills": [
+        "10.7b",
+        "34b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "1.2M",
+      "tagCount": 33,
+      "updatedLabel": "2y",
+      "url": "https://ollama.com/library/nous-hermes2"
+    },
+    {
+      "slug": "opencoder",
+      "name": "opencoder",
+      "description": "OpenCoder is an open and reproducible code LLM family which includes 1.5B and 8B models, supporting chat in English and Chinese languages.",
+      "capabilities": [],
+      "parameterPills": [
+        "1.5b",
+        "8b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "728.3K",
+      "tagCount": 9,
+      "updatedLabel": "2y",
+      "url": "https://ollama.com/library/opencoder"
+    },
+    {
+      "slug": "nous-hermes",
+      "name": "nous-hermes",
+      "description": "General use models based on Llama and Llama 2 from Nous Research.",
+      "capabilities": [],
+      "parameterPills": [
+        "7b",
+        "13b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "1.3M",
+      "tagCount": 63,
+      "updatedLabel": "3y",
+      "url": "https://ollama.com/library/nous-hermes"
+    },
+    {
+      "slug": "nemotron-mini",
+      "name": "nemotron-mini",
+      "description": "A commercial-friendly small language model by NVIDIA optimized for roleplay, RAG QA, and function calling.",
+      "capabilities": [
+        "tools"
+      ],
+      "parameterPills": [
+        "4b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "771.7K",
+      "tagCount": 17,
+      "updatedLabel": "2y",
+      "url": "https://ollama.com/library/nemotron-mini"
+    },
+    {
+      "slug": "exaone3.5",
+      "name": "exaone3.5",
+      "description": "EXAONE 3.5 is a collection of instruction-tuned bilingual (English and Korean) generative models ranging from 2.4B to 32B parameters, developed and released by LG AI Research.",
+      "capabilities": [],
+      "parameterPills": [
+        "2.4b",
+        "7.8b",
+        "32b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "660.2K",
+      "tagCount": 13,
+      "updatedLabel": "2y",
+      "url": "https://ollama.com/library/exaone3.5"
+    },
+    {
+      "slug": "llama2-chinese",
+      "name": "llama2-chinese",
+      "description": "Llama 2 based model fine tuned to improve Chinese dialogue ability.",
+      "capabilities": [],
+      "parameterPills": [
+        "7b",
+        "13b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "1.3M",
+      "tagCount": 35,
+      "updatedLabel": "3y",
+      "url": "https://ollama.com/library/llama2-chinese"
+    },
+    {
+      "slug": "xwinlm",
+      "name": "xwinlm",
+      "description": "Conversational model based on Llama 2 that performs competitively on various benchmarks.",
+      "capabilities": [],
+      "parameterPills": [
+        "7b",
+        "13b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "1.1M",
+      "tagCount": 80,
+      "updatedLabel": "3y",
+      "url": "https://ollama.com/library/xwinlm"
+    },
+    {
+      "slug": "functiongemma",
+      "name": "functiongemma",
+      "description": "FunctionGemma is a specialized version of Google's Gemma 3 270M model fine-tuned explicitly for function calling.",
+      "capabilities": [
+        "tools"
+      ],
+      "parameterPills": [
+        "270m"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "259.2K",
+      "tagCount": 4,
+      "updatedLabel": "1y",
+      "url": "https://ollama.com/library/functiongemma"
+    },
+    {
+      "slug": "solar",
+      "name": "solar",
+      "description": "A compact, yet powerful 10.7B large language model designed for single-turn conversation.",
+      "capabilities": [],
+      "parameterPills": [
+        "10.7b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "1.1M",
+      "tagCount": 32,
+      "updatedLabel": "3y",
+      "url": "https://ollama.com/library/solar"
+    },
+    {
+      "slug": "yarn-llama2",
+      "name": "yarn-llama2",
+      "description": "An extension of Llama 2 that supports a context of up to 128k tokens.",
+      "capabilities": [],
+      "parameterPills": [
+        "7b",
+        "13b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "1.1M",
+      "tagCount": 67,
+      "updatedLabel": "3y",
+      "url": "https://ollama.com/library/yarn-llama2"
+    },
+    {
+      "slug": "nemotron",
+      "name": "nemotron",
+      "description": "Llama-3.1-Nemotron-70B-Instruct is a large language model customized by NVIDIA to improve the helpfulness of LLM generated responses to user queries.",
+      "capabilities": [
+        "tools"
+      ],
+      "parameterPills": [
+        "70b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "674.8K",
+      "tagCount": 17,
+      "updatedLabel": "2y",
+      "url": "https://ollama.com/library/nemotron"
+    },
+    {
+      "slug": "athene-v2",
+      "name": "athene-v2",
+      "description": "Athene-V2 is a 72B parameter model which excels at code completion, mathematics, and log extraction tasks.",
+      "capabilities": [
+        "tools"
+      ],
+      "parameterPills": [
+        "72b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "639.9K",
+      "tagCount": 17,
+      "updatedLabel": "2y",
+      "url": "https://ollama.com/library/athene-v2"
+    },
+    {
+      "slug": "starling-lm",
+      "name": "starling-lm",
+      "description": "Starling is a large language model trained by reinforcement learning from AI feedback focused on improving chatbot helpfulness.",
+      "capabilities": [],
+      "parameterPills": [
+        "7b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "1.1M",
+      "tagCount": 36,
+      "updatedLabel": "2y",
+      "url": "https://ollama.com/library/starling-lm"
+    },
+    {
+      "slug": "command-r-plus",
+      "name": "command-r-plus",
+      "description": "Command R+ is a powerful, scalable large language model purpose-built to excel at real-world enterprise use cases.",
+      "capabilities": [
+        "tools"
+      ],
+      "parameterPills": [
+        "104b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "876.4K",
+      "tagCount": 21,
+      "updatedLabel": "2y",
+      "url": "https://ollama.com/library/command-r-plus"
+    },
+    {
+      "slug": "wizard-math",
+      "name": "wizard-math",
+      "description": "Model focused on math and logic problems",
+      "capabilities": [],
+      "parameterPills": [
+        "7b",
+        "13b",
+        "70b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "1.2M",
+      "tagCount": 64,
+      "updatedLabel": "3y",
+      "url": "https://ollama.com/library/wizard-math"
+    },
+    {
+      "slug": "llama-pro",
+      "name": "llama-pro",
+      "description": "An expansion of Llama 2 that specializes in integrating both general language understanding and domain-specific knowledge, particularly in programming and mathematics.",
+      "capabilities": [],
+      "parameterPills": [],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "992K",
+      "tagCount": 33,
+      "updatedLabel": "2y",
+      "url": "https://ollama.com/library/llama-pro"
+    },
+    {
+      "slug": "samantha-mistral",
+      "name": "samantha-mistral",
+      "description": "A companion assistant trained in philosophy, psychology, and personal relationships. Based on Mistral.",
+      "capabilities": [],
+      "parameterPills": [
+        "7b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "1.1M",
+      "tagCount": 49,
+      "updatedLabel": "3y",
+      "url": "https://ollama.com/library/samantha-mistral"
+    },
+    {
+      "slug": "cogito-2.1",
+      "name": "cogito-2.1",
+      "description": "The Cogito v2.1 LLMs are instruction tuned generative models. All models are released under MIT license for commercial use.",
+      "capabilities": [],
+      "parameterPills": [
+        "671b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "268.6K",
+      "tagCount": 5,
+      "updatedLabel": "1y",
+      "url": "https://ollama.com/library/cogito-2.1"
+    },
+    {
+      "slug": "granite3.2",
+      "name": "granite3.2",
+      "description": "Granite-3.2 is a family of long-context AI models from IBM Granite fine-tuned for thinking capabilities.",
+      "capabilities": [
+        "tools"
+      ],
+      "parameterPills": [
+        "2b",
+        "8b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "507.2K",
+      "tagCount": 9,
+      "updatedLabel": "1y",
+      "url": "https://ollama.com/library/granite3.2"
+    },
+    {
+      "slug": "orca2",
+      "name": "orca2",
+      "description": "Orca 2 is built by Microsoft research, and are a fine-tuned version of Meta's Llama 2 models. The model is designed to excel particularly in reasoning.",
+      "capabilities": [],
+      "parameterPills": [
+        "7b",
+        "13b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "1M",
+      "tagCount": 33,
+      "updatedLabel": "3y",
+      "url": "https://ollama.com/library/orca2"
+    },
+    {
+      "slug": "codegeex4",
+      "name": "codegeex4",
+      "description": "A versatile model for AI software development scenarios, including code completion.",
+      "capabilities": [],
+      "parameterPills": [
+        "9b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "744K",
+      "tagCount": 17,
+      "updatedLabel": "2y",
+      "url": "https://ollama.com/library/codegeex4"
+    },
+    {
+      "slug": "meditron",
+      "name": "meditron",
+      "description": "Open-source medical large language model adapted from Llama 2 to the medical domain.",
+      "capabilities": [],
+      "parameterPills": [
+        "7b",
+        "70b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "996.4K",
+      "tagCount": 22,
+      "updatedLabel": "3y",
+      "url": "https://ollama.com/library/meditron"
+    },
+    {
+      "slug": "bakllava",
+      "name": "bakllava",
+      "description": "BakLLaVA is a multimodal model consisting of the Mistral 7B base model augmented with the LLaVA architecture.",
+      "capabilities": [
+        "vision"
+      ],
+      "parameterPills": [
+        "7b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "967.1K",
+      "tagCount": 17,
+      "updatedLabel": "3y",
+      "url": "https://ollama.com/library/bakllava"
+    },
+    {
+      "slug": "reflection",
+      "name": "reflection",
+      "description": "A high-performing model trained with a new technique called Reflection-tuning that teaches a LLM to detect mistakes in its reasoning and correct course.",
+      "capabilities": [],
+      "parameterPills": [
+        "70b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "658.7K",
+      "tagCount": 17,
+      "updatedLabel": "2y",
+      "url": "https://ollama.com/library/reflection"
+    },
+    {
+      "slug": "phind-codellama",
+      "name": "phind-codellama",
+      "description": "Code generation model based on Code Llama.",
+      "capabilities": [],
+      "parameterPills": [
+        "34b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "1.1M",
+      "tagCount": 49,
+      "updatedLabel": "2y",
+      "url": "https://ollama.com/library/phind-codellama"
+    },
+    {
+      "slug": "yarn-mistral",
+      "name": "yarn-mistral",
+      "description": "An extension of Mistral to support context windows of 64K or 128K.",
+      "capabilities": [],
+      "parameterPills": [
+        "7b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "973.8K",
+      "tagCount": 33,
+      "updatedLabel": "3y",
+      "url": "https://ollama.com/library/yarn-mistral"
+    },
+    {
+      "slug": "snowflake-arctic-embed2",
+      "name": "snowflake-arctic-embed2",
+      "description": "Snowflake's frontier embedding model. Arctic Embed 2.0 adds multilingual support without sacrificing English performance or scalability.",
+      "capabilities": [
+        "embedding"
+      ],
+      "parameterPills": [
+        "568m"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "542.1K",
+      "tagCount": 3,
+      "updatedLabel": "2y",
+      "url": "https://ollama.com/library/snowflake-arctic-embed2"
+    },
+    {
+      "slug": "stable-beluga",
+      "name": "stable-beluga",
+      "description": "Llama 2 based model fine tuned on an Orca-style dataset. Originally called Free Willy.",
+      "capabilities": [],
+      "parameterPills": [
+        "7b",
+        "13b",
+        "70b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "1M",
+      "tagCount": 49,
+      "updatedLabel": "3y",
+      "url": "https://ollama.com/library/stable-beluga"
+    },
+    {
+      "slug": "wizardlm",
+      "name": "wizardlm",
+      "description": "General use model based on Llama 2.",
+      "capabilities": [],
+      "parameterPills": [],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "1M",
+      "tagCount": 73,
+      "updatedLabel": "3y",
+      "url": "https://ollama.com/library/wizardlm"
+    },
+    {
+      "slug": "solar-pro",
+      "name": "solar-pro",
+      "description": "Solar Pro Preview: an advanced large language model (LLM) with 22 billion parameters designed to fit into a single GPU",
+      "capabilities": [],
+      "parameterPills": [
+        "22b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "606.7K",
+      "tagCount": 18,
+      "updatedLabel": "2y",
+      "url": "https://ollama.com/library/solar-pro"
+    },
+    {
+      "slug": "nexusraven",
+      "name": "nexusraven",
+      "description": "Nexus Raven is a 13B instruction tuned model for function calling tasks.",
+      "capabilities": [],
+      "parameterPills": [
+        "13b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "967.9K",
+      "tagCount": 32,
+      "updatedLabel": "2y",
+      "url": "https://ollama.com/library/nexusraven"
+    },
+    {
+      "slug": "r1-1776",
+      "name": "r1-1776",
+      "description": "A version of the DeepSeek-R1 model that has been post trained to provide unbiased, accurate, and factual information by Perplexity.",
+      "capabilities": [],
+      "parameterPills": [
+        "70b",
+        "671b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "453K",
+      "tagCount": 9,
+      "updatedLabel": "1y",
+      "url": "https://ollama.com/library/r1-1776"
+    },
+    {
+      "slug": "bespoke-minicheck",
+      "name": "bespoke-minicheck",
+      "description": "A state-of-the-art fact-checking model developed by Bespoke Labs.",
+      "capabilities": [],
+      "parameterPills": [
+        "7b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "582.1K",
+      "tagCount": 17,
+      "updatedLabel": "2y",
+      "url": "https://ollama.com/library/bespoke-minicheck"
+    },
+    {
+      "slug": "nuextract",
+      "name": "nuextract",
+      "description": "A 3.8B model fine-tuned on a private high-quality synthetic dataset for information extraction, based on Phi-3.",
+      "capabilities": [],
+      "parameterPills": [
+        "3.8b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "617.4K",
+      "tagCount": 17,
+      "updatedLabel": "2y",
+      "url": "https://ollama.com/library/nuextract"
+    },
+    {
+      "slug": "granite-embedding",
+      "name": "granite-embedding",
+      "description": "The IBM Granite Embedding 30M and 278M models models are text-only dense biencoder embedding models, with 30M available in English only and 278M serving multilingual use cases.",
+      "capabilities": [
+        "embedding"
+      ],
+      "parameterPills": [
+        "30m",
+        "278m"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "482K",
+      "tagCount": 6,
+      "updatedLabel": "2y",
+      "url": "https://ollama.com/library/granite-embedding"
+    },
+    {
+      "slug": "tinydolphin",
+      "name": "tinydolphin",
+      "description": "An experimental 1.1B parameter model trained on the new Dolphin 2.8 dataset by Eric Hartford and based on TinyLlama.",
+      "capabilities": [],
+      "parameterPills": [
+        "1.1b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "781.5K",
+      "tagCount": 18,
+      "updatedLabel": "2y",
+      "url": "https://ollama.com/library/tinydolphin"
+    },
+    {
+      "slug": "mathstral",
+      "name": "mathstral",
+      "description": "MathΣtral: a 7B model designed for math reasoning and scientific discovery by Mistral AI.",
+      "capabilities": [],
+      "parameterPills": [
+        "7b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "611.5K",
+      "tagCount": 17,
+      "updatedLabel": "2y",
+      "url": "https://ollama.com/library/mathstral"
+    },
+    {
+      "slug": "phi4-mini-reasoning",
+      "name": "phi4-mini-reasoning",
+      "description": "Phi 4 mini reasoning is a lightweight open model that balances efficiency with advanced reasoning ability.",
+      "capabilities": [],
+      "parameterPills": [
+        "3.8b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "351.9K",
+      "tagCount": 5,
+      "updatedLabel": "1y",
+      "url": "https://ollama.com/library/phi4-mini-reasoning"
+    },
+    {
+      "slug": "sailor2",
+      "name": "sailor2",
+      "description": "Sailor2 are multilingual language models made for South-East Asia. Available in 1B, 8B, and 20B parameter sizes.",
+      "capabilities": [],
+      "parameterPills": [
+        "1b",
+        "8b",
+        "20b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "462.3K",
+      "tagCount": 13,
+      "updatedLabel": "2y",
+      "url": "https://ollama.com/library/sailor2"
+    },
+    {
+      "slug": "firefunction-v2",
+      "name": "firefunction-v2",
+      "description": "An open weights function calling model based on Llama 3, competitive with GPT-4o function calling capabilities.",
+      "capabilities": [
+        "tools"
+      ],
+      "parameterPills": [
+        "70b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "568.4K",
+      "tagCount": 17,
+      "updatedLabel": "2y",
+      "url": "https://ollama.com/library/firefunction-v2"
+    },
+    {
+      "slug": "tulu3",
+      "name": "tulu3",
+      "description": "Tülu 3 is a leading instruction following model family, offering fully open-source data, code, and recipes by the The Allen Institute for AI.",
+      "capabilities": [],
+      "parameterPills": [
+        "8b",
+        "70b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "449K",
+      "tagCount": 9,
+      "updatedLabel": "2y",
+      "url": "https://ollama.com/library/tulu3"
+    },
+    {
+      "slug": "falcon2",
+      "name": "falcon2",
+      "description": "Falcon2 is an 11B parameters causal decoder-only model built by TII and trained over 5T tokens.",
+      "capabilities": [],
+      "parameterPills": [
+        "11b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "585.1K",
+      "tagCount": 17,
+      "updatedLabel": "2y",
+      "url": "https://ollama.com/library/falcon2"
+    },
+    {
+      "slug": "medllama2",
+      "name": "medllama2",
+      "description": "Fine-tuned Llama 2 model to answer medical questions based on an open source medical dataset.",
+      "capabilities": [],
+      "parameterPills": [
+        "7b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "791.2K",
+      "tagCount": 17,
+      "updatedLabel": "3y",
+      "url": "https://ollama.com/library/medllama2"
+    },
+    {
+      "slug": "gpt-oss-safeguard",
+      "name": "gpt-oss-safeguard",
+      "description": "gpt-oss-safeguard-20b and gpt-oss-safeguard-120b are safety reasoning models built-upon gpt-oss",
+      "capabilities": [
+        "tools",
+        "thinking"
+      ],
+      "parameterPills": [
+        "20b",
+        "120b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "199.2K",
+      "tagCount": 3,
+      "updatedLabel": "1y",
+      "url": "https://ollama.com/library/gpt-oss-safeguard"
+    },
+    {
+      "slug": "command-r7b",
+      "name": "command-r7b",
+      "description": "The smallest model in Cohere's R series delivers top-tier speed, efficiency, and quality to build powerful AI applications on commodity GPUs and edge devices.",
+      "capabilities": [
+        "tools"
+      ],
+      "parameterPills": [
+        "7b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "382.8K",
+      "tagCount": 5,
+      "updatedLabel": "1y",
+      "url": "https://ollama.com/library/command-r7b"
+    },
+    {
+      "slug": "nous-hermes2-mixtral",
+      "name": "nous-hermes2-mixtral",
+      "description": "The Nous Hermes 2 model from Nous Research, now trained over Mixtral.",
+      "capabilities": [],
+      "parameterPills": [
+        "8x7b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "635.8K",
+      "tagCount": 18,
+      "updatedLabel": "2y",
+      "url": "https://ollama.com/library/nous-hermes2-mixtral"
+    },
+    {
+      "slug": "megadolphin",
+      "name": "megadolphin",
+      "description": "MegaDolphin-2.2-120b is a transformation of Dolphin-2.2-70b created by interleaving the model with itself.",
+      "capabilities": [],
+      "parameterPills": [
+        "120b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "614K",
+      "tagCount": 19,
+      "updatedLabel": "2y",
+      "url": "https://ollama.com/library/megadolphin"
+    },
+    {
+      "slug": "wizardlm-uncensored",
+      "name": "wizardlm-uncensored",
+      "description": "Uncensored version of Wizard LM model",
+      "capabilities": [],
+      "parameterPills": [
+        "13b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "695.6K",
+      "tagCount": 18,
+      "updatedLabel": "3y",
+      "url": "https://ollama.com/library/wizardlm-uncensored"
+    },
+    {
+      "slug": "duckdb-nsql",
+      "name": "duckdb-nsql",
+      "description": "7B parameter text-to-SQL model made by MotherDuck and Numbers Station.",
+      "capabilities": [],
+      "parameterPills": [
+        "7b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "573.9K",
+      "tagCount": 17,
+      "updatedLabel": "2y",
+      "url": "https://ollama.com/library/duckdb-nsql"
+    },
+    {
+      "slug": "notus",
+      "name": "notus",
+      "description": "A 7B chat model fine-tuned with high-quality data and based on Zephyr.",
+      "capabilities": [],
+      "parameterPills": [
+        "7b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "589.4K",
+      "tagCount": 18,
+      "updatedLabel": "2y",
+      "url": "https://ollama.com/library/notus"
+    },
+    {
+      "slug": "magicoder",
+      "name": "magicoder",
+      "description": "🎩 Magicoder is a family of 7B parameter models trained on 75K synthetic instruction data using OSS-Instruct, a novel approach to enlightening LLMs with open-source code snippets.",
+      "capabilities": [],
+      "parameterPills": [
+        "7b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "602.2K",
+      "tagCount": 18,
+      "updatedLabel": "3y",
+      "url": "https://ollama.com/library/magicoder"
+    },
+    {
+      "slug": "notux",
+      "name": "notux",
+      "description": "A top-performing mixture of experts model, fine-tuned with high-quality data.",
+      "capabilities": [],
+      "parameterPills": [
+        "8x7b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "584.3K",
+      "tagCount": 18,
+      "updatedLabel": "2y",
+      "url": "https://ollama.com/library/notux"
+    },
+    {
+      "slug": "granite3-guardian",
+      "name": "granite3-guardian",
+      "description": "The IBM Granite Guardian 3.0 2B and 8B models are designed to detect risks in prompts and/or responses.",
+      "capabilities": [],
+      "parameterPills": [
+        "2b",
+        "8b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "373.6K",
+      "tagCount": 10,
+      "updatedLabel": "2y",
+      "url": "https://ollama.com/library/granite3-guardian"
+    },
+    {
+      "slug": "stablelm-zephyr",
+      "name": "stablelm-zephyr",
+      "description": "A lightweight chat model allowing accurate, and responsive output without requiring high-end hardware.",
+      "capabilities": [],
+      "parameterPills": [
+        "3b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "590K",
+      "tagCount": 17,
+      "updatedLabel": "2y",
+      "url": "https://ollama.com/library/stablelm-zephyr"
+    },
+    {
+      "slug": "codeup",
+      "name": "codeup",
+      "description": "Great code generation model based on Llama2.",
+      "capabilities": [],
+      "parameterPills": [
+        "13b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "646.4K",
+      "tagCount": 19,
+      "updatedLabel": "3y",
+      "url": "https://ollama.com/library/codeup"
+    },
+    {
+      "slug": "everythinglm",
+      "name": "everythinglm",
+      "description": "Uncensored Llama2 based model with support for a 16K context window.",
+      "capabilities": [],
+      "parameterPills": [
+        "13b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "616.2K",
+      "tagCount": 18,
+      "updatedLabel": "2y",
+      "url": "https://ollama.com/library/everythinglm"
+    },
+    {
+      "slug": "mistrallite",
+      "name": "mistrallite",
+      "description": "MistralLite is a fine-tuned model based on Mistral with enhanced capabilities of processing long contexts.",
+      "capabilities": [],
+      "parameterPills": [
+        "7b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "567.1K",
+      "tagCount": 17,
+      "updatedLabel": "3y",
+      "url": "https://ollama.com/library/mistrallite"
+    },
+    {
+      "slug": "command-a",
+      "name": "command-a",
+      "description": "111 billion parameter model optimized for demanding enterprises that require fast, secure, and high-quality AI",
+      "capabilities": [
+        "tools"
+      ],
+      "parameterPills": [
+        "111b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "270.7K",
+      "tagCount": 5,
+      "updatedLabel": "1y",
+      "url": "https://ollama.com/library/command-a"
+    },
+    {
+      "slug": "goliath",
+      "name": "goliath",
+      "description": "A language model created by combining two fine-tuned Llama 2 70B models into one.",
+      "capabilities": [],
+      "parameterPills": [],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "541.2K",
+      "tagCount": 16,
+      "updatedLabel": "3y",
+      "url": "https://ollama.com/library/goliath"
+    },
+    {
+      "slug": "codebooga",
+      "name": "codebooga",
+      "description": "A high-performing code instruct model created by merging two existing code models.",
+      "capabilities": [],
+      "parameterPills": [
+        "34b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "548.4K",
+      "tagCount": 16,
+      "updatedLabel": "3y",
+      "url": "https://ollama.com/library/codebooga"
+    },
+    {
+      "slug": "smallthinker",
+      "name": "smallthinker",
+      "description": "A new small reasoning model fine-tuned from the Qwen 2.5 3B Instruct model.",
+      "capabilities": [],
+      "parameterPills": [
+        "3b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "294.8K",
+      "tagCount": 5,
+      "updatedLabel": "1y",
+      "url": "https://ollama.com/library/smallthinker"
+    },
+    {
+      "slug": "wizard-vicuna",
+      "name": "wizard-vicuna",
+      "description": "Wizard Vicuna is a 13B parameter model based on Llama 2 trained by MelodysDreamj.",
+      "capabilities": [],
+      "parameterPills": [
+        "13b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "560K",
+      "tagCount": 17,
+      "updatedLabel": "3y",
+      "url": "https://ollama.com/library/wizard-vicuna"
+    },
+    {
+      "slug": "open-orca-platypus2",
+      "name": "open-orca-platypus2",
+      "description": "Merge of the Open Orca OpenChat model and the Garage-bAInd Platypus 2 model. Designed for chat and code generation.",
+      "capabilities": [],
+      "parameterPills": [
+        "13b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "552.6K",
+      "tagCount": 17,
+      "updatedLabel": "3y",
+      "url": "https://ollama.com/library/open-orca-platypus2"
+    },
+    {
+      "slug": "deepseek-v2.5",
+      "name": "deepseek-v2.5",
+      "description": "An upgraded version of DeekSeek-V2 that integrates the general and coding abilities of both DeepSeek-V2-Chat and DeepSeek-Coder-V2-Instruct.",
+      "capabilities": [],
+      "parameterPills": [
+        "236b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "334K",
+      "tagCount": 7,
+      "updatedLabel": "2y",
+      "url": "https://ollama.com/library/deepseek-v2.5"
+    },
+    {
+      "slug": "dbrx",
+      "name": "dbrx",
+      "description": "DBRX is an open, general-purpose LLM created by Databricks.",
+      "capabilities": [],
+      "parameterPills": [
+        "132b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "407.7K",
+      "tagCount": 7,
+      "updatedLabel": "2y",
+      "url": "https://ollama.com/library/dbrx"
+    },
+    {
+      "slug": "bge-large",
+      "name": "bge-large",
+      "description": "Embedding model from BAAI mapping texts to vectors.",
+      "capabilities": [
+        "embedding"
+      ],
+      "parameterPills": [
+        "335m"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "328.6K",
+      "tagCount": 3,
+      "updatedLabel": "2y",
+      "url": "https://ollama.com/library/bge-large"
+    },
+    {
+      "slug": "command-r7b-arabic",
+      "name": "command-r7b-arabic",
+      "description": "A new state-of-the-art version of the lightweight Command R7B model that excels in advanced Arabic language capabilities for enterprises in the Middle East and Northern Africa.",
+      "capabilities": [
+        "tools"
+      ],
+      "parameterPills": [
+        "7b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "227.6K",
+      "tagCount": 5,
+      "updatedLabel": "1y",
+      "url": "https://ollama.com/library/command-r7b-arabic"
+    },
+    {
+      "slug": "marco-o1",
+      "name": "marco-o1",
+      "description": "An open large reasoning model for real-world solutions by the Alibaba International Digital Commerce Group (AIDC-AI).",
+      "capabilities": [],
+      "parameterPills": [
+        "7b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "245.1K",
+      "tagCount": 5,
+      "updatedLabel": "2y",
+      "url": "https://ollama.com/library/marco-o1"
+    },
+    {
+      "slug": "alfred",
+      "name": "alfred",
+      "description": "A robust conversational model designed to be used for both chat and instruct use cases.",
+      "capabilities": [],
+      "parameterPills": [
+        "40b"
+      ],
+      "hasLocal": true,
+      "hasCloud": false,
+      "cloudTags": [],
+      "pulls": "382.5K",
+      "tagCount": 7,
+      "updatedLabel": "3y",
+      "url": "https://ollama.com/library/alfred"
+    },
+    {
+      "slug": "deepseek-v4.1-flash",
+      "name": "deepseek-v4.1-flash",
+      "description": "Designed for greater capability, faster inference, higher throughput, and scaling to larger models.",
+      "capabilities": [
+        "vision",
+        "tools",
+        "thinking",
+        "completion"
+      ],
+      "parameterPills": [],
+      "hasLocal": false,
+      "hasCloud": true,
+      "cloudTags": [
+        "deepseek-v4.1-flash",
+        "deepseek-v4.1-flash:1214",
+        "deepseek-v4.1-flash:1017"
+      ],
+      "pulls": "",
+      "tagCount": 0,
+      "updatedLabel": "1w",
+      "url": "https://ollama.com/library/deepseek-v4.1-flash"
+    },
+    {
+      "slug": "glm-5.3",
+      "name": "glm-5.3",
+      "description": "Z.ai's flagship model and the most capable open-weights model for coding, with major gains on long-horizon agentic tasks.",
+      "capabilities": [
+        "tools",
+        "thinking",
+        "completion"
+      ],
+      "parameterPills": [],
+      "hasLocal": false,
+      "hasCloud": true,
+      "cloudTags": [
+        "glm-5.3"
+      ],
+      "pulls": "",
+      "tagCount": 0,
+      "updatedLabel": "3mo",
+      "url": "https://ollama.com/library/glm-5.3"
+    },
+    {
+      "slug": "glm-5.3-flash",
+      "name": "glm-5.3-flash",
+      "description": "Z.ai's first natively multimodal model, approaching Claude Opus 4.8 on coding and agentic benchmarks with just 18B active parameters.",
+      "capabilities": [
+        "vision",
+        "tools",
+        "thinking",
+        "completion"
+      ],
+      "parameterPills": [],
+      "hasLocal": false,
+      "hasCloud": true,
+      "cloudTags": [
+        "glm-5.3-flash"
+      ],
+      "pulls": "",
+      "tagCount": 0,
+      "updatedLabel": "3mo",
+      "url": "https://ollama.com/library/glm-5.3-flash"
+    },
+    {
+      "slug": "glm-5.4",
+      "name": "glm-5.4",
+      "description": "GLM-5.4 is Z.ai’s new flagship model built on a Loop Transformer architecture.",
+      "capabilities": [
+        "vision",
+        "tools",
+        "thinking",
+        "completion"
+      ],
+      "parameterPills": [],
+      "hasLocal": false,
+      "hasCloud": true,
+      "cloudTags": [
+        "glm-5.4"
+      ],
+      "pulls": "",
+      "tagCount": 0,
+      "updatedLabel": "3w",
+      "url": "https://ollama.com/library/glm-5.4"
+    },
+    {
+      "slug": "clef-2",
+      "name": "clef-2",
+      "description": "Cloudflare's multimodal decision model that turns text, JSON and images into choices, yes/no probabilities and scores.",
+      "capabilities": [
+        "vision",
+        "decision"
+      ],
+      "parameterPills": [],
+      "hasLocal": false,
+      "hasCloud": true,
+      "cloudTags": [
+        "clef-2:35b-a3b"
+      ],
+      "pulls": "",
+      "tagCount": 0,
+      "updatedLabel": "5d",
+      "url": "https://ollama.com/library/clef-2"
+    },
+    {
+      "slug": "ergo",
+      "name": "ergo",
+      "description": "Amazon's frontier open-weights model for software engineering and agentic workflows.",
+      "capabilities": [
+        "tools",
+        "thinking",
+        "completion"
+      ],
+      "parameterPills": [],
+      "hasLocal": false,
+      "hasCloud": true,
+      "cloudTags": [
+        "ergo"
+      ],
+      "pulls": "",
+      "tagCount": 0,
+      "updatedLabel": "3w",
+      "url": "https://ollama.com/library/ergo"
+    },
+    {
+      "slug": "beam",
+      "name": "beam",
+      "description": "Beam is an open model by Reflection designed to deliver strong performance for areas such as agentic tool use, coding and general reasoning with an emphasis on token efficient usage.",
+      "capabilities": [
+        "tools",
+        "thinking",
+        "completion"
+      ],
+      "parameterPills": [],
+      "hasLocal": false,
+      "hasCloud": true,
+      "cloudTags": [
+        "beam"
+      ],
+      "pulls": "",
+      "tagCount": 0,
+      "updatedLabel": "2mo",
+      "url": "https://ollama.com/library/beam"
+    },
+    {
+      "slug": "kimi-k3.1-pro",
+      "name": "kimi-k3.1-pro",
+      "description": "Kimi K3.1 Pro is an open-weight, natively multimodal agentic model and our most capable 3T-class model to date, with a 1M-token context window and major gains in coding, 3D creation, financial research, and factual accuracy.",
+      "capabilities": [
+        "vision",
+        "tools",
+        "thinking",
+        "completion"
+      ],
+      "parameterPills": [],
+      "hasLocal": false,
+      "hasCloud": true,
+      "cloudTags": [
+        "kimi-k3.1-pro"
+      ],
+      "pulls": "",
+      "tagCount": 0,
+      "updatedLabel": "1mo",
+      "url": "https://ollama.com/library/kimi-k3.1-pro"
+    },
+    {
+      "slug": "minimax-m3.1-flash",
+      "name": "minimax-m3.1-flash",
+      "description": "As a next-generation Flash model, M3.1 Flash delivers a generational leap in agentic tasks, coding, Computer Use and cybersecurity, while making online inference nearly three times faster and reducing usage costs by 70%.",
+      "capabilities": [
+        "vision",
+        "tools",
+        "thinking",
+        "completion"
+      ],
+      "parameterPills": [],
+      "hasLocal": false,
+      "hasCloud": true,
+      "cloudTags": [
+        "minimax-m3.1-flash"
+      ],
+      "pulls": "",
+      "tagCount": 0,
+      "updatedLabel": "2mo",
+      "url": "https://ollama.com/library/minimax-m3.1-flash"
+    },
+    {
+      "slug": "kimi-k3",
+      "name": "kimi-k3",
+      "description": "Kimi K3 is an open-weight, native multimodal agentic model and our most capable model to date.",
+      "capabilities": [
+        "vision",
+        "tools",
+        "thinking",
+        "completion"
+      ],
+      "parameterPills": [],
+      "hasLocal": false,
+      "hasCloud": true,
+      "cloudTags": [
+        "kimi-k3"
+      ],
+      "pulls": "",
+      "tagCount": 0,
+      "updatedLabel": "4mo",
+      "url": "https://ollama.com/library/kimi-k3"
+    },
+    {
+      "slug": "inkling-2-small",
+      "name": "inkling-2-small",
+      "description": "594B Mixture-of-Experts model (17B active) with image input and up to 1M tokens of context, built for agentic coding and knowledge work.",
+      "capabilities": [
+        "vision",
+        "tools",
+        "thinking",
+        "completion"
+      ],
+      "parameterPills": [],
+      "hasLocal": false,
+      "hasCloud": true,
+      "cloudTags": [
+        "inkling-2-small"
+      ],
+      "pulls": "",
+      "tagCount": 0,
+      "updatedLabel": "3d",
+      "url": "https://ollama.com/library/inkling-2-small"
+    },
+    {
+      "slug": "mistral-large-4",
+      "name": "mistral-large-4",
+      "description": "Mistral Large 4 is Mistral's open-weight, general-purpose multimodal model. Its granular Mixture-of-Experts design activates 52B of 1.05T total parameters, with a 1.6B vision encoder handling images.",
+      "capabilities": [
+        "vision",
+        "tools",
+        "thinking",
+        "completion"
+      ],
+      "parameterPills": [],
+      "hasLocal": false,
+      "hasCloud": true,
+      "cloudTags": [
+        "mistral-large-4"
+      ],
+      "pulls": "",
+      "tagCount": 0,
+      "updatedLabel": "2mo",
+      "url": "https://ollama.com/library/mistral-large-4"
+    },
+    {
+      "slug": "hy4",
+      "name": "hy4",
+      "description": "Tencent's flagship 770B open-weight model for coding, office work and research, with a 1M-token context and image and video understanding.",
+      "capabilities": [
+        "vision",
+        "tools",
+        "thinking",
+        "completion"
+      ],
+      "parameterPills": [],
+      "hasLocal": false,
+      "hasCloud": true,
+      "cloudTags": [
+        "hy4"
+      ],
+      "pulls": "",
+      "tagCount": 0,
+      "updatedLabel": "1mo",
+      "url": "https://ollama.com/library/hy4"
+    },
+    {
+      "slug": "muse-spark-open",
+      "name": "muse-spark-open",
+      "description": "Muse Spark Open is a natively multimodal model with 816B total parameters (42B active) and a 1M-token context window. Built for coding and agentic work, it excels at long-horizon tasks, complex software engineering, and multi-step reasoning.",
+      "capabilities": [
+        "vision",
+        "tools",
+        "thinking",
+        "completion"
+      ],
+      "parameterPills": [],
+      "hasLocal": false,
+      "hasCloud": true,
+      "cloudTags": [
+        "muse-spark-open"
+      ],
+      "pulls": "",
+      "tagCount": 0,
+      "updatedLabel": "2mo",
+      "url": "https://ollama.com/library/muse-spark-open"
+    },
+    {
+      "slug": "mimo-v2.6-flash",
+      "name": "mimo-v2.6-flash",
+      "description": "Xiaomi's efficiency-balanced MiMo-V2.6 checkpoint, with 309B total parameters, 15B active, omnimodal input, and a 1M token context.",
+      "capabilities": [
+        "vision",
+        "tools",
+        "thinking",
+        "completion"
+      ],
+      "parameterPills": [],
+      "hasLocal": false,
+      "hasCloud": true,
+      "cloudTags": [
+        "mimo-v2.6-flash"
+      ],
+      "pulls": "",
+      "tagCount": 0,
+      "updatedLabel": "3mo",
+      "url": "https://ollama.com/library/mimo-v2.6-flash"
+    },
+    {
+      "slug": "mimo-v2.6-pro",
+      "name": "mimo-v2.6-pro",
+      "description": "Xiaomi's flagship MiMo-V2.6 checkpoint, with 1.02T total parameters, 42B active, omnimodal input, and a 1M token context.",
+      "capabilities": [
+        "vision",
+        "tools",
+        "thinking",
+        "completion"
+      ],
+      "parameterPills": [],
+      "hasLocal": false,
+      "hasCloud": true,
+      "cloudTags": [
+        "mimo-v2.6-pro"
+      ],
+      "pulls": "",
+      "tagCount": 0,
+      "updatedLabel": "3mo",
+      "url": "https://ollama.com/library/mimo-v2.6-pro"
+    },
+    {
+      "slug": "minimax-m3",
+      "name": "minimax-m3",
+      "description": "MiniMax M3: Coding & Agentic Frontier. 1M context window. Native Multimodality.",
+      "capabilities": [
+        "vision",
+        "tools",
+        "thinking",
+        "completion"
+      ],
+      "parameterPills": [],
+      "hasLocal": false,
+      "hasCloud": true,
+      "cloudTags": [
+        "minimax-m3"
+      ],
+      "pulls": "",
+      "tagCount": 0,
+      "updatedLabel": "6mo",
+      "url": "https://ollama.com/library/minimax-m3"
+    },
+    {
+      "slug": "deepseek-v4-pro",
+      "name": "deepseek-v4-pro",
+      "description": "DeepSeek-V4-Pro is a frontier Mixture-of-Experts model with a large context window and three reasoning modes.",
+      "capabilities": [
+        "tools",
+        "thinking",
+        "completion"
+      ],
+      "parameterPills": [],
+      "hasLocal": false,
+      "hasCloud": true,
+      "cloudTags": [
+        "deepseek-v4-pro:0813"
+      ],
+      "pulls": "",
+      "tagCount": 0,
+      "updatedLabel": "4mo",
+      "url": "https://ollama.com/library/deepseek-v4-pro"
+    },
+    {
+      "slug": "glm-5.2",
+      "name": "glm-5.2",
+      "description": "GLM-5.2 is Z.ai’s flagship model for the era of long-horizon tasks.",
+      "capabilities": [
+        "tools",
+        "thinking",
+        "completion"
+      ],
+      "parameterPills": [],
+      "hasLocal": false,
+      "hasCloud": true,
+      "cloudTags": [
+        "glm-5.2"
+      ],
+      "pulls": "",
+      "tagCount": 0,
+      "updatedLabel": "6mo",
+      "url": "https://ollama.com/library/glm-5.2"
+    },
+    {
+      "slug": "kimi-k2.6",
+      "name": "kimi-k2.6",
+      "description": "Kimi K2.6 is an open-source, native multimodal agentic model that advances practical capabilities in long-horizon coding, coding-driven design, proactive autonomous execution, and swarm-based task orchestration.",
+      "capabilities": [
+        "vision",
+        "tools",
+        "thinking",
+        "completion"
+      ],
+      "parameterPills": [],
+      "hasLocal": false,
+      "hasCloud": true,
+      "cloudTags": [
+        "kimi-k2.6"
+      ],
+      "pulls": "",
+      "tagCount": 0,
+      "updatedLabel": "8mo",
+      "url": "https://ollama.com/library/kimi-k2.6"
+    },
+    {
+      "slug": "kimi-k2.7-code",
+      "name": "kimi-k2.7-code",
+      "description": "Kimi K2.7 Code is Moonshot AI's coding-focused agentic model built upon Kimi K2.6, with substantial improvements on real-world long-horizon coding tasks and roughly 30% lower thinking-token usage.",
+      "capabilities": [
+        "vision",
+        "tools",
+        "thinking",
+        "completion"
+      ],
+      "parameterPills": [],
+      "hasLocal": false,
+      "hasCloud": true,
+      "cloudTags": [
+        "kimi-k2.7-code"
+      ],
+      "pulls": "",
+      "tagCount": 0,
+      "updatedLabel": "6mo",
+      "url": "https://ollama.com/library/kimi-k2.7-code"
+    },
+    {
+      "slug": "nemotron-3-ultra",
+      "name": "nemotron-3-ultra",
+      "description": "NVIDIA Nemotron 3 Ultra is built for high-throughput reasoning and long-running agent workflows.",
+      "capabilities": [
+        "tools",
+        "thinking",
+        "completion"
+      ],
+      "parameterPills": [],
+      "hasLocal": false,
+      "hasCloud": true,
+      "cloudTags": [
+        "nemotron-3-ultra"
+      ],
+      "pulls": "",
+      "tagCount": 0,
+      "updatedLabel": "6mo",
+      "url": "https://ollama.com/library/nemotron-3-ultra"
+    }
+  ]
+}
