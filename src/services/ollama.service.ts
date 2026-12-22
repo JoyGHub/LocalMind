@@ -1,4 +1,10 @@
-import { Message, OllamaModel, OllamaModelInfoResponse } from '../types/interfaces';
+import {
+  Message,
+  OllamaCatalogResponse,
+  OllamaCatalogTagsResponse,
+  OllamaModel,
+  OllamaModelInfoResponse,
+} from '../types/interfaces';
 import { isCloudModelName } from '../utils/cloud-cost';
 import { settingsState } from './settings.service';
 
@@ -104,6 +110,60 @@ class OllamaService {
     });
 
     return response.ok;
+  }
+
+  private async extractErrorMessage(response: Response, fallback: string): Promise<string> {
+    try {
+      const payload = await response.json();
+      if (payload && typeof payload.error === 'string' && payload.error.trim()) {
+        return payload.error.trim();
+      }
+    } catch {
+      // Ignore JSON parse failures and fall back to HTTP status text.
+    }
+    return response.statusText ? `${fallback}: ${response.statusText}` : fallback;
+  }
+
+  async getModelCatalog(): Promise<OllamaCatalogResponse> {
+    const response = await fetch(`${this.proxyUrl}/models/catalog`);
+
+    if (!response.ok) {
+      throw new Error(await this.extractErrorMessage(response, 'Fetch Model Catalog Error'));
+    }
+
+    return response.json();
+  }
+
+  async refreshModelCatalog(): Promise<OllamaCatalogResponse> {
+    const response = await fetch(`${this.proxyUrl}/models/catalog/refresh`, {
+      method: 'POST',
+    });
+
+    if (!response.ok) {
+      throw new Error(await this.extractErrorMessage(response, 'Refresh Model Catalog Error'));
+    }
+
+    return response.json();
+  }
+
+  async getCatalogModelTags(slug: string): Promise<OllamaCatalogTagsResponse> {
+    const trimmedSlug = slug.trim();
+    if (!trimmedSlug) {
+      throw new Error('Model slug is required');
+    }
+
+    const encodedSlug = trimmedSlug
+      .split('/')
+      .map(segment => encodeURIComponent(segment))
+      .join('/');
+
+    const response = await fetch(`${this.proxyUrl}/models/catalog/${encodedSlug}/tags`);
+
+    if (!response.ok) {
+      throw new Error(await this.extractErrorMessage(response, 'Fetch Catalog Model Tags Error'));
+    }
+
+    return response.json();
   }
 
   async getModelInfo(model: string, verbose?: boolean): Promise<OllamaModelInfoResponse | null> {

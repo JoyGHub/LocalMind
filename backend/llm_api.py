@@ -16,6 +16,15 @@ if __package__:
     stream_code_execution,
   )
   from .geo_tools import DEFAULT_SEARCH_RADIUS_METERS, search_nearby_places, search_place_by_query, stream_tool_result
+  from .ollama_catalog import (
+    CatalogCooldownError,
+    CatalogError,
+    CatalogValidationError,
+    fetch_model_tags,
+    is_valid_slug,
+    load_catalog,
+    refresh_catalog,
+  )
   from .system_info import normalize_system_info_request, stream_system_info
   from .web_fetch import fetch_web_page
   from .web_search import SearchProviderError, search_web
@@ -29,6 +38,15 @@ else:
     stream_code_execution,
   )
   from geo_tools import DEFAULT_SEARCH_RADIUS_METERS, search_nearby_places, search_place_by_query, stream_tool_result
+  from ollama_catalog import (
+    CatalogCooldownError,
+    CatalogError,
+    CatalogValidationError,
+    fetch_model_tags,
+    is_valid_slug,
+    load_catalog,
+    refresh_catalog,
+  )
   from system_info import normalize_system_info_request, stream_system_info
   from web_fetch import fetch_web_page
   from web_search import SearchProviderError, search_web
@@ -466,6 +484,128 @@ def show_model():
         return jsonify(res.model_dump())
     except Exception as e:
         return jsonify({"error": str(e)}), 500
+
+def _get_catalog_cloud_tags(slug: str) -> list[str]:
+  catalog = load_catalog()
+  for model in catalog.get("models", []):
+    if model.get("slug") == slug:
+      cloud_tags = model.get("cloudTags")
+      if isinstance(cloud_tags, list):
+        return [tag.strip() for tag in cloud_tags if isinstance(tag, str) and tag.strip()]
+      return []
+  return []
+
+def _is_synthesized_fallback_tags(tags: list[dict], known_cloud_tags: list[str]) -> bool:
+  if not tags or not known_cloud_tags:
+    return False
+  known_set = set(known_cloud_tags)
+  return all(
+    isinstance(tag, dict)
+    and tag.get("name") in known_set
+    and tag.get("isCloud") is True
+    and not tag.get("sizeLabel")
+    and tag.get("sizeBytes") is None
+    and not tag.get("contextLength")
+    and not tag.get("updatedLabel")
+    for tag in tags
+  )
+
+@app.route("/api/models/catalog", methods=["GET"])
+def get_model_catalog_route():
+  if not _is_local_request_origin():
+    return jsonify({"error": "Model catalog is available only to the local application."}), 403
+
+  try:
+    result = load_catalog()
+    return jsonify({
+      "models": result.get("models", []),
+      "source": result.get("source", "bundled"),
+      "updatedAt": result.get("updatedAt"),
+      "count": result.get("count", 0),
+    })
+  except Exception as error:
+    app.logger.exception("Failed to load Ollama model catalog")
+    return jsonify({"error": f"Failed to load model catalog: {error}"}), 500
+
+@app.route("/api/models/catalog/refresh", methods=["POST"])
+def refresh_model_catalog_route():
+  if not _is_local_request_origin():
+    return jsonify({"error": "Model catalog refresh is available only to the local application."}), 403
+
+  try:
+    result = refresh_catalog()
+    return jsonify({
+      "models": result.get("models", []),
+      "source": result.get("source", "cache"),
+      "updatedAt": result.get("updatedAt"),
+      "count": result.get("count", 0),
+    })
+  except CatalogCooldownError as error:
+    return jsonify({
+      "error": str(error),
+      "retryAfter": error.remaining_seconds,
+    }), 429
+  except (CatalogValidationError, CatalogError, ValueError, OSError) as error:
+    return jsonify({"error": str(error)}), 502
+  except Exception as error:
+    app.logger.exception("Failed to refresh Ollama model catalog")
+    return jsonify({"error": f"Failed to refresh model catalog: {error}"}), 502
+
+@app.route("/api/models/catalog/<path:slug>/tags", methods=["GET"])
+def get_catalog_model_tags_route(slug: str):
+  if not _is_local_request_origin():
+    return jsonify({"error": "Model catalog tags are available only to the local application."}), 403
+
+  cleaned_slug = (slug or "").strip()
+  if not is_valid_slug(cleaned_slug):
+    return jsonify({"error": f"Invalid model slug: {slug!r}"}), 400
+
+  known_cloud_tags = _get_catalog_cloud_tags(cleaned_slug)
+  try:
+    tags = fetch_model_tags(cleaned_slug)
+  except ValueError as error:
+    return jsonify({"error": str(error)}), 400
+  except Exception as error:
+    app.logger.warning("Failed to fetch tags for %s: %s", cleaned_slug, error)
+    if known_cloud_tags:
+      fallback_tags = [
+        {
+          "name": cloud_id,
+          "tag": cloud_id.split(":", 1)[1].strip() if ":" in cloud_id else "",
+          "sizeLabel": "",
+          "sizeBytes": None,
+          "contextLength": "",
+          "updatedLabel": "",
+          "isCloud": True,
+        }
+        for cloud_id in known_cloud_tags
+      ]
+      return jsonify({
+        "slug": cleaned_slug,
+        "tags": fallback_tags,
+        "source": "fallback",
+        "warning": "Could not reach ollama.com; showing cached cloud tags.",
+      })
+    return jsonify({"error": f"Failed to fetch tags for '{cleaned_slug}': {error}"}), 502
+
+  if not tags:
+    return jsonify({
+      "error": f"Failed to fetch tags for '{cleaned_slug}' from ollama.com and no fallback tags are available.",
+    }), 502
+
+  if _is_synthesized_fallback_tags(tags, known_cloud_tags):
+    return jsonify({
+      "slug": cleaned_slug,
+      "tags": tags,
+      "source": "fallback",
+      "warning": "Could not fetch live tags from ollama.com; showing cached cloud tags.",
+    })
+
+  return jsonify({
+    "slug": cleaned_slug,
+    "tags": tags,
+    "source": "live",
+  })
 
 def _is_local_request_origin() -> bool:
   origin = request.headers.get("Origin")

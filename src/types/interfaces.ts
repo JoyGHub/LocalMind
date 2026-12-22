@@ -216,6 +216,45 @@ export interface OllamaModelInfoResponse {
   capabilities?: string[];
 }
 
+export interface OllamaCatalogModel {
+  slug: string;
+  name: string;
+  description: string;
+  capabilities: string[];
+  parameterPills: string[];
+  hasLocal: boolean;
+  hasCloud: boolean;
+  cloudTags: string[];
+  pulls?: string;
+  tagCount?: number;
+  updatedLabel?: string;
+  url?: string;
+}
+
+export interface OllamaCatalogResponse {
+  models: OllamaCatalogModel[];
+  source: 'cache' | 'bundled';
+  updatedAt: string | null;
+  count: number;
+}
+
+export interface OllamaCatalogTag {
+  name: string;
+  tag: string;
+  sizeLabel?: string;
+  sizeBytes?: number;
+  contextLength?: string;
+  updatedLabel?: string;
+  isCloud: boolean;
+}
+
+export interface OllamaCatalogTagsResponse {
+  slug: string;
+  tags: OllamaCatalogTag[];
+  source: 'live' | 'fallback';
+  warning?: string;
+}
+
 export interface Conversation {
   id: string;
   name: string;
