@@ -181,7 +181,6 @@
 
 .catalog-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
   gap: 14px;
 }
 
@@ -206,7 +205,9 @@
 
 .catalog-card.selected {
   border-color: #7c3aed;
-  box-shadow: 0 0 0 1px #7c3aed, 0 4px 14px rgba(109, 40, 217, 0.08);
+  box-shadow:
+    0 0 0 1px #7c3aed,
+    0 4px 14px rgba(109, 40, 217, 0.08);
 }
 
 .card-top {
