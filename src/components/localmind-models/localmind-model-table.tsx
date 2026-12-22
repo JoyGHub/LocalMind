@@ -42,20 +42,19 @@ export class LocalmindModelTable {
           <div class="table-body">
             {this.models.map(model => {
               const isCloud = isCloudModelName(model.model, model);
+              const isDefault = this.defaultModel === model.model;
+              const displayName = isCloud ? model.model.replace(/:cloud$/i, '') : model.model;
               return (
                 <div class="table-row" key={model.model}>
                   <div class="col-model cell-model">
-                    <div class="model-avatar">
-                      <sl-icon name="robot"></sl-icon>
-                    </div>
+                    {isDefault && (
+                      <sl-tooltip content="Default model" placement="bottom">
+                        <sl-icon name="star-fill" class="default-star"></sl-icon>
+                      </sl-tooltip>
+                    )}
                     <div class="model-info">
                       <div class="model-name">
-                        <span>{model.model}</span>
-                        {this.defaultModel === model.model && (
-                          <sl-tooltip content="Default model" placement="bottom">
-                            <sl-icon name="star-fill" class="default-star"></sl-icon>
-                          </sl-tooltip>
-                        )}
+                        <span>{displayName}</span>
                       </div>
                       <div class="model-family-sub">{model.details?.family || 'unknown'}</div>
                     </div>

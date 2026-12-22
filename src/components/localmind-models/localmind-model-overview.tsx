@@ -32,7 +32,7 @@ export class LocalmindModelOverview {
             </div>
             <div>
               <div class="main-title">Installed Models</div>
-              <div class="sub-title">Manage your local Ollama models</div>
+              <div class="sub-title">Manage your Ollama models</div>
             </div>
           </div>
           <sl-icon-button name="x" class="close-btn" onClick={() => this.closeEvent.emit()}></sl-icon-button>

@@ -65,19 +65,13 @@
 .cell-model {
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: 10px;
 }
 
-.model-avatar {
-  width: 40px;
-  height: 40px;
-  background: #f4f4f5;
-  border-radius: 50%;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  font-size: 20px;
-  color: #52525b;
+.default-star {
+  font-size: 16px;
+  color: #f59e0b;
+  flex-shrink: 0;
 }
 
 .model-name {
