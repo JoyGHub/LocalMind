@@ -1,11 +1,23 @@
 import { Component, Event, EventEmitter, h, Prop, State } from '@stencil/core';
-import { OllamaCatalogModel, OllamaModel } from '../../types/interfaces';
+import {
+  OllamaCatalogModel,
+  OllamaCatalogTag,
+  OllamaCatalogTagsResponse,
+  OllamaModel,
+} from '../../types/interfaces';
 import { Alert } from '../../services/alert.service';
 import { ollamaService } from '../../services/ollama.service';
+import { installOllamaModel } from '../localmind-models/ollama-models.api';
 
 export type CatalogScopeFilter = 'all' | 'local' | 'cloud';
 
+export interface ActiveTagPull {
+  progress: number;
+  status: string;
+}
+
 const KNOWN_CAPABILITY_ORDER = ['vision', 'tools', 'thinking', 'embedding', 'audio', 'decision'];
+const LIVE_TAG_CACHE_TTL_MS = 60_000;
 
 @Component({
   tag: 'localmind-model-catalog',
@@ -26,9 +38,17 @@ export class LocalmindModelCatalog {
   @State() scopeFilter: CatalogScopeFilter = 'all';
   @State() selectedCapabilities: string[] = [];
 
+  @State() isLoadingTags: boolean = false;
+  @State() tagError: string | null = null;
+  @State() tagResponse: OllamaCatalogTagsResponse | null = null;
+  @State() activePulls: Record<string, ActiveTagPull> = {};
+
   @Event({ bubbles: true, composed: true }) selectModelEvent!: EventEmitter<string | null>;
+  @Event({ bubbles: true, composed: true }) modelsUpdatedEvent!: EventEmitter<void>;
 
   private loadRequestId = 0;
+  private tagRequestId = 0;
+  private liveTagCache = new Map<string, { response: OllamaCatalogTagsResponse; cachedAt: number }>();
 
   componentWillLoad() {
     void this.loadCatalog();
@@ -70,11 +90,89 @@ export class LocalmindModelCatalog {
       this.source = response.source === 'cache' ? 'cache' : 'bundled';
       this.updatedAt = response.updatedAt ?? null;
       this.loadError = null;
+      this.liveTagCache.clear();
       Alert.success('Model catalog refreshed.');
     } catch (error: unknown) {
       Alert.error(this.getErrorMessage(error));
     } finally {
       this.isRefreshing = false;
+    }
+  }
+
+  private getCachedLiveTags(slug: string): OllamaCatalogTagsResponse | null {
+    const entry = this.liveTagCache.get(slug);
+    if (!entry) return null;
+    if (Date.now() - entry.cachedAt > LIVE_TAG_CACHE_TTL_MS) {
+      this.liveTagCache.delete(slug);
+      return null;
+    }
+    return entry.response;
+  }
+
+  async loadTagsForModel(slug: string, options?: { bypassCache?: boolean }) {
+    const requestId = ++this.tagRequestId;
+    this.tagError = null;
+
+    if (!options?.bypassCache) {
+      const cached = this.getCachedLiveTags(slug);
+      if (cached) {
+        this.tagResponse = cached;
+        this.isLoadingTags = false;
+        return;
+      }
+    }
+
+    this.tagResponse = null;
+    this.isLoadingTags = true;
+
+    try {
+      const response = await ollamaService.getCatalogModelTags(slug);
+      if (requestId !== this.tagRequestId || this.selectedSlug !== slug) return;
+
+      this.tagResponse = response;
+      if (response.source === 'live') {
+        this.liveTagCache.set(slug, { response, cachedAt: Date.now() });
+      }
+    } catch (error: unknown) {
+      if (requestId !== this.tagRequestId || this.selectedSlug !== slug) return;
+      this.tagError = this.getErrorMessage(error);
+    } finally {
+      if (requestId === this.tagRequestId && this.selectedSlug === slug) {
+        this.isLoadingTags = false;
+      }
+    }
+  }
+
+  async handleInstallTag(tagName: string) {
+    const cleanedName = tagName.trim();
+    if (!cleanedName || this.activePulls[cleanedName]) return;
+
+    this.activePulls = {
+      ...this.activePulls,
+      [cleanedName]: {
+        progress: 0,
+        status: 'Starting download...',
+      },
+    };
+
+    try {
+      await installOllamaModel(cleanedName, update => {
+        this.activePulls = {
+          ...this.activePulls,
+          [cleanedName]: {
+            progress: update.progress,
+            status: update.status,
+          },
+        };
+      });
+      Alert.success(`Model ${cleanedName} has been successfully installed.`);
+      this.modelsUpdatedEvent.emit();
+    } catch (error: unknown) {
+      Alert.error(`Failed to install model: ${this.getErrorMessage(error)}`);
+    } finally {
+      const nextPulls = { ...this.activePulls };
+      delete nextPulls[cleanedName];
+      this.activePulls = nextPulls;
     }
   }
 
@@ -129,12 +227,29 @@ export class LocalmindModelCatalog {
     return `Updated ${formatted}`;
   }
 
+  private normalizeModelTag(name: string): string {
+    const normalized = (name || '').trim().toLowerCase();
+    if (!normalized) return '';
+    return normalized.includes(':') ? normalized : `${normalized}:latest`;
+  }
+
+  private isTagInstalled(tagName: string): boolean {
+    if (!this.installedModels.length) return false;
+    const targetNormalized = this.normalizeModelTag(tagName);
+    if (!targetNormalized) return false;
+
+    return this.installedModels.some(installed => {
+      const installedNormalized = this.normalizeModelTag(installed.model || '');
+      return installedNormalized === targetNormalized;
+    });
+  }
+
   private isModelInstalled(model: OllamaCatalogModel): boolean {
     if (!this.installedModels.length) return false;
 
     const slugLower = model.slug.trim().toLowerCase();
     const cloudTagSet = new Set(
-      (model.cloudTags || []).map(tag => tag.trim().toLowerCase()).filter(Boolean),
+      (model.cloudTags || []).map(tag => this.normalizeModelTag(tag)).filter(Boolean),
     );
 
     return this.installedModels.some(installed => {
@@ -142,7 +257,7 @@ export class LocalmindModelCatalog {
       if (!installedName) return false;
       if (installedName === slugLower) return true;
       if (installedName.startsWith(`${slugLower}:`)) return true;
-      if (cloudTagSet.has(installedName)) return true;
+      if (cloudTagSet.has(this.normalizeModelTag(installedName))) return true;
       return false;
     });
   }
@@ -191,6 +306,15 @@ export class LocalmindModelCatalog {
     const nextSlug = this.selectedSlug === slug ? null : slug;
     this.selectedSlug = nextSlug;
     this.selectModelEvent.emit(nextSlug);
+
+    if (nextSlug) {
+      void this.loadTagsForModel(nextSlug);
+    } else {
+      this.tagRequestId++;
+      this.isLoadingTags = false;
+      this.tagError = null;
+      this.tagResponse = null;
+    }
   }
 
   private hasActiveFilters(): boolean {
@@ -198,6 +322,193 @@ export class LocalmindModelCatalog {
       this.searchQuery.trim().length > 0 ||
       this.scopeFilter !== 'all' ||
       this.selectedCapabilities.length > 0
+    );
+  }
+
+  private renderTagRow(tag: OllamaCatalogTag) {
+    const installed = this.isTagInstalled(tag.name);
+    const pullState = this.activePulls[tag.name];
+    const isPulling = Boolean(pullState);
+
+    return (
+      <div
+        key={tag.name}
+        class={{
+          'tag-item-row': true,
+          'is-cloud': tag.isCloud,
+          'is-pulling': isPulling,
+        }}
+        data-tag-name={tag.name}
+      >
+        <div class="tag-item-main">
+          <div class="tag-item-info">
+            <div class="tag-item-name-row">
+              <span class="tag-item-name">{tag.name}</span>
+              {tag.isCloud && (
+                <span class="avail-badge badge-cloud">
+                  <sl-icon name="cloud"></sl-icon>
+                  Cloud
+                </span>
+              )}
+              {installed && (
+                <span class="avail-badge badge-installed">
+                  <sl-icon name="check-circle-fill"></sl-icon>
+                  Installed
+                </span>
+              )}
+            </div>
+
+            {tag.isCloud ? (
+              <div class="tag-item-meta">Remote · no local disk or VRAM weight</div>
+            ) : (
+              <div class="tag-item-meta">
+                {tag.sizeLabel && <span class="tag-meta-chip">{tag.sizeLabel}</span>}
+                {tag.contextLength && <span class="tag-meta-chip">{tag.contextLength} ctx</span>}
+                {tag.updatedLabel && <span class="tag-meta-chip">{tag.updatedLabel}</span>}
+              </div>
+            )}
+          </div>
+
+          <sl-button
+            size="small"
+            variant={installed ? 'default' : 'primary'}
+            class={{
+              'tag-install-btn': true,
+              'accent-btn': !installed,
+            }}
+            disabled={isPulling}
+            loading={isPulling}
+            onClick={() => this.handleInstallTag(tag.name)}
+          >
+            {isPulling ? 'Installing...' : installed ? 'Reinstall' : 'Install'}
+          </sl-button>
+        </div>
+
+        {pullState && (
+          <div class="tag-pull-progress">
+            <sl-progress-bar
+              value={pullState.progress}
+              indeterminate={pullState.progress === 0}
+            ></sl-progress-bar>
+            <div class="tag-pull-status">
+              <span class="tag-pull-status-text">{pullState.status}</span>
+              {pullState.progress > 0 && (
+                <span class="tag-pull-percent">{Math.round(pullState.progress)}%</span>
+              )}
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  private renderTagPicker(model: OllamaCatalogModel) {
+    if (this.isLoadingTags) {
+      return (
+        <div class="tag-picker-panel tag-picker-loading">
+          <sl-spinner class="tag-loading-spinner"></sl-spinner>
+          <span>Loading available versions...</span>
+        </div>
+      );
+    }
+
+    if (this.tagError) {
+      const hasCloudHints = (model.cloudTags || []).length > 0;
+      const hasParamHints = (model.parameterPills || []).length > 0;
+
+      return (
+        <div class="tag-picker-panel tag-picker-error">
+          <div class="tag-error-header">
+            <div class="tag-error-message">
+              <sl-icon name="exclamation-octagon"></sl-icon>
+              <span>{this.tagError}</span>
+            </div>
+            <sl-button
+              size="small"
+              class="tag-retry-btn"
+              onClick={() => this.loadTagsForModel(model.slug, { bypassCache: true })}
+            >
+              <sl-icon name="arrow-clockwise" slot="prefix"></sl-icon>
+              Retry
+            </sl-button>
+          </div>
+
+          {(hasCloudHints || hasParamHints) && (
+            <div class="tag-error-hints">
+              {hasCloudHints && (
+                <div class="tag-hint-group">
+                  <span class="tag-hint-label">Known cloud tags:</span>
+                  {model.cloudTags.map(tag => (
+                    <span class="param-pill">{tag}</span>
+                  ))}
+                </div>
+              )}
+              {hasParamHints && (
+                <div class="tag-hint-group">
+                  <span class="tag-hint-label">Sizes:</span>
+                  {model.parameterPills.map(pill => (
+                    <span class="param-pill">{pill}</span>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          <div class="tag-picker-note">
+            You can still enter an exact model name in the manual install section below.
+          </div>
+        </div>
+      );
+    }
+
+    const response = this.tagResponse;
+    if (!response || response.slug !== model.slug) {
+      return null;
+    }
+
+    const allTags = Array.isArray(response.tags) ? response.tags : [];
+    const localTags = allTags.filter(tag => !tag.isCloud);
+    const cloudTags = allTags.filter(tag => tag.isCloud);
+    const isFallback = response.source === 'fallback';
+
+    return (
+      <div class="tag-picker-panel">
+        {isFallback && (
+          <div class="tag-fallback-notice">
+            <sl-icon name="exclamation-triangle"></sl-icon>
+            <div>
+              <div class="tag-fallback-text">
+                {response.warning || 'Could not reach ollama.com; showing fallback cloud tags.'}
+              </div>
+              <div class="tag-fallback-sub">
+                Custom or exact local tags can still be installed from the collapsible manual section below.
+              </div>
+            </div>
+          </div>
+        )}
+
+        {allTags.length === 0 ? (
+          <div class="tag-picker-note">
+            No tags were returned for this model. You can still enter an exact model name below.
+          </div>
+        ) : (
+          <div class="tag-groups">
+            {localTags.length > 0 && (
+              <div class="tag-group">
+                {cloudTags.length > 0 && <div class="tag-group-title">Local versions</div>}
+                <div class="tag-list">{localTags.map(tag => this.renderTagRow(tag))}</div>
+              </div>
+            )}
+
+            {cloudTags.length > 0 && (
+              <div class="tag-group">
+                {localTags.length > 0 && <div class="tag-group-title">Cloud versions</div>}
+                <div class="tag-list">{cloudTags.map(tag => this.renderTagRow(tag))}</div>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
     );
   }
 
@@ -415,7 +726,7 @@ export class LocalmindModelCatalog {
 
                   {isSelected && (
                     <div class="catalog-card-expand" data-selected-slug={model.slug}>
-                      <slot name="tag-picker"></slot>
+                      {this.renderTagPicker(model)}
                     </div>
                   )}
                 </div>

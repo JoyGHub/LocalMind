@@ -1,3 +1,5 @@
+import { ollamaService } from '../../services/ollama.service';
+
 interface PullProgress {
   status?: string;
   completed?: number;
@@ -23,26 +25,23 @@ function getResponseError(body: string, status: number): string {
 }
 
 export async function installOllamaModel(modelName: string, onProgress: (progress: ModelInstallProgress) => void): Promise<void> {
-  const response = await fetch('http://localhost:11434/api/pull', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ name: modelName }),
-  });
+  const stream = await ollamaService.downloadModel(modelName);
+  if (!stream) throw new Error('Ollama did not provide an installation progress stream.');
 
-  if (!response.ok) {
-    throw new Error(`Failed to install model: ${getResponseError(await response.text(), response.status)}`);
-  }
-  if (!response.body) throw new Error('Ollama did not provide an installation progress stream.');
-
-  const reader = response.body.getReader();
+  const reader = stream.getReader();
   const decoder = new TextDecoder('utf-8');
   let buffer = '';
   let isSuccessful = false;
   let latestProgress = 0;
 
   const processLine = (line: string) => {
-    const trimmedLine = line.trim();
-    if (!trimmedLine) return;
+    let trimmedLine = line.trim();
+    if (!trimmedLine || trimmedLine.startsWith(':')) return;
+
+    if (trimmedLine.startsWith('data:')) {
+      trimmedLine = trimmedLine.slice(5).trim();
+      if (!trimmedLine) return;
+    }
 
     let parsedUpdate: unknown;
     try {

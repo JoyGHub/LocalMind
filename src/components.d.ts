@@ -598,6 +598,7 @@ declare global {
     };
     interface HTMLLocalmindModelCatalogElementEventMap {
         "selectModelEvent": string | null;
+        "modelsUpdatedEvent": void;
     }
     interface HTMLLocalmindModelCatalogElement extends Components.LocalmindModelCatalog, HTMLStencilElement {
         addEventListener<K extends keyof HTMLLocalmindModelCatalogElementEventMap>(type: K, listener: (this: HTMLLocalmindModelCatalogElement, ev: LocalmindModelCatalogCustomEvent<HTMLLocalmindModelCatalogElementEventMap[K]>) => any, options?: boolean | AddEventListenerOptions): void;
@@ -1076,6 +1077,7 @@ declare namespace LocalJSX {
     }
     interface LocalmindModelCatalog {
         "installedModels"?: OllamaModel[];
+        "onModelsUpdatedEvent"?: (event: LocalmindModelCatalogCustomEvent<void>) => void;
         "onSelectModelEvent"?: (event: LocalmindModelCatalogCustomEvent<string | null>) => void;
         "selectedSlug"?: string | null;
     }

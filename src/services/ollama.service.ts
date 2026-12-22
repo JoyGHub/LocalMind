@@ -97,7 +97,9 @@ class OllamaService {
       body: JSON.stringify({ model }),
     });
 
-    if (!response.ok) throw new Error(`Pull Model Error: ${response.statusText}`);
+    if (!response.ok) {
+      throw new Error(await this.extractErrorMessage(response, 'Pull Model Error'));
+    }
 
     return response.body;
   }

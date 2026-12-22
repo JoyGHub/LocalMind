@@ -15,9 +15,10 @@
 
 ## Events
 
-| Event              | Description | Type                  |
-| ------------------ | ----------- | --------------------- |
-| `selectModelEvent` |             | `CustomEvent<string>` |
+| Event                | Description | Type                  |
+| -------------------- | ----------- | --------------------- |
+| `modelsUpdatedEvent` |             | `CustomEvent<void>`   |
+| `selectModelEvent`   |             | `CustomEvent<string>` |
 
 
 ## Dependencies

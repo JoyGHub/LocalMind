@@ -218,6 +218,10 @@ export class LocalMindModels {
                   installedModels={this.models}
                   selectedSlug={this.selectedCatalogSlug}
                   onSelectModelEvent={event => (this.selectedCatalogSlug = event.detail)}
+                  onModelsUpdatedEvent={event => {
+                    event.stopPropagation();
+                    this.modelsUpdatedEvent.emit();
+                  }}
                 ></localmind-model-catalog>
                 <sl-details class="manual-install-details" summary="Install by exact model name / URL">
                   <localmind-model-download-section
