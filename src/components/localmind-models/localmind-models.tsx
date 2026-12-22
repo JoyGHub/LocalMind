@@ -23,6 +23,7 @@ export class LocalMindModels {
   @State() isInstalling: boolean = false;
   @State() isDeleting: boolean = false;
   @State() modelName = '';
+  @State() selectedCatalogSlug: string | null = null;
 
   @Event() modelsUpdatedEvent!: EventEmitter<any>;
 
@@ -100,6 +101,7 @@ export class LocalMindModels {
   async hide() {
     this.open = false;
     this.activePage = 'installed';
+    this.selectedCatalogSlug = null;
   }
 
   handleBackdropClick(event: MouseEvent) {
@@ -211,14 +213,23 @@ export class LocalMindModels {
                 </div>
                 <sl-icon-button name="x" class="close-btn" onClick={() => this.hide()}></sl-icon-button>
               </div>
-              <localmind-model-download-section
-                modelName={this.modelName}
-                isInstalling={this.isInstalling}
-                progress={this.progress}
-                statusMessage={this.statusMessage}
-                onModelInputEvent={event => (this.modelName = event.detail)}
-                onInstallRequestedEvent={() => this.installOllamaModel()}
-              ></localmind-model-download-section>
+              <div class="add-model-scroll">
+                <localmind-model-catalog
+                  installedModels={this.models}
+                  selectedSlug={this.selectedCatalogSlug}
+                  onSelectModelEvent={event => (this.selectedCatalogSlug = event.detail)}
+                ></localmind-model-catalog>
+                <sl-details class="manual-install-details" summary="Install by exact model name / URL">
+                  <localmind-model-download-section
+                    modelName={this.modelName}
+                    isInstalling={this.isInstalling}
+                    progress={this.progress}
+                    statusMessage={this.statusMessage}
+                    onModelInputEvent={event => (this.modelName = event.detail)}
+                    onInstallRequestedEvent={() => this.installOllamaModel()}
+                  ></localmind-model-download-section>
+                </sl-details>
+              </div>
             </div>
           )}
         </div>

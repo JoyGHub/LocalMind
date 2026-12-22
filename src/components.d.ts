@@ -118,6 +118,10 @@ export namespace Components {
     interface LocalmindMessageStats {
         "message": Message;
     }
+    interface LocalmindModelCatalog {
+        "installedModels": OllamaModel[];
+        "selectedSlug": string | null;
+    }
     interface LocalmindModelDeleteDialog {
         "isDeleting": boolean;
         "modelName": string | null;
@@ -290,6 +294,10 @@ export interface LocalmindMessageActionsCustomEvent<T> extends CustomEvent<T> {
 export interface LocalmindMessageShareCardCustomEvent<T> extends CustomEvent<T> {
     detail: T;
     target: HTMLLocalmindMessageShareCardElement;
+}
+export interface LocalmindModelCatalogCustomEvent<T> extends CustomEvent<T> {
+    detail: T;
+    target: HTMLLocalmindModelCatalogElement;
 }
 export interface LocalmindModelDeleteDialogCustomEvent<T> extends CustomEvent<T> {
     detail: T;
@@ -587,6 +595,23 @@ declare global {
     var HTMLLocalmindMessageStatsElement: {
         prototype: HTMLLocalmindMessageStatsElement;
         new (): HTMLLocalmindMessageStatsElement;
+    };
+    interface HTMLLocalmindModelCatalogElementEventMap {
+        "selectModelEvent": string | null;
+    }
+    interface HTMLLocalmindModelCatalogElement extends Components.LocalmindModelCatalog, HTMLStencilElement {
+        addEventListener<K extends keyof HTMLLocalmindModelCatalogElementEventMap>(type: K, listener: (this: HTMLLocalmindModelCatalogElement, ev: LocalmindModelCatalogCustomEvent<HTMLLocalmindModelCatalogElementEventMap[K]>) => any, options?: boolean | AddEventListenerOptions): void;
+        addEventListener<K extends keyof DocumentEventMap>(type: K, listener: (this: Document, ev: DocumentEventMap[K]) => any, options?: boolean | AddEventListenerOptions): void;
+        addEventListener<K extends keyof HTMLElementEventMap>(type: K, listener: (this: HTMLElement, ev: HTMLElementEventMap[K]) => any, options?: boolean | AddEventListenerOptions): void;
+        addEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | AddEventListenerOptions): void;
+        removeEventListener<K extends keyof HTMLLocalmindModelCatalogElementEventMap>(type: K, listener: (this: HTMLLocalmindModelCatalogElement, ev: LocalmindModelCatalogCustomEvent<HTMLLocalmindModelCatalogElementEventMap[K]>) => any, options?: boolean | EventListenerOptions): void;
+        removeEventListener<K extends keyof DocumentEventMap>(type: K, listener: (this: Document, ev: DocumentEventMap[K]) => any, options?: boolean | EventListenerOptions): void;
+        removeEventListener<K extends keyof HTMLElementEventMap>(type: K, listener: (this: HTMLElement, ev: HTMLElementEventMap[K]) => any, options?: boolean | EventListenerOptions): void;
+        removeEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | EventListenerOptions): void;
+    }
+    var HTMLLocalmindModelCatalogElement: {
+        prototype: HTMLLocalmindModelCatalogElement;
+        new (): HTMLLocalmindModelCatalogElement;
     };
     interface HTMLLocalmindModelDeleteDialogElementEventMap {
         "cancelEvent": void;
@@ -899,6 +924,7 @@ declare global {
         "localmind-message-actions": HTMLLocalmindMessageActionsElement;
         "localmind-message-share-card": HTMLLocalmindMessageShareCardElement;
         "localmind-message-stats": HTMLLocalmindMessageStatsElement;
+        "localmind-model-catalog": HTMLLocalmindModelCatalogElement;
         "localmind-model-delete-dialog": HTMLLocalmindModelDeleteDialogElement;
         "localmind-model-download-section": HTMLLocalmindModelDownloadSectionElement;
         "localmind-model-overview": HTMLLocalmindModelOverviewElement;
@@ -1048,6 +1074,11 @@ declare namespace LocalJSX {
     interface LocalmindMessageStats {
         "message": Message;
     }
+    interface LocalmindModelCatalog {
+        "installedModels"?: OllamaModel[];
+        "onSelectModelEvent"?: (event: LocalmindModelCatalogCustomEvent<string | null>) => void;
+        "selectedSlug"?: string | null;
+    }
     interface LocalmindModelDeleteDialog {
         "isDeleting"?: boolean;
         "modelName"?: string | null;
@@ -1195,6 +1226,7 @@ declare namespace LocalJSX {
         "localmind-message-actions": LocalmindMessageActions;
         "localmind-message-share-card": LocalmindMessageShareCard;
         "localmind-message-stats": LocalmindMessageStats;
+        "localmind-model-catalog": LocalmindModelCatalog;
         "localmind-model-delete-dialog": LocalmindModelDeleteDialog;
         "localmind-model-download-section": LocalmindModelDownloadSection;
         "localmind-model-overview": LocalmindModelOverview;
@@ -1251,6 +1283,7 @@ declare module "@stencil/core" {
             "localmind-message-actions": LocalJSX.LocalmindMessageActions & JSXBase.HTMLAttributes<HTMLLocalmindMessageActionsElement>;
             "localmind-message-share-card": LocalJSX.LocalmindMessageShareCard & JSXBase.HTMLAttributes<HTMLLocalmindMessageShareCardElement>;
             "localmind-message-stats": LocalJSX.LocalmindMessageStats & JSXBase.HTMLAttributes<HTMLLocalmindMessageStatsElement>;
+            "localmind-model-catalog": LocalJSX.LocalmindModelCatalog & JSXBase.HTMLAttributes<HTMLLocalmindModelCatalogElement>;
             "localmind-model-delete-dialog": LocalJSX.LocalmindModelDeleteDialog & JSXBase.HTMLAttributes<HTMLLocalmindModelDeleteDialogElement>;
             "localmind-model-download-section": LocalJSX.LocalmindModelDownloadSection & JSXBase.HTMLAttributes<HTMLLocalmindModelDownloadSectionElement>;
             "localmind-model-overview": LocalJSX.LocalmindModelOverview & JSXBase.HTMLAttributes<HTMLLocalmindModelOverviewElement>;

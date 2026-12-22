@@ -75,6 +75,7 @@ graph TD;
   localmind-message-actions --> localmind-message-share-card
   localmind-models --> localmind-model-overview
   localmind-models --> localmind-model-table
+  localmind-models --> localmind-model-catalog
   localmind-models --> localmind-model-download-section
   localmind-models --> localmind-model-delete-dialog
   style localmind-app fill:#f9f,stroke:#333,stroke-width:4px

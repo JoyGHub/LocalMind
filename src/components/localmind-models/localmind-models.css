@@ -53,8 +53,44 @@
 }
 
 .add-model-page {
-  padding-bottom: 24px;
+  padding-bottom: 0;
+  overflow: hidden;
+}
+
+.add-model-page .page-header {
+  flex-shrink: 0;
+  margin-bottom: 16px;
+}
+
+.add-model-scroll {
+  flex: 1;
+  min-height: 0;
   overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: 0 4px 24px 0;
+}
+
+.manual-install-details {
+  flex-shrink: 0;
+}
+
+.manual-install-details::part(base) {
+  border-color: var(--border-color);
+  border-radius: 12px;
+  background: #fafafa;
+}
+
+.manual-install-details::part(header) {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-main);
+  padding: 14px 20px;
+}
+
+.manual-install-details::part(content) {
+  padding: 0 16px 16px 16px;
 }
 
 .page-header {

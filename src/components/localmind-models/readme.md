@@ -53,6 +53,7 @@ Type: `Promise<void>`
 
 - [localmind-model-overview](.)
 - [localmind-model-table](.)
+- [localmind-model-catalog](../localmind-model-catalog)
 - [localmind-model-download-section](.)
 - [localmind-model-delete-dialog](.)
 
@@ -61,6 +62,7 @@ Type: `Promise<void>`
 graph TD;
   localmind-models --> localmind-model-overview
   localmind-models --> localmind-model-table
+  localmind-models --> localmind-model-catalog
   localmind-models --> localmind-model-download-section
   localmind-models --> localmind-model-delete-dialog
   localmind-app --> localmind-models
