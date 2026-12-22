@@ -190,6 +190,48 @@ def search_web_route():
   except SearchProviderError as error:
     return jsonify({"error": str(error)}), 502
 
+OLLAMA_CLOUD_HOST = "https://ollama.com"
+
+def _is_cloud_model_name(model: str) -> bool:
+  normalized = (model or "").strip().lower()
+  return normalized.endswith(":cloud") or normalized.endswith("-cloud")
+
+def _normalize_cloud_model_name(model: str) -> str:
+  cleaned = (model or "").strip()
+  lower = cleaned.lower()
+  if lower.endswith(":cloud"):
+    return cleaned[:-len(":cloud")]
+  if lower.endswith("-cloud"):
+    return cleaned[:-len("-cloud")]
+  return cleaned
+
+def _is_ollama_cloud_host(host: str) -> bool:
+  try:
+    parsed = urlsplit(host)
+    hostname = (parsed.hostname or "").lower()
+    return parsed.scheme == "https" and (hostname == "ollama.com" or hostname.endswith(".ollama.com"))
+  except ValueError:
+    return False
+
+def _resolve_chat_client_and_model(
+  model: str,
+  api_key: str | None = None,
+  is_cloud: bool = False,
+  remote_host: str | None = None,
+  remote_model: str | None = None,
+):
+  use_cloud = bool(is_cloud or remote_host or remote_model or _is_cloud_model_name(model))
+  if use_cloud and api_key:
+    candidate_host = (remote_host or "").strip()
+    target_host = candidate_host if candidate_host and _is_ollama_cloud_host(candidate_host) else OLLAMA_CLOUD_HOST
+    target_model = (remote_model or _normalize_cloud_model_name(model)).strip()
+    client = ollama.Client(
+      host=target_host,
+      headers={"Authorization": f"Bearer {api_key}"},
+    )
+    return client, target_model
+  return ollama, model
+
 @app.route("/api/chat", methods=["POST"])
 def chat():
   data = request.get_json(silent=True) or {}
@@ -199,6 +241,10 @@ def chat():
   think = data.get("think", False)
   tools = data.get("tools")
   options = data.get("options")
+  is_cloud = bool(data.get("isCloud", False))
+  remote_host = data.get("remoteHost") if isinstance(data.get("remoteHost"), str) else None
+  remote_model = data.get("remoteModel") if isinstance(data.get("remoteModel"), str) else None
+  api_key = resolve_ollama_api_key(request.headers.get("X-Ollama-Api-Key"))
 
   # Fallback structure logic to support your legacy prompt + history components cleanly
   if not messages:
@@ -208,7 +254,17 @@ def chat():
     messages = format_messages(data.get("history", []), prompt)
 
   return Response(
-    stream_ollama_response(model, messages, think, tools, options),
+    stream_ollama_response(
+      model,
+      messages,
+      think,
+      tools,
+      options,
+      api_key=api_key,
+      is_cloud=is_cloud,
+      remote_host=remote_host,
+      remote_model=remote_model,
+    ),
     mimetype="text/event-stream"
   )
 
@@ -260,9 +316,33 @@ def format_messages(history, prompt):
   messages.append({"role": "user", "content": prompt})
   return messages
 
-def stream_ollama_response(model, messages, think, tools=None, options=None):
+def stream_ollama_response(
+  model,
+  messages,
+  think,
+  tools=None,
+  options=None,
+  api_key=None,
+  is_cloud=False,
+  remote_host=None,
+  remote_model=None,
+):
   try:
-    stream = ollama.chat(model=model, messages=messages, think=think, tools=tools, options=options, stream=True)
+    client, target_model = _resolve_chat_client_and_model(
+      model,
+      api_key=api_key,
+      is_cloud=is_cloud,
+      remote_host=remote_host,
+      remote_model=remote_model,
+    )
+    stream = client.chat(
+      model=target_model,
+      messages=messages,
+      think=think,
+      tools=tools,
+      options=options,
+      stream=True,
+    )
     for chunk in stream:
       # Use object attribute access since the ollama python library returns classes
       message_obj = getattr(chunk, 'message', None)

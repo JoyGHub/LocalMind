@@ -2,6 +2,7 @@ import { Component, h, Method, Prop, State, Event, EventEmitter } from '@stencil
 import { OllamaModel } from '../../components';
 import { Alert } from '../../services/alert.service';
 import { settingsService, settingsState } from '../../services/settings.service';
+import { isCloudModelName } from '../../utils/cloud-cost';
 import { deleteOllamaModel, installOllamaModel } from './ollama-models.api';
 
 @Component({
@@ -117,6 +118,11 @@ export class LocalMindModels {
   }
 
   async viewModelfile(modelName: string) {
+    const modelObj = this.models.find(m => m.model === modelName);
+    if (isCloudModelName(modelName, modelObj)) {
+      return;
+    }
+
     try {
       const response = await fetch('http://localhost:11434/api/show', {
         method: 'POST',

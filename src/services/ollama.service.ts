@@ -1,4 +1,6 @@
 import { Message, OllamaModel, OllamaModelInfoResponse } from '../types/interfaces';
+import { isCloudModelName } from '../utils/cloud-cost';
+import { settingsState } from './settings.service';
 
 export type OllamaThinkValue = boolean | 'low' | 'medium' | 'high';
 
@@ -8,6 +10,12 @@ export interface OllamaChatOptions {
   top_k: number;
   num_ctx: number;
   num_predict: number;
+}
+
+export interface OllamaChatCloudOptions {
+  isCloud?: boolean;
+  remoteHost?: string;
+  remoteModel?: string;
 }
 
 class OllamaService {
@@ -20,6 +28,7 @@ class OllamaService {
     tools?: any[],
     signal?: AbortSignal,
     options?: OllamaChatOptions,
+    cloudOptions?: OllamaChatCloudOptions,
   ): Promise<ReadableStream<Uint8Array>> {
     if (!messages.length) {
       throw new Error('No messages provided');
@@ -33,18 +42,26 @@ class OllamaService {
       ...(msg.images && msg.images.length > 0 ? { images: msg.images } : {}),
     }));
 
+    const isCloud = cloudOptions?.isCloud ?? isCloudModelName(model);
+    const apiKey = (settingsState.ollamaCloudApiKey || '').trim();
+    const headers: Record<string, string> = {
+      'Content-Type': 'application/json',
+      ...(isCloud && apiKey ? { 'X-Ollama-Api-Key': apiKey } : {}),
+    };
+
     const response = await fetch(`${this.proxyUrl}/chat`, {
       method: 'POST',
       signal,
-      headers: {
-        'Content-Type': 'application/json',
-      },
+      headers,
       body: JSON.stringify({
         model,
         messages: cleanedMessages,
         ...(tools && tools.length > 0 ? { tools } : {}),
         think,
         ...(options ? { options } : {}),
+        ...(isCloud ? { isCloud: true } : {}),
+        ...(cloudOptions?.remoteHost ? { remoteHost: cloudOptions.remoteHost } : {}),
+        ...(cloudOptions?.remoteModel ? { remoteModel: cloudOptions.remoteModel } : {}),
       }),
     });
 

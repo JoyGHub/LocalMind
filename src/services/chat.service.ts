@@ -317,6 +317,11 @@ export class ChatService {
             num_ctx: settingsState.contextWindow,
             num_predict: settingsState.maxTokens,
           },
+          {
+            isCloud: isCloudModelName(model.model, model),
+            remoteHost: model.remote_host,
+            remoteModel: model.remote_model,
+          },
         );
         if (controller.signal.aborted) return;
 
