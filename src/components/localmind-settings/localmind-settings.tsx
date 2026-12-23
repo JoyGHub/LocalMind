@@ -93,7 +93,7 @@ export class LocalMindSettings {
 
   renderSidebar() {
     const locale = settingsState.language || 'English';
-    const tabs = [
+    const coreTabs = [
       { id: 'general', title: 'General', subtitle: 'Language preferences', icon: 'gear' },
       {
         id: 'instructions',
@@ -103,9 +103,6 @@ export class LocalMindSettings {
       },
       { id: 'model', title: 'Model', subtitle: 'Model defaults and generation', icon: 'boxes' },
       { id: 'cloud', title: 'Ollama Cloud', subtitle: 'Credits, usage and pricing', icon: 'cloud' },
-      { id: 'image-gen', title: 'Image Generation', subtitle: 'Local diffusion engine & models', icon: 'image' },
-      { id: 'upscaler', title: 'Image Upscaler', subtitle: 'Local AI upscaling & models', icon: 'arrows-angle-expand' },
-      { id: 'web-search', title: 'Web Search', subtitle: 'Search provider and API keys', icon: 'globe' },
       { id: 'appearance', title: 'Appearance', subtitle: 'Theme and accent color', icon: 'brightness-high' },
       {
         id: 'memories',
@@ -113,6 +110,12 @@ export class LocalMindSettings {
         subtitle: t('tabMemoriesSubtitle', locale),
         icon: 'journal-bookmark',
       },
+    ];
+
+    const moduleTabs = [
+      { id: 'image-gen', title: 'Image Generation', subtitle: 'Local diffusion engine & models', icon: 'image' },
+      { id: 'upscaler', title: 'Image Upscaler', subtitle: 'Local AI upscaling & models', icon: 'arrows-angle-expand' },
+      { id: 'web-search', title: 'Web Search', subtitle: 'Search provider and API keys', icon: 'globe' },
       { id: 'tts', title: 'Text to Speech', subtitle: 'Voice models settings', icon: 'volume-up' },
       { id: 'voice', title: 'Voice & Dictation', subtitle: 'Whisper models & speech speed', icon: 'mic' },
     ];
@@ -120,7 +123,24 @@ export class LocalMindSettings {
     return (
       <div class="sidebar">
         <div class="tabs-list">
-          {tabs.map(tab => (
+          {coreTabs.map(tab => (
+            <localmind-setting-tab
+              tabId={tab.id}
+              tabTitle={tab.title}
+              subtitle={tab.subtitle}
+              icon={tab.icon}
+              active={this.activeTab === tab.id}
+              onClick={() => this.handleTabChange(tab.id)}
+            ></localmind-setting-tab>
+          ))}
+
+          <div class="tabs-section-divider"></div>
+          <div class="tabs-section-header">
+            <sl-icon name="puzzle" class="tabs-section-icon"></sl-icon>
+            <span>Modules</span>
+          </div>
+
+          {moduleTabs.map(tab => (
             <localmind-setting-tab
               tabId={tab.id}
               tabTitle={tab.title}

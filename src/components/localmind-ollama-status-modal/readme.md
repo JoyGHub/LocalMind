@@ -13,6 +13,13 @@
 | `open`          | `open`           |             | `boolean` | `false` |
 
 
+## Events
+
+| Event                     | Description | Type                                 |
+| ------------------------- | ----------- | ------------------------------------ |
+| `ollamaStatusChangeEvent` |             | `CustomEvent<{ running: boolean; }>` |
+
+
 ## Methods
 
 ### `hide() => Promise<void>`
