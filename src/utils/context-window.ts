@@ -1,4 +1,3 @@
-import { SYSTEM_INSTRUCTION } from '../constants/prompts';
 import type { Message, OllamaModel, OllamaModelInfoResponse, ProjectSource } from '../types/interfaces';
 
 export type ContextSeverity = 'normal' | 'warning' | 'high' | 'danger';
@@ -157,7 +156,7 @@ export function estimateBaselineTokens(
   toolSchemas?: unknown[],
   enabledToolCount?: number,
 ): number {
-  let total = estimateTextTokens(SYSTEM_INSTRUCTION.content);
+  let total = 0;
 
   const instructions = customInstructions ?? [];
   if (instructions.length > 0) {

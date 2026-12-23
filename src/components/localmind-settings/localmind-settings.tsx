@@ -56,7 +56,7 @@ export class LocalMindSettings {
 
     try {
       const settingsPanels = this.el.shadowRoot?.querySelectorAll(
-        'localmind-settings-general, localmind-settings-model, localmind-settings-cloud, localmind-settings-appearance, localmind-settings-image-gen, localmind-settings-upscaler, localmind-settings-tts, localmind-settings-voice',
+        'localmind-settings-general, localmind-settings-instructions, localmind-settings-model, localmind-settings-cloud, localmind-settings-appearance, localmind-settings-image-gen, localmind-settings-upscaler, localmind-settings-tts, localmind-settings-voice',
       );
       for (const panel of Array.from(settingsPanels ?? []) as any[]) {
         if (panel.commitCurrentValues) {
@@ -94,7 +94,13 @@ export class LocalMindSettings {
   renderSidebar() {
     const locale = settingsState.language || 'English';
     const tabs = [
-      { id: 'general', title: 'General', subtitle: 'Language and instructions', icon: 'gear' },
+      { id: 'general', title: 'General', subtitle: 'Language preferences', icon: 'gear' },
+      {
+        id: 'instructions',
+        title: t('tabInstructions', locale),
+        subtitle: t('tabInstructionsSubtitle', locale),
+        icon: 'journal-text',
+      },
       { id: 'model', title: 'Model', subtitle: 'Model defaults and generation', icon: 'boxes' },
       { id: 'cloud', title: 'Ollama Cloud', subtitle: 'Credits, usage and pricing', icon: 'cloud' },
       { id: 'image-gen', title: 'Image Generation', subtitle: 'Local diffusion engine & models', icon: 'image' },
@@ -139,6 +145,8 @@ export class LocalMindSettings {
         <slot name={this.activeTab}>
           {this.activeTab === 'general' ? (
             <localmind-settings-general></localmind-settings-general>
+          ) : this.activeTab === 'instructions' ? (
+            <localmind-settings-instructions></localmind-settings-instructions>
           ) : this.activeTab === 'model' ? (
             <localmind-settings-model models={this.models} ollamaRunning={this.ollamaRunning}></localmind-settings-model>
           ) : this.activeTab === 'cloud' ? (

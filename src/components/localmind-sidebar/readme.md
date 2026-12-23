@@ -73,6 +73,7 @@ graph TD;
   localmind-history --> localmind-delete-modal
   localmind-settings --> localmind-setting-tab
   localmind-settings --> localmind-settings-general
+  localmind-settings --> localmind-settings-instructions
   localmind-settings --> localmind-settings-model
   localmind-settings --> localmind-settings-cloud
   localmind-settings --> localmind-settings-appearance

@@ -19,14 +19,6 @@ export class LocalmindModelTable {
   @Event({ bubbles: true, composed: true }) deleteModelEvent!: EventEmitter<string>;
 
   render() {
-    if (this.models.length === 0) {
-      return (
-        <div class="empty-state">
-          <p>No models installed</p>
-        </div>
-      );
-    }
-
     return (
       <div class="table-container">
         <div class="models-table">
@@ -40,7 +32,16 @@ export class LocalmindModelTable {
             <div class="col-actions">Actions</div>
           </div>
           <div class="table-body">
-            {this.models.map(model => {
+            {this.models.length === 0 ? (
+              <div class="empty-state">
+                <div class="empty-icon">
+                  <sl-icon name="box"></sl-icon>
+                </div>
+                <div class="empty-title">No models installed</div>
+                <div class="empty-subtitle">Add a model from the Ollama library to get started.</div>
+              </div>
+            ) : (
+              this.models.map(model => {
               const isCloud = isCloudModelName(model.model, model);
               const isDefault = this.defaultModel === model.model;
               const displayName = isCloud ? model.model.replace(/:cloud$/i, '') : model.model;
@@ -149,7 +150,8 @@ export class LocalmindModelTable {
                   </div>
                 </div>
               );
-            })}
+            })
+            )}
           </div>
         </div>
       </div>

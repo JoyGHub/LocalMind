@@ -208,6 +208,9 @@ export namespace Components {
     }
     interface LocalmindSettingsImageGen {
     }
+    interface LocalmindSettingsInstructions {
+        "commitCurrentValues": () => Promise<Partial<LocalMindSettings>>;
+    }
     interface LocalmindSettingsMemories {
     }
     interface LocalmindSettingsModel {
@@ -818,6 +821,12 @@ declare global {
         prototype: HTMLLocalmindSettingsImageGenElement;
         new (): HTMLLocalmindSettingsImageGenElement;
     };
+    interface HTMLLocalmindSettingsInstructionsElement extends Components.LocalmindSettingsInstructions, HTMLStencilElement {
+    }
+    var HTMLLocalmindSettingsInstructionsElement: {
+        prototype: HTMLLocalmindSettingsInstructionsElement;
+        new (): HTMLLocalmindSettingsInstructionsElement;
+    };
     interface HTMLLocalmindSettingsMemoriesElement extends Components.LocalmindSettingsMemories, HTMLStencilElement {
     }
     var HTMLLocalmindSettingsMemoriesElement: {
@@ -944,6 +953,7 @@ declare global {
         "localmind-settings-cloud": HTMLLocalmindSettingsCloudElement;
         "localmind-settings-general": HTMLLocalmindSettingsGeneralElement;
         "localmind-settings-image-gen": HTMLLocalmindSettingsImageGenElement;
+        "localmind-settings-instructions": HTMLLocalmindSettingsInstructionsElement;
         "localmind-settings-memories": HTMLLocalmindSettingsMemoriesElement;
         "localmind-settings-model": HTMLLocalmindSettingsModelElement;
         "localmind-settings-tts": HTMLLocalmindSettingsTtsElement;
@@ -1170,6 +1180,8 @@ declare namespace LocalJSX {
     }
     interface LocalmindSettingsImageGen {
     }
+    interface LocalmindSettingsInstructions {
+    }
     interface LocalmindSettingsMemories {
     }
     interface LocalmindSettingsModel {
@@ -1247,6 +1259,7 @@ declare namespace LocalJSX {
         "localmind-settings-cloud": LocalmindSettingsCloud;
         "localmind-settings-general": LocalmindSettingsGeneral;
         "localmind-settings-image-gen": LocalmindSettingsImageGen;
+        "localmind-settings-instructions": LocalmindSettingsInstructions;
         "localmind-settings-memories": LocalmindSettingsMemories;
         "localmind-settings-model": LocalmindSettingsModel;
         "localmind-settings-tts": LocalmindSettingsTts;
@@ -1304,6 +1317,7 @@ declare module "@stencil/core" {
             "localmind-settings-cloud": LocalJSX.LocalmindSettingsCloud & JSXBase.HTMLAttributes<HTMLLocalmindSettingsCloudElement>;
             "localmind-settings-general": LocalJSX.LocalmindSettingsGeneral & JSXBase.HTMLAttributes<HTMLLocalmindSettingsGeneralElement>;
             "localmind-settings-image-gen": LocalJSX.LocalmindSettingsImageGen & JSXBase.HTMLAttributes<HTMLLocalmindSettingsImageGenElement>;
+            "localmind-settings-instructions": LocalJSX.LocalmindSettingsInstructions & JSXBase.HTMLAttributes<HTMLLocalmindSettingsInstructionsElement>;
             "localmind-settings-memories": LocalJSX.LocalmindSettingsMemories & JSXBase.HTMLAttributes<HTMLLocalmindSettingsMemoriesElement>;
             "localmind-settings-model": LocalJSX.LocalmindSettingsModel & JSXBase.HTMLAttributes<HTMLLocalmindSettingsModelElement>;
             "localmind-settings-tts": LocalJSX.LocalmindSettingsTts & JSXBase.HTMLAttributes<HTMLLocalmindSettingsTtsElement>;

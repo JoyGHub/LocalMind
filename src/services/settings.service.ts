@@ -1,5 +1,4 @@
 import { createStore } from '@stencil/store';
-import { DEFAULT_SYSTEM_INSTRUCTIONS, SYSTEM_INSTRUCTION } from '../constants/prompts';
 import {
   ImageGenBackendType,
   LocalMindSettings,
@@ -21,7 +20,7 @@ const defaultSettings: LocalMindSettings = {
   top_k: 40,
   contextWindow: 32000,
   maxTokens: 4096,
-  instructions: DEFAULT_SYSTEM_INSTRUCTIONS,
+  instructions: [],
   accentColor: '#4f46e5',
   saveMemories: true,
   readMemories: true,
@@ -198,11 +197,9 @@ class SettingsService {
 
         const instructions = Array.isArray(storedSettings.instructions)
           ? storedSettings.instructions.filter((instruction): instruction is string => typeof instruction === 'string')
-          : typeof legacySystemPrompt === 'string'
-            ? legacySystemPrompt === SYSTEM_INSTRUCTION.content
-              ? DEFAULT_SYSTEM_INSTRUCTIONS
-              : [legacySystemPrompt]
-            : DEFAULT_SYSTEM_INSTRUCTIONS;
+          : typeof legacySystemPrompt === 'string' && legacySystemPrompt.trim()
+            ? [legacySystemPrompt]
+            : [];
         const thinkingLevel: ThinkingLevel =
           storedSettings.thinkingLevel === 'low' || storedSettings.thinkingLevel === 'medium' || storedSettings.thinkingLevel === 'high' ? storedSettings.thinkingLevel : 'off';
 
@@ -222,6 +219,7 @@ class SettingsService {
   }
 
   saveSettings() {
+    settingsState.instructions = (settingsState.instructions ?? []).filter(instruction => instruction.trim().length > 0);
     const dataToSave = JSON.stringify(settingsState);
     localStorage.setItem(this.storageKey, dataToSave);
   }

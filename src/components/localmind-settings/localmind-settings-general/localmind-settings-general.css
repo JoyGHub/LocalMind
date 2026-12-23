@@ -55,60 +55,6 @@
   min-width: 0;
 }
 
-.wide-control {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.instructions-control {
-  gap: 8px;
-}
-
-.instructions-list {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.instruction-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.instruction-row sl-input {
-  flex: 1;
-  min-width: 0;
-}
-
-.instruction-delete {
-  flex: 0 0 auto;
-  color: #6b7280;
-}
-
-.instruction-delete:hover {
-  color: #dc2626;
-}
-
-.instruction-actions {
-  display: flex;
-  justify-content: flex-end;
-}
-
-.instruction-add {
-  color: #4f46e5;
-}
-
-.instructions-empty {
-  padding: 12px;
-  color: #6b7280;
-  background: #f9fafb;
-  border: 1px dashed #d1d5db;
-  border-radius: 6px;
-  font-size: 13px;
-}
-
 @keyframes fade-in {
   from {
     opacity: 0;

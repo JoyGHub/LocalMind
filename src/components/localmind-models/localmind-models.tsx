@@ -24,6 +24,7 @@ export class LocalMindModels {
   @State() isDeleting: boolean = false;
   @State() modelName = '';
   @State() selectedCatalogSlug: string | null = null;
+  private isMouseDownOnBackdrop: boolean = false;
 
   @Event() modelsUpdatedEvent!: EventEmitter<any>;
 
@@ -102,10 +103,18 @@ export class LocalMindModels {
     this.open = false;
     this.activePage = 'installed';
     this.selectedCatalogSlug = null;
+    this.isMouseDownOnBackdrop = false;
   }
 
-  handleBackdropClick(event: MouseEvent) {
-    if (event.target === event.currentTarget) this.hide();
+  handleMouseDown(event: MouseEvent) {
+    this.isMouseDownOnBackdrop = event.target === event.currentTarget;
+  }
+
+  handleMouseUp(event: MouseEvent) {
+    if (this.isMouseDownOnBackdrop && event.target === event.currentTarget) {
+      this.hide();
+    }
+    this.isMouseDownOnBackdrop = false;
   }
 
   async copyModelName(modelName: string) {
@@ -178,7 +187,11 @@ export class LocalMindModels {
     if (!this.open) return null;
 
     return (
-      <div class="backdrop modal-backdrop-enter" onClick={event => this.handleBackdropClick(event)}>
+      <div
+        class="backdrop modal-backdrop-enter"
+        onMouseDown={event => this.handleMouseDown(event)}
+        onMouseUp={event => this.handleMouseUp(event)}
+      >
         <div class="card modal-surface-enter">
           {this.activePage === 'installed' ? (
             <div class="card-content">

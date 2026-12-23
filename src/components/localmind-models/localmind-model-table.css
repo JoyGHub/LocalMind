@@ -15,6 +15,9 @@
 
 .models-table {
   min-width: 900px;
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
 }
 
 .table-header {
@@ -41,6 +44,42 @@
 .table-body {
   display: flex;
   flex-direction: column;
+  flex: 1;
+}
+
+.empty-state {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 48px 24px;
+  text-align: center;
+}
+
+.empty-icon {
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  background: #f5f3ff;
+  color: #6d28d9;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 22px;
+  margin-bottom: 4px;
+}
+
+.empty-title {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text-main);
+}
+
+.empty-subtitle {
+  font-size: 13px;
+  color: var(--text-muted);
 }
 
 .table-row {

@@ -53,6 +53,7 @@ Type: `Promise<void>`
 
 - [localmind-setting-tab](localmind-setting-tab)
 - [localmind-settings-general](localmind-settings-general)
+- [localmind-settings-instructions](localmind-settings-instructions)
 - [localmind-settings-model](localmind-settings-model)
 - [localmind-settings-cloud](localmind-settings-cloud)
 - [localmind-settings-appearance](localmind-settings-appearance)
@@ -68,6 +69,7 @@ Type: `Promise<void>`
 graph TD;
   localmind-settings --> localmind-setting-tab
   localmind-settings --> localmind-settings-general
+  localmind-settings --> localmind-settings-instructions
   localmind-settings --> localmind-settings-model
   localmind-settings --> localmind-settings-cloud
   localmind-settings --> localmind-settings-appearance

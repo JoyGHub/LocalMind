@@ -1,0 +1,111 @@
+import { Component, h, Method, State } from '@stencil/core';
+import { settingsService, settingsState } from '../../../services/settings.service';
+import { t } from '../../../services/i18n.service';
+import { LocalMindSettings } from '../../../types/interfaces';
+
+@Component({
+  tag: 'localmind-settings-instructions',
+  styleUrl: 'localmind-settings-instructions.css',
+  shadow: true,
+})
+export class LocalMindSettingsInstructions {
+  @State() formValues: Partial<LocalMindSettings> = {};
+
+  instructionInputEls: Array<HTMLTextAreaElement | undefined> = [];
+
+  componentWillLoad() {
+    this.formValues = {
+      instructions: settingsState.instructions ?? [],
+    };
+  }
+
+  componentDidRender() {
+    this.instructionInputEls.forEach(el => this.autoResizeTextarea(el));
+  }
+
+  autoResizeTextarea(el: HTMLTextAreaElement | undefined) {
+    if (!el) return;
+    el.style.height = 'auto';
+    if (el.scrollHeight > 0) {
+      const borderHeight = Math.max(0, el.offsetHeight - el.clientHeight);
+      el.style.height = `${el.scrollHeight + borderHeight}px`;
+    }
+  }
+
+  addInstruction() {
+    const instructions = [...this.getInstructionValues(), ''];
+    this.formValues = { ...this.formValues, instructions };
+    settingsService.updateSetting('instructions', instructions);
+  }
+
+  deleteInstruction(index: number) {
+    const instructions = this.getInstructionValues().filter((_, instructionIndex) => instructionIndex !== index);
+    this.instructionInputEls = [];
+    this.formValues = { ...this.formValues, instructions };
+    settingsService.updateSetting('instructions', instructions);
+  }
+
+  getInstructionValues() {
+    return (this.formValues.instructions ?? []).map((instruction, index) => this.instructionInputEls[index]?.value ?? instruction);
+  }
+
+  @Method()
+  async commitCurrentValues() {
+    const values: Partial<LocalMindSettings> = {
+      instructions: this.getInstructionValues(),
+    };
+    this.formValues = values;
+    settingsService.updateSetting('instructions', values.instructions!);
+    return values;
+  }
+
+  render() {
+    const locale = settingsState.language || 'English';
+    const instructions = this.formValues.instructions ?? [];
+
+    return (
+      <div class="settings-section">
+        <div class="settings-header">{t('tabInstructions', locale)}</div>
+        <div class="settings-grid">
+          <div class="setting-card">
+            <div class="setting-info">
+              <div class="setting-title">{t('settingTitleInstructions', locale)}</div>
+              <div class="setting-description">{t('settingDescriptionInstructions', locale)}</div>
+            </div>
+            <div class="setting-control wide-control instructions-control">
+              <div class="instructions-list">
+                {instructions.map((instruction, index) => (
+                  <div class="instruction-row" key={index}>
+                    <textarea
+                      class="instruction-textarea"
+                      aria-label={`${t('instructionLabel', locale)} ${index + 1}`}
+                      rows={1}
+                      ref={(el: HTMLTextAreaElement | undefined) => (this.instructionInputEls[index] = el)}
+                      value={instruction}
+                      onInput={event => this.autoResizeTextarea(event.currentTarget as HTMLTextAreaElement)}
+                    ></textarea>
+                    <sl-icon-button
+                      name="trash"
+                      label={`${t('deleteInstruction', locale)} ${index + 1}`}
+                      class="instruction-delete"
+                      onClick={() => this.deleteInstruction(index)}
+                    ></sl-icon-button>
+                  </div>
+                ))}
+                {instructions.length === 0 && <div class="instructions-empty">{t('emptyInstructions', locale)}</div>}
+              </div>
+              <div class="instruction-actions">
+                <sl-icon-button
+                  name="plus-lg"
+                  label={t('addInstruction', locale)}
+                  class="instruction-add"
+                  onClick={() => this.addInstruction()}
+                ></sl-icon-button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+}

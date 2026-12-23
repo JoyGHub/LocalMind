@@ -5,6 +5,8 @@ type LocaleKey =
   | 'saveSuccess'
   | 'saveError'
   | 'tabGeneral'
+  | 'tabInstructions'
+  | 'tabInstructionsSubtitle'
   | 'tabModel'
   | 'tabChat'
   | 'tabAppearance'
@@ -62,6 +64,8 @@ const translations: LocaleStrings = {
     saveSuccess: 'Settings saved successfully.',
     saveError: 'Failed to save settings. Please try again.',
     tabGeneral: 'General',
+    tabInstructions: 'Instructions',
+    tabInstructionsSubtitle: 'Custom instructions for chats',
     tabModel: 'Model & Inference',
     tabChat: 'Chat',
     tabAppearance: 'Appearance',
@@ -114,6 +118,8 @@ const translations: LocaleStrings = {
     saveSuccess: 'Setările au fost salvate cu succes.',
     saveError: 'Setările nu au putut fi salvate. Încearcă din nou.',
     tabGeneral: 'General',
+    tabInstructions: 'Instrucțiuni',
+    tabInstructionsSubtitle: 'Instrucțiuni personalizate pentru chat',
     tabModel: 'Model & Inferență',
     tabChat: 'Chat',
     tabAppearance: 'Aspect',

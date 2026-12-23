@@ -31,7 +31,7 @@
   background-color: white;
   width: 95vw;
   max-width: 1200px;
-  height: 60%;
+  height: 75%;
   display: flex;
   flex-direction: column;
   box-shadow: 0 10px 40px rgba(0, 0, 0, 0.1);
@@ -65,15 +65,22 @@
 .add-model-scroll {
   flex: 1;
   min-height: 0;
-  overflow-y: auto;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
   gap: 20px;
-  padding: 0 4px 24px 0;
+  padding: 0 0 24px 0;
+}
+
+.add-model-scroll localmind-model-catalog {
+  flex: 1;
+  min-height: 0;
 }
 
 .manual-install-details {
   flex-shrink: 0;
+  max-height: 45%;
+  overflow-y: auto;
 }
 
 .manual-install-details::part(base) {
