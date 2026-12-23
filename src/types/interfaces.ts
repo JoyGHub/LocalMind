@@ -683,3 +683,40 @@ export interface UpscaleImageResult {
   height: number;
   scale: number;
 }
+
+export interface OllamaRunningModel {
+  name: string;
+  model: string;
+  size: number;
+  sizeVram: number;
+  contextLength: number | null;
+  expiresAt: string | null;
+  family: string | null;
+  parameterSize: string | null;
+  quantizationLevel: string | null;
+}
+
+export interface OllamaStatusResponse {
+  checkedAt: string;
+  running: boolean;
+  host: string;
+  hostSource: 'OLLAMA_HOST' | 'default' | string;
+  latencyMs: number | null;
+  version: string | null;
+  installedBinary: boolean;
+  cliVersion: string | null;
+  installedModelsCount: number | null;
+  localModelsCount: number | null;
+  cloudModelsCount: number | null;
+  totalModelsSizeBytes: number | null;
+  runningModelsCount: number;
+  totalLoadedSizeBytes: number;
+  totalVramBytes: number;
+  runningModels: OllamaRunningModel[];
+  error: string | null;
+  warnings: string[];
+  debug: {
+    ollamaSdkVersion: string | null;
+    env: Record<string, string>;
+  };
+}

@@ -55,6 +55,7 @@ Type: `Promise<void>`
 - [localmind-ollama-status](../localmind-ollama-status)
 - [localmind-settings](../localmind-settings)
 - [localmind-about-modal](../localmind-about-modal)
+- [localmind-ollama-status-modal](../localmind-ollama-status-modal)
 - [localmind-create-project-modal](../localmind-create-project-modal)
 - [localmind-rename-modal](../localmind-rename-modal)
 - [localmind-delete-modal](../localmind-delete-modal)
@@ -66,6 +67,7 @@ graph TD;
   localmind-sidebar --> localmind-ollama-status
   localmind-sidebar --> localmind-settings
   localmind-sidebar --> localmind-about-modal
+  localmind-sidebar --> localmind-ollama-status-modal
   localmind-sidebar --> localmind-create-project-modal
   localmind-sidebar --> localmind-rename-modal
   localmind-sidebar --> localmind-delete-modal

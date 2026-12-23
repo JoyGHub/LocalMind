@@ -1,4 +1,4 @@
-import { Component, h, Prop, Host } from '@stencil/core';
+import { Component, h, Prop, Host, Event, EventEmitter } from '@stencil/core';
 import { cloudPricingState } from '../../services/cloud-pricing.service';
 import { formatUsd } from '../../utils/cloud-cost';
 
@@ -10,6 +10,20 @@ import { formatUsd } from '../../utils/cloud-cost';
 })
 export class LocalMindOllamaStatus {
   @Prop() ollamaRunning!: boolean;
+  @Prop() collapsed: boolean = false;
+
+  @Event({ bubbles: true, composed: true }) ollamaStatusClickEvent!: EventEmitter<void>;
+
+  private handleOpen() {
+    this.ollamaStatusClickEvent.emit();
+  }
+
+  private handleKeyDown(event: KeyboardEvent) {
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      this.handleOpen();
+    }
+  }
 
   private renderCreditsBar() {
     const balance = cloudPricingState.balance;
@@ -59,9 +73,22 @@ export class LocalMindOllamaStatus {
   }
 
   render() {
+    const statusLabel = this.ollamaRunning ? 'Connected' : 'Disconnected';
+    const cardTitle = this.ollamaRunning
+      ? 'Ollama: Connected — Click to view status and details'
+      : 'Ollama: Disconnected — Click for setup and diagnostics';
+
     return (
       <Host>
-        <div class="status-card" tabindex="0">
+        <div
+          class={{ 'status-card': true, collapsed: this.collapsed }}
+          role="button"
+          tabindex="0"
+          title={cardTitle}
+          aria-label={`Ollama status: ${statusLabel}. Open details modal`}
+          onClick={() => this.handleOpen()}
+          onKeyDown={event => this.handleKeyDown(event)}
+        >
           <div class="status-top">
             <div class="status-left">
               <div class="pulse-container">
@@ -72,7 +99,7 @@ export class LocalMindOllamaStatus {
               <div class="status-text">
                 <div class="primary-text">
                   <span class="label">Ollama:</span>
-                  <span class={`status ${this.ollamaRunning ? 'connected' : 'disconnected'}`}>{this.ollamaRunning ? 'Connected' : 'Disconnected'}</span>
+                  <span class={`status ${this.ollamaRunning ? 'connected' : 'disconnected'}`}>{statusLabel}</span>
                 </div>
                 <div class="sub-text">127.0.0.1:11434</div>
               </div>
@@ -80,7 +107,7 @@ export class LocalMindOllamaStatus {
 
             <sl-icon class="chevron" name="chevron-right"></sl-icon>
           </div>
-          {this.renderCreditsBar()}
+          {!this.collapsed && this.renderCreditsBar()}
         </div>
       </Host>
     );

@@ -15,6 +15,7 @@ export class LocalMindSidebar {
 
   settingsModalEl!: HTMLLocalmindSettingsElement;
   aboutModalEl!: HTMLLocalmindAboutModalElement;
+  ollamaStatusModalEl!: HTMLLocalmindOllamaStatusModalElement;
   createProjectModalEl!: HTMLLocalmindCreateProjectModalElement;
   renameModalEl!: HTMLLocalmindRenameModalElement;
   deleteModalEl!: HTMLLocalmindDeleteModalElement;
@@ -90,6 +91,10 @@ export class LocalMindSidebar {
     if (this.aboutModalEl) {
       this.aboutModalEl.show();
     }
+  }
+
+  openOllamaStatus() {
+    this.ollamaStatusModalEl?.show();
   }
 
   render() {
@@ -172,11 +177,19 @@ export class LocalMindSidebar {
               <span class="button-label">About</span>
             </sl-button>
 
-            <localmind-ollama-status ollamaRunning={this.ollamaRunning}></localmind-ollama-status>
+            <localmind-ollama-status
+              ollamaRunning={this.ollamaRunning}
+              collapsed={this.collapsed}
+              onOllamaStatusClickEvent={() => this.openOllamaStatus()}
+            ></localmind-ollama-status>
           </div>
 
           <localmind-settings ref={el => (this.settingsModalEl = el as HTMLLocalmindSettingsElement)} models={this.models} ollamaRunning={this.ollamaRunning}></localmind-settings>
           <localmind-about-modal ref={el => (this.aboutModalEl = el as HTMLLocalmindAboutModalElement)}></localmind-about-modal>
+          <localmind-ollama-status-modal
+            ref={el => (this.ollamaStatusModalEl = el as HTMLLocalmindOllamaStatusModalElement)}
+            ollamaRunning={this.ollamaRunning}
+          ></localmind-ollama-status-modal>
           <localmind-create-project-modal ref={el => (this.createProjectModalEl = el as HTMLLocalmindCreateProjectModalElement)}></localmind-create-project-modal>
           <localmind-rename-modal entityType="project" ref={el => (this.renameModalEl = el as HTMLLocalmindRenameModalElement)}></localmind-rename-modal>
           <localmind-delete-modal entityType="project" ref={el => (this.deleteModalEl = el as HTMLLocalmindDeleteModalElement)}></localmind-delete-modal>

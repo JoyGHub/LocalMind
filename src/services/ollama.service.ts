@@ -4,6 +4,7 @@ import {
   OllamaCatalogTagsResponse,
   OllamaModel,
   OllamaModelInfoResponse,
+  OllamaStatusResponse,
 } from '../types/interfaces';
 import { isCloudModelName } from '../utils/cloud-cost';
 import { settingsState } from './settings.service';
@@ -80,6 +81,16 @@ class OllamaService {
     }
 
     return response.body;
+  }
+
+  async getOllamaStatus(): Promise<OllamaStatusResponse> {
+    const response = await fetch(`${this.proxyUrl}/ollama/status`);
+
+    if (!response.ok) {
+      throw new Error(await this.extractErrorMessage(response, 'Ollama Status Error'));
+    }
+
+    return response.json();
   }
 
   async getInstalledModels(): Promise<{ models: OllamaModel[] }> {

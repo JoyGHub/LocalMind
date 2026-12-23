@@ -145,7 +145,14 @@ export namespace Components {
         "show": () => Promise<void>;
     }
     interface LocalmindOllamaStatus {
+        "collapsed": boolean;
         "ollamaRunning": boolean;
+    }
+    interface LocalmindOllamaStatusModal {
+        "hide": () => Promise<void>;
+        "ollamaRunning": boolean;
+        "open": boolean;
+        "show": () => Promise<void>;
     }
     interface LocalmindProjectSourceEntryModal {
         "hide": () => Promise<void>;
@@ -321,6 +328,14 @@ export interface LocalmindModelTableCustomEvent<T> extends CustomEvent<T> {
 export interface LocalmindModelsCustomEvent<T> extends CustomEvent<T> {
     detail: T;
     target: HTMLLocalmindModelsElement;
+}
+export interface LocalmindOllamaStatusCustomEvent<T> extends CustomEvent<T> {
+    detail: T;
+    target: HTMLLocalmindOllamaStatusElement;
+}
+export interface LocalmindOllamaStatusModalCustomEvent<T> extends CustomEvent<T> {
+    detail: T;
+    target: HTMLLocalmindOllamaStatusModalElement;
 }
 export interface LocalmindProjectViewCustomEvent<T> extends CustomEvent<T> {
     detail: T;
@@ -709,11 +724,39 @@ declare global {
         prototype: HTMLLocalmindModelsElement;
         new (): HTMLLocalmindModelsElement;
     };
+    interface HTMLLocalmindOllamaStatusElementEventMap {
+        "ollamaStatusClickEvent": void;
+    }
     interface HTMLLocalmindOllamaStatusElement extends Components.LocalmindOllamaStatus, HTMLStencilElement {
+        addEventListener<K extends keyof HTMLLocalmindOllamaStatusElementEventMap>(type: K, listener: (this: HTMLLocalmindOllamaStatusElement, ev: LocalmindOllamaStatusCustomEvent<HTMLLocalmindOllamaStatusElementEventMap[K]>) => any, options?: boolean | AddEventListenerOptions): void;
+        addEventListener<K extends keyof DocumentEventMap>(type: K, listener: (this: Document, ev: DocumentEventMap[K]) => any, options?: boolean | AddEventListenerOptions): void;
+        addEventListener<K extends keyof HTMLElementEventMap>(type: K, listener: (this: HTMLElement, ev: HTMLElementEventMap[K]) => any, options?: boolean | AddEventListenerOptions): void;
+        addEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | AddEventListenerOptions): void;
+        removeEventListener<K extends keyof HTMLLocalmindOllamaStatusElementEventMap>(type: K, listener: (this: HTMLLocalmindOllamaStatusElement, ev: LocalmindOllamaStatusCustomEvent<HTMLLocalmindOllamaStatusElementEventMap[K]>) => any, options?: boolean | EventListenerOptions): void;
+        removeEventListener<K extends keyof DocumentEventMap>(type: K, listener: (this: Document, ev: DocumentEventMap[K]) => any, options?: boolean | EventListenerOptions): void;
+        removeEventListener<K extends keyof HTMLElementEventMap>(type: K, listener: (this: HTMLElement, ev: HTMLElementEventMap[K]) => any, options?: boolean | EventListenerOptions): void;
+        removeEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | EventListenerOptions): void;
     }
     var HTMLLocalmindOllamaStatusElement: {
         prototype: HTMLLocalmindOllamaStatusElement;
         new (): HTMLLocalmindOllamaStatusElement;
+    };
+    interface HTMLLocalmindOllamaStatusModalElementEventMap {
+        "ollamaStatusChangeEvent": { running: boolean };
+    }
+    interface HTMLLocalmindOllamaStatusModalElement extends Components.LocalmindOllamaStatusModal, HTMLStencilElement {
+        addEventListener<K extends keyof HTMLLocalmindOllamaStatusModalElementEventMap>(type: K, listener: (this: HTMLLocalmindOllamaStatusModalElement, ev: LocalmindOllamaStatusModalCustomEvent<HTMLLocalmindOllamaStatusModalElementEventMap[K]>) => any, options?: boolean | AddEventListenerOptions): void;
+        addEventListener<K extends keyof DocumentEventMap>(type: K, listener: (this: Document, ev: DocumentEventMap[K]) => any, options?: boolean | AddEventListenerOptions): void;
+        addEventListener<K extends keyof HTMLElementEventMap>(type: K, listener: (this: HTMLElement, ev: HTMLElementEventMap[K]) => any, options?: boolean | AddEventListenerOptions): void;
+        addEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | AddEventListenerOptions): void;
+        removeEventListener<K extends keyof HTMLLocalmindOllamaStatusModalElementEventMap>(type: K, listener: (this: HTMLLocalmindOllamaStatusModalElement, ev: LocalmindOllamaStatusModalCustomEvent<HTMLLocalmindOllamaStatusModalElementEventMap[K]>) => any, options?: boolean | EventListenerOptions): void;
+        removeEventListener<K extends keyof DocumentEventMap>(type: K, listener: (this: Document, ev: DocumentEventMap[K]) => any, options?: boolean | EventListenerOptions): void;
+        removeEventListener<K extends keyof HTMLElementEventMap>(type: K, listener: (this: HTMLElement, ev: HTMLElementEventMap[K]) => any, options?: boolean | EventListenerOptions): void;
+        removeEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | EventListenerOptions): void;
+    }
+    var HTMLLocalmindOllamaStatusModalElement: {
+        prototype: HTMLLocalmindOllamaStatusModalElement;
+        new (): HTMLLocalmindOllamaStatusModalElement;
     };
     interface HTMLLocalmindProjectSourceEntryModalElement extends Components.LocalmindProjectSourceEntryModal, HTMLStencilElement {
     }
@@ -941,6 +984,7 @@ declare global {
         "localmind-model-table": HTMLLocalmindModelTableElement;
         "localmind-models": HTMLLocalmindModelsElement;
         "localmind-ollama-status": HTMLLocalmindOllamaStatusElement;
+        "localmind-ollama-status-modal": HTMLLocalmindOllamaStatusModalElement;
         "localmind-project-source-entry-modal": HTMLLocalmindProjectSourceEntryModalElement;
         "localmind-project-sources-modal": HTMLLocalmindProjectSourcesModalElement;
         "localmind-project-view": HTMLLocalmindProjectViewElement;
@@ -1124,7 +1168,14 @@ declare namespace LocalJSX {
         "open"?: boolean;
     }
     interface LocalmindOllamaStatus {
+        "collapsed"?: boolean;
         "ollamaRunning": boolean;
+        "onOllamaStatusClickEvent"?: (event: LocalmindOllamaStatusCustomEvent<void>) => void;
+    }
+    interface LocalmindOllamaStatusModal {
+        "ollamaRunning"?: boolean;
+        "onOllamaStatusChangeEvent"?: (event: LocalmindOllamaStatusModalCustomEvent<{ running: boolean }>) => void;
+        "open"?: boolean;
     }
     interface LocalmindProjectSourceEntryModal {
         "mode"?: SourceEntryMode;
@@ -1247,6 +1298,7 @@ declare namespace LocalJSX {
         "localmind-model-table": LocalmindModelTable;
         "localmind-models": LocalmindModels;
         "localmind-ollama-status": LocalmindOllamaStatus;
+        "localmind-ollama-status-modal": LocalmindOllamaStatusModal;
         "localmind-project-source-entry-modal": LocalmindProjectSourceEntryModal;
         "localmind-project-sources-modal": LocalmindProjectSourcesModal;
         "localmind-project-view": LocalmindProjectView;
@@ -1305,6 +1357,7 @@ declare module "@stencil/core" {
             "localmind-model-table": LocalJSX.LocalmindModelTable & JSXBase.HTMLAttributes<HTMLLocalmindModelTableElement>;
             "localmind-models": LocalJSX.LocalmindModels & JSXBase.HTMLAttributes<HTMLLocalmindModelsElement>;
             "localmind-ollama-status": LocalJSX.LocalmindOllamaStatus & JSXBase.HTMLAttributes<HTMLLocalmindOllamaStatusElement>;
+            "localmind-ollama-status-modal": LocalJSX.LocalmindOllamaStatusModal & JSXBase.HTMLAttributes<HTMLLocalmindOllamaStatusModalElement>;
             "localmind-project-source-entry-modal": LocalJSX.LocalmindProjectSourceEntryModal & JSXBase.HTMLAttributes<HTMLLocalmindProjectSourceEntryModalElement>;
             "localmind-project-sources-modal": LocalJSX.LocalmindProjectSourcesModal & JSXBase.HTMLAttributes<HTMLLocalmindProjectSourcesModalElement>;
             "localmind-project-view": LocalJSX.LocalmindProjectView & JSXBase.HTMLAttributes<HTMLLocalmindProjectViewElement>;

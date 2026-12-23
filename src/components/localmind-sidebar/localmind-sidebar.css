@@ -303,8 +303,7 @@ sl-button.new-chat-button::part(base) {
 }
 
 .sidebar.collapsed localmind-history,
-.sidebar.collapsed .projects-section,
-.sidebar.collapsed localmind-ollama-status {
+.sidebar.collapsed .projects-section {
   display: none;
 }
 

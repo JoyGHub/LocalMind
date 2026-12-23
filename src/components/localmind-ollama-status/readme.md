@@ -9,7 +9,15 @@
 
 | Property                     | Attribute        | Description | Type      | Default     |
 | ---------------------------- | ---------------- | ----------- | --------- | ----------- |
+| `collapsed`                  | `collapsed`      |             | `boolean` | `false`     |
 | `ollamaRunning` _(required)_ | `ollama-running` |             | `boolean` | `undefined` |
+
+
+## Events
+
+| Event                    | Description | Type                |
+| ------------------------ | ----------- | ------------------- |
+| `ollamaStatusClickEvent` |             | `CustomEvent<void>` |
 
 
 ## Dependencies

@@ -220,6 +220,24 @@ export class LocalMindApp {
     this.getInstalledModels();
   }
 
+  @Listen('ollamaStatusChangeEvent')
+  async handleOllamaStatusChangeEvent(event: CustomEvent<{ running: boolean }>) {
+    const isRunning = Boolean(event.detail?.running);
+    if (isRunning) {
+      const wasRunning = this.ollamaRunning;
+      this.ollamaRunning = true;
+      if (!wasRunning || !this.models || this.models.length === 0) {
+        await this.getInstalledModels();
+        if (!this.selectedModel || !this.models.some(m => m.model === this.selectedModel?.model)) {
+          this.applyDefaultModel();
+        }
+      }
+    } else {
+      this.ollamaRunning = false;
+      this.models = [];
+    }
+  }
+
   @Listen('listenRequestedEvent')
   handleListenRequested(event: CustomEvent<{ text: string }>) {
     this.listenCardEl.show(event.detail?.text ?? '');
@@ -491,7 +509,7 @@ export class LocalMindApp {
     } catch (error: any) {
       this.ollamaRunning = false;
       this.models = [];
-      Alert.error(error);
+      console.warn('Unable to fetch installed Ollama models:', error);
     }
   }
 

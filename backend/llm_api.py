@@ -1,10 +1,15 @@
 from flask import Flask, request, jsonify, Response
 from flask_cors import CORS
 import ollama
+from datetime import datetime, timezone
+import importlib.metadata
 import json
 import os
+import shutil
 import subprocess
+import time
 from urllib.parse import urlsplit
+from urllib.request import urlopen
 
 if __package__:
   from .cloud_account import CloudAccountError, get_cloud_balance, get_cloud_usage, resolve_ollama_api_key
@@ -407,6 +412,164 @@ def stream_ollama_response(
         yield f"data: {json.dumps(event)}\n\n"
   except Exception as e:
     yield f"data: {json.dumps({'error': str(e)})}\n\n"
+
+OLLAMA_DEFAULT_HOST = "http://127.0.0.1:11434"
+OLLAMA_DEBUG_ENV_KEYS = (
+  "OLLAMA_HOST",
+  "OLLAMA_MODELS",
+  "OLLAMA_KEEP_ALIVE",
+  "OLLAMA_NUM_PARALLEL",
+  "OLLAMA_MAX_LOADED_MODELS",
+)
+
+def _resolve_ollama_host() -> tuple[str, str]:
+  raw_host = (os.environ.get("OLLAMA_HOST") or "").strip()
+  if not raw_host:
+    return OLLAMA_DEFAULT_HOST, "default"
+  host = raw_host if raw_host.startswith(("http://", "https://")) else f"http://{raw_host}"
+  return host.rstrip("/"), "OLLAMA_HOST"
+
+def _dump_model_entry(entry):
+  if isinstance(entry, dict):
+    data = dict(entry)
+  elif hasattr(entry, "model_dump"):
+    data = entry.model_dump(mode="json")
+  else:
+    data = dict(entry)
+  if "details" in data and data["details"] is not None and not isinstance(data["details"], dict):
+    data["details"] = dict(data["details"])
+  return data
+
+def _collect_ollama_status() -> dict:
+  host, host_source = _resolve_ollama_host()
+  checked_at = datetime.now(timezone.utc).isoformat()
+  ollama_bin = shutil.which("ollama")
+  cli_version = None
+  if ollama_bin:
+    try:
+      proc = subprocess.run(
+        [ollama_bin, "--version"],
+        capture_output=True,
+        text=True,
+        timeout=2.0,
+        check=False,
+      )
+      combined = (proc.stdout or proc.stderr or "").strip()
+      if combined:
+        cli_version = combined.splitlines()[0].strip()
+    except (OSError, subprocess.SubprocessError):
+      cli_version = None
+
+  try:
+    sdk_version = importlib.metadata.version("ollama")
+  except importlib.metadata.PackageNotFoundError:
+    sdk_version = None
+
+  env_values = {}
+  for key in OLLAMA_DEBUG_ENV_KEYS:
+    value = os.environ.get(key)
+    if value is not None and value.strip():
+      env_values[key] = value.strip()
+
+  status = {
+    "checkedAt": checked_at,
+    "running": False,
+    "host": host,
+    "hostSource": host_source,
+    "latencyMs": None,
+    "version": None,
+    "installedBinary": bool(ollama_bin),
+    "cliVersion": cli_version,
+    "installedModelsCount": None,
+    "localModelsCount": None,
+    "cloudModelsCount": None,
+    "totalModelsSizeBytes": None,
+    "runningModelsCount": 0,
+    "totalLoadedSizeBytes": 0,
+    "totalVramBytes": 0,
+    "runningModels": [],
+    "error": None,
+    "warnings": [],
+    "debug": {
+      "ollamaSdkVersion": sdk_version,
+      "env": env_values,
+    },
+  }
+
+  started = time.perf_counter()
+  try:
+    with urlopen(f"{host}/api/version", timeout=2.5) as response:
+      payload = json.loads(response.read().decode("utf-8"))
+    status["latencyMs"] = round((time.perf_counter() - started) * 1000, 1)
+    status["running"] = True
+    if isinstance(payload, dict) and isinstance(payload.get("version"), str):
+      status["version"] = payload["version"]
+  except Exception as error:
+    status["latencyMs"] = round((time.perf_counter() - started) * 1000, 1)
+    status["error"] = str(error)
+    return status
+
+  try:
+    list_res = ollama.list()
+    raw_models = list_res.get("models", []) if isinstance(list_res, dict) else getattr(list_res, "models", [])
+    total_size = 0
+    local_count = 0
+    cloud_count = 0
+    for item in raw_models or []:
+      model_dict = _dump_model_entry(item)
+      model_name = model_dict.get("model") or model_dict.get("name") or ""
+      if _is_cloud_model_name(model_name) or model_dict.get("remote_host"):
+        cloud_count += 1
+      else:
+        local_count += 1
+      size_val = model_dict.get("size")
+      if isinstance(size_val, (int, float)) and size_val > 0:
+        total_size += int(size_val)
+    status["installedModelsCount"] = local_count + cloud_count
+    status["localModelsCount"] = local_count
+    status["cloudModelsCount"] = cloud_count
+    status["totalModelsSizeBytes"] = total_size
+  except Exception as error:
+    status["warnings"].append(f"Failed to list installed models: {error}")
+
+  try:
+    ps_res = ollama.ps()
+    raw_running = ps_res.get("models", []) if isinstance(ps_res, dict) else getattr(ps_res, "models", [])
+    running_models = []
+    total_loaded = 0
+    total_vram = 0
+    for item in raw_running or []:
+      entry = _dump_model_entry(item)
+      size_val = int(entry["size"]) if isinstance(entry.get("size"), (int, float)) else 0
+      vram_val = int(entry["size_vram"]) if isinstance(entry.get("size_vram"), (int, float)) else 0
+      total_loaded += max(0, size_val)
+      total_vram += max(0, vram_val)
+      details = entry.get("details") if isinstance(entry.get("details"), dict) else {}
+      running_models.append({
+        "name": entry.get("name") or entry.get("model") or "unknown",
+        "model": entry.get("model") or entry.get("name") or "unknown",
+        "size": size_val,
+        "sizeVram": vram_val,
+        "contextLength": entry.get("context_length") if isinstance(entry.get("context_length"), int) else None,
+        "expiresAt": entry.get("expires_at") if isinstance(entry.get("expires_at"), str) else None,
+        "family": details.get("family") if isinstance(details.get("family"), str) else None,
+        "parameterSize": details.get("parameter_size") if isinstance(details.get("parameter_size"), str) else None,
+        "quantizationLevel": details.get("quantization_level") if isinstance(details.get("quantization_level"), str) else None,
+      })
+    status["runningModels"] = running_models
+    status["runningModelsCount"] = len(running_models)
+    status["totalLoadedSizeBytes"] = total_loaded
+    status["totalVramBytes"] = total_vram
+  except Exception as error:
+    status["warnings"].append(f"Failed to inspect running models: {error}")
+
+  return status
+
+@app.route("/api/ollama/status", methods=["GET"])
+def get_ollama_status_route():
+  if not _is_local_request_origin():
+    return jsonify({"error": "Ollama status is available only to the local application."}), 403
+  return jsonify(_collect_ollama_status())
 
 @app.route("/api/models", methods=["GET"])
 def list_models():
