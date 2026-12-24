@@ -42,6 +42,7 @@ export type MessageAttachment =
       width?: number;
       height?: number;
       seed?: number;
+      steps?: number;
       mode?: 'txt2img' | 'img2img' | 'ref_edit';
       strength?: number;
     }

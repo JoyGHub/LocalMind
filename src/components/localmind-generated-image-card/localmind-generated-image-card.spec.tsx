@@ -1,0 +1,101 @@
+import { newSpecPage } from '@stencil/core/testing';
+import { describe, expect, it, jest } from '@jest/globals';
+import { LocalMindGeneratedImageCard } from './localmind-generated-image-card';
+import * as imageDownload from '../../utils/image-download';
+
+describe('localmind-generated-image-card', () => {
+  it('renders image preview and all labeled metadata rows', async () => {
+    const page = await newSpecPage({
+      components: [LocalMindGeneratedImageCard],
+      html: '<localmind-generated-image-card></localmind-generated-image-card>',
+    });
+
+    page.rootInstance.image = {
+      type: 'generated-image',
+      name: 'flux-out.png',
+      url: 'http://localhost:5000/api/image-gen/images/flux-out.png',
+      prompt: 'mountain lake at sunrise',
+      modelName: 'FLUX.1 Schnell',
+      width: 1024,
+      height: 576,
+      seed: -1,
+      steps: 4,
+    };
+    await page.waitForChanges();
+
+    const img = page.root!.shadowRoot!.querySelector('.generated-image-preview') as HTMLImageElement;
+    expect(img).not.toBeNull();
+    expect(img.getAttribute('src')).toBe('http://localhost:5000/api/image-gen/images/flux-out.png');
+    expect(img.getAttribute('alt')).toBe('mountain lake at sunrise');
+
+    const rows = Array.from(page.root!.shadowRoot!.querySelectorAll('.generated-image-detail-row')).map(row => ({
+      label: row.querySelector('.generated-image-detail-label')?.textContent,
+      value: row.querySelector('.generated-image-detail-value')?.textContent,
+    }));
+
+    expect(rows).toEqual([
+      { label: 'Model:', value: 'FLUX.1 Schnell' },
+      { label: 'Resolution:', value: '1024x576' },
+      { label: 'Seed:', value: '-1' },
+      { label: 'Steps:', value: '4' },
+    ]);
+  });
+
+  it('shows seed 0 and Image-to-Image badge when present', async () => {
+    const page = await newSpecPage({
+      components: [LocalMindGeneratedImageCard],
+      html: '<localmind-generated-image-card></localmind-generated-image-card>',
+    });
+
+    page.rootInstance.image = {
+      type: 'generated-image',
+      name: 'edit.png',
+      url: 'http://localhost:5000/api/image-gen/images/edit.png',
+      modelName: 'SD Turbo',
+      width: 512,
+      height: 512,
+      seed: 0,
+      steps: 8,
+      mode: 'img2img',
+    };
+    await page.waitForChanges();
+
+    const modeBadge = page.root!.shadowRoot!.querySelector('.generated-image-mode-badge');
+    expect(modeBadge?.textContent).toBe('Image-to-Image');
+
+    const rows = Array.from(page.root!.shadowRoot!.querySelectorAll('.generated-image-detail-row')).map(row => row.textContent);
+    expect(rows).toContain('Seed:0');
+    expect(rows).toContain('Steps:8');
+  });
+
+  it('emits imageClick when the media area is clicked and downloads on sl-select', async () => {
+    const downloadSpy = jest.spyOn(imageDownload, 'downloadImageAsFormat').mockResolvedValue(undefined);
+    const page = await newSpecPage({
+      components: [LocalMindGeneratedImageCard],
+      html: '<localmind-generated-image-card></localmind-generated-image-card>',
+    });
+
+    const image = {
+      type: 'generated-image' as const,
+      name: 'test.png',
+      url: 'http://localhost:5000/api/image-gen/images/test.png',
+      modelName: 'FLUX.1 Schnell',
+    };
+    page.rootInstance.image = image;
+    await page.waitForChanges();
+
+    const onImageClick = jest.fn();
+    page.root!.addEventListener('imageClick', onImageClick);
+
+    const media = page.root!.shadowRoot!.querySelector('.generated-image-media') as HTMLElement;
+    media.click();
+    expect(onImageClick).toHaveBeenCalledTimes(1);
+    expect((onImageClick.mock.calls[0][0] as CustomEvent).detail).toEqual(image);
+
+    const menu = page.root!.shadowRoot!.querySelector('sl-menu') as HTMLElement;
+    menu.dispatchEvent(new CustomEvent('sl-select', { detail: { item: { value: 'webp' } } }));
+    expect(downloadSpy).toHaveBeenCalledWith(image.url, 'webp', image.name);
+
+    downloadSpy.mockRestore();
+  });
+});

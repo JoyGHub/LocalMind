@@ -3,7 +3,6 @@ import hljs from 'highlight.js';
 import { Message, MessageAttachment, MessagePart, ToolCall } from '../../types/interfaces';
 import { MarkdownService } from '../../services/markdown.service';
 import { getMessageAttachments, getMessageParts } from '../../utils/message-parts';
-import { downloadImageAsFormat, ImageDownloadFormat } from '../../utils/image-download';
 import { toImageDataUri } from '../../utils/conversation-images';
 import { sanitizeTerminalOutput } from '../../utils/ansi';
 import { renderDiagram } from '../../services/diagram.service';
@@ -51,7 +50,6 @@ export class LocalMindMessage {
 
   previousResponseText: string | null = null;
   private editTextareaEl?: HTMLElement & { value?: string };
-  private downloadMenuListeners = new Map<HTMLElement, EventListener>();
   private diagramRenderKeys = new Map<number, string>();
   private diagramRenderTokens = new Map<number, number>();
   private unsubscribeTheme?: () => void;
@@ -134,10 +132,6 @@ export class LocalMindMessage {
       this.editTextareaEl.removeEventListener('sl-input', this.handleEditInput);
       this.editTextareaEl = undefined;
     }
-    for (const [menu, listener] of this.downloadMenuListeners) {
-      menu.removeEventListener('sl-select', listener);
-    }
-    this.downloadMenuListeners.clear();
     this.el.shadowRoot?.removeEventListener('sl-show', this.boundHandleCodeExecutionToggle);
     this.el.shadowRoot?.removeEventListener('sl-hide', this.boundHandleCodeExecutionToggle);
   }
@@ -156,23 +150,6 @@ export class LocalMindMessage {
     }
   };
 
-  private registerDownloadMenu(el: Element | undefined, generatedImage: Extract<MessageAttachment, { type: 'generated-image' }>) {
-    const menu = el as HTMLElement | undefined;
-    if (!menu) return;
-    const existing = this.downloadMenuListeners.get(menu);
-    if (existing) {
-      menu.removeEventListener('sl-select', existing);
-    }
-    const listener: EventListener = (event: Event) => {
-      const customEvent = event as CustomEvent<{ item: { value?: string } }>;
-      const format = customEvent.detail?.item?.value as ImageDownloadFormat | undefined;
-      if (!format) return;
-      downloadImageAsFormat(generatedImage.url, format, generatedImage.name);
-    };
-    menu.addEventListener('sl-select', listener);
-    this.downloadMenuListeners.set(menu, listener);
-  }
-
   getAssistantMessageForToolCall(call: ToolCall): Message {
     return this.history.find(message => message.role === 'assistant' && message.tool_calls?.includes(call)) ?? this.message;
   }
@@ -181,12 +158,9 @@ export class LocalMindMessage {
     this.fullscreenImage = { src, alt, fileName };
   };
 
-  handleImageClick = (generatedImage: Extract<MessageAttachment, { type: 'generated-image' }>) => {
+  handleGeneratedImageClick = (event: CustomEvent<Extract<MessageAttachment, { type: 'generated-image' }>>) => {
+    const generatedImage = event.detail;
     this.openFullscreenImage(generatedImage.url, generatedImage.prompt || 'Generated image', generatedImage.name);
-  };
-
-  handleDownloadControlClick = (event: MouseEvent) => {
-    event.stopPropagation();
   };
 
   handleCloseFullscreen = () => {
@@ -711,39 +685,11 @@ export class LocalMindMessage {
 
         {/* File Attachment Cards (Ensure they're outside the text elements) */}
         {generatedImages.map((generatedImage, index) => (
-          <div key={`${generatedImage.url}-${index}`} class="generated-image-card">
-            <div class="generated-image-media" onClick={() => this.handleImageClick(generatedImage)}>
-              <img class="generated-image-preview" src={generatedImage.url} alt={generatedImage.prompt || 'Generated image'} />
-              <div class="generated-image-download-overlay" onClick={this.handleDownloadControlClick}>
-                <sl-dropdown placement="top-end" hoist>
-                  <span slot="trigger" class="image-download-icon-btn" role="button" tabindex={0} aria-label="Download image">
-                    <sl-icon name="download"></sl-icon>
-                  </span>
-                  <sl-menu ref={(el: Element | undefined) => this.registerDownloadMenu(el, generatedImage)}>
-                    <sl-menu-item value="png">PNG</sl-menu-item>
-                    <sl-menu-item value="jpg">JPG</sl-menu-item>
-                    <sl-menu-item value="webp">WEBP</sl-menu-item>
-                    <sl-menu-item value="bmp">BMP</sl-menu-item>
-                    <sl-menu-item value="gif">GIF</sl-menu-item>
-                    <sl-menu-item value="ico">ICO</sl-menu-item>
-                  </sl-menu>
-                </sl-dropdown>
-              </div>
-            </div>
-            <div class="generated-image-footer">
-              <div class="generated-image-meta">
-                {generatedImage.modelName && <span class="generated-image-badge">{generatedImage.modelName}</span>}
-                {(generatedImage.mode === 'img2img' || generatedImage.mode === 'ref_edit') && (
-                  <span class="generated-image-badge generated-image-mode-badge">Image-to-Image</span>
-                )}
-                {generatedImage.width && generatedImage.height && (
-                  <span class="generated-image-resolution">
-                    {generatedImage.width}x{generatedImage.height}
-                  </span>
-                )}
-              </div>
-            </div>
-          </div>
+          <localmind-generated-image-card
+            key={`${generatedImage.url}-${index}`}
+            image={generatedImage}
+            onImageClick={this.handleGeneratedImageClick}
+          ></localmind-generated-image-card>
         ))}
 
         {diagrams.map((diagram, index) => (

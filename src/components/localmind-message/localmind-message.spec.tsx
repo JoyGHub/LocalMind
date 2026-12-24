@@ -12,6 +12,7 @@ jest.mock('../../services/diagram.service', () => ({
 
 import { LocalMindMessage } from './localmind-message';
 import { LocalMindFullscreenDiagram } from '../localmind-fullscreen-diagram/localmind-fullscreen-diagram';
+import { LocalMindGeneratedImageCard } from '../localmind-generated-image-card/localmind-generated-image-card';
 import { renderDiagram } from '../../services/diagram.service';
 
 describe('localmind-message', () => {
@@ -364,7 +365,7 @@ describe('localmind-message', () => {
 
   it('renders user-uploaded images as previews and shows Image-to-Image badge on edited results', async () => {
     const page = await newSpecPage({
-      components: [LocalMindMessage],
+      components: [LocalMindMessage, LocalMindGeneratedImageCard],
       html: '<localmind-message></localmind-message>',
     });
     page.rootInstance.message = {
@@ -408,7 +409,9 @@ describe('localmind-message', () => {
 
     const indicator = page.root!.shadowRoot!.querySelector('.tool-indicator');
     expect(indicator?.textContent).toContain('Editing img_1: watercolor cat...');
-    const modeBadge = page.root!.shadowRoot!.querySelector('.generated-image-mode-badge');
+    const imageCard = page.root!.shadowRoot!.querySelector('localmind-generated-image-card');
+    expect(imageCard).not.toBeNull();
+    const modeBadge = imageCard!.shadowRoot!.querySelector('.generated-image-mode-badge');
     expect(modeBadge?.textContent).toBe('Image-to-Image');
   });
 });

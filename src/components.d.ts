@@ -6,9 +6,11 @@
  */
 import { HTMLStencilElement, JSXBase } from "@stencil/core/internal";
 import { LocalMindSettings, Message, OllamaModel, ProjectSource, ThinkingLevel } from "./types/interfaces";
+import { GeneratedImageAttachment } from "./components/localmind-generated-image-card/localmind-generated-image-card";
 import { MapWidgetData } from "./utils/utility";
 import { OllamaModel as OllamaModel1 } from "./components";
 export { LocalMindSettings, Message, OllamaModel, ProjectSource, ThinkingLevel } from "./types/interfaces";
+export { GeneratedImageAttachment } from "./components/localmind-generated-image-card/localmind-generated-image-card";
 export { MapWidgetData } from "./utils/utility";
 export { OllamaModel as OllamaModel1 } from "./components";
 export namespace Components {
@@ -85,6 +87,9 @@ export namespace Components {
         "alt": string;
         "fileName"?: string;
         "src": string;
+    }
+    interface LocalmindGeneratedImageCard {
+        "image": GeneratedImageAttachment;
     }
     interface LocalmindHistory {
     }
@@ -288,6 +293,10 @@ export interface LocalmindFullscreenDiagramCustomEvent<T> extends CustomEvent<T>
 export interface LocalmindFullscreenImageCustomEvent<T> extends CustomEvent<T> {
     detail: T;
     target: HTMLLocalmindFullscreenImageElement;
+}
+export interface LocalmindGeneratedImageCardCustomEvent<T> extends CustomEvent<T> {
+    detail: T;
+    target: HTMLLocalmindGeneratedImageCardElement;
 }
 export interface LocalmindHistoryCustomEvent<T> extends CustomEvent<T> {
     detail: T;
@@ -524,6 +533,23 @@ declare global {
     var HTMLLocalmindFullscreenImageElement: {
         prototype: HTMLLocalmindFullscreenImageElement;
         new (): HTMLLocalmindFullscreenImageElement;
+    };
+    interface HTMLLocalmindGeneratedImageCardElementEventMap {
+        "imageClick": GeneratedImageAttachment;
+    }
+    interface HTMLLocalmindGeneratedImageCardElement extends Components.LocalmindGeneratedImageCard, HTMLStencilElement {
+        addEventListener<K extends keyof HTMLLocalmindGeneratedImageCardElementEventMap>(type: K, listener: (this: HTMLLocalmindGeneratedImageCardElement, ev: LocalmindGeneratedImageCardCustomEvent<HTMLLocalmindGeneratedImageCardElementEventMap[K]>) => any, options?: boolean | AddEventListenerOptions): void;
+        addEventListener<K extends keyof DocumentEventMap>(type: K, listener: (this: Document, ev: DocumentEventMap[K]) => any, options?: boolean | AddEventListenerOptions): void;
+        addEventListener<K extends keyof HTMLElementEventMap>(type: K, listener: (this: HTMLElement, ev: HTMLElementEventMap[K]) => any, options?: boolean | AddEventListenerOptions): void;
+        addEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | AddEventListenerOptions): void;
+        removeEventListener<K extends keyof HTMLLocalmindGeneratedImageCardElementEventMap>(type: K, listener: (this: HTMLLocalmindGeneratedImageCardElement, ev: LocalmindGeneratedImageCardCustomEvent<HTMLLocalmindGeneratedImageCardElementEventMap[K]>) => any, options?: boolean | EventListenerOptions): void;
+        removeEventListener<K extends keyof DocumentEventMap>(type: K, listener: (this: Document, ev: DocumentEventMap[K]) => any, options?: boolean | EventListenerOptions): void;
+        removeEventListener<K extends keyof HTMLElementEventMap>(type: K, listener: (this: HTMLElement, ev: HTMLElementEventMap[K]) => any, options?: boolean | EventListenerOptions): void;
+        removeEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | EventListenerOptions): void;
+    }
+    var HTMLLocalmindGeneratedImageCardElement: {
+        prototype: HTMLLocalmindGeneratedImageCardElement;
+        new (): HTMLLocalmindGeneratedImageCardElement;
     };
     interface HTMLLocalmindHistoryElementEventMap {
         "conversationChangeEvent": void;
@@ -970,6 +996,7 @@ declare global {
         "localmind-delete-modal": HTMLLocalmindDeleteModalElement;
         "localmind-fullscreen-diagram": HTMLLocalmindFullscreenDiagramElement;
         "localmind-fullscreen-image": HTMLLocalmindFullscreenImageElement;
+        "localmind-generated-image-card": HTMLLocalmindGeneratedImageCardElement;
         "localmind-history": HTMLLocalmindHistoryElement;
         "localmind-listen-card": HTMLLocalmindListenCardElement;
         "localmind-map": HTMLLocalmindMapElement;
@@ -1093,6 +1120,10 @@ declare namespace LocalJSX {
         "fileName"?: string;
         "onCloseFullscreen"?: (event: LocalmindFullscreenImageCustomEvent<void>) => void;
         "src": string;
+    }
+    interface LocalmindGeneratedImageCard {
+        "image": GeneratedImageAttachment;
+        "onImageClick"?: (event: LocalmindGeneratedImageCardCustomEvent<GeneratedImageAttachment>) => void;
     }
     interface LocalmindHistory {
         "onConversationChangeEvent"?: (event: LocalmindHistoryCustomEvent<void>) => void;
@@ -1284,6 +1315,7 @@ declare namespace LocalJSX {
         "localmind-delete-modal": LocalmindDeleteModal;
         "localmind-fullscreen-diagram": LocalmindFullscreenDiagram;
         "localmind-fullscreen-image": LocalmindFullscreenImage;
+        "localmind-generated-image-card": LocalmindGeneratedImageCard;
         "localmind-history": LocalmindHistory;
         "localmind-listen-card": LocalmindListenCard;
         "localmind-map": LocalmindMap;
@@ -1343,6 +1375,7 @@ declare module "@stencil/core" {
             "localmind-delete-modal": LocalJSX.LocalmindDeleteModal & JSXBase.HTMLAttributes<HTMLLocalmindDeleteModalElement>;
             "localmind-fullscreen-diagram": LocalJSX.LocalmindFullscreenDiagram & JSXBase.HTMLAttributes<HTMLLocalmindFullscreenDiagramElement>;
             "localmind-fullscreen-image": LocalJSX.LocalmindFullscreenImage & JSXBase.HTMLAttributes<HTMLLocalmindFullscreenImageElement>;
+            "localmind-generated-image-card": LocalJSX.LocalmindGeneratedImageCard & JSXBase.HTMLAttributes<HTMLLocalmindGeneratedImageCardElement>;
             "localmind-history": LocalJSX.LocalmindHistory & JSXBase.HTMLAttributes<HTMLLocalmindHistoryElement>;
             "localmind-listen-card": LocalJSX.LocalmindListenCard & JSXBase.HTMLAttributes<HTMLLocalmindListenCardElement>;
             "localmind-map": LocalJSX.LocalmindMap & JSXBase.HTMLAttributes<HTMLLocalmindMapElement>;

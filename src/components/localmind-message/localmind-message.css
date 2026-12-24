@@ -608,47 +608,6 @@ sl-button[variant='primary']:not([outline])::part(base) {
   transform: scale(0.97);
 }
 
-.generated-image-footer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 10px 12px;
-  border-top: 1px solid var(--lm-border-subtle);
-  background: var(--lm-bg-surface);
-}
-
-.generated-image-meta,
-.generated-image-actions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-.generated-image-badge,
-.generated-image-resolution {
-  font-size: 0.78em;
-  line-height: 1.4;
-}
-
-.generated-image-badge {
-  padding: 3px 8px;
-  border-radius: 999px;
-  background: var(--lm-accent-soft-bg);
-  color: var(--lm-accent-text);
-  font-weight: 700;
-}
-
-.generated-image-mode-badge {
-  background: var(--lm-status-info-bg);
-  color: var(--lm-status-info-text);
-}
-
-.generated-image-resolution {
-  color: var(--lm-text-muted);
-}
-
 /* ==========================================================================
    Attached files
    ========================================================================== */
@@ -805,37 +764,8 @@ tbody tr:last-child td:last-child {
 }
 
 /* ==========================================================================
-   Generated Image & Diagrams
+   Diagrams
    ========================================================================== */
-
-.generated-image-media {
-  position: relative;
-  cursor: pointer;
-}
-
-.generated-image-card {
-  width: 100%;
-  overflow: hidden;
-  border: 1px solid var(--lm-border-subtle);
-  border-radius: 20px;
-  background: var(--lm-bg-surface);
-}
-
-.generated-image-preview {
-  display: block;
-  width: 100%;
-  max-height: 620px;
-  object-fit: contain;
-  border-radius: 13px 13px 0 0;
-  background: var(--lm-bg-recessed);
-}
-
-.generated-image-download-overlay {
-  position: absolute;
-  right: 12px;
-  bottom: 12px;
-  z-index: 0;
-}
 
 .diagram-card {
   position: relative;
@@ -921,21 +851,4 @@ tbody tr:last-child td:last-child {
   background: var(--lm-bg-recessed);
   color: var(--lm-text-primary);
   white-space: pre-wrap;
-}
-
-.image-download-icon-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 34px;
-  height: 34px;
-  border-radius: 999px;
-  background: var(--lm-overlay-scrim);
-  color: var(--lm-text-on-accent);
-  font-size: 1.05rem;
-  cursor: pointer;
-}
-
-.image-download-icon-btn:hover {
-  background: var(--lm-overlay-scrim-hover);
 }

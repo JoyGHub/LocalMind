@@ -170,6 +170,7 @@ export const generateImageTool: ToolDefinition = {
           width: result.width,
           height: result.height,
           seed: result.seed,
+          ...(result.steps !== undefined ? { steps: result.steps } : {}),
           ...(result.mode ? { mode: result.mode } : {}),
           ...(result.strength !== undefined ? { strength: result.strength } : {}),
         },
