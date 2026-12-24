@@ -15,9 +15,9 @@ Ollama must be running for model discovery and chat inference. The UI, LLM API, 
 ## 2. Setup and Commands
 
 - Node.js/npm and Ollama are required.
-- Python 3.10-3.14 is supported. Python 3.15 is not supported by the Piper/onnxruntime dependency stack.
-- Create an environment with `py -3.14 -m venv .venv` and install with `python -m pip install -r backend/requirements.txt`.
-- Activate the environment before backend scripts. In PowerShell, use `.venv\Scripts\Activate.ps1`.
+- Run `npm run setup` to create an isolated Python 3.14 `.venv` via `uv` (installed automatically if missing), install `backend/requirements.txt`, and run `npm install`. Users can keep any global Python version (including 3.15+).
+- `npm run start` invokes `.venv`'s Python automatically through `scripts/run-python.mjs` (no manual activation needed).
+- When running backend test modules manually, activate `.venv` first (in PowerShell, `.venv\Scripts\Activate.ps1`) or run them via `node scripts/run-python.mjs -m unittest ...`.
 
 | Command                       | Purpose                                                     |
 | ----------------------------- | ----------------------------------------------------------- |

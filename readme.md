@@ -17,56 +17,33 @@ LocalMind is a local web application built with StencilJS that allows users to i
 
 ### Prerequisites
 
-| Name                        | Version             | Download                              |
-| --------------------------- | ------------------- | ------------------------------------- |
-| **Git** (includes Git Bash) | Latest              | [git-scm.com](https://git-scm.com/)   |
-| **Node.js** (includes npm)  | LTS (v18+)          | [nodejs.org](https://nodejs.org/)     |
-| **Python**                  | 64-bit, 3.10 – 3.14 | [python.org](https://www.python.org/) |
-| **Ollama**                  | Latest              | [ollama.com](https://ollama.com/)     |
-
-> **Note:** Python 3.15 is not currently supported because Piper's `onnxruntime` dependency does not provide a compatible package. Keep Ollama running while using LocalMind.
+| Name        | Version    | Download                            |
+| ----------- | ---------- | ----------------------------------- |
+| **Git**     | Latest     | [git-scm.com](https://git-scm.com/) |
+| **Node.js** | LTS (v18+) | [nodejs.org](https://nodejs.org/)   |
+| **Ollama**  | Latest     | [ollama.com](https://ollama.com/)   |
 
 ### Installation Steps
 
-Open **Git Bash** and run each command below in order:
-
-1. **Clone the repository** — Downloads the LocalMind project files from GitHub to your computer.
+1. **Clone the repository**
 
    ```sh
    git clone -b master https://github.com/JoyGHub/LocalMind.git
    ```
 
-2. **Enter the project folder** — Moves into the newly cloned `LocalMind` directory.
+2. **Enter the project folder**
 
    ```sh
    cd LocalMind
    ```
 
-3. **Create a virtual environment** — Creates an isolated Python 3.14 environment in a `.venv` folder so project packages stay separate from your global Python installation.
+3. **Run setup**
 
    ```sh
-   py -3.14 -m venv .venv
+   npm run setup
    ```
 
-4. **Activate the virtual environment** — Activates `.venv` in your current Git Bash session so the `python` command uses the virtual environment.
-
-   ```sh
-   source .venv/Scripts/activate
-   ```
-
-5. **Install Python dependencies** — Installs all required packages for the Python backends into the activated virtual environment.
-
-   ```sh
-   python -m pip install -r backend/requirements.txt
-   ```
-
-6. **Install Node.js dependencies** — Downloads and installs the frontend packages required by StencilJS.
-
-   ```sh
-   npm install
-   ```
-
-7. **Start LocalMind** — Launches the UI and both backends together.
+4. **Start LocalMind**
 
    ```sh
    npm run start
