@@ -1,17 +1,23 @@
 # LocalMind
 
-LocalMind is a local web application built with StencilJS that allows users to interact offline with large language models (LLMs) via a simple and intuitive UI. Users can install and manage LLMs directly from the application via [Ollama](https://ollama.com/).
+A local web app built with StencilJS that allows users to interact offline with large language models (LLMs) via a simple and intuitive UI. Users can install and manage LLMs directly from the app via Ollama.
 
 ![LocalMind UI](https://i.imgur.com/ZjSQtjU.png)
 
 ## Features
 
-- Simple and responsive UI to interact with local LLMs.
-- Easy installation of models via the app interface.
-- Built with StencilJS for fast and lightweight performance.
-- Select Off, Low, Medium, or High thinking on models that support Ollama thinking controls.
-- Run short Python and JavaScript snippets with tool-capable models.
-- Install and manage a private local SearXNG search instance from Web Search settings without Docker or terminal commands.
+- **Projects & Sources** - Group chats into projects with their own reference files.
+- **Local Image Generation** - Create and edit images right on your machine.
+- **Local Image Upscaling** - Upscale uploaded or generated images right on your machine.
+- **Highly Customizable** - Fine-tune models, tools, and UI with plenty of settings.
+- **Ollama Cloud Support** - Go fully local offline or connect to cloud Ollama models.
+- **Built-in Tool Calling** - Code execution, maps, weather, system info, and more.
+- **Private Web Search** - Spin up a local SearXNG instance directly from the app.
+- **PDF Report Generation** - Generate structured, themed PDF reports straight from chat.
+- **Persistent Memory** - Remembers facts and preferences across chats, with separate read/save controls.
+- **Temporary Chats** - Go off-the-record with chats that aren't saved to your history.
+- **Speech-to-Text** - Dictate prompts hands-free with local voice recognition.
+- **Text-to-Speech** - Listen to responses read aloud with local voices.
 
 ## Getting Started
 
@@ -48,74 +54,6 @@ LocalMind is a local web application built with StencilJS that allows users to i
    ```sh
    npm run start
    ```
-
-### Code Execution
-
-Tool-capable models can run Python snippets with the backend's Python interpreter and JavaScript snippets with Node.js. Standard output and errors appear while code is running. Each execution uses a temporary working directory that is removed afterward. Runs default to a 10-second timeout and are capped at 30 seconds; the model can make up to five tool-execution rounds per prompt.
-
-Code runs as the current operating-system user. The temporary working directory and timeout are not an OS security sandbox: executed code may still access files, processes, and network resources available to that user. Use code execution only with models and prompts you trust. Node.js must be available on `PATH` to run JavaScript snippets.
-
-Run the backend execution tests with:
-
-```sh
-python -m unittest backend.test_code_execution
-```
-
-### Setting Up Large Language Models (LLMs)
-
-Once the app is running, follow these steps to set up and use an LLM:
-
-1. **Install Ollama**
-   - Download and install Ollama from their official website: [ollama.com](https://ollama.com/).
-   - Follow the installation instructions for your operating system.
-
-2. **Download a Model via UI**
-   - Open LocalMind in your browser.
-   - Enter the name of the LLM you want to install (e.g., `llama3.3`, `llama3.2`, `gemma:7b`, `deepseek-r1:7b`) into the input field.
-   - Click the "Install Model" button.
-   - The app will download and install the model for you.
-
-3. **Download a Model via Terminal**
-
-   You can also pull, remove, and run models via the terminal (Command Prompt / Windows PowerShell) by using the following commands:
-   - **Show all available commands:**
-     ```sh
-     ollama help
-     ```
-   - **Pull a model:**
-     ```sh
-     ollama pull llama3.2
-     ```
-   - **Remove a model:**
-     ```sh
-     ollama rm llama3.2
-     ```
-   - **Run a model:**
-     ```sh
-     ollama run llama3.2
-     ```
-
-### Example Model Names
-
-Some popular model names you can try installing:
-
-- `llama3.3`
-- `llama3.2`
-- `gemma:7b`
-- `mistral`
-- `deepseek-r1:7b`
-
-### Verifying Installation
-
-Once the model is installed successfully, you can select it via the app interface.
-
-## Troubleshooting
-
-If you encounter any issues:
-
-- Ensure Ollama is properly installed and running.
-- Check your internet connection when downloading models.
-- Review the browser console for any errors related to the app.
 
 ## License
 
