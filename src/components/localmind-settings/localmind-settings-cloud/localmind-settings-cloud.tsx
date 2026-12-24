@@ -177,43 +177,84 @@ export class LocalMindSettingsCloud {
   private renderBalanceSummary() {
     const balance = cloudPricingState.balance;
     if (!cloudPricingState.balanceConfigured || !balance) {
-      return <div class="muted-note">Connect an Ollama API key above to view live remaining credits and usage history.</div>;
-    }
-
-    const includedUsd = balance.included?.balance_usd;
-    const allowanceUsd = balance.included?.allowance_usd;
-    const purchasedUsd = balance.purchased?.balance_usd ?? 0;
-    const resetDate = balance.included?.period?.until ? new Date(balance.included.period.until).toLocaleDateString() : null;
-
-    if (includedUsd !== undefined && allowanceUsd !== undefined) {
-      const pct = allowanceUsd > 0 ? Math.max(0, Math.min(100, Math.round((includedUsd / allowanceUsd) * 100))) : 0;
       return (
-        <div class="balance-card">
-          <div class="balance-header">
-            <span class="balance-label">Included Credits Remaining</span>
-            <span class="balance-amount">
-              {formatUsd(includedUsd)} / {formatUsd(allowanceUsd)}
-            </span>
-          </div>
-          <div class="progress-track">
-            <div class="progress-fill" style={{ width: `${pct}%` }}></div>
-          </div>
-          <div class="balance-meta">
-            <span>{pct}% remaining</span>
-            {resetDate && <span>Resets {resetDate}</span>}
-            {purchasedUsd > 0 && <span>Purchased: {formatUsd(purchasedUsd)}</span>}
-          </div>
+        <div class="setting-description">
+          Connect an Ollama API key above to view live remaining credits and usage history.
         </div>
       );
     }
 
+    const includedUsd = balance.included?.balance_usd;
+    const allowanceUsd = balance.included?.allowance_usd;
+    const hasIncludedAllowance =
+      includedUsd !== undefined && allowanceUsd !== undefined && allowanceUsd > 0;
+    const purchasedUsd = balance.purchased?.balance_usd;
+    const hasPurchasedBalance = purchasedUsd !== undefined && Number.isFinite(purchasedUsd);
+    const resetDate = balance.included?.period?.until
+      ? new Date(balance.included.period.until).toLocaleDateString()
+      : null;
     const session = balance.included?.session;
     const weekly = balance.included?.weekly;
+
+    const totalRemainingUsd =
+      (hasIncludedAllowance ? includedUsd : 0) + (hasPurchasedBalance ? purchasedUsd : 0);
+
     return (
       <div class="balance-card">
-        {session && <div class="balance-row"><span>Session quota</span><span>{Math.round(session.remaining_percent)}% remaining</span></div>}
-        {weekly && <div class="balance-row"><span>Weekly quota</span><span>{Math.round(weekly.remaining_percent)}% remaining</span></div>}
-        {purchasedUsd > 0 && <div class="balance-row"><span>Purchased balance</span><span>{formatUsd(purchasedUsd)}</span></div>}
+        {hasIncludedAllowance && (() => {
+          const pct = Math.max(0, Math.min(100, Math.round((includedUsd / allowanceUsd) * 100)));
+          return (
+            <div class="balance-section">
+              <div class="balance-header">
+                <span class="balance-label">Included Credits Remaining</span>
+                <span class="balance-amount">
+                  {formatUsd(includedUsd)} / {formatUsd(allowanceUsd)}
+                </span>
+              </div>
+              <sl-progress-bar class="balance-progress" value={pct}></sl-progress-bar>
+              <div class="balance-meta">
+                <span>{pct}% remaining</span>
+                {resetDate && <span>Resets {resetDate}</span>}
+              </div>
+            </div>
+          );
+        })()}
+
+        {(session || weekly) && (
+          <div class="balance-section">
+            {session && (
+              <div class="balance-row">
+                <span class="balance-label">Session quota</span>
+                <span>{Math.round(session.remaining_percent)}% remaining</span>
+              </div>
+            )}
+            {weekly && (
+              <div class="balance-row">
+                <span class="balance-label">Weekly quota</span>
+                <span>{Math.round(weekly.remaining_percent)}% remaining</span>
+              </div>
+            )}
+          </div>
+        )}
+
+        {hasPurchasedBalance && (
+          <div class={{ 'balance-section': true, 'balance-section--divided': hasIncludedAllowance || Boolean(session || weekly) }}>
+            <div class="balance-header">
+              <span class="balance-label">Purchased Credits Remaining</span>
+              <span class="balance-amount">{formatUsd(purchasedUsd)}</span>
+            </div>
+            <div class="balance-meta">
+              <span>Unexpired credit balance remaining (used after included plan credits).</span>
+            </div>
+          </div>
+        )}
+
+        {!hasIncludedAllowance && !session && !weekly && !hasPurchasedBalance && (
+          <div class="balance-row">
+            <span class="balance-label">Credits Remaining</span>
+            <span class="balance-amount">{formatUsd(totalRemainingUsd)}</span>
+          </div>
+        )}
       </div>
     );
   }
@@ -233,20 +274,21 @@ export class LocalMindSettingsCloud {
 
     return (
       <div class="settings-section">
-        <div class="section-header">
-          <div>
-            <div class="settings-header">Ollama Cloud &amp; Pricing</div>
-            <div class="settings-subtext">Track per-message cloud costs, conversation totals, and live account credits.</div>
-          </div>
+        <div class="settings-header">Ollama Cloud &amp; Pricing</div>
+        <div class="settings-description">
+          Track per-message cloud costs, conversation totals, and live account credits.
         </div>
 
         <div class="setting-card">
-          <div class="card-title">Account Connection</div>
-          <div class="card-desc">
-            Per-message and conversation costs work automatically without a key. Add an API key from ollama.com/settings/keys to fetch live remaining credits and usage history.
+          <div class="setting-info">
+            <div class="setting-title">Account Connection</div>
+            <div class="setting-description">
+              Per-message and conversation costs work automatically without a key. Add an API key from ollama.com/settings/keys to fetch live remaining credits and usage history.
+            </div>
           </div>
           <div class="input-row">
             <sl-input
+              filled
               type="password"
               password-toggle
               label="Ollama API Key"
@@ -260,14 +302,17 @@ export class LocalMindSettingsCloud {
               Test &amp; Refresh
             </sl-button>
           </div>
-          {cloudPricingState.balanceError && <div class="error-text">{cloudPricingState.balanceError}</div>}
+          {cloudPricingState.balanceError && <div class="error-banner">{cloudPricingState.balanceError}</div>}
           {this.renderBalanceSummary()}
         </div>
 
         {cloudPricingState.balanceConfigured && (
           <div class="setting-card">
             <div class="card-header-row">
-              <div class="card-title">Account Usage</div>
+              <div class="setting-info">
+                <div class="setting-title">Account Usage</div>
+                <div class="setting-description">Spend and token volume reported by Ollama Cloud.</div>
+              </div>
               <div class="range-buttons">
                 {(['24h', '7d', '30d'] as const).map(range => (
                   <sl-button
@@ -280,8 +325,8 @@ export class LocalMindSettingsCloud {
                 ))}
               </div>
             </div>
-            {cloudPricingState.usageLoading && <div class="muted-note">Loading usage...</div>}
-            {cloudPricingState.usageError && <div class="error-text">{cloudPricingState.usageError}</div>}
+            {cloudPricingState.usageLoading && <div class="setting-description">Loading usage...</div>}
+            {cloudPricingState.usageError && <div class="error-banner">{cloudPricingState.usageError}</div>}
             {usage && !cloudPricingState.usageLoading && (
               <div class="usage-grid">
                 <div class="usage-stat">
@@ -310,7 +355,10 @@ export class LocalMindSettingsCloud {
         )}
 
         <div class="setting-card">
-          <div class="card-title">Display &amp; Alerts</div>
+          <div class="setting-info">
+            <div class="setting-title">Display &amp; Alerts</div>
+            <div class="setting-description">Control inline message cost labels and conversation spend warnings.</div>
+          </div>
           <sl-switch
             checked={this.showInlineCostDraft}
             ref={(el: HTMLElement | undefined) => {
@@ -321,6 +369,7 @@ export class LocalMindSettingsCloud {
           </sl-switch>
           <div class="alert-row">
             <sl-input
+              filled
               type="number"
               min="0"
               step="0.1"
@@ -334,52 +383,52 @@ export class LocalMindSettingsCloud {
           </div>
         </div>
 
-        <div class="setting-card">
-          <div class="card-header-row">
-            <div>
-              <div class="card-title">Model Pricing ($ / 1M tokens)</div>
-              <div class="muted-note">
+        <div class="list-card">
+          <div class="list-card-header">
+            <div class="setting-info">
+              <div class="setting-title">Model Pricing ($ / 1M tokens)</div>
+              <div class="setting-description">
                 {cloudPricingState.pricingFetchedAt
                   ? `Updated ${new Date(cloudPricingState.pricingFetchedAt).toLocaleString()} (${cloudPricingState.pricingSources.join(', ') || 'cache'})`
                   : 'Using bundled fallback rates'}
               </div>
             </div>
             <sl-button size="small" loading={cloudPricingState.pricingLoading} onClick={() => this.handleRefreshRates()}>
+              <sl-icon slot="prefix" name="arrow-clockwise"></sl-icon>
               Refresh Rates
             </sl-button>
           </div>
 
           {displayRows.length > 0 ? (
-            <table class="pricing-table">
-              <thead>
-                <tr>
-                  <th>Model</th>
-                  <th>Input</th>
-                  <th>Cached</th>
-                  <th>Output</th>
-                  <th>Source</th>
-                </tr>
-              </thead>
-              <tbody>
-                {displayRows.map(row => (
-                  <tr>
-                    <td>{row.name}</td>
-                    <td>{row.rate ? `$${row.rate.inputPerMillion}` : '—'}</td>
-                    <td>{row.rate?.cachedInputPerMillion !== undefined ? `$${row.rate.cachedInputPerMillion}` : '—'}</td>
-                    <td>{row.rate ? `$${row.rate.outputPerMillion}` : '—'}</td>
-                    <td><span class="source-badge">{row.rate?.source ?? 'missing'}</span></td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            <div class="pricing-table">
+              <div class="pricing-table-header">
+                <span>Model</span>
+                <span>Input</span>
+                <span>Cached</span>
+                <span>Output</span>
+                <span class="source-column">Source</span>
+              </div>
+              {displayRows.map(row => (
+                <div class="pricing-row">
+                  <span class="pricing-model-name">{row.name}</span>
+                  <span>{row.rate ? `$${row.rate.inputPerMillion}` : '—'}</span>
+                  <span>{row.rate?.cachedInputPerMillion !== undefined ? `$${row.rate.cachedInputPerMillion}` : '—'}</span>
+                  <span>{row.rate ? `$${row.rate.outputPerMillion}` : '—'}</span>
+                  <span class="source-column">
+                    <span class="source-badge">{row.rate?.source ?? 'missing'}</span>
+                  </span>
+                </div>
+              ))}
+            </div>
           ) : (
-            <div class="muted-note">No cloud model rates loaded yet.</div>
+            <div class="empty-state">No cloud model rates loaded yet.</div>
           )}
 
           <div class="override-form">
-            <div class="card-subtitle">Custom Rate Override</div>
+            <div class="setting-title override-title">Custom Rate Override</div>
             <div class="override-grid">
               <sl-input
+                filled
                 size="small"
                 placeholder="Model (e.g. beam)"
                 value={this.customModelName}
@@ -388,6 +437,7 @@ export class LocalMindSettingsCloud {
                 }}
               ></sl-input>
               <sl-input
+                filled
                 size="small"
                 type="number"
                 step="0.001"
@@ -398,6 +448,7 @@ export class LocalMindSettingsCloud {
                 }}
               ></sl-input>
               <sl-input
+                filled
                 size="small"
                 type="number"
                 step="0.001"
@@ -408,6 +459,7 @@ export class LocalMindSettingsCloud {
                 }}
               ></sl-input>
               <sl-input
+                filled
                 size="small"
                 type="number"
                 step="0.001"

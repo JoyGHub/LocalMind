@@ -17,23 +17,60 @@ LocalMind is a local web application built with StencilJS that allows users to i
 
 ### Prerequisites
 
-You'll need Node.js (which includes npm), 64-bit Python 3.10 to 3.14, and [Ollama](https://ollama.com/) installed. Python 3.15 is not currently supported because Piper's `onnxruntime` dependency does not provide a compatible package. Keep Ollama running while using LocalMind.
+| Name                        | Version             | Download                              |
+| --------------------------- | ------------------- | ------------------------------------- |
+| **Git** (includes Git Bash) | Latest              | [git-scm.com](https://git-scm.com/)   |
+| **Node.js** (includes npm)  | LTS (v18+)          | [nodejs.org](https://nodejs.org/)     |
+| **Python**                  | 64-bit, 3.10 – 3.14 | [python.org](https://www.python.org/) |
+| **Ollama**                  | Latest              | [ollama.com](https://ollama.com/)     |
+
+> **Note:** Python 3.15 is not currently supported because Piper's `onnxruntime` dependency does not provide a compatible package. Keep Ollama running while using LocalMind.
 
 ### Installation Steps
 
-```sh
-git clone -b master https://github.com/JoyGHub/LocalMind.git
-cd LocalMind
-py -3.14 -m venv .venv
-source .venv/Scripts/activate
-python -m pip install -r backend/requirements.txt
-npm install
-npm run start
-```
+Open **Git Bash** and run each command below in order:
 
-Keep the virtual environment activated in that terminal while running the app. `py -3.14 -m pip install ...` alone installs packages for Python 3.14, but does not change which version the `python` command (used by the backend start scripts) runs.
+1. **Clone the repository** — Downloads the LocalMind project files from GitHub to your computer.
 
-The UI and both backends start together. Open the URL printed by Stencil in the terminal.
+   ```sh
+   git clone -b master https://github.com/JoyGHub/LocalMind.git
+   ```
+
+2. **Enter the project folder** — Moves into the newly cloned `LocalMind` directory.
+
+   ```sh
+   cd LocalMind
+   ```
+
+3. **Create a virtual environment** — Creates an isolated Python 3.14 environment in a `.venv` folder so project packages stay separate from your global Python installation.
+
+   ```sh
+   py -3.14 -m venv .venv
+   ```
+
+4. **Activate the virtual environment** — Activates `.venv` in your current Git Bash session so the `python` command uses the virtual environment.
+
+   ```sh
+   source .venv/Scripts/activate
+   ```
+
+5. **Install Python dependencies** — Installs all required packages for the Python backends into the activated virtual environment.
+
+   ```sh
+   python -m pip install -r backend/requirements.txt
+   ```
+
+6. **Install Node.js dependencies** — Downloads and installs the frontend packages required by StencilJS.
+
+   ```sh
+   npm install
+   ```
+
+7. **Start LocalMind** — Launches the UI and both backends together.
+
+   ```sh
+   npm run start
+   ```
 
 ### Code Execution
 
