@@ -104,10 +104,22 @@ sl-button.new-chat-button::part(base) {
   display: flex;
   align-items: center;
   justify-content: center;
+  gap: 8px;
+  padding-inline: 16px;
   background: var(--lm-new-chat-bg);
   color: var(--lm-text-on-accent);
   border: none;
   box-shadow: var(--lm-new-chat-shadow);
+}
+
+sl-button.new-chat-button::part(prefix) {
+  display: inline-flex;
+  align-items: center;
+  margin: 0;
+}
+
+sl-button.new-chat-button::part(label) {
+  padding: 0;
 }
 
 sl-button.new-chat-button::part(base):hover {
@@ -119,39 +131,178 @@ sl-button.new-chat-button::part(base):active {
 }
 
 sl-button.new-chat-button sl-icon {
-  font-size: 1.2rem;
+  font-size: 1.15rem;
 }
 
-sl-button.models-button::part(base) {
-  position: relative;
-  justify-content: center;
-  background: var(--lm-models-btn-bg);
-  color: var(--lm-models-btn-color);
+.search-button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: 46px;
+  padding: 0 12px 0 14px;
+  box-sizing: border-box;
+  border: 1px solid var(--lm-border-default);
+  border-radius: 12px;
+  background: var(--lm-bg-recessed);
+  color: var(--lm-text-muted);
+  font: inherit;
+  font-size: 0.92rem;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    transform 0.1s ease,
+    background-color 0.18s ease,
+    border-color 0.18s ease,
+    color 0.18s ease,
+    box-shadow 0.18s ease;
+}
+
+.search-button:hover {
+  background: var(--lm-bg-surface);
+  border-color: var(--lm-border-strong);
+  color: var(--lm-text-secondary);
+}
+
+.search-button:active {
+  transform: scale(0.98);
+}
+
+.search-button:focus-visible {
+  outline: none;
+  border-color: var(--lm-accent-text);
+  box-shadow: 0 0 0 3px var(--lm-focus-ring);
+}
+
+.search-icon {
+  flex: 0 0 auto;
+  font-size: 1rem;
+  color: var(--lm-text-muted);
+  transition: color 0.18s ease;
+}
+
+.search-button:hover .search-icon {
+  color: var(--lm-text-secondary);
+}
+
+.search-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.search-shortcut {
+  flex: 0 0 auto;
+  padding: 2px 7px;
+  border: 1px solid var(--lm-border-default);
+  border-radius: 6px;
+  background: var(--lm-bg-surface);
+  color: var(--lm-text-muted);
+  font-family: inherit;
+  font-size: 0.72rem;
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+.models-button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 58px;
+  padding: 10px 14px;
+  box-sizing: border-box;
   border: 1px solid var(--lm-models-btn-border);
+  border-radius: 12px;
+  background: var(--lm-models-btn-bg);
   box-shadow: var(--lm-models-btn-shadow);
+  color: var(--lm-models-btn-color);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    transform 0.1s ease,
+    background-color 0.2s ease,
+    border-color 0.2s ease,
+    color 0.2s ease,
+    box-shadow 0.2s ease;
 }
 
-sl-button.models-button::part(base):hover {
+.models-button:hover {
   background: var(--lm-accent-soft-hover);
 }
 
-sl-button.models-button::part(suffix) {
-  position: absolute;
-  top: 50%;
-  right: 14px;
-  margin: 0;
-  transform: translateY(-50%);
-  color: var(--lm-models-btn-chevron);
-  font-size: 1rem;
+.models-button:active {
+  transform: scale(0.98);
 }
 
-sl-button.models-button::part(label) {
-  padding-inline-end: 0;
+.models-button:focus-visible {
+  outline: none;
+  border-color: var(--lm-accent-text);
+  box-shadow: 0 0 0 3px var(--lm-focus-ring);
 }
 
-sl-button.models-button sl-icon[slot='prefix'] {
+.models-icon {
+  flex: 0 0 auto;
+  font-size: 1.35rem;
   color: var(--lm-models-btn-color);
-  font-size: 1.15rem;
+}
+
+.models-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+}
+
+.models-title {
+  font-size: 0.95rem;
+  font-weight: 600;
+  line-height: 1.25;
+  color: var(--lm-models-btn-color);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.models-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.78rem;
+  font-weight: 500;
+  line-height: 1.2;
+  color: var(--lm-text-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.models-count-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--lm-text-muted);
+  opacity: 0.75;
+  flex: 0 0 auto;
+}
+
+.models-chevron {
+  flex: 0 0 auto;
+  font-size: 0.95rem;
+  color: var(--lm-models-btn-chevron);
+  transition:
+    transform 0.18s ease,
+    color 0.18s ease;
+}
+
+.models-button:hover .models-chevron {
+  transform: translateX(2px);
+  color: var(--lm-models-btn-color);
 }
 
 sl-button.nav-button::part(base) {
@@ -329,9 +480,30 @@ sl-button.nav-button:hover sl-icon {
 
 .sidebar.collapsed .new-chat-row,
 .sidebar.collapsed sl-button.new-chat-button,
-.sidebar.collapsed sl-button.models-button,
+.sidebar.collapsed .search-button,
+.sidebar.collapsed .models-button,
 .sidebar.collapsed sl-button.nav-button {
   width: 48px;
+}
+
+.sidebar.collapsed .search-button,
+.sidebar.collapsed .models-button {
+  height: 48px;
+  min-height: 48px;
+  padding: 0;
+  justify-content: center;
+  gap: 0;
+}
+
+.sidebar.collapsed .search-label,
+.sidebar.collapsed .search-shortcut,
+.sidebar.collapsed .models-text,
+.sidebar.collapsed .models-chevron {
+  display: none;
+}
+
+.sidebar.collapsed .models-icon {
+  font-size: 1.15rem;
 }
 
 .sidebar.collapsed sl-button::part(base) {

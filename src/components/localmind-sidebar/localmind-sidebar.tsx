@@ -1,6 +1,7 @@
 import { Component, h, Listen, Method, Prop, Event, EventEmitter } from '@stencil/core';
 import state, { storeService } from '../../store/store';
 import { Alert } from '../../services/alert.service';
+import { isMacOS } from '../../utils/platform';
 
 @Component({
   tag: 'localmind-sidebar',
@@ -19,6 +20,7 @@ export class LocalMindSidebar {
   createProjectModalEl!: HTMLLocalmindCreateProjectModalElement;
   renameModalEl!: HTMLLocalmindRenameModalElement;
   deleteModalEl!: HTMLLocalmindDeleteModalElement;
+  searchConversationsModalEl!: HTMLLocalmindSearchConversationsModalElement;
 
   @Event({ bubbles: true, composed: true }) modelsCardEvent!: EventEmitter<void>;
   @Event({ bubbles: true, composed: true }) newChatEvent!: EventEmitter<void>;
@@ -97,7 +99,23 @@ export class LocalMindSidebar {
     this.ollamaStatusModalEl?.show();
   }
 
+  openSearchConversations() {
+    this.searchConversationsModalEl?.show();
+  }
+
+  @Listen('keydown', { target: 'window' })
+  handleGlobalKeyDown(event: KeyboardEvent) {
+    if ((event.metaKey || event.ctrlKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === 'k') {
+      event.preventDefault();
+      this.openSearchConversations();
+    }
+  }
+
   render() {
+    const modelCount = this.models?.length ?? 0;
+    const modelCountLabel = `${modelCount} ${modelCount === 1 ? 'Model' : 'Models'}`;
+    const searchShortcutLabel = isMacOS() ? '⌘ K' : 'Ctrl K';
+
     return (
       <div class="sidebar-layout">
         <aside class={{ sidebar: true, collapsed: this.collapsed }}>
@@ -122,11 +140,37 @@ export class LocalMindSidebar {
               </sl-button>
             </div>
 
-            <sl-button class="models-button" onClick={() => this.sendModelsCardEvent()} aria-label="Models Manager">
-              <sl-icon name="box" slot="prefix"></sl-icon>
-              <span class="button-label">Models Manager</span>
-              {!this.collapsed && <sl-icon name="chevron-right" slot="suffix" aria-hidden="true"></sl-icon>}
-            </sl-button>
+            <button
+              type="button"
+              class="search-button"
+              onClick={() => this.openSearchConversations()}
+              aria-label="Search conversations"
+              title={this.collapsed ? 'Search conversations' : undefined}
+            >
+              <sl-icon name="search" class="search-icon" aria-hidden="true"></sl-icon>
+              <span class="search-label">Search conversations...</span>
+              <kbd class="search-shortcut" aria-hidden="true">
+                {searchShortcutLabel}
+              </kbd>
+            </button>
+
+            <button
+              type="button"
+              class="models-button"
+              onClick={() => this.sendModelsCardEvent()}
+              aria-label={`Models Manager, ${modelCountLabel}`}
+              title={this.collapsed ? `Models Manager (${modelCountLabel})` : undefined}
+            >
+              <sl-icon name="box" class="models-icon" aria-hidden="true"></sl-icon>
+              <span class="models-text">
+                <span class="models-title">Models Manager</span>
+                <span class="models-count">
+                  <span class="models-count-dot" aria-hidden="true"></span>
+                  <span>{modelCountLabel}</span>
+                </span>
+              </span>
+              <sl-icon name="chevron-right" class="models-chevron" aria-hidden="true"></sl-icon>
+            </button>
 
             <div class="projects-section">
               <div class="projects-heading">
@@ -193,6 +237,9 @@ export class LocalMindSidebar {
           <localmind-create-project-modal ref={el => (this.createProjectModalEl = el as HTMLLocalmindCreateProjectModalElement)}></localmind-create-project-modal>
           <localmind-rename-modal entityType="project" ref={el => (this.renameModalEl = el as HTMLLocalmindRenameModalElement)}></localmind-rename-modal>
           <localmind-delete-modal entityType="project" ref={el => (this.deleteModalEl = el as HTMLLocalmindDeleteModalElement)}></localmind-delete-modal>
+          <localmind-search-conversations-modal
+            ref={el => (this.searchConversationsModalEl = el as HTMLLocalmindSearchConversationsModalElement)}
+          ></localmind-search-conversations-modal>
         </aside>
       </div>
     );

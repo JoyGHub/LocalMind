@@ -1,0 +1,72 @@
+@import '../../global/modal-animations.css';
+
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: var(--lm-backdrop);
+  backdrop-filter: blur(2px);
+}
+
+.modal-card {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 560px;
+  overflow: hidden;
+  border: 1px solid var(--lm-border-subtle);
+  border-radius: 16px;
+  background: var(--lm-bg-surface);
+  box-shadow: var(--lm-shadow-card);
+  color: var(--lm-text-primary);
+  font-family:
+    system-ui,
+    -apple-system,
+    sans-serif;
+  transition:
+    background-color 0.2s ease,
+    border-color 0.2s ease,
+    color 0.2s ease;
+}
+
+.modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 20px 24px;
+  border-bottom: 1px solid var(--lm-border-subtle);
+}
+
+.modal-header h2 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 650;
+  letter-spacing: -0.2px;
+  line-height: 1.3;
+  color: var(--lm-text-primary);
+}
+
+.modal-header sl-icon-button {
+  font-size: 18px;
+  color: var(--lm-text-muted);
+}
+
+.modal-header sl-icon-button::part(base) {
+  border-radius: 8px;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease;
+}
+
+.modal-header sl-icon-button:hover::part(base) {
+  background-color: var(--lm-bg-hover);
+  color: var(--lm-text-primary);
+}
+
+.modal-body {
+  min-height: 160px;
+  padding: 20px 24px;
+}

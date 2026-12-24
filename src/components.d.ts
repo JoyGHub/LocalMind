@@ -201,6 +201,11 @@ export namespace Components {
     interface LocalmindRequestSpinner {
         "requestIsPending": boolean;
     }
+    interface LocalmindSearchConversationsModal {
+        "hide": () => Promise<void>;
+        "open": boolean;
+        "show": () => Promise<void>;
+    }
     interface LocalmindSettingTab {
         "active": boolean;
         "icon": string;
@@ -899,6 +904,12 @@ declare global {
         prototype: HTMLLocalmindRequestSpinnerElement;
         new (): HTMLLocalmindRequestSpinnerElement;
     };
+    interface HTMLLocalmindSearchConversationsModalElement extends Components.LocalmindSearchConversationsModal, HTMLStencilElement {
+    }
+    var HTMLLocalmindSearchConversationsModalElement: {
+        prototype: HTMLLocalmindSearchConversationsModalElement;
+        new (): HTMLLocalmindSearchConversationsModalElement;
+    };
     interface HTMLLocalmindSettingTabElement extends Components.LocalmindSettingTab, HTMLStencilElement {
     }
     var HTMLLocalmindSettingTabElement: {
@@ -1089,6 +1100,7 @@ declare global {
         "localmind-question-card": HTMLLocalmindQuestionCardElement;
         "localmind-rename-modal": HTMLLocalmindRenameModalElement;
         "localmind-request-spinner": HTMLLocalmindRequestSpinnerElement;
+        "localmind-search-conversations-modal": HTMLLocalmindSearchConversationsModalElement;
         "localmind-setting-tab": HTMLLocalmindSettingTabElement;
         "localmind-settings": HTMLLocalmindSettingsElement;
         "localmind-settings-appearance": HTMLLocalmindSettingsAppearanceElement;
@@ -1324,6 +1336,9 @@ declare namespace LocalJSX {
     interface LocalmindRequestSpinner {
         "requestIsPending"?: boolean;
     }
+    interface LocalmindSearchConversationsModal {
+        "open"?: boolean;
+    }
     interface LocalmindSettingTab {
         "active"?: boolean;
         "icon": string;
@@ -1431,6 +1446,7 @@ declare namespace LocalJSX {
         "localmind-question-card": LocalmindQuestionCard;
         "localmind-rename-modal": LocalmindRenameModal;
         "localmind-request-spinner": LocalmindRequestSpinner;
+        "localmind-search-conversations-modal": LocalmindSearchConversationsModal;
         "localmind-setting-tab": LocalmindSettingTab;
         "localmind-settings": LocalmindSettings;
         "localmind-settings-appearance": LocalmindSettingsAppearance;
@@ -1495,6 +1511,7 @@ declare module "@stencil/core" {
             "localmind-question-card": LocalJSX.LocalmindQuestionCard & JSXBase.HTMLAttributes<HTMLLocalmindQuestionCardElement>;
             "localmind-rename-modal": LocalJSX.LocalmindRenameModal & JSXBase.HTMLAttributes<HTMLLocalmindRenameModalElement>;
             "localmind-request-spinner": LocalJSX.LocalmindRequestSpinner & JSXBase.HTMLAttributes<HTMLLocalmindRequestSpinnerElement>;
+            "localmind-search-conversations-modal": LocalJSX.LocalmindSearchConversationsModal & JSXBase.HTMLAttributes<HTMLLocalmindSearchConversationsModalElement>;
             "localmind-setting-tab": LocalJSX.LocalmindSettingTab & JSXBase.HTMLAttributes<HTMLLocalmindSettingTabElement>;
             "localmind-settings": LocalJSX.LocalmindSettings & JSXBase.HTMLAttributes<HTMLLocalmindSettingsElement>;
             "localmind-settings-appearance": LocalJSX.LocalmindSettingsAppearance & JSXBase.HTMLAttributes<HTMLLocalmindSettingsAppearanceElement>;

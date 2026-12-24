@@ -59,6 +59,7 @@ Type: `Promise<void>`
 - [localmind-create-project-modal](../localmind-create-project-modal)
 - [localmind-rename-modal](../localmind-rename-modal)
 - [localmind-delete-modal](../localmind-delete-modal)
+- [localmind-search-conversations-modal](../localmind-search-conversations-modal)
 
 ### Graph
 ```mermaid
@@ -71,6 +72,7 @@ graph TD;
   localmind-sidebar --> localmind-create-project-modal
   localmind-sidebar --> localmind-rename-modal
   localmind-sidebar --> localmind-delete-modal
+  localmind-sidebar --> localmind-search-conversations-modal
   localmind-history --> localmind-rename-modal
   localmind-history --> localmind-delete-modal
   localmind-settings --> localmind-setting-tab
