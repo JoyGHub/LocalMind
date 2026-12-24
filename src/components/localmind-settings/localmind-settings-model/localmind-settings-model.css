@@ -47,9 +47,24 @@ sl-option {
 }
 
 .setting-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   font-size: 14px;
   font-weight: 500;
   color: var(--lm-text-primary);
+}
+
+.setting-param {
+  font-family: var(--sl-font-mono, ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace);
+  font-size: 11px;
+  font-weight: 400;
+  line-height: 1.4;
+  color: var(--lm-text-muted);
+  background: var(--lm-bg-recessed);
+  border: 1px solid var(--lm-border-default);
+  border-radius: 4px;
+  padding: 1px 6px;
 }
 
 .setting-description {
@@ -67,28 +82,76 @@ sl-option {
   min-width: 320px;
 }
 
+.models-dropdown::part(listbox) {
+  max-height: 250px;
+  background: var(--lm-bg-elevated);
+  border-color: var(--lm-border-default);
+}
+
+.models-dropdown::part(expand-icon) {
+  color: var(--lm-text-muted);
+}
+
+.models-dropdown::part(display-input) {
+  display: none;
+}
+
+.models-dropdown::part(prefix) {
+  flex: 1;
+  display: flex;
+  min-width: 0;
+}
+
+.selected-value-display {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-width: 0;
+}
+
+.selected-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--lm-text-primary);
+}
+
+.selected-divider {
+  color: var(--lm-border-strong);
+  margin: 0 10px;
+}
+
+.selected-size {
+  flex-shrink: 0;
+  color: var(--lm-text-muted);
+  font-size: 12px;
+}
+
 .dropdown-option {
   display: flex;
+  flex-direction: row;
   justify-content: space-between;
   align-items: center;
   width: 100%;
-  gap: 24px;
+  gap: 12px;
 }
 
 .dropdown-option-size {
+  flex-shrink: 0;
   color: var(--lm-text-muted);
   font-size: 12px;
 }
 
 .dropdown-option-label {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.default-star {
-  color: var(--lm-status-warning);
-  font-size: 0.9rem;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 @keyframes fade-in {

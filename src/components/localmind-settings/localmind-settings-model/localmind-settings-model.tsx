@@ -3,6 +3,8 @@ import { settingsService, settingsState } from '../../../services/settings.servi
 import { t } from '../../../services/i18n.service';
 import { LocalMindSettings } from '../../../types/interfaces';
 import { formatCompactTokens } from '../../../utils/context-window';
+import { cloudPricingService, cloudPricingState } from '../../../services/cloud-pricing.service';
+import { formatRateCompact, isCloudModelName } from '../../../utils/cloud-cost';
 
 @Component({
   tag: 'localmind-settings-model',
@@ -15,12 +17,27 @@ export class LocalMindSettingsModel {
 
   @State() formValues: Partial<LocalMindSettings> = {};
 
-  modelsSelectEl!: HTMLSelectElement;
-  contextSelectEl!: HTMLSelectElement;
+  modelsSelectEl?: HTMLSelectElement;
+  contextSelectEl?: HTMLSelectElement;
   temperatureInputEl!: HTMLInputElement;
   topPInputEl!: HTMLInputElement;
   topKInputEl!: HTMLInputElement;
   maxTokensInputEl!: HTMLInputElement;
+
+  private boundHandleModelChange = (event: any) => this.handleSettingChange('defaultModel', event.target?.value ?? '');
+  private boundHandleContextChange = (event: any) => this.handleSettingChange('contextWindow', Number(event.target?.value ?? 32000));
+
+  private bindElementEvent(current: HTMLSelectElement | undefined, next: HTMLSelectElement | undefined, eventName: string, handler: EventListener) {
+    if (current === next) return current;
+    current?.removeEventListener(eventName, handler);
+    next?.addEventListener(eventName, handler);
+    return next;
+  }
+
+  disconnectedCallback() {
+    this.modelsSelectEl?.removeEventListener('sl-change', this.boundHandleModelChange);
+    this.contextSelectEl?.removeEventListener('sl-change', this.boundHandleContextChange);
+  }
 
   componentWillLoad() {
     if (!settingsState.defaultModel && this.models?.length) {
@@ -34,6 +51,15 @@ export class LocalMindSettingsModel {
       top_k: settingsState.top_k ?? 64,
       maxTokens: settingsState.maxTokens ?? 2048,
     };
+  }
+
+  private getModelMeta(model: any): string {
+    if (isCloudModelName(model.model, model)) {
+      void cloudPricingState.pricingMap;
+      const rate = cloudPricingService.resolvePricingForModel(model.model);
+      return rate ? `Cloud · ${formatRateCompact(rate)}` : 'Cloud';
+    }
+    return model.formattedSize || '';
   }
 
   handleSettingChange(key: keyof LocalMindSettings, value: string | number) {
@@ -75,26 +101,23 @@ export class LocalMindSettingsModel {
             </div>
             <div class="setting-control">
               <sl-select
-                filled
                 class="models-dropdown"
                 value={currentModel}
-                ref={(el: any) => (this.modelsSelectEl = el as any)}
+                ref={(el: any) => (this.modelsSelectEl = this.bindElementEvent(this.modelsSelectEl, el as HTMLSelectElement | undefined, 'sl-change', this.boundHandleModelChange))}
                 placement="bottom"
                 disabled={!this.models || !this.ollamaRunning}
-                onSlChange={(event: any) => this.handleSettingChange('defaultModel', event.target?.value ?? '')}
               >
+                <div slot="prefix" class="selected-value-display">
+                  <span class="selected-name">{selectedModelObj?.model || currentModel || 'Choose a model'}</span>
+                  {selectedModelObj && <span class="selected-divider">|</span>}
+                  {selectedModelObj && <span class="selected-size">{this.getModelMeta(selectedModelObj)}</span>}
+                </div>
+
                 {this.models?.map((model: any) => (
                   <sl-option key={model.model} value={model.model}>
                     <div class="dropdown-option">
-                      <span class="dropdown-option-label">
-                        {model.model}
-                        {currentModel === model.model && (
-                          <sl-tooltip content={t('settingTitleDefaultModel', locale)} placement="bottom">
-                            <sl-icon name="star-fill" class="default-star"></sl-icon>
-                          </sl-tooltip>
-                        )}
-                      </span>
-                      <span class="dropdown-option-size">{model.formattedSize}</span>
+                      <span class="dropdown-option-label">{model.model}</span>
+                      <span class="dropdown-option-size">{this.getModelMeta(model)}</span>
                     </div>
                   </sl-option>
                 ))}
@@ -104,7 +127,10 @@ export class LocalMindSettingsModel {
 
           <div class="setting-card">
             <div class="setting-info">
-              <div class="setting-title">{t('settingTitleContextLength', locale)}</div>
+              <div class="setting-title">
+                {t('settingTitleContextLength', locale)}
+                <code class="setting-param">num_ctx</code>
+              </div>
               <div class="setting-description">
                 {t('settingDescriptionContextLength', locale)}
                 {modelMaxContext && ` Selected model supports up to ${formatCompactTokens(modelMaxContext)} tokens. Higher values use more VRAM.`}
@@ -112,9 +138,10 @@ export class LocalMindSettingsModel {
             </div>
             <div class="setting-control">
               <sl-select
-                ref={(el: any) => (this.contextSelectEl = el as any)}
+                ref={(el: any) =>
+                  (this.contextSelectEl = this.bindElementEvent(this.contextSelectEl, el as HTMLSelectElement | undefined, 'sl-change', this.boundHandleContextChange))
+                }
                 value={this.formValues.contextWindow?.toString() ?? '32000'}
-                onSlChange={(event: any) => this.handleSettingChange('contextWindow', Number(event.target?.value ?? 32000))}
               >
                 <sl-option value="4096">4k</sl-option>
                 <sl-option value="8192">8k</sl-option>
@@ -127,15 +154,57 @@ export class LocalMindSettingsModel {
             </div>
           </div>
 
-          {([
-            { key: 'temperature', title: 'settingTitleTemperature', description: 'settingDescriptionTemperature', value: this.formValues.temperature ?? 1, min: '0', max: '2', step: '0.1', ref: (el: HTMLInputElement) => (this.temperatureInputEl = el) },
-            { key: 'top_p', title: 'settingTitleTopP', description: 'settingDescriptionTopP', value: this.formValues.top_p ?? 0.95, min: '0', max: '1', step: '0.01', ref: (el: HTMLInputElement) => (this.topPInputEl = el) },
-            { key: 'top_k', title: 'settingTitleTopK', description: 'settingDescriptionTopK', value: this.formValues.top_k ?? 64, min: '0', step: '1', ref: (el: HTMLInputElement) => (this.topKInputEl = el) },
-            { key: 'maxTokens', title: 'settingTitleMaxTokens', description: 'settingDescriptionMaxTokens', value: this.formValues.maxTokens ?? 2048, min: '-1', ref: (el: HTMLInputElement) => (this.maxTokensInputEl = el) },
-          ] as const).map(setting => (
+          {(
+            [
+              {
+                key: 'temperature',
+                title: 'settingTitleTemperature',
+                param: 'temperature',
+                description: 'settingDescriptionTemperature',
+                value: this.formValues.temperature ?? 1,
+                min: '0',
+                max: '2',
+                step: '0.1',
+                ref: (el: HTMLInputElement) => (this.temperatureInputEl = el),
+              },
+              {
+                key: 'top_p',
+                title: 'settingTitleTopP',
+                param: 'top-p',
+                description: 'settingDescriptionTopP',
+                value: this.formValues.top_p ?? 0.95,
+                min: '0',
+                max: '1',
+                step: '0.01',
+                ref: (el: HTMLInputElement) => (this.topPInputEl = el),
+              },
+              {
+                key: 'top_k',
+                title: 'settingTitleTopK',
+                param: 'top-k',
+                description: 'settingDescriptionTopK',
+                value: this.formValues.top_k ?? 64,
+                min: '0',
+                step: '1',
+                ref: (el: HTMLInputElement) => (this.topKInputEl = el),
+              },
+              {
+                key: 'maxTokens',
+                title: 'settingTitleMaxTokens',
+                param: 'num_predict',
+                description: 'settingDescriptionMaxTokens',
+                value: this.formValues.maxTokens ?? 2048,
+                min: '-1',
+                ref: (el: HTMLInputElement) => (this.maxTokensInputEl = el),
+              },
+            ] as const
+          ).map(setting => (
             <div class="setting-card">
               <div class="setting-info">
-                <div class="setting-title">{t(setting.title, locale)}</div>
+                <div class="setting-title">
+                  {t(setting.title, locale)}
+                  <code class="setting-param">{setting.param}</code>
+                </div>
                 <div class="setting-description">{t(setting.description, locale)}</div>
               </div>
               <div class="setting-control">
