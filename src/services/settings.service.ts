@@ -25,8 +25,8 @@ const defaultSettings: LocalMindSettings = {
   temperature: 0.8,
   top_p: 0.9,
   top_k: 40,
-  contextWindow: 32000,
-  maxTokens: 4096,
+  contextWindow: 8192,
+  maxTokens: -1,
   instructions: [],
   accentColor: '#4f46e5',
   saveMemories: true,
@@ -95,6 +95,28 @@ class SettingsService {
 
   setupWatchers() {
     settingsState.theme = normalizeThemeMode(settingsState.theme);
+    settingsState.contextWindow =
+      settingsState.contextWindow === null
+        ? null
+        : typeof settingsState.contextWindow === 'number' && Number.isFinite(settingsState.contextWindow) && settingsState.contextWindow > 0
+          ? Math.floor(settingsState.contextWindow)
+          : defaultSettings.contextWindow;
+    settingsState.temperature =
+      typeof settingsState.temperature === 'number' && Number.isFinite(settingsState.temperature) && settingsState.temperature >= 0 && settingsState.temperature <= 2
+        ? settingsState.temperature
+        : defaultSettings.temperature;
+    settingsState.top_p =
+      typeof settingsState.top_p === 'number' && Number.isFinite(settingsState.top_p) && settingsState.top_p >= 0 && settingsState.top_p <= 1
+        ? settingsState.top_p
+        : defaultSettings.top_p;
+    settingsState.top_k =
+      typeof settingsState.top_k === 'number' && Number.isInteger(settingsState.top_k) && settingsState.top_k >= 0
+        ? settingsState.top_k
+        : defaultSettings.top_k;
+    settingsState.maxTokens =
+      typeof settingsState.maxTokens === 'number' && Number.isInteger(settingsState.maxTokens) && (settingsState.maxTokens === -1 || settingsState.maxTokens >= 1)
+        ? settingsState.maxTokens
+        : defaultSettings.maxTokens;
     const validUnitSystems: UnitSystem[] = ['metric', 'imperial'];
     settingsState.defaultUnitSystem = validUnitSystems.includes(settingsState.defaultUnitSystem)
       ? settingsState.defaultUnitSystem

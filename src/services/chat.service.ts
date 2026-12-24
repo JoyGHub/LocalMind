@@ -308,6 +308,15 @@ export class ChatService {
 
         agentRounds++;
         const generationStartedAt = performance.now();
+        const numCtxOption =
+          typeof settingsState.contextWindow === 'number' && Number.isFinite(settingsState.contextWindow) && settingsState.contextWindow > 0
+            ? Math.floor(settingsState.contextWindow)
+            : undefined;
+        const numPredictOption =
+          typeof settingsState.maxTokens === 'number' && Number.isInteger(settingsState.maxTokens) && (settingsState.maxTokens === -1 || settingsState.maxTokens >= 1)
+            ? settingsState.maxTokens
+            : undefined;
+
         const chatStream = await ollamaService.chat(
           model.model,
           mappedMessages,
@@ -318,8 +327,8 @@ export class ChatService {
             temperature: settingsState.temperature,
             top_p: settingsState.top_p,
             top_k: settingsState.top_k,
-            num_ctx: settingsState.contextWindow,
-            num_predict: settingsState.maxTokens,
+            ...(numCtxOption !== undefined ? { num_ctx: numCtxOption } : {}),
+            ...(numPredictOption !== undefined ? { num_predict: numPredictOption } : {}),
           },
           {
             isCloud: isCloudModelName(model.model, model),

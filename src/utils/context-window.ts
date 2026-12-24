@@ -27,7 +27,7 @@ export interface ContextUsageSummary {
 export interface ContextUsageInput {
   messages: Message[];
   selectedModel?: OllamaModel | null;
-  contextWindow?: number;
+  contextWindow?: number | null;
   draftText?: string;
   attachedFiles?: File[];
   projectSources?: ProjectSource[];
@@ -36,17 +36,24 @@ export interface ContextUsageInput {
   enabledToolCount?: number;
 }
 
-const DEFAULT_CONTEXT_WINDOW = 32000;
+const DEFAULT_CONTEXT_WINDOW = 8192;
 const TOKENS_PER_IMAGE_ESTIMATE = 512;
 const TOKENS_PER_TOOL_SCHEMA_ESTIMATE = 165;
 const MAX_ESTIMATED_FILE_BYTES = 200_000;
 
+export interface ParsedModelParameters {
+  num_ctx?: number;
+  temperature?: number;
+  top_p?: number;
+  top_k?: number;
+  num_predict?: number;
+}
+
 /**
- * Extracts a model's native context length from Ollama's `/api/show` response.
- * Prefers `<arch>.context_length` inside `modelinfo` (or `model_info`), falling back
- * to `num_ctx` in `parameters` when no architecture context length is reported.
+ * Extracts `<arch>.context_length` from Ollama's `/api/show` `modelinfo` (or `model_info`)
+ * without falling back to `num_ctx` in `parameters`.
  */
-export function extractModelContextLength(info: OllamaModelInfoResponse | null | undefined): number | undefined {
+export function extractModelInfoMaxContext(info: OllamaModelInfoResponse | null | undefined): number | undefined {
   if (!info || typeof info !== 'object') return undefined;
 
   const modelInfo = info.modelinfo ?? (info as Record<string, unknown>).model_info;
@@ -58,7 +65,55 @@ export function extractModelContextLength(info: OllamaModelInfoResponse | null |
     }
   }
 
-  if (typeof info.parameters === 'string' && info.parameters.trim().length > 0) {
+  return undefined;
+}
+
+/**
+ * Parses numeric generation parameter defaults from Ollama's `/api/show` `parameters` string.
+ */
+export function parseModelParameters(parameters?: string | null): ParsedModelParameters {
+  if (typeof parameters !== 'string' || !parameters.trim()) return {};
+  const result: ParsedModelParameters = {};
+  for (const rawLine of parameters.split(/\r?\n/)) {
+    const match = rawLine.match(/^\s*([a-z0-9_]+)\s+([^\s]+)/i);
+    if (!match) continue;
+    const key = match[1].toLowerCase();
+    const rawValue = match[2];
+    if (!/^-?\d+(?:\.\d+)?$/.test(rawValue)) continue;
+    const parsed = Number(rawValue);
+    if (!Number.isFinite(parsed)) continue;
+
+    switch (key) {
+      case 'num_ctx':
+        if (Number.isInteger(parsed) && parsed > 0) result.num_ctx = parsed;
+        break;
+      case 'temperature':
+        if (parsed >= 0) result.temperature = parsed;
+        break;
+      case 'top_p':
+        if (parsed >= 0) result.top_p = parsed;
+        break;
+      case 'top_k':
+        if (Number.isInteger(parsed) && parsed >= 0) result.top_k = parsed;
+        break;
+      case 'num_predict':
+        if (Number.isInteger(parsed) && (parsed === -1 || parsed >= 1)) result.num_predict = parsed;
+        break;
+    }
+  }
+  return result;
+}
+
+/**
+ * Extracts a model's native context length from Ollama's `/api/show` response.
+ * Prefers `<arch>.context_length` inside `modelinfo` (or `model_info`), falling back
+ * to `num_ctx` in `parameters` when no architecture context length is reported.
+ */
+export function extractModelContextLength(info: OllamaModelInfoResponse | null | undefined): number | undefined {
+  const maxContext = extractModelInfoMaxContext(info);
+  if (maxContext !== undefined) return maxContext;
+
+  if (info && typeof info === 'object' && typeof info.parameters === 'string' && info.parameters.trim().length > 0) {
     const match = info.parameters.match(/(?:^|\s)num_ctx\s+(\d+)/i);
     if (match) {
       const parsed = Number.parseInt(match[1], 10);

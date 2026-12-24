@@ -684,3 +684,71 @@ describe('ChatService.editAndRegenerate', () => {
     );
   });
 });
+
+describe('ChatService.executeWorkflow generation options payload', () => {
+  const originalContextWindow = settingsState.contextWindow;
+  const originalMaxTokens = settingsState.maxTokens;
+  const model = {
+    model: 'qwen3:8b',
+    label: 'qwen3:8b',
+    size: 1,
+    formattedSize: '1 GB',
+    digest: 'd',
+    modified_at: '',
+    details: {},
+    capabilities: ['tools'],
+  };
+
+  const makeDoneStream = () =>
+    new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(new TextEncoder().encode(`data: ${JSON.stringify({ message: { content: 'ok' }, done: true })}\n\n`));
+        controller.close();
+      },
+    });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+    mockState.activeMessages = [];
+    settingsState.contextWindow = originalContextWindow;
+    settingsState.maxTokens = originalMaxTokens;
+  });
+
+  it('omits num_ctx when Auto (null) and sends num_predict -1 for Unlimited', async () => {
+    mockState.activeMessages = [{ id: 'u1', conversationId: 'conv-1', role: 'user', content: 'Hi', timestamp: 1 }];
+    settingsState.contextWindow = null;
+    settingsState.maxTokens = -1;
+
+    const chatSpy = jest.spyOn(ollamaService, 'chat').mockResolvedValue(makeDoneStream());
+    const chatService = new ChatService();
+    jest.spyOn(chatService, 'scrollToBottom').mockImplementation(() => {});
+
+    await chatService.executeWorkflow(model, 'off', () => {});
+
+    expect(chatSpy).toHaveBeenCalledTimes(1);
+    const sentOptions = chatSpy.mock.calls[0][5];
+    expect(sentOptions).toBeDefined();
+    expect('num_ctx' in sentOptions!).toBe(false);
+    expect(sentOptions?.num_predict).toBe(-1);
+  });
+
+  it('omits invalid num_predict values instead of sending 0, decimals, or NaN', async () => {
+    for (const badValue of [0, -5, 12.5, Number.NaN]) {
+      mockState.activeMessages = [{ id: 'u1', conversationId: 'conv-1', role: 'user', content: 'Hi', timestamp: 1 }];
+      settingsState.contextWindow = 4096;
+      settingsState.maxTokens = badValue;
+
+      const chatSpy = jest.spyOn(ollamaService, 'chat').mockResolvedValue(makeDoneStream());
+      const chatService = new ChatService();
+      jest.spyOn(chatService, 'scrollToBottom').mockImplementation(() => {});
+
+      await chatService.executeWorkflow(model, 'off', () => {});
+
+      const sentOptions = chatSpy.mock.calls[0][5];
+      expect(sentOptions).toBeDefined();
+      expect(sentOptions?.num_ctx).toBe(4096);
+      expect('num_predict' in sentOptions!).toBe(false);
+      chatSpy.mockRestore();
+    }
+  });
+});

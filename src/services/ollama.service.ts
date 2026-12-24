@@ -15,8 +15,8 @@ export interface OllamaChatOptions {
   temperature: number;
   top_p: number;
   top_k: number;
-  num_ctx: number;
-  num_predict: number;
+  num_ctx?: number;
+  num_predict?: number;
 }
 
 export interface OllamaChatCloudOptions {

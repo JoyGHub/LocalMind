@@ -56,7 +56,7 @@ export namespace Components {
     }
     interface LocalmindContextIndicator {
         "attachedFiles": File[];
-        "contextWindow": number;
+        "contextWindow"?: number | null;
         "draftText": string;
         "messages": Message[];
         "projectSources": ProjectSource[];
@@ -64,7 +64,7 @@ export namespace Components {
     }
     interface LocalmindCostIndicator {
         "attachedFiles": File[];
-        "contextWindow": number;
+        "contextWindow"?: number | null;
         "draftText": string;
         "messages": Message[];
         "projectSources": ProjectSource[];
@@ -1160,7 +1160,7 @@ declare namespace LocalJSX {
     }
     interface LocalmindContextIndicator {
         "attachedFiles"?: File[];
-        "contextWindow"?: number;
+        "contextWindow"?: number | null;
         "draftText"?: string;
         "messages"?: Message[];
         "onNewChatRequested"?: (event: LocalmindContextIndicatorCustomEvent<void>) => void;
@@ -1170,7 +1170,7 @@ declare namespace LocalJSX {
     }
     interface LocalmindCostIndicator {
         "attachedFiles"?: File[];
-        "contextWindow"?: number;
+        "contextWindow"?: number | null;
         "draftText"?: string;
         "messages"?: Message[];
         "onOpenCloudSettingsRequested"?: (event: LocalmindCostIndicatorCustomEvent<void>) => void;

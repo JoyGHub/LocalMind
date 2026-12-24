@@ -319,7 +319,7 @@ export interface LocalMindSettings {
   temperature: number;
   top_p: number;
   top_k: number;
-  contextWindow: number;
+  contextWindow: number | null;
   maxTokens: number;
   instructions: string[];
   accentColor: string;
