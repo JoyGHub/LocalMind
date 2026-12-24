@@ -174,12 +174,8 @@ export class LocalMindMessage {
     const messageParts = getMessageParts(this.message);
     let codeExecutionIndex = 0;
     const attachments = getMessageAttachments(this.message);
-    const generatedImages = attachments.filter(
-      (attachment): attachment is Extract<MessageAttachment, { type: 'generated-image' }> => attachment.type === 'generated-image',
-    );
-    const diagrams = attachments.filter(
-      (attachment): attachment is Extract<MessageAttachment, { type: 'diagram' }> => attachment.type === 'diagram',
-    );
+    const generatedImages = attachments.filter((attachment): attachment is Extract<MessageAttachment, { type: 'generated-image' }> => attachment.type === 'generated-image');
+    const diagrams = attachments.filter((attachment): attachment is Extract<MessageAttachment, { type: 'diagram' }> => attachment.type === 'diagram');
     const attachedImageFiles = (this.message.attachedFiles ?? []).filter(file => file.type?.startsWith('image/'));
     const attachedImageUris = (this.message.images ?? []).map((img, idx) => ({
       src: toImageDataUri(img, attachedImageFiles[idx]?.type),
@@ -192,12 +188,7 @@ export class LocalMindMessage {
 
     if (this.message.role === 'user') {
       return (
-        <div
-          class="user-message-wrapper"
-          onMouseEnter={() => (this.isHovered = true)}
-          onMouseLeave={() => (this.isHovered = false)}
-          id={this.message.id}
-        >
+        <div class="user-message-wrapper" onMouseEnter={() => (this.isHovered = true)} onMouseLeave={() => (this.isHovered = false)} id={this.message.id}>
           <div
             class={{
               'message': true,
@@ -216,23 +207,14 @@ export class LocalMindMessage {
               this.message.content.trim() !== '' && <p>{this.message.content}</p>
             )}
 
-            {/* User Attached Images */}
             {attachedImageUris.length > 0 && (
               <div class="user-attached-images">
                 {attachedImageUris.map((img, idx) => (
-                  <img
-                    key={idx}
-                    class="user-attached-image"
-                    src={img.src}
-                    alt={img.name}
-                    title={img.name}
-                    onClick={() => this.openFullscreenImage(img.src, img.name, img.name)}
-                  />
+                  <img key={idx} class="user-attached-image" src={img.src} alt={img.name} title={img.name} onClick={() => this.openFullscreenImage(img.src, img.name, img.name)} />
                 ))}
               </div>
             )}
 
-            {/* User Attached Files (Read-Only) */}
             {nonImageAttachedFiles.length > 0 && (
               <div class="attached-files-container">
                 {nonImageAttachedFiles.map(file => {
@@ -258,9 +240,7 @@ export class LocalMindMessage {
             )}
           </div>
 
-          {!this.isEditing && (
-            <localmind-message-actions message={this.message} visible={this.isHovered} isLastMessage={this.isLastMessage}></localmind-message-actions>
-          )}
+          {!this.isEditing && <localmind-message-actions message={this.message} visible={this.isHovered} isLastMessage={this.isLastMessage}></localmind-message-actions>}
 
           {this.fullscreenImage && (
             <localmind-fullscreen-image
@@ -285,12 +265,10 @@ export class LocalMindMessage {
         id={this.message.id}
       >
         {messageParts.map((part, index) => {
-          const executionMessage =
-            part.type === 'tool_call' && part.call.function.name === 'execute_code' ? this.executionMessages[codeExecutionIndex++] : undefined;
+          const executionMessage = part.type === 'tool_call' && part.call.function.name === 'execute_code' ? this.executionMessages[codeExecutionIndex++] : undefined;
           return this.renderPart(part, index, executionMessage);
         })}
 
-        {/* File Attachment Cards (Ensure they're outside the text elements) */}
         {generatedImages.map((generatedImage, index) => (
           <localmind-generated-image-card
             key={`${generatedImage.url}-${index}`}
@@ -326,7 +304,6 @@ export class LocalMindMessage {
           ></localmind-fullscreen-diagram>
         )}
 
-        {/* Actions: Hidden while streaming */}
         {this.message.role === 'assistant' && !this.isWritingAnswer && this.message.content && (
           <localmind-message-actions message={this.message} visible={this.isHovered} isLastMessage={this.isLastMessage}></localmind-message-actions>
         )}

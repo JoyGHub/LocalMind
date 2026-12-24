@@ -1,6 +1,6 @@
 import { Component, h, Prop, Event, EventEmitter, Method } from '@stencil/core';
-import { Message } from '../../types/interfaces';
-import { Alert } from '../../services/alert.service';
+import { Message } from '../../../types/interfaces';
+import { Alert } from '../../../services/alert.service';
 
 @Component({
   tag: 'localmind-message-share-card',

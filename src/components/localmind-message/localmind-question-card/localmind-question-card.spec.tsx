@@ -1,6 +1,6 @@
 import { newSpecPage } from '@stencil/core/testing';
 import { describe, expect, it, jest } from '@jest/globals';
-import type { Message } from '../../types/interfaces';
+import type { Message } from '../../../types/interfaces';
 import { LocalMindQuestionCard } from './localmind-question-card';
 
 const assistantMessage: Message = {

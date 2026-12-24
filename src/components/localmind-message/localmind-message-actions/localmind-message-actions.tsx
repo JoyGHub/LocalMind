@@ -1,9 +1,9 @@
 import { Component, h, Prop, Event, EventEmitter, State } from '@stencil/core';
-import { Message } from '../../types/interfaces';
-import { TtsService } from '../../services/tts.service';
-import { formatAssistantTimestamp } from '../../utils/utils';
-import { settingsState } from '../../services/settings.service';
-import { formatUsd, formatUsdExact } from '../../utils/cloud-cost';
+import { Message } from '../../../types/interfaces';
+import { TtsService } from '../../../services/tts.service';
+import { formatAssistantTimestamp } from '../../../utils/utils';
+import { settingsState } from '../../../services/settings.service';
+import { formatUsd, formatUsdExact } from '../../../utils/cloud-cost';
 
 @Component({
   tag: 'localmind-message-actions',

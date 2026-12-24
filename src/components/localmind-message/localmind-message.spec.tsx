@@ -1,6 +1,6 @@
 import { newSpecPage } from '@stencil/core/testing';
 import { describe, expect, it, jest } from '@jest/globals';
-import { LocalMindQuestionCard } from '../localmind-question-card/localmind-question-card';
+import { LocalMindQuestionCard } from './localmind-question-card/localmind-question-card';
 
 jest.mock('../../services/markdown.service', () => ({
   MarkdownService: { render: (markdown: string) => markdown },
@@ -11,8 +11,8 @@ jest.mock('../../services/diagram.service', () => ({
 }));
 
 import { LocalMindMessage } from './localmind-message';
-import { LocalMindFullscreenDiagram } from '../localmind-fullscreen-diagram/localmind-fullscreen-diagram';
-import { LocalMindGeneratedImageCard } from '../localmind-generated-image-card/localmind-generated-image-card';
+import { LocalMindFullscreenDiagram } from './localmind-fullscreen-diagram/localmind-fullscreen-diagram';
+import { LocalMindGeneratedImageCard } from './localmind-generated-image-card/localmind-generated-image-card';
 import { LocalMindCodeExecution } from './localmind-code-execution/localmind-code-execution';
 import { LocalMindDiagramCard } from './localmind-diagram-card/localmind-diagram-card';
 import { LocalMindToolIndicator } from './localmind-tool-indicator/localmind-tool-indicator';

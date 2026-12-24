@@ -1,4 +1,4 @@
-@import '../../global/modal-animations.css';
+@import '../../../global/modal-animations.css';
 
 :host {
   display: block;

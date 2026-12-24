@@ -1,7 +1,7 @@
 import { newSpecPage } from '@stencil/core/testing';
 import { describe, expect, it, jest } from '@jest/globals';
 import { LocalMindGeneratedImageCard } from './localmind-generated-image-card';
-import * as imageDownload from '../../utils/image-download';
+import * as imageDownload from '../../../utils/image-download';
 
 describe('localmind-generated-image-card', () => {
   it('renders image preview and all labeled metadata rows', async () => {

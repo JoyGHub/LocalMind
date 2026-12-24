@@ -1,14 +1,14 @@
-import { Component, Event, EventEmitter, h, Prop, State } from '@stencil/core';
-import { downloadImageAsFormat, ImageDownloadFormat } from '../../utils/image-download';
+import { Component, Event, EventEmitter, h, Prop, State, Watch } from '@stencil/core';
+import { downloadSvg } from '../../../utils/diagram-download';
 
 @Component({
-  tag: 'localmind-fullscreen-image',
-  styleUrl: 'localmind-fullscreen-image.css',
+  tag: 'localmind-fullscreen-diagram',
+  styleUrl: 'localmind-fullscreen-diagram.css',
   shadow: true,
 })
-export class LocalMindFullscreenImage {
-  @Prop() src!: string;
-  @Prop() alt = 'Fullscreen image';
+export class LocalMindFullscreenDiagram {
+  @Prop() svg!: string;
+  @Prop() diagramTitle = 'Fullscreen diagram';
   @Prop() fileName?: string;
 
   @Event() closeFullscreen!: EventEmitter<void>;
@@ -18,31 +18,25 @@ export class LocalMindFullscreenImage {
   @State() panY = 0;
   @State() isDragging = false;
 
-  menuEl!: HTMLElement;
   stageEl!: HTMLElement;
+  diagramEl!: HTMLDivElement;
   minScale = 0.25;
   maxScale = 5;
   scaleStep = 0.15;
   private dragStart?: { pointerId: number; x: number; y: number; panX: number; panY: number };
 
   componentDidLoad() {
-    if (this.menuEl) {
-      this.menuEl.addEventListener('sl-select', this.boundHandleMenuSelect);
-    }
+    this.renderSvg();
   }
 
-  disconnectedCallback() {
-    if (this.menuEl) {
-      this.menuEl.removeEventListener('sl-select', this.boundHandleMenuSelect);
-    }
+  @Watch('svg')
+  handleSvgChange() {
+    this.renderSvg();
   }
 
-  boundHandleMenuSelect = (event: Event) => {
-    const customEvent = event as CustomEvent<{ item: { value?: string } }>;
-    const format = customEvent.detail?.item?.value as ImageDownloadFormat | undefined;
-    if (!format) return;
-    downloadImageAsFormat(this.src, format, this.fileName);
-  };
+  private renderSvg() {
+    if (this.diagramEl) this.diagramEl.innerHTML = this.svg;
+  }
 
   handleWheel = (event: WheelEvent) => {
     event.preventDefault();
@@ -80,13 +74,11 @@ export class LocalMindFullscreenImage {
   };
 
   handleBackdropClick = (event: MouseEvent) => {
-    if (event.target === event.currentTarget) {
-      this.closeFullscreen.emit();
-    }
+    if (event.target === event.currentTarget) this.closeFullscreen.emit();
   };
 
-  handleDownloadTriggerClick = (event: MouseEvent) => {
-    event.stopPropagation();
+  handleDownload = () => {
+    downloadSvg(this.svg, this.fileName || this.diagramTitle);
   };
 
   render() {
@@ -102,13 +94,13 @@ export class LocalMindFullscreenImage {
           onPointerUp={this.handlePointerUp}
           onPointerCancel={this.handlePointerUp}
         >
-          <img
-            src={this.src}
-            alt={this.alt}
-            class="fullscreen-image"
-            draggable={false}
+          <div
+            class="fullscreen-diagram"
+            ref={el => (this.diagramEl = el as HTMLDivElement)}
+            role="img"
+            aria-label={this.diagramTitle}
             style={{ transform: `translate(${this.panX}px, ${this.panY}px) scale(${this.scale})` }}
-          />
+          ></div>
         </div>
 
         <div class="zoom-indicator">{zoomPercent}%</div>
@@ -117,21 +109,9 @@ export class LocalMindFullscreenImage {
           <sl-icon name="x"></sl-icon>
         </button>
 
-        <div class="fullscreen-download-control" onClick={this.handleDownloadTriggerClick}>
-          <sl-dropdown placement="top-end" hoist>
-            <span slot="trigger" class="download-icon-trigger" role="button" tabindex={0} aria-label="Download image">
-              <sl-icon name="download"></sl-icon>
-            </span>
-            <sl-menu ref={(el: any) => (this.menuEl = el as any)}>
-              <sl-menu-item value="png">PNG</sl-menu-item>
-              <sl-menu-item value="jpg">JPG</sl-menu-item>
-              <sl-menu-item value="webp">WEBP</sl-menu-item>
-              <sl-menu-item value="bmp">BMP</sl-menu-item>
-              <sl-menu-item value="gif">GIF</sl-menu-item>
-              <sl-menu-item value="ico">ICO</sl-menu-item>
-            </sl-menu>
-          </sl-dropdown>
-        </div>
+        <button class="fullscreen-download-button" type="button" aria-label="Download diagram as SVG" onClick={this.handleDownload}>
+          <sl-icon name="download"></sl-icon>
+        </button>
       </div>
     );
   }

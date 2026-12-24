@@ -1,6 +1,6 @@
 import { Component, Element, h, Prop } from '@stencil/core';
 import { Map, Marker } from 'maplibre-gl';
-import { createPlacesMap, focusMapPlace, formatDistance, MapPlace, MapWidgetData } from '../../utils/utility';
+import { createPlacesMap, focusMapPlace, formatDistance, MapPlace, MapWidgetData } from '../../../utils/utility';
 
 @Component({
   tag: 'localmind-map',

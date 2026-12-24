@@ -1,6 +1,6 @@
 import { Component, Element, h, Prop } from '@stencil/core';
-import { Message } from '../../types/interfaces';
-import { formatUsd, formatUsdExact } from '../../utils/cloud-cost';
+import { Message } from '../../../types/interfaces';
+import { formatUsd, formatUsdExact } from '../../../utils/cloud-cost';
 
 @Component({
   tag: 'localmind-message-stats',

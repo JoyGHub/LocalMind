@@ -1,6 +1,6 @@
 import { Component, Event, EventEmitter, h, Prop } from '@stencil/core';
-import { MessageAttachment } from '../../types/interfaces';
-import { downloadImageAsFormat, ImageDownloadFormat } from '../../utils/image-download';
+import { MessageAttachment } from '../../../types/interfaces';
+import { downloadImageAsFormat, ImageDownloadFormat } from '../../../utils/image-download';
 
 type GeneratedImageAttachment = Extract<MessageAttachment, { type: 'generated-image' }>;
 

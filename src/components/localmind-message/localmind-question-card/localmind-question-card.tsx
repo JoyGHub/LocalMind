@@ -1,6 +1,6 @@
 import { Component, Element, Event, EventEmitter, h, Prop, State } from '@stencil/core';
-import type { Message } from '../../types/interfaces';
-import { getAskUserAnswerMessage } from '../../utils/ask-user';
+import type { Message } from '../../../types/interfaces';
+import { getAskUserAnswerMessage } from '../../../utils/ask-user';
 
 @Component({
   tag: 'localmind-question-card',
