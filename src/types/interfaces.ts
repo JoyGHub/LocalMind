@@ -310,6 +310,10 @@ export interface LocalMindState {
 
 export interface LocalMindSettings {
   language: string;
+  defaultUnitSystem: UnitSystem;
+  desktopNotificationsEnabled: boolean;
+  sendMessageShortcut: SendMessageShortcut;
+  geolocationEnabled: boolean;
   defaultModel: string;
   theme: 'System' | 'Light' | 'Dark';
   temperature: number;
@@ -353,6 +357,10 @@ export interface LocalMindSettings {
   customCloudPricing: Record<string, CustomCloudModelRate>;
   conversationCostWarningUsd: number;
 }
+
+export type UnitSystem = 'metric' | 'imperial';
+
+export type SendMessageShortcut = 'enter' | 'ctrl_enter';
 
 export type WebSearchProviderId = 'tavily' | 'brave' | 'serper' | 'searxng' | 'duckduckgo';
 export type WebSearchDepth = 'basic' | 'advanced';

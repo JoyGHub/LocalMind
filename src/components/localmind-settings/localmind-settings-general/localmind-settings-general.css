@@ -62,6 +62,58 @@ sl-option {
   min-width: 0;
 }
 
+.setting-header-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  width: 100%;
+}
+
+.permission-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding-top: 4px;
+}
+
+.permission-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 500;
+  border: 1px solid var(--lm-border-subtle);
+  background: var(--lm-bg-canvas);
+  color: var(--lm-text-secondary);
+}
+
+.geolocation-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.permission-badge.status-denied {
+  color: #dc2626;
+  border-color: rgba(220, 38, 38, 0.35);
+  background: rgba(220, 38, 38, 0.1);
+}
+
+.permission-badge.status-prompt {
+  color: #d97706;
+  border-color: rgba(217, 119, 6, 0.35);
+  background: rgba(217, 119, 6, 0.1);
+}
+
+.permission-hint {
+  font-size: 12px;
+  color: var(--lm-text-secondary);
+}
+
 @keyframes fade-in {
   from {
     opacity: 0;

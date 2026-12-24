@@ -1,4 +1,13 @@
-import { afterEach, describe, expect, it } from '@jest/globals';
+import { afterEach, describe, expect, it, jest } from '@jest/globals';
+
+const mockSettingsState = {
+  defaultUnitSystem: 'metric' as 'metric' | 'imperial',
+};
+
+jest.mock('../settings.service', () => ({
+  settingsState: mockSettingsState,
+}));
+
 import { getWeatherTool } from './get-weather.tool';
 
 describe('get_weather geocoding', () => {
@@ -97,5 +106,42 @@ describe('get_weather geocoding', () => {
     await getWeatherTool.execute({ location: 'London, United Kingdom' });
 
     expect(qualifiedName).toBe('London, United Kingdom');
+  });
+
+  it('requests fahrenheit and formats elevation in feet when unit system is imperial', async () => {
+    const previousUnitSystem = mockSettingsState.defaultUnitSystem;
+    mockSettingsState.defaultUnitSystem = 'imperial';
+    let weatherRequestUrl: URL | undefined;
+
+    try {
+      globalThis.fetch = async (inputUrl: RequestInfo | URL) => {
+        const url = new URL(String(inputUrl));
+        if (url.hostname === 'geocoding-api.open-meteo.com') {
+          return {
+            ok: true,
+            json: async () => ({
+              results: [{ latitude: 40.71, longitude: -74.0, name: 'New York', country: 'United States' }],
+            }),
+          } as Response;
+        }
+        weatherRequestUrl = url;
+        return {
+          ok: true,
+          json: async () => ({
+            elevation: 10,
+            timezone: 'America/New_York',
+            timezone_abbreviation: 'EST',
+            current: { time: '2026-01-01T12:00', temperature_2m: 50, weather_code: 0, relative_humidity_2m: 50 },
+          }),
+        } as Response;
+      };
+
+      const result = await getWeatherTool.execute({ location: 'New York, US' });
+      expect(weatherRequestUrl?.searchParams.get('temperature_unit')).toBe('fahrenheit');
+      expect(result.temperature).toBe('50°F');
+      expect(result.elevation).toBe('33ft');
+    } finally {
+      mockSettingsState.defaultUnitSystem = previousUnitSystem;
+    }
   });
 });

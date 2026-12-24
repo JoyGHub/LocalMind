@@ -2,9 +2,11 @@ import { createStore } from '@stencil/store';
 import {
   ImageGenBackendType,
   LocalMindSettings,
+  SendMessageShortcut,
   ThinkingLevel,
   TranscriptionComputeType,
   TranscriptionDeviceType,
+  UnitSystem,
   UpscalerOutputFormat,
   WebSearchDepth,
   WebSearchProviderId,
@@ -14,6 +16,10 @@ import { normalizeThemeMode, themeService } from './theme.service';
 
 const defaultSettings: LocalMindSettings = {
   language: 'English',
+  defaultUnitSystem: 'metric',
+  desktopNotificationsEnabled: true,
+  sendMessageShortcut: 'enter',
+  geolocationEnabled: true,
   defaultModel: '',
   theme: 'System',
   temperature: 0.8,
@@ -89,6 +95,20 @@ class SettingsService {
 
   setupWatchers() {
     settingsState.theme = normalizeThemeMode(settingsState.theme);
+    const validUnitSystems: UnitSystem[] = ['metric', 'imperial'];
+    settingsState.defaultUnitSystem = validUnitSystems.includes(settingsState.defaultUnitSystem)
+      ? settingsState.defaultUnitSystem
+      : defaultSettings.defaultUnitSystem;
+    settingsState.desktopNotificationsEnabled =
+      typeof settingsState.desktopNotificationsEnabled === 'boolean'
+        ? settingsState.desktopNotificationsEnabled
+        : defaultSettings.desktopNotificationsEnabled;
+    const validShortcuts: SendMessageShortcut[] = ['enter', 'ctrl_enter'];
+    settingsState.sendMessageShortcut = validShortcuts.includes(settingsState.sendMessageShortcut)
+      ? settingsState.sendMessageShortcut
+      : defaultSettings.sendMessageShortcut;
+    settingsState.geolocationEnabled =
+      typeof settingsState.geolocationEnabled === 'boolean' ? settingsState.geolocationEnabled : defaultSettings.geolocationEnabled;
     settingsState.imageGenEnabled = typeof settingsState.imageGenEnabled === 'boolean' ? settingsState.imageGenEnabled : defaultSettings.imageGenEnabled;
     settingsState.defaultImageModel = typeof settingsState.defaultImageModel === 'string' ? settingsState.defaultImageModel : defaultSettings.defaultImageModel;
     settingsState.unloadLlmBeforeImageGen =

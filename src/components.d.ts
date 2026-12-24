@@ -5,10 +5,10 @@
  * It contains typing information for all components that exist in this project.
  */
 import { HTMLStencilElement, JSXBase } from "@stencil/core/internal";
-import { LocalMindSettings, Message, OllamaModel, ProjectSource, ThinkingLevel, ToolCall } from "./types/interfaces";
+import { LocalMindSettings, Message, OllamaModel, ProjectSource, SendMessageShortcut, ThinkingLevel, ToolCall, UnitSystem } from "./types/interfaces";
 import { MapWidgetData } from "./utils/utility";
 import { OllamaModel as OllamaModel1 } from "./components";
-export { LocalMindSettings, Message, OllamaModel, ProjectSource, ThinkingLevel, ToolCall } from "./types/interfaces";
+export { LocalMindSettings, Message, OllamaModel, ProjectSource, SendMessageShortcut, ThinkingLevel, ToolCall, UnitSystem } from "./types/interfaces";
 export { MapWidgetData } from "./utils/utility";
 export { OllamaModel as OllamaModel1 } from "./components";
 export namespace Components {

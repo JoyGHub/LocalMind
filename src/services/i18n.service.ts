@@ -53,6 +53,25 @@ type LocaleKey =
   | 'themeModeDarkDesc'
   | 'settingTitleLanguage'
   | 'settingDescriptionLanguage'
+  | 'settingTitleUnitSystem'
+  | 'settingDescriptionUnitSystem'
+  | 'unitSystemMetric'
+  | 'unitSystemImperial'
+  | 'settingTitleDesktopNotifications'
+  | 'settingDescriptionDesktopNotifications'
+  | 'settingTitleSendShortcut'
+  | 'settingDescriptionSendShortcut'
+  | 'sendShortcutEnter'
+  | 'sendShortcutCtrlEnter'
+  | 'settingTitleGeolocation'
+  | 'settingDescriptionGeolocation'
+  | 'permissionStatusGranted'
+  | 'permissionStatusDenied'
+  | 'permissionStatusPrompt'
+  | 'permissionStatusUnsupported'
+  | 'permissionRequestButton'
+  | 'permissionDeniedHint'
+  | 'geolocationTestButton'
   | 'settingTitleAccentColor'
   | 'settingDescriptionAccentColor'
   | 'settingTitleMaxTokens'
@@ -118,6 +137,25 @@ const translations: LocaleStrings = {
     themeModeDarkDesc: 'Warm low-glare charcoal designed for night comfort',
     settingTitleLanguage: 'Language',
     settingDescriptionLanguage: 'Preferred UI language',
+    settingTitleUnitSystem: 'Default Unit System',
+    settingDescriptionUnitSystem: 'Preferred units for weather results and assistant responses.',
+    unitSystemMetric: 'Metric (°C, km, m, kg)',
+    unitSystemImperial: 'Imperial (°F, mi, ft, lb)',
+    settingTitleDesktopNotifications: 'Desktop Notifications',
+    settingDescriptionDesktopNotifications: 'Show a browser notification when a response finishes while this tab is in the background.',
+    settingTitleSendShortcut: 'Send Message Shortcut',
+    settingDescriptionSendShortcut: 'Choose which keyboard shortcut sends your message from the composer.',
+    sendShortcutEnter: 'Enter (Shift + Enter for new line)',
+    sendShortcutCtrlEnter: 'Ctrl / Cmd + Enter (Enter for new line)',
+    settingTitleGeolocation: 'Browser Geolocation',
+    settingDescriptionGeolocation: 'Allow the assistant to request your approximate location via the browser geolocation tool.',
+    permissionStatusGranted: 'Allowed',
+    permissionStatusDenied: 'Blocked',
+    permissionStatusPrompt: 'Ask on use',
+    permissionStatusUnsupported: 'Unsupported',
+    permissionRequestButton: 'Request permission',
+    permissionDeniedHint: 'Blocked in browser site settings.',
+    geolocationTestButton: 'Test location',
     settingTitleAccentColor: 'Accent Color',
     settingDescriptionAccentColor: 'Pick a highlight color for the interface',
     settingTitleMaxTokens: 'Max Tokens',
@@ -178,6 +216,25 @@ const translations: LocaleStrings = {
     themeModeDarkDesc: 'Cărbune cald cu strălucire redusă pentru confort noaptea',
     settingTitleLanguage: 'Limbă',
     settingDescriptionLanguage: 'Limbă preferată pentru UI',
+    settingTitleUnitSystem: 'Sistem de unități implicit',
+    settingDescriptionUnitSystem: 'Unitățile preferate pentru meteo și răspunsurile asistentului.',
+    unitSystemMetric: 'Metric (°C, km, m, kg)',
+    unitSystemImperial: 'Imperial (°F, mi, ft, lb)',
+    settingTitleDesktopNotifications: 'Notificări desktop',
+    settingDescriptionDesktopNotifications: 'Afișează o notificare în browser când răspunsul se finalizează în fundal.',
+    settingTitleSendShortcut: 'Scurtătură trimitere mesaj',
+    settingDescriptionSendShortcut: 'Alege ce combinație de taste trimite mesajul din caseta de introducere.',
+    sendShortcutEnter: 'Enter (Shift + Enter pentru linie nouă)',
+    sendShortcutCtrlEnter: 'Ctrl / Cmd + Enter (Enter pentru linie nouă)',
+    settingTitleGeolocation: 'Geolocație browser',
+    settingDescriptionGeolocation: 'Permite asistentului să solicite locația ta aproximativă prin instrumentul de geolocație.',
+    permissionStatusGranted: 'Permis',
+    permissionStatusDenied: 'Blocat',
+    permissionStatusPrompt: 'Întreabă la utilizare',
+    permissionStatusUnsupported: 'Neacceptat',
+    permissionRequestButton: 'Solicită permisiune',
+    permissionDeniedHint: 'Blocat în setările site-ului din browser.',
+    geolocationTestButton: 'Testează locația',
     settingTitleAccentColor: 'Culoare accent',
     settingDescriptionAccentColor: 'Alege o culoare de evidențiere',
     settingTitleMaxTokens: 'Max Tokens',

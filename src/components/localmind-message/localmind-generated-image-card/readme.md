@@ -23,7 +23,7 @@
 
 ### Used by
 
- - [localmind-message](../localmind-message)
+ - [localmind-message](..)
 
 ### Graph
 ```mermaid

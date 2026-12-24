@@ -167,7 +167,11 @@ export class ChatService {
     ]
       .filter(Boolean)
       .join('\n');
-    const combinedInstructions = [instructionText, memoryGuidance].filter(Boolean).join('\n\n');
+    const unitGuidance =
+      settingsState.defaultUnitSystem === 'imperial'
+        ? 'Prefer imperial units (Fahrenheit, miles, feet, pounds, gallons) unless the user specifies otherwise.'
+        : 'Prefer metric units (Celsius, kilometers, meters, kilograms, liters) unless the user specifies otherwise.';
+    const combinedInstructions = [instructionText, memoryGuidance, unitGuidance].filter(Boolean).join('\n\n');
     const instructionMessage: Message | undefined = combinedInstructions
       ? {
         id: nanoid(),
@@ -531,7 +535,7 @@ export class ChatService {
 
       if (this.chatController === controller) {
         this.chatController = null;
-        if (document.hidden && workflowHasOutput) {
+        if (settingsState.desktopNotificationsEnabled && document.hidden && workflowHasOutput) {
           NotificationService.notify('LocalMind', 'The LLM has finished generating your response.');
         }
         onComplete();

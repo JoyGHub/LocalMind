@@ -426,7 +426,9 @@ export class LocalMindApp {
     this.thinkingLevel = settingsState.thinkingLevel;
     await storeService.initApp();
     await this.getInstalledModels();
-    await NotificationService.requestPermission();
+    if (settingsState.desktopNotificationsEnabled) {
+      await NotificationService.requestPermission();
+    }
 
     this.applyDefaultModel();
 

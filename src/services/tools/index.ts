@@ -73,5 +73,6 @@ export const getOllamaToolsSchema = () =>
     if (tool.name === 'search_memories' || tool.name === 'get_all_memories') return settingsState.readMemories;
     if (tool.name === 'generate_image') return settingsState.imageGenEnabled;
     if (tool.name === 'upscale_image') return settingsState.upscalerEnabled;
+    if (tool.name === 'get_user_latitude_and_longitude') return settingsState.geolocationEnabled;
     return true;
   }).map(toOllamaToolSchema);

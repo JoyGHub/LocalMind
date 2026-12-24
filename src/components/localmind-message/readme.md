@@ -31,16 +31,16 @@
 
 ### Depends on
 
-- [localmind-question-card](../localmind-question-card)
+- [localmind-question-card](localmind-question-card)
 - [localmind-code-execution](localmind-code-execution)
 - [localmind-tool-indicator](localmind-tool-indicator)
-- [localmind-map](../localmind-map)
+- [localmind-map](localmind-map)
 - [localmind-user-message-edit](localmind-user-message-edit)
-- [localmind-message-actions](../localmind-message-actions)
-- [localmind-fullscreen-image](../localmind-fullscreen-image)
-- [localmind-generated-image-card](../localmind-generated-image-card)
+- [localmind-message-actions](localmind-message-actions)
+- [localmind-fullscreen-image](localmind-fullscreen-image)
+- [localmind-generated-image-card](localmind-generated-image-card)
 - [localmind-diagram-card](localmind-diagram-card)
-- [localmind-fullscreen-diagram](../localmind-fullscreen-diagram)
+- [localmind-fullscreen-diagram](localmind-fullscreen-diagram)
 
 ### Graph
 ```mermaid

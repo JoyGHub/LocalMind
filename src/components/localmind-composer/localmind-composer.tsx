@@ -86,8 +86,16 @@ export class LocalMindComposer {
     if (model) this.modelSelectedEvent.emit(model);
   }
 
-  sendPromptViaEnter(event: any) {
-    if (event.key === 'Enter' && !event.shiftKey) {
+  isSendShortcut(event: KeyboardEvent): boolean {
+    if (event.key !== 'Enter') return false;
+    if (settingsState.sendMessageShortcut === 'ctrl_enter') {
+      return event.ctrlKey || event.metaKey;
+    }
+    return !event.shiftKey;
+  }
+
+  sendPromptViaEnter(event: KeyboardEvent) {
+    if (this.isSendShortcut(event)) {
       event.preventDefault();
       this.submitPrompt();
     }
@@ -188,7 +196,7 @@ export class LocalMindComposer {
 
   @Listen('keydown', { target: 'document' })
   handleDocumentKeyDown(event: KeyboardEvent) {
-    if (this.isListening && event.key === 'Enter' && !event.shiftKey) {
+    if (this.isListening && this.isSendShortcut(event)) {
       event.preventDefault();
       this.handleSendWhileRecording();
     }
@@ -446,7 +454,7 @@ export class LocalMindComposer {
               value={this.promptText}
               rows={1}
               onInput={e => this.handleInputChange(e)}
-              onKeyPress={e => this.sendPromptViaEnter(e)}
+              onKeyDown={e => this.sendPromptViaEnter(e)}
               onPaste={e => this.handlePaste(e)}
             ></textarea>
           )}

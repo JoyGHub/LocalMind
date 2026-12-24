@@ -94,7 +94,7 @@ export class LocalMindSettings {
   renderSidebar() {
     const locale = settingsState.language || 'English';
     const coreTabs = [
-      { id: 'general', title: 'General', subtitle: 'Language preferences', icon: 'gear' },
+      { id: 'general', title: 'General', subtitle: 'Language, notifications & shortcuts', icon: 'gear' },
       {
         id: 'instructions',
         title: t('tabInstructions', locale),

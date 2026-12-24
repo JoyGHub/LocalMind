@@ -1,4 +1,5 @@
 import { ToolDefinition } from './tool.interface';
+import { settingsState } from '../settings.service';
 
 const getBrowserLocation = (): Promise<{ latitude: number; longitude: number }> => {
   return new Promise((resolve, reject) => {
@@ -47,6 +48,15 @@ export const getUserLatitudeAndLongitude: ToolDefinition = {
     required: [],
   },
   execute: async () => {
+    if (!settingsState.geolocationEnabled) {
+      return {
+        status: 'fail',
+        source: 'browser_geolocation',
+        error: 'Browser geolocation is disabled in settings.',
+        note: 'LLM should rely on the estimated region or ask the user for clarification.',
+      };
+    }
+
     try {
       const coords = await getBrowserLocation();
       return {
