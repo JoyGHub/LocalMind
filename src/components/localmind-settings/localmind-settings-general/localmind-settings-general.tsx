@@ -4,8 +4,16 @@ import { NotificationService } from '../../../services/notification.service';
 import { Alert } from '../../../services/alert.service';
 import { t } from '../../../services/i18n.service';
 import { LocalMindSettings, SendMessageShortcut, UnitSystem } from '../../../types/interfaces';
+import { isMacOS } from '../../../utils/platform';
 
 type PermissionDisplayStatus = 'granted' | 'denied' | 'prompt' | 'unsupported';
+type ResettableGeneralSetting = 'language' | 'defaultUnitSystem' | 'sendMessageShortcut' | 'desktopNotificationsEnabled' | 'geolocationEnabled';
+
+const DEFAULT_LANGUAGE = 'English';
+const DEFAULT_UNIT_SYSTEM: UnitSystem = 'metric';
+const DEFAULT_SEND_SHORTCUT: SendMessageShortcut = 'enter';
+const DEFAULT_DESKTOP_NOTIFICATIONS = true;
+const DEFAULT_GEOLOCATION_ENABLED = true;
 
 @Component({
   tag: 'localmind-settings-general',
@@ -29,6 +37,18 @@ export class LocalMindSettingsGeneral {
   private geoPermissionStatusObj?: PermissionStatus;
   private isDisconnected = false;
 
+  private boundLanguageChange = (event: any) => {
+    this.handleSettingChange('language', event.target?.value ?? DEFAULT_LANGUAGE);
+  };
+
+  private boundUnitSystemChange = (event: any) => {
+    this.handleSettingChange('defaultUnitSystem', (event.target?.value === 'imperial' ? 'imperial' : 'metric') as UnitSystem);
+  };
+
+  private boundSendShortcutChange = (event: any) => {
+    this.handleSettingChange('sendMessageShortcut', (event.target?.value === 'ctrl_enter' ? 'ctrl_enter' : 'enter') as SendMessageShortcut);
+  };
+
   private boundNotificationsChange = () => {
     const checked = Boolean(this.notificationsSwitchEl?.checked);
     this.handleSettingChange('desktopNotificationsEnabled', checked);
@@ -45,6 +65,19 @@ export class LocalMindSettingsGeneral {
     }
   };
 
+  private bindElementEvents(
+    current: HTMLElement | undefined,
+    next: HTMLElement | undefined,
+    bindings: ReadonlyArray<[string, EventListener]>,
+  ): HTMLElement | undefined {
+    if (current === next) return current;
+    for (const [eventName, handler] of bindings) {
+      current?.removeEventListener(eventName, handler);
+      next?.addEventListener(eventName, handler);
+    }
+    return next;
+  }
+
   async componentWillLoad() {
     this.formValues = {
       language: settingsState.language || 'English',
@@ -58,15 +91,13 @@ export class LocalMindSettingsGeneral {
     await this.refreshGeolocationPermission();
   }
 
-  componentDidLoad() {
-    this.notificationsSwitchEl?.addEventListener('sl-change', this.boundNotificationsChange);
-    this.geolocationSwitchEl?.addEventListener('sl-change', this.boundGeolocationChange);
-  }
-
   disconnectedCallback() {
     this.isDisconnected = true;
-    this.notificationsSwitchEl?.removeEventListener('sl-change', this.boundNotificationsChange);
-    this.geolocationSwitchEl?.removeEventListener('sl-change', this.boundGeolocationChange);
+    this.bindElementEvents(this.languageSelectEl, undefined, [['sl-change', this.boundLanguageChange]]);
+    this.bindElementEvents(this.unitSystemSelectEl, undefined, [['sl-change', this.boundUnitSystemChange]]);
+    this.bindElementEvents(this.sendShortcutSelectEl, undefined, [['sl-change', this.boundSendShortcutChange]]);
+    this.bindElementEvents(this.notificationsSwitchEl, undefined, [['sl-change', this.boundNotificationsChange]]);
+    this.bindElementEvents(this.geolocationSwitchEl, undefined, [['sl-change', this.boundGeolocationChange]]);
     this.geoPermissionStatusObj?.removeEventListener('change', this.boundGeoPermissionStateChange);
   }
 
@@ -230,6 +261,49 @@ export class LocalMindSettingsGeneral {
     }
   }
 
+  private handleResetSetting(key: ResettableGeneralSetting) {
+    switch (key) {
+      case 'language':
+        if (this.languageSelectEl) this.languageSelectEl.value = DEFAULT_LANGUAGE;
+        this.handleSettingChange('language', DEFAULT_LANGUAGE);
+        break;
+      case 'defaultUnitSystem':
+        if (this.unitSystemSelectEl) this.unitSystemSelectEl.value = DEFAULT_UNIT_SYSTEM;
+        this.handleSettingChange('defaultUnitSystem', DEFAULT_UNIT_SYSTEM);
+        break;
+      case 'sendMessageShortcut':
+        if (this.sendShortcutSelectEl) this.sendShortcutSelectEl.value = DEFAULT_SEND_SHORTCUT;
+        this.handleSettingChange('sendMessageShortcut', DEFAULT_SEND_SHORTCUT);
+        break;
+      case 'desktopNotificationsEnabled':
+        if (this.notificationsSwitchEl) this.notificationsSwitchEl.checked = DEFAULT_DESKTOP_NOTIFICATIONS;
+        this.handleSettingChange('desktopNotificationsEnabled', DEFAULT_DESKTOP_NOTIFICATIONS);
+        break;
+      case 'geolocationEnabled':
+        if (this.geolocationSwitchEl) this.geolocationSwitchEl.checked = DEFAULT_GEOLOCATION_ENABLED;
+        this.handleSettingChange('geolocationEnabled', DEFAULT_GEOLOCATION_ENABLED);
+        break;
+    }
+  }
+
+  private renderResetButton(key: ResettableGeneralSetting) {
+    return (
+      <div class="reset-btn-slot">
+        <sl-tooltip content="Reset to Default" placement="bottom">
+          <sl-icon-button
+            name="arrow-counterclockwise"
+            label="Reset to Default"
+            class="reset-default-btn"
+            onClick={(event: MouseEvent) => {
+              this.handleResetSetting(key);
+              (event.currentTarget as HTMLElement | null)?.blur?.();
+            }}
+          ></sl-icon-button>
+        </sl-tooltip>
+      </div>
+    );
+  }
+
   private renderPermissionRow(
     status: PermissionDisplayStatus,
     locale: string,
@@ -243,7 +317,7 @@ export class LocalMindSettingsGeneral {
     return (
       <div class="permission-row">
         <span class={`permission-badge status-${status}`}>
-          <sl-icon name={this.getPermissionIcon(status)}></sl-icon>
+          <sl-icon name={this.getPermissionIcon(status)} aria-hidden="true"></sl-icon>
           <span>{this.getPermissionLabel(status, locale)}</span>
         </span>
         {status === 'prompt' && (
@@ -281,114 +355,151 @@ export class LocalMindSettingsGeneral {
   }
 
   render() {
-    const locale = this.formValues.language || settingsState.language || 'English';
-    const unitSystem = this.formValues.defaultUnitSystem || 'metric';
-    const notificationsEnabled = Boolean(this.formValues.desktopNotificationsEnabled ?? true);
-    const geolocationEnabled = Boolean(this.formValues.geolocationEnabled ?? true);
-    const sendShortcut = this.formValues.sendMessageShortcut || 'enter';
+    const locale = this.formValues.language || settingsState.language || DEFAULT_LANGUAGE;
+    const unitSystem = this.formValues.defaultUnitSystem || DEFAULT_UNIT_SYSTEM;
+    const notificationsEnabled = Boolean(this.formValues.desktopNotificationsEnabled ?? DEFAULT_DESKTOP_NOTIFICATIONS);
+    const geolocationEnabled = Boolean(this.formValues.geolocationEnabled ?? DEFAULT_GEOLOCATION_ENABLED);
+    const sendShortcut = this.formValues.sendMessageShortcut || DEFAULT_SEND_SHORTCUT;
+    const modifierShortcutLabel = t(isMacOS() ? 'sendShortcutCmdEnter' : 'sendShortcutCtrlEnter', locale);
 
     return (
       <div class="settings-section">
         <div class="settings-header">{t('tabGeneral', locale)}</div>
         <div class="settings-grid">
-          <div class="setting-card">
-            <div class="setting-info">
-              <div class="setting-title">{t('settingTitleLanguage', locale)}</div>
-              <div class="setting-description">{t('settingDescriptionLanguage', locale)}</div>
+          <div class="setting-row">
+            <div class="setting-card">
+              <div class="setting-info">
+                <div class="setting-title">{t('settingTitleLanguage', locale)}</div>
+                <div class="setting-description">{t('settingDescriptionLanguage', locale)}</div>
+              </div>
+              <div class="setting-control">
+                <sl-select
+                  class="param-select"
+                  placement="bottom"
+                  ref={(el: any) =>
+                    (this.languageSelectEl = this.bindElementEvents(this.languageSelectEl, el as HTMLElement | undefined, [
+                      ['sl-change', this.boundLanguageChange],
+                    ]) as HTMLSelectElement | undefined)
+                  }
+                  value={this.formValues.language || DEFAULT_LANGUAGE}
+                >
+                  <sl-option value="English">English</sl-option>
+                  <sl-option value="Romanian">Română</sl-option>
+                </sl-select>
+              </div>
             </div>
-            <div class="setting-control">
-              <sl-select
-                ref={(el: any) => (this.languageSelectEl = el as any)}
-                value={this.formValues.language || 'English'}
-                onSlChange={(event: any) => this.handleSettingChange('language', event.target?.value ?? 'English')}
-              >
-                <sl-option value="English">English</sl-option>
-                <sl-option value="Romanian">Română</sl-option>
-              </sl-select>
-            </div>
+            {this.renderResetButton('language')}
           </div>
 
-          <div class="setting-card">
-            <div class="setting-info">
-              <div class="setting-title">{t('settingTitleUnitSystem', locale)}</div>
-              <div class="setting-description">{t('settingDescriptionUnitSystem', locale)}</div>
+          <div class="setting-row">
+            <div class="setting-card">
+              <div class="setting-info">
+                <div class="setting-title">{t('settingTitleUnitSystem', locale)}</div>
+                <div class="setting-description">{t('settingDescriptionUnitSystem', locale)}</div>
+              </div>
+              <div class="setting-control">
+                <sl-select
+                  class="param-select"
+                  placement="bottom"
+                  ref={(el: any) =>
+                    (this.unitSystemSelectEl = this.bindElementEvents(this.unitSystemSelectEl, el as HTMLElement | undefined, [
+                      ['sl-change', this.boundUnitSystemChange],
+                    ]) as HTMLSelectElement | undefined)
+                  }
+                  value={unitSystem}
+                >
+                  <sl-option value="metric">{t('unitSystemMetric', locale)}</sl-option>
+                  <sl-option value="imperial">{t('unitSystemImperial', locale)}</sl-option>
+                </sl-select>
+              </div>
             </div>
-            <div class="setting-control">
-              <sl-select
-                ref={(el: any) => (this.unitSystemSelectEl = el as any)}
-                value={unitSystem}
-                onSlChange={(event: any) =>
-                  this.handleSettingChange('defaultUnitSystem', (event.target?.value === 'imperial' ? 'imperial' : 'metric') as UnitSystem)
-                }
-              >
-                <sl-option value="metric">{t('unitSystemMetric', locale)}</sl-option>
-                <sl-option value="imperial">{t('unitSystemImperial', locale)}</sl-option>
-              </sl-select>
-            </div>
+            {this.renderResetButton('defaultUnitSystem')}
           </div>
 
-          <div class="setting-card">
-            <div class="setting-info">
-              <div class="setting-title">{t('settingTitleSendShortcut', locale)}</div>
-              <div class="setting-description">{t('settingDescriptionSendShortcut', locale)}</div>
+          <div class="setting-row">
+            <div class="setting-card">
+              <div class="setting-info">
+                <div class="setting-title">{t('settingTitleSendShortcut', locale)}</div>
+                <div class="setting-description">{t('settingDescriptionSendShortcut', locale)}</div>
+              </div>
+              <div class="setting-control">
+                <sl-select
+                  class="param-select"
+                  placement="bottom"
+                  ref={(el: any) =>
+                    (this.sendShortcutSelectEl = this.bindElementEvents(this.sendShortcutSelectEl, el as HTMLElement | undefined, [
+                      ['sl-change', this.boundSendShortcutChange],
+                    ]) as HTMLSelectElement | undefined)
+                  }
+                  value={sendShortcut}
+                >
+                  <sl-option value="enter">{t('sendShortcutEnter', locale)}</sl-option>
+                  <sl-option value="ctrl_enter">{modifierShortcutLabel}</sl-option>
+                </sl-select>
+              </div>
             </div>
-            <div class="setting-control">
-              <sl-select
-                ref={(el: any) => (this.sendShortcutSelectEl = el as any)}
-                value={sendShortcut}
-                onSlChange={(event: any) =>
-                  this.handleSettingChange('sendMessageShortcut', (event.target?.value === 'ctrl_enter' ? 'ctrl_enter' : 'enter') as SendMessageShortcut)
-                }
-              >
-                <sl-option value="enter">{t('sendShortcutEnter', locale)}</sl-option>
-                <sl-option value="ctrl_enter">{t('sendShortcutCtrlEnter', locale)}</sl-option>
-              </sl-select>
-            </div>
+            {this.renderResetButton('sendMessageShortcut')}
           </div>
 
-          <div class="setting-card">
-            <div class="setting-header-row">
+          <div class="setting-row">
+            <div class="setting-card">
               <div class="setting-info">
                 <div class="setting-title">{t('settingTitleDesktopNotifications', locale)}</div>
                 <div class="setting-description">{t('settingDescriptionDesktopNotifications', locale)}</div>
               </div>
-              <sl-switch
-                checked={notificationsEnabled}
-                ref={(el: HTMLElement & { checked: boolean }) => (this.notificationsSwitchEl = el as HTMLElement & { checked: boolean })}
-                aria-label={t('settingTitleDesktopNotifications', locale)}
-              ></sl-switch>
+              <div class="setting-control">
+                <div class="switch-control">
+                  <sl-switch
+                    checked={notificationsEnabled}
+                    ref={(el: HTMLElement & { checked: boolean }) =>
+                      (this.notificationsSwitchEl = this.bindElementEvents(this.notificationsSwitchEl, el, [
+                        ['sl-change', this.boundNotificationsChange],
+                      ]) as (HTMLElement & { checked: boolean }) | undefined)
+                    }
+                    aria-label={t('settingTitleDesktopNotifications', locale)}
+                  ></sl-switch>
+                </div>
+                {this.renderPermissionRow(this.notificationPermission, locale, this.requestingNotification, () =>
+                  this.handleRequestNotificationPermission(),
+                )}
+              </div>
             </div>
-            {this.renderPermissionRow(this.notificationPermission, locale, this.requestingNotification, () =>
-              this.handleRequestNotificationPermission(),
-            )}
+            {this.renderResetButton('desktopNotificationsEnabled')}
           </div>
 
-          <div class="setting-card">
-            <div class="setting-header-row">
+          <div class="setting-row">
+            <div class="setting-card">
               <div class="setting-info">
                 <div class="setting-title">{t('settingTitleGeolocation', locale)}</div>
                 <div class="setting-description">{t('settingDescriptionGeolocation', locale)}</div>
               </div>
-              <sl-switch
-                checked={geolocationEnabled}
-                ref={(el: HTMLElement & { checked: boolean }) => (this.geolocationSwitchEl = el as HTMLElement & { checked: boolean })}
-                aria-label={t('settingTitleGeolocation', locale)}
-              ></sl-switch>
+              <div class="setting-control">
+                <div class="switch-control">
+                  <sl-button
+                    size="small"
+                    loading={this.testingGeolocation}
+                    disabled={!geolocationEnabled || this.geolocationPermission === 'unsupported'}
+                    onClick={() => this.handleTestGeolocation()}
+                  >
+                    <sl-icon slot="prefix" name="geo-alt"></sl-icon>
+                    {t('geolocationTestButton', locale)}
+                  </sl-button>
+                  <sl-switch
+                    checked={geolocationEnabled}
+                    ref={(el: HTMLElement & { checked: boolean }) =>
+                      (this.geolocationSwitchEl = this.bindElementEvents(this.geolocationSwitchEl, el, [
+                        ['sl-change', this.boundGeolocationChange],
+                      ]) as (HTMLElement & { checked: boolean }) | undefined)
+                    }
+                    aria-label={t('settingTitleGeolocation', locale)}
+                  ></sl-switch>
+                </div>
+                {this.renderPermissionRow(this.geolocationPermission, locale, this.requestingGeolocation, () =>
+                  this.handleRequestGeolocationPermission(),
+                )}
+              </div>
             </div>
-            {this.renderPermissionRow(this.geolocationPermission, locale, this.requestingGeolocation, () =>
-              this.handleRequestGeolocationPermission(),
-            )}
-            <div class="geolocation-actions">
-              <sl-button
-                size="small"
-                loading={this.testingGeolocation}
-                disabled={!geolocationEnabled || this.geolocationPermission === 'unsupported'}
-                onClick={() => this.handleTestGeolocation()}
-              >
-                <sl-icon slot="prefix" name="geo-alt"></sl-icon>
-                {t('geolocationTestButton', locale)}
-              </sl-button>
-            </div>
+            {this.renderResetButton('geolocationEnabled')}
           </div>
         </div>
       </div>

@@ -63,6 +63,7 @@ type LocaleKey =
   | 'settingDescriptionSendShortcut'
   | 'sendShortcutEnter'
   | 'sendShortcutCtrlEnter'
+  | 'sendShortcutCmdEnter'
   | 'settingTitleGeolocation'
   | 'settingDescriptionGeolocation'
   | 'permissionStatusGranted'
@@ -146,7 +147,8 @@ const translations: LocaleStrings = {
     settingTitleSendShortcut: 'Send Message Shortcut',
     settingDescriptionSendShortcut: 'Choose which keyboard shortcut sends your message from the composer.',
     sendShortcutEnter: 'Enter (Shift + Enter for new line)',
-    sendShortcutCtrlEnter: 'Ctrl / Cmd + Enter (Enter for new line)',
+    sendShortcutCtrlEnter: 'Ctrl + Enter (Enter for new line)',
+    sendShortcutCmdEnter: 'Cmd + Enter (Enter for new line)',
     settingTitleGeolocation: 'Browser Geolocation',
     settingDescriptionGeolocation: 'Allow the assistant to request your approximate location via the browser geolocation tool.',
     permissionStatusGranted: 'Allowed',
@@ -225,7 +227,8 @@ const translations: LocaleStrings = {
     settingTitleSendShortcut: 'Scurtătură trimitere mesaj',
     settingDescriptionSendShortcut: 'Alege ce combinație de taste trimite mesajul din caseta de introducere.',
     sendShortcutEnter: 'Enter (Shift + Enter pentru linie nouă)',
-    sendShortcutCtrlEnter: 'Ctrl / Cmd + Enter (Enter pentru linie nouă)',
+    sendShortcutCtrlEnter: 'Ctrl + Enter (Enter pentru linie nouă)',
+    sendShortcutCmdEnter: 'Cmd + Enter (Enter pentru linie nouă)',
     settingTitleGeolocation: 'Geolocație browser',
     settingDescriptionGeolocation: 'Permite asistentului să solicite locația ta aproximativă prin instrumentul de geolocație.',
     permissionStatusGranted: 'Permis',

@@ -38,6 +38,7 @@ jest.mock('../../../services/alert.service', () => ({
 }));
 
 import { LocalMindSettingsGeneral } from './localmind-settings-general';
+import { initPlatformDetection, resetPlatformDetectionForTests } from '../../../utils/platform';
 
 describe('localmind-settings-general', () => {
   const originalNotification = (globalThis as any).Notification;
@@ -85,6 +86,7 @@ describe('localmind-settings-general', () => {
   });
 
   afterEach(() => {
+    resetPlatformDetectionForTests();
     (globalThis as any).Notification = originalNotification;
     if (typeof window !== 'undefined') {
       (window as any).Notification = originalWindowNotification;
@@ -100,10 +102,106 @@ describe('localmind-settings-general', () => {
     });
 
     const shadow = page.root!.shadowRoot!;
+    expect(shadow.querySelectorAll('.setting-row')).toHaveLength(5);
     expect(shadow.querySelectorAll('.setting-card')).toHaveLength(5);
+    expect(shadow.querySelectorAll('sl-icon-button.reset-default-btn')).toHaveLength(5);
     expect(shadow.querySelectorAll('.permission-badge')).toHaveLength(2);
     expect(page.rootInstance.notificationPermission).toBe('prompt');
     expect(page.rootInstance.geolocationPermission).toBe('prompt');
+  });
+
+  it('shows only Ctrl on non-macOS and only Cmd on macOS for the send shortcut option', async () => {
+    const originalUserAgentData = Object.getOwnPropertyDescriptor(navigator, 'userAgentData');
+    const originalPlatform = Object.getOwnPropertyDescriptor(navigator, 'platform');
+
+    try {
+      Object.defineProperty(navigator, 'userAgentData', { configurable: true, value: { platform: 'Windows' } });
+      initPlatformDetection();
+      const winPage = await newSpecPage({
+        components: [LocalMindSettingsGeneral],
+        html: '<localmind-settings-general></localmind-settings-general>',
+      });
+      const winOptionText = winPage.root!.shadowRoot!.querySelector('sl-option[value="ctrl_enter"]')?.textContent;
+      expect(winOptionText).toBe('Ctrl + Enter (Enter for new line)');
+
+      resetPlatformDetectionForTests();
+      Object.defineProperty(navigator, 'userAgentData', { configurable: true, value: { platform: 'macOS' } });
+      initPlatformDetection();
+      const macPage = await newSpecPage({
+        components: [LocalMindSettingsGeneral],
+        html: '<localmind-settings-general></localmind-settings-general>',
+      });
+      const macOptionText = macPage.root!.shadowRoot!.querySelector('sl-option[value="ctrl_enter"]')?.textContent;
+      expect(macOptionText).toBe('Cmd + Enter (Enter for new line)');
+    } finally {
+      if (originalUserAgentData) {
+        Object.defineProperty(navigator, 'userAgentData', originalUserAgentData);
+      } else {
+        delete (navigator as any).userAgentData;
+      }
+      if (originalPlatform) {
+        Object.defineProperty(navigator, 'platform', originalPlatform);
+      } else {
+        delete (navigator as any).platform;
+      }
+    }
+  });
+
+  it('updates settings via sl-change events and renders Test location inline before the geolocation switch', async () => {
+    const page = await newSpecPage({
+      components: [LocalMindSettingsGeneral],
+      html: '<localmind-settings-general></localmind-settings-general>',
+    });
+
+    const shadow = page.root!.shadowRoot!;
+    const selects = shadow.querySelectorAll('sl-select');
+    (selects[0] as any).value = 'Romanian';
+    selects[0].dispatchEvent(new Event('sl-change'));
+    (selects[1] as any).value = 'imperial';
+    selects[1].dispatchEvent(new Event('sl-change'));
+    (selects[2] as any).value = 'ctrl_enter';
+    selects[2].dispatchEvent(new Event('sl-change'));
+    await page.waitForChanges();
+
+    expect(mockUpdateSetting).toHaveBeenCalledWith('language', 'Romanian');
+    expect(mockUpdateSetting).toHaveBeenCalledWith('defaultUnitSystem', 'imperial');
+    expect(mockUpdateSetting).toHaveBeenCalledWith('sendMessageShortcut', 'ctrl_enter');
+
+    const switchControls = shadow.querySelectorAll('.switch-control');
+    const geoControl = switchControls[1];
+    expect(geoControl.children[0].tagName.toLowerCase()).toBe('sl-button');
+    expect(geoControl.children[1].tagName.toLowerCase()).toBe('sl-switch');
+  });
+
+  it('resets individual general settings back to their defaults', async () => {
+    mockSettingsState.language = 'Romanian';
+    mockSettingsState.defaultUnitSystem = 'imperial';
+    mockSettingsState.sendMessageShortcut = 'ctrl_enter';
+    mockSettingsState.desktopNotificationsEnabled = false;
+    mockSettingsState.geolocationEnabled = false;
+
+    const page = await newSpecPage({
+      components: [LocalMindSettingsGeneral],
+      html: '<localmind-settings-general></localmind-settings-general>',
+    });
+
+    const shadow = page.root!.shadowRoot!;
+    const selects = shadow.querySelectorAll('sl-select');
+    const switches = shadow.querySelectorAll('sl-switch');
+    const resetButtons = shadow.querySelectorAll('sl-icon-button.reset-default-btn');
+    resetButtons.forEach(btn => (btn as HTMLElement).click());
+    await page.waitForChanges();
+
+    expect(mockUpdateSetting).toHaveBeenCalledWith('language', 'English');
+    expect(mockUpdateSetting).toHaveBeenCalledWith('defaultUnitSystem', 'metric');
+    expect(mockUpdateSetting).toHaveBeenCalledWith('sendMessageShortcut', 'enter');
+    expect(mockUpdateSetting).toHaveBeenCalledWith('desktopNotificationsEnabled', true);
+    expect(mockUpdateSetting).toHaveBeenCalledWith('geolocationEnabled', true);
+    expect((selects[0] as any).value).toBe('English');
+    expect((selects[1] as any).value).toBe('metric');
+    expect((selects[2] as any).value).toBe('enter');
+    expect((switches[0] as any).checked).toBe(true);
+    expect((switches[1] as any).checked).toBe(true);
   });
 
   it('updates and commits sendMessageShortcut, desktopNotificationsEnabled, and geolocationEnabled', async () => {
