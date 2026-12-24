@@ -8,7 +8,7 @@
   align-items: center;
   justify-content: center;
   padding: 20px;
-  background: rgba(0, 0, 0, 0.45);
+  background: var(--lm-backdrop);
   backdrop-filter: blur(2px);
 }
 
@@ -17,12 +17,19 @@
   width: 100%;
   max-width: 480px;
   overflow: hidden;
-  border: 1px solid #eeeeF2;
+  border: 1px solid var(--lm-border-subtle);
   border-radius: 16px;
-  background: #ffffff;
-  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.18);
-  color: #1a1a1a;
-  font-family: system-ui, -apple-system, sans-serif;
+  background: var(--lm-bg-surface);
+  box-shadow: var(--lm-shadow-card);
+  color: var(--lm-text-primary);
+  font-family:
+    system-ui,
+    -apple-system,
+    sans-serif;
+  transition:
+    background-color 0.2s ease,
+    border-color 0.2s ease,
+    color 0.2s ease;
 }
 
 .modal-header {
@@ -45,21 +52,21 @@
   align-items: center;
   justify-content: center;
   border-radius: 14px;
-  background: #f5f3ff;
-  color: #633cff;
+  background: var(--lm-accent-soft-bg);
+  color: var(--lm-accent-text);
   font-size: 23px;
 }
 
 .modal-header h2 {
   margin: 0;
-  color: #1a1a1a;
+  color: var(--lm-text-primary);
   font-size: 19px;
   font-weight: 650;
 }
 
 .subtitle {
   margin: 4px 0 0;
-  color: #73737d;
+  color: var(--lm-text-muted);
   font-size: 13px;
 }
 
@@ -69,15 +76,16 @@
 
 .description {
   margin: 0 0 20px;
-  color: #555560;
+  color: var(--lm-text-secondary);
   font-size: 14px;
   line-height: 1.6;
 }
 
 .details {
   overflow: hidden;
-  border: 1px solid #eeeeF2;
+  border: 1px solid var(--lm-border-subtle);
   border-radius: 12px;
+  background: var(--lm-bg-recessed);
 }
 
 .detail-row {
@@ -91,16 +99,16 @@
 }
 
 .detail-row + .detail-row {
-  border-top: 1px solid #eeeeF2;
+  border-top: 1px solid var(--lm-border-subtle);
 }
 
 .detail-label {
-  color: #73737d;
+  color: var(--lm-text-muted);
   font-size: 13px;
 }
 
 .detail-value {
-  color: #262630;
+  color: var(--lm-text-primary);
   font-size: 13px;
   font-weight: 550;
   text-align: right;
@@ -110,7 +118,7 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  color: #5533d8;
+  color: var(--lm-accent-text);
   text-decoration: none;
 }
 
@@ -128,12 +136,12 @@
   justify-content: space-between;
   gap: 12px;
   padding: 16px 24px;
-  border-top: 1px solid #eeeeF2;
-  background: #fafafa;
+  border-top: 1px solid var(--lm-border-subtle);
+  background: var(--lm-bg-recessed);
 }
 
 .modal-footer span {
-  color: #85858d;
+  color: var(--lm-text-muted);
   font-size: 11px;
 }
 

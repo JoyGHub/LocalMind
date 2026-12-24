@@ -19,7 +19,7 @@
   text-transform: uppercase;
   font-weight: 600;
   letter-spacing: 0.05em;
-  color: #a0a0a0;
+  color: var(--lm-text-muted);
   margin-bottom: 8px;
   padding: 0 4px;
 }
@@ -38,21 +38,28 @@
 
 .conversation-list:hover {
   scrollbar-width: thin;
-  scrollbar-color: #d1d1d1 transparent;
+  scrollbar-color: var(--lm-scrollbar-thumb) transparent;
 }
 
 .conversation-list::-webkit-scrollbar {
   width: 4px;
 }
+
 .conversation-list::-webkit-scrollbar-track {
   background: transparent;
 }
+
 .conversation-list::-webkit-scrollbar-thumb {
   background-color: transparent;
   border-radius: 10px;
 }
+
 .conversation-list:hover::-webkit-scrollbar-thumb {
-  background-color: #d1d1d1;
+  background-color: var(--lm-scrollbar-thumb);
+}
+
+.conversation-list:hover::-webkit-scrollbar-thumb:hover {
+  background-color: var(--lm-scrollbar-thumb-hover);
 }
 
 .conversation {
@@ -67,11 +74,15 @@
 }
 
 .conversation:hover {
-  background-color: #f7f7f7;
+  background-color: var(--lm-history-hover-bg);
 }
 
 .conversation.active {
-  background-color: #f4f0ff;
+  background-color: var(--lm-history-active-bg);
+}
+
+.conversation.active:hover {
+  background-color: var(--lm-accent-soft-hover);
 }
 
 .chat-main {
@@ -85,12 +96,12 @@
 
 .chat-icon {
   font-size: 1rem;
-  color: #6b6b6b;
+  color: var(--lm-text-muted);
   flex-shrink: 0;
 }
 
 .conversation.active .chat-icon {
-  color: #1a1a1a;
+  color: var(--lm-accent-text);
 }
 
 .chat-info {
@@ -103,19 +114,19 @@
 .chat-title {
   font-size: 0.95rem;
   font-weight: 600;
-  color: #4a4a4a;
+  color: var(--lm-text-secondary);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
 .conversation.active .chat-title {
-  color: #1a1a1a;
+  color: var(--lm-text-primary);
 }
 
 .chat-time {
   font-size: 0.8rem;
-  color: #9a9a9a;
+  color: var(--lm-text-muted);
 }
 
 .options-dropdown {
@@ -126,6 +137,14 @@
   opacity: 0;
   pointer-events: none;
   transition: opacity 0.15s ease;
+}
+
+.options-dropdown sl-icon-button::part(base) {
+  color: var(--lm-text-secondary);
+}
+
+.options-dropdown sl-icon-button::part(base):hover {
+  color: var(--lm-text-primary);
 }
 
 .conversation:hover .options-dropdown,

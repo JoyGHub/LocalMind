@@ -12,16 +12,19 @@
   flex-direction: column;
   gap: 8px;
   padding: 12px 16px;
-  background: #f9f9f9;
-  border: 1px solid #f0f0f0;
-  border-radius: 16px; /* Matches the new sidebar buttons */
+  background: var(--lm-status-card-bg);
+  border: 1px solid var(--lm-border-subtle);
+  border-radius: 16px;
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition:
+    background-color 0.2s ease,
+    border-color 0.2s ease,
+    transform 0.15s ease;
   user-select: none;
 }
 
 .status-card:focus-visible {
-  outline: 2px solid #633cff;
+  outline: 2px solid var(--lm-accent-text);
   outline-offset: 2px;
 }
 
@@ -62,7 +65,7 @@
   flex-direction: column;
   gap: 4px;
   padding-top: 6px;
-  border-top: 1px solid #eaeaea;
+  border-top: 1px solid var(--lm-border-subtle);
 }
 
 .credits-row {
@@ -74,49 +77,49 @@
 }
 
 .credits-label {
-  color: #6b7280;
+  color: var(--lm-text-muted);
   font-weight: 500;
 }
 
 .credits-value {
   font-weight: 600;
-  color: #5b3ac4;
+  color: var(--lm-accent-text);
 }
 
 .credits-value.warning {
-  color: #d97706;
+  color: var(--lm-status-warning-text);
 }
 
 .credits-value.danger {
-  color: #dc2626;
+  color: var(--lm-status-danger-text);
 }
 
 .credits-track {
   width: 100%;
   height: 4px;
   border-radius: 999px;
-  background: #e5e7eb;
+  background: var(--lm-border-default);
   overflow: hidden;
 }
 
 .credits-fill {
   height: 100%;
   border-radius: 999px;
-  background: #7c5ce6;
+  background: var(--lm-accent-primary);
   transition: width 0.25s ease;
 }
 
 .credits-fill.warning {
-  background: #f59e0b;
+  background: var(--lm-status-warning);
 }
 
 .credits-fill.danger {
-  background: #ef4444;
+  background: var(--lm-status-danger);
 }
 
 .status-card:hover {
-  background: #f4f0ff; /* Very subtle purple tint on hover */
-  border-color: #e5e5e5;
+  background: var(--lm-status-card-hover-bg);
+  border-color: var(--lm-border-default);
 }
 
 .status-card:active {
@@ -158,20 +161,22 @@
 }
 
 .pulse-dot.connected {
-  background: #22c55e;
+  background: var(--lm-status-success);
 }
+
 .pulse-dot.disconnected {
-  background: #ef4444;
-  box-shadow: 0 0 6px rgba(239, 68, 68, 0.65);
+  background: var(--lm-status-danger);
+  box-shadow: 0 0 6px var(--lm-status-danger-ring);
   animation: status-flicker 2.8s ease-in-out infinite;
 }
 
 .pulse-ring.connected {
-  background: rgba(34, 197, 94, 0.6);
+  background: var(--lm-status-success-ring);
   animation: radar-pulse 2s cubic-bezier(0.25, 0.8, 0.25, 1) infinite;
 }
+
 .pulse-ring.disconnected {
-  background: rgba(239, 68, 68, 0.35);
+  background: var(--lm-status-danger-ring);
   animation: status-flicker-halo 2.8s ease-in-out infinite;
 }
 
@@ -194,27 +199,27 @@
   60%,
   100% {
     opacity: 1;
-    box-shadow: 0 0 6px rgba(239, 68, 68, 0.65);
+    box-shadow: 0 0 6px var(--lm-status-danger-ring);
   }
   20% {
     opacity: 0.42;
-    box-shadow: 0 0 2px rgba(239, 68, 68, 0.25);
+    box-shadow: 0 0 2px var(--lm-status-danger-bg);
   }
   58% {
     opacity: 0.6;
-    box-shadow: 0 0 3px rgba(239, 68, 68, 0.3);
+    box-shadow: 0 0 3px var(--lm-status-danger-bg);
   }
   74% {
     opacity: 0.82;
-    box-shadow: 0 0 5px rgba(239, 68, 68, 0.5);
+    box-shadow: 0 0 5px var(--lm-status-danger-ring);
   }
   77% {
     opacity: 0.38;
-    box-shadow: 0 0 1px rgba(239, 68, 68, 0.2);
+    box-shadow: 0 0 1px var(--lm-status-danger-bg);
   }
   80% {
     opacity: 1;
-    box-shadow: 0 0 7px rgba(239, 68, 68, 0.72);
+    box-shadow: 0 0 7px var(--lm-status-danger-ring);
   }
 }
 
@@ -258,7 +263,7 @@
 
 .label {
   font-weight: 700;
-  color: #333;
+  color: var(--lm-text-primary);
   margin-right: 4px;
 }
 
@@ -267,29 +272,29 @@
 }
 
 .status.connected {
-  color: #22c55e;
+  color: var(--lm-status-success);
 }
+
 .status.disconnected {
-  color: #ef4444;
+  color: var(--lm-status-danger);
 }
 
 .sub-text {
   font-size: 0.75rem;
-  color: #9a9a9a;
+  color: var(--lm-text-muted);
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   letter-spacing: 0.02em;
 }
 
 .chevron {
-  color: #a0a0a0;
+  color: var(--lm-text-muted);
   font-size: 1.1rem;
   transition:
     transform 0.2s ease,
     color 0.2s ease;
 }
 
-/* Slides the arrow to the right slightly when hovering the card */
 .status-card:hover .chevron {
   transform: translateX(3px);
-  color: #1a1a1a;
+  color: var(--lm-text-primary);
 }

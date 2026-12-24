@@ -10,16 +10,17 @@
   left: 50%;
   transform: translate(-50%, -50%);
   width: 400px;
-  background: white;
-  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.2);
+  background: var(--lm-bg-elevated);
+  border: 1px solid var(--lm-border-default);
+  box-shadow: var(--lm-shadow-card);
   border-radius: 12px;
   overflow: hidden;
   z-index: 1100;
 }
 
 .confirmation-dialog-header {
-  background: #ef4444;
-  color: white;
+  background: var(--lm-status-danger);
+  color: var(--lm-text-on-accent);
   padding: 16px 20px;
   font-size: 16px;
   font-weight: 500;
@@ -32,7 +33,7 @@
 .confirmation-dialog p {
   margin: 0 0 24px 0;
   font-size: 15px;
-  color: var(--text-main);
+  color: var(--lm-text-primary);
   line-height: 1.5;
 }
 

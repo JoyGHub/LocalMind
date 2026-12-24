@@ -1,16 +1,16 @@
 @import '../../global/modal-animations.css';
 
 :host {
-  --border-color: #f0f0f0;
-  --text-main: #1a1a1a;
-  --text-muted: #666666;
-  --bg-hover: #fafafa;
+  --border-color: var(--lm-border-subtle);
+  --text-main: var(--lm-text-primary);
+  --text-muted: var(--lm-text-secondary);
+  --bg-hover: var(--lm-bg-hover);
 
-  --badge-purple-bg: #f5f3ff;
-  --badge-purple-text: #6d28d9;
-  --badge-blue-bg: #eff6ff;
-  --badge-blue-text: #2563eb;
-  --badge-green-bg: #f0fdf4;
+  --badge-purple-bg: var(--lm-accent-soft-bg);
+  --badge-purple-text: var(--lm-accent-text);
+  --badge-blue-bg: var(--lm-status-info-bg);
+  --badge-blue-text: var(--lm-status-info-text);
+  --badge-green-bg: var(--lm-status-success-bg);
 }
 
 .backdrop {
@@ -19,7 +19,7 @@
   left: 0;
   width: 100vw;
   height: 100vh;
-  background-color: rgba(0, 0, 0, 0.4);
+  background-color: var(--lm-backdrop);
   display: flex;
   justify-content: center;
   align-items: center;
@@ -28,13 +28,15 @@
 }
 
 .card {
-  background-color: white;
+  background-color: var(--lm-bg-surface);
+  border: 1px solid var(--lm-border-subtle);
+  color: var(--lm-text-primary);
   width: 95vw;
   max-width: 1200px;
   height: 75%;
   display: flex;
   flex-direction: column;
-  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.1);
+  box-shadow: var(--lm-shadow-card);
   border-radius: 16px;
   overflow: hidden;
   font-family:
@@ -42,6 +44,10 @@
     -apple-system,
     sans-serif;
   transform-origin: center;
+  transition:
+    background-color 0.2s ease,
+    border-color 0.2s ease,
+    color 0.2s ease;
 }
 
 .card-content {
@@ -84,15 +90,15 @@
 }
 
 .manual-install-details::part(base) {
-  border-color: var(--border-color);
+  border-color: var(--lm-border-subtle);
   border-radius: 12px;
-  background: #fafafa;
+  background: var(--lm-bg-recessed);
 }
 
 .manual-install-details::part(header) {
   font-size: 14px;
   font-weight: 600;
-  color: var(--text-main);
+  color: var(--lm-text-primary);
   padding: 14px 20px;
 }
 
@@ -116,9 +122,14 @@
 
 .back-btn::part(base),
 .close-btn::part(base) {
-  background: #f5f5f5;
+  background: var(--lm-bg-hover);
   border-radius: 50%;
-  color: #666;
+  color: var(--lm-text-secondary);
+}
+
+.back-btn::part(base):hover,
+.close-btn::part(base):hover {
+  color: var(--lm-text-primary);
 }
 
 .icon-box {
@@ -132,18 +143,18 @@
 }
 
 .icon-box.primary {
-  background: #f5f3ff;
-  color: #6d28d9;
+  background: var(--lm-accent-soft-bg);
+  color: var(--lm-accent-text);
 }
 
 .main-title {
   font-size: 20px;
   font-weight: 600;
-  color: var(--text-main);
+  color: var(--lm-text-primary);
   margin-bottom: 4px;
 }
 
 .sub-title {
   font-size: 14px;
-  color: var(--text-muted);
+  color: var(--lm-text-muted);
 }

@@ -1,0 +1,520 @@
+/* ==========================================================================
+   LocalMind Eye-Comfort Theme System
+   Light defaults on :root; warm-neutral low-glare charcoal on dark theme.
+   Because Stencil uses Shadow DOM, semantic --lm-* variables inherit across
+   shadow boundaries without descendant selectors.
+   ========================================================================== */
+
+:root {
+  color-scheme: light;
+
+  /* Surfaces */
+  --lm-bg-recessed: #f7f7f8;
+  --lm-bg-sidebar: #ffffff;
+  --lm-bg-canvas: #ffffff;
+  --lm-bg-surface: #ffffff;
+  --lm-bg-elevated: #ffffff;
+  --lm-bg-hover: #f5f5f5;
+  --lm-settings-main-bg: #fcfcfc;
+  --lm-status-card-bg: #f9f9f9;
+  --lm-status-card-hover-bg: #f4f0ff;
+  --lm-history-hover-bg: #f7f7f7;
+  --lm-history-active-bg: #f4f0ff;
+  --lm-user-bubble-bg: #f0f4fa;
+  --lm-user-bubble-border: transparent;
+  --lm-user-bubble-text: #414141;
+  --lm-assistant-text: #414141;
+  --lm-fade-transparent: rgba(255, 255, 255, 0);
+  --lm-code-bg: #f0f4fa7a;
+  --lm-code-header-bg: #f0f4fa7a;
+  --lm-code-border: transparent;
+
+  /* Borders */
+  --lm-border-subtle: #f0f0f0;
+  --lm-border-default: #e5e5e5;
+  --lm-border-strong: #d1d1d1;
+  --lm-border-accent: #dcd1fa;
+
+  /* Typography */
+  --lm-text-primary: #1a1a1a;
+  --lm-text-secondary: #4a4a4a;
+  --lm-text-muted: #6b6b6b;
+  --lm-text-on-accent: #ffffff;
+  --lm-brand-text: #171740;
+  --lm-brand-icon: #5330df;
+  --lm-link-color: #8c61ff;
+
+  /* Brand Accent & Exact Light Parity Controls */
+  --lm-accent-primary: #633cff;
+  --lm-accent-primary-hover: #522ee6;
+  --lm-accent-primary-active: #4625cc;
+  --lm-accent-text: #6d28d9;
+  --lm-accent-soft-bg: #f5f3ff;
+  --lm-accent-soft-hover: #ede9fe;
+  --lm-focus-ring: rgba(99, 60, 255, 0.2);
+
+  --lm-new-chat-bg: linear-gradient(110deg, #4b20f5, #5428f8);
+  --lm-new-chat-bg-hover: linear-gradient(110deg, #431be0, #4d23e6);
+  --lm-new-chat-shadow: 0 4px 10px rgba(83, 48, 223, 0.2);
+
+  --lm-models-btn-bg: #f8f7ff;
+  --lm-models-btn-border: #e6e3f5;
+  --lm-models-btn-color: #171740;
+  --lm-models-btn-shadow: 0 2px 6px rgba(39, 31, 94, 0.06);
+  --lm-models-btn-chevron: #716f91;
+
+  --lm-temp-btn-border-hover: #d3c9ff;
+  --lm-temp-btn-bg-hover: #f8f6ff;
+  --lm-temp-btn-bg-active: #f4f0ff;
+  --lm-temp-btn-color-active: #5330df;
+  --lm-temp-btn-shadow-hover: 0 3px 10px rgba(99, 60, 255, 0.12);
+
+  --lm-composer-border: #dcbeff;
+  --lm-composer-shadow: 0px 0px 15px 0px rgba(0, 0, 0, 0.15);
+  --lm-composer-select-bg: transparent;
+  --lm-send-bg: #8c61ff;
+  --lm-send-hover: #764ce6;
+  --lm-send-disabled-bg: #e5e5e5;
+  --lm-send-disabled-color: #a0a0a0;
+
+  --lm-thinking-bg: #fbf9ff;
+  --lm-thinking-border: #e4d8ff;
+  --lm-thinking-icon: #6f4bc3;
+  --lm-thinking-text: #493579;
+  --lm-thinking-bg-hover: #f6f0ff;
+  --lm-thinking-border-hover: #b99af5;
+
+  --lm-primary-btn-bg: #6d28d9;
+  --lm-primary-btn-hover: #7c3aed;
+  --lm-primary-btn-active: #5b21b6;
+  --lm-sl-btn-on-color: #ffffff;
+  --lm-sl-switch-thumb-bg: #ffffff;
+
+  /* Semantic Status Colors */
+  --lm-status-success: #22c55e;
+  --lm-status-success-text: #166534;
+  --lm-status-success-bg: #ecfdf5;
+  --lm-status-success-border: #bbf7d0;
+  --lm-status-success-ring: rgba(34, 197, 94, 0.55);
+
+  --lm-status-danger: #ef4444;
+  --lm-status-danger-text: #991b1b;
+  --lm-status-danger-bg: #fef2f2;
+  --lm-status-danger-border: #fecaca;
+  --lm-status-danger-ring: rgba(239, 68, 68, 0.55);
+
+  --lm-status-warning: #d97706;
+  --lm-status-warning-text: #92400e;
+  --lm-status-warning-bg: #fffbeb;
+  --lm-status-warning-border: #fde68a;
+
+  --lm-status-info: #2563eb;
+  --lm-status-info-text: #1d4ed8;
+  --lm-status-info-bg: #eff6ff;
+  --lm-status-info-border: #bfdbfe;
+
+  --lm-status-orange: #ea580c;
+  --lm-status-orange-text: #c2410c;
+  --lm-status-orange-bg: #fff7ed;
+  --lm-status-orange-border: #fdba74;
+
+  --lm-status-teal: #0d9488;
+  --lm-status-teal-text: #0f766e;
+  --lm-status-teal-bg: #f0fdfa;
+  --lm-status-teal-border: #99f6e4;
+
+  --lm-status-rose: #e11d48;
+  --lm-status-rose-text: #be123c;
+  --lm-status-rose-bg: #fff1f2;
+  --lm-status-rose-border: #fecdd3;
+
+  /* Shadows, Backdrop, Selection, Scrollbars */
+  --lm-shadow-card: 0 10px 40px rgba(0, 0, 0, 0.1);
+  --lm-shadow-composer: 0 8px 24px rgba(0, 0, 0, 0.03);
+  --lm-shadow-popover: 0 10px 28px rgba(32, 24, 51, 0.16);
+  --lm-shadow-subtle: 0 2px 8px rgba(0, 0, 0, 0.06);
+  --lm-backdrop: rgba(0, 0, 0, 0.4);
+  --lm-selection-bg: rgba(99, 60, 255, 0.16);
+  --lm-selection-text: #1a1a1a;
+  --lm-scrollbar-thumb: #d4d4d8;
+  --lm-scrollbar-thumb-hover: #a1a1aa;
+
+  /* Media / Map */
+  --lm-map-canvas-filter: none;
+  --lm-overlay-scrim: rgba(20, 22, 28, 0.78);
+  --lm-overlay-scrim-hover: rgba(20, 22, 28, 0.94);
+
+  /* Syntax Highlighting (Light - GitHub inspired) */
+  --lm-hljs-base: #24292e;
+  --lm-hljs-comment: #6a737d;
+  --lm-hljs-keyword: #cf222e;
+  --lm-hljs-string: #0a3069;
+  --lm-hljs-title: #8250df;
+  --lm-hljs-number: #0550ae;
+  --lm-hljs-type: #953800;
+  --lm-hljs-variable: #116329;
+  --lm-hljs-operator: #24292e;
+  --lm-hljs-addition-bg: #dafbe1;
+  --lm-hljs-deletion-bg: #ffebe9;
+}
+
+/* ==========================================================================
+   Dark Theme Tokens (Warm-Neutral Charcoal, Low Glare)
+   ========================================================================== */
+
+:root.sl-theme-dark,
+:root[data-theme='dark'] {
+  color-scheme: dark;
+
+  /* Surfaces (subtle elevation hierarchy, zero blue cast) */
+  --lm-bg-recessed: #151414;
+  --lm-bg-sidebar: #181717;
+  --lm-bg-canvas: #1e1d1c;
+  --lm-bg-surface: #252423;
+  --lm-bg-elevated: #2d2b2a;
+  --lm-bg-hover: #312f2e;
+  --lm-settings-main-bg: #1e1d1c;
+  --lm-status-card-bg: #252423;
+  --lm-status-card-hover-bg: rgba(178, 161, 232, 0.12);
+  --lm-history-hover-bg: #312f2e;
+  --lm-history-active-bg: rgba(178, 161, 232, 0.12);
+  --lm-user-bubble-bg: #2a2829;
+  --lm-user-bubble-border: #3a3836;
+  --lm-user-bubble-text: #d4d0ca;
+  --lm-assistant-text: #d4d0ca;
+  --lm-fade-transparent: rgba(30, 29, 28, 0);
+  --lm-code-bg: #151414;
+  --lm-code-header-bg: #2d2b2a;
+  --lm-code-border: #2e2d2b;
+
+  /* Borders */
+  --lm-border-subtle: #2e2d2b;
+  --lm-border-default: #3a3836;
+  --lm-border-strong: #4c4946;
+  --lm-border-accent: rgba(178, 161, 232, 0.3);
+
+  /* Typography (soft warm off-whites to prevent halation) */
+  --lm-text-primary: #d4d0ca;
+  --lm-text-secondary: #a6a19b;
+  --lm-text-muted: #948f89;
+  --lm-text-on-accent: #f2f0f7;
+  --lm-brand-text: #d4d0ca;
+  --lm-brand-icon: #b2a1e8;
+  --lm-link-color: #b2a1e8;
+
+  /* Brand Accent (desaturated LocalMind purple) */
+  --lm-accent-primary: #6e58b5;
+  --lm-accent-primary-hover: #7b66c2;
+  --lm-accent-primary-active: #614ca6;
+  --lm-accent-text: #b2a1e8;
+  --lm-accent-soft-bg: rgba(178, 161, 232, 0.12);
+  --lm-accent-soft-hover: rgba(178, 161, 232, 0.18);
+  --lm-focus-ring: rgba(178, 161, 232, 0.35);
+
+  --lm-new-chat-bg: #6e58b5;
+  --lm-new-chat-bg-hover: #7b66c2;
+  --lm-new-chat-shadow: 0 4px 12px rgba(0, 0, 0, 0.28);
+
+  --lm-models-btn-bg: rgba(178, 161, 232, 0.12);
+  --lm-models-btn-border: rgba(178, 161, 232, 0.28);
+  --lm-models-btn-color: #d4d0ca;
+  --lm-models-btn-shadow: none;
+  --lm-models-btn-chevron: #a6a19b;
+
+  --lm-temp-btn-border-hover: rgba(178, 161, 232, 0.45);
+  --lm-temp-btn-bg-hover: rgba(178, 161, 232, 0.12);
+  --lm-temp-btn-bg-active: rgba(178, 161, 232, 0.18);
+  --lm-temp-btn-color-active: #b2a1e8;
+  --lm-temp-btn-shadow-hover: 0 3px 10px rgba(0, 0, 0, 0.28);
+
+  --lm-composer-border: rgba(178, 161, 232, 0.3);
+  --lm-composer-shadow: 0 8px 24px rgba(0, 0, 0, 0.32);
+  --lm-composer-select-bg: transparent;
+  --lm-send-bg: #6e58b5;
+  --lm-send-hover: #7b66c2;
+  --lm-send-disabled-bg: #312f2e;
+  --lm-send-disabled-color: #6b6661;
+
+  --lm-thinking-bg: rgba(178, 161, 232, 0.12);
+  --lm-thinking-border: rgba(178, 161, 232, 0.28);
+  --lm-thinking-icon: #b2a1e8;
+  --lm-thinking-text: #d4d0ca;
+  --lm-thinking-bg-hover: rgba(178, 161, 232, 0.18);
+  --lm-thinking-border-hover: rgba(178, 161, 232, 0.42);
+
+  --lm-primary-btn-bg: #6e58b5;
+  --lm-primary-btn-hover: #7b66c2;
+  --lm-primary-btn-active: #614ca6;
+  --lm-sl-btn-on-color: #f2f0f7;
+  --lm-sl-switch-thumb-bg: #f2f0f7;
+
+  /* Semantic Status Colors (muted, non-neon) */
+  --lm-status-success: #6bc28b;
+  --lm-status-success-text: #6bc28b;
+  --lm-status-success-bg: rgba(107, 194, 139, 0.12);
+  --lm-status-success-border: rgba(107, 194, 139, 0.28);
+  --lm-status-success-ring: rgba(107, 194, 139, 0.32);
+
+  --lm-status-danger: #de7a7a;
+  --lm-status-danger-text: #de7a7a;
+  --lm-status-danger-bg: rgba(222, 122, 122, 0.12);
+  --lm-status-danger-border: rgba(222, 122, 122, 0.28);
+  --lm-status-danger-ring: rgba(222, 122, 122, 0.32);
+
+  --lm-status-warning: #d9ae68;
+  --lm-status-warning-text: #d9ae68;
+  --lm-status-warning-bg: rgba(217, 174, 104, 0.12);
+  --lm-status-warning-border: rgba(217, 174, 104, 0.28);
+
+  --lm-status-info: #7eaad4;
+  --lm-status-info-text: #7eaad4;
+  --lm-status-info-bg: rgba(126, 170, 212, 0.12);
+  --lm-status-info-border: rgba(126, 170, 212, 0.28);
+
+  --lm-status-orange: #d99568;
+  --lm-status-orange-text: #d99568;
+  --lm-status-orange-bg: rgba(217, 149, 104, 0.12);
+  --lm-status-orange-border: rgba(217, 149, 104, 0.28);
+
+  --lm-status-teal: #6fb8ae;
+  --lm-status-teal-text: #6fb8ae;
+  --lm-status-teal-bg: rgba(111, 184, 174, 0.12);
+  --lm-status-teal-border: rgba(111, 184, 174, 0.28);
+
+  --lm-status-rose: #d98c9a;
+  --lm-status-rose-text: #d98c9a;
+  --lm-status-rose-bg: rgba(217, 140, 154, 0.12);
+  --lm-status-rose-border: rgba(217, 140, 154, 0.28);
+
+  /* Shadows, Backdrop, Selection, Scrollbars */
+  --lm-shadow-card: 0 10px 32px rgba(0, 0, 0, 0.42);
+  --lm-shadow-composer: 0 8px 24px rgba(0, 0, 0, 0.32);
+  --lm-shadow-popover: 0 10px 28px rgba(0, 0, 0, 0.48);
+  --lm-shadow-subtle: 0 2px 10px rgba(0, 0, 0, 0.32);
+  --lm-backdrop: rgba(10, 10, 12, 0.62);
+  --lm-selection-bg: rgba(178, 161, 232, 0.28);
+  --lm-selection-text: #ece8e2;
+  --lm-scrollbar-thumb: #3c3a3c;
+  --lm-scrollbar-thumb-hover: #524f52;
+
+  /* Media / Map */
+  --lm-map-canvas-filter: invert(0.92) hue-rotate(180deg) brightness(0.86) contrast(0.92) saturate(0.72);
+  --lm-overlay-scrim: rgba(15, 14, 14, 0.8);
+  --lm-overlay-scrim-hover: rgba(28, 26, 26, 0.94);
+
+  /* Syntax Highlighting (Warm Charcoal Dark, non-neon) */
+  --lm-hljs-base: #d4d0ca;
+  --lm-hljs-comment: #827d76;
+  --lm-hljs-keyword: #b2a1e8;
+  --lm-hljs-string: #9ac18a;
+  --lm-hljs-title: #8eb6d6;
+  --lm-hljs-number: #d9a679;
+  --lm-hljs-type: #dbc084;
+  --lm-hljs-variable: #d69595;
+  --lm-hljs-operator: #a6a19b;
+  --lm-hljs-addition-bg: rgba(154, 193, 138, 0.14);
+  --lm-hljs-deletion-bg: rgba(214, 149, 149, 0.14);
+
+  /* ========================================================================
+     Shoelace Dark Theme Overrides (warm charcoal instead of cool blue-slate)
+     ======================================================================== */
+  --sl-color-neutral-0: #151414;
+  --sl-color-neutral-50: #1e1d1c;
+  --sl-color-neutral-100: #252423;
+  --sl-color-neutral-200: #2e2d2b;
+  --sl-color-neutral-300: #3a3836;
+  --sl-color-neutral-400: #4c4946;
+  --sl-color-neutral-500: #7a756f;
+  --sl-color-neutral-600: #948f89;
+  --sl-color-neutral-700: #a6a19b;
+  --sl-color-neutral-800: #c4bfb8;
+  --sl-color-neutral-900: #d4d0ca;
+  --sl-color-neutral-950: #ece8e2;
+
+  --sl-color-primary-50: rgba(178, 161, 232, 0.08);
+  --sl-color-primary-100: rgba(178, 161, 232, 0.14);
+  --sl-color-primary-200: rgba(178, 161, 232, 0.22);
+  --sl-color-primary-300: rgba(178, 161, 232, 0.35);
+  --sl-color-primary-400: #9f8cd8;
+  --sl-color-primary-500: #7b66c2;
+  --sl-color-primary-600: #6e58b5;
+  --sl-color-primary-700: #614ca6;
+  --sl-color-primary-800: #513e8f;
+  --sl-color-primary-900: #b2a1e8;
+  --sl-color-primary-950: #dcd4f5;
+
+  --sl-color-success-50: rgba(107, 194, 139, 0.1);
+  --sl-color-success-100: rgba(107, 194, 139, 0.14);
+  --sl-color-success-200: rgba(107, 194, 139, 0.24);
+  --sl-color-success-300: rgba(107, 194, 139, 0.36);
+  --sl-color-success-600: #6bc28b;
+  --sl-color-success-700: #80cca0;
+
+  --sl-color-warning-50: rgba(217, 174, 104, 0.1);
+  --sl-color-warning-100: rgba(217, 174, 104, 0.14);
+  --sl-color-warning-200: rgba(217, 174, 104, 0.24);
+  --sl-color-warning-300: rgba(217, 174, 104, 0.36);
+  --sl-color-warning-600: #d9ae68;
+  --sl-color-warning-700: #e2be82;
+
+  --sl-color-danger-50: rgba(222, 122, 122, 0.1);
+  --sl-color-danger-100: rgba(222, 122, 122, 0.14);
+  --sl-color-danger-200: rgba(222, 122, 122, 0.24);
+  --sl-color-danger-300: rgba(222, 122, 122, 0.36);
+  --sl-color-danger-600: #de7a7a;
+  --sl-color-danger-700: #e59393;
+
+  --sl-panel-background-color: var(--lm-bg-elevated);
+  --sl-panel-border-color: var(--lm-border-default);
+  --sl-input-background-color: var(--lm-bg-recessed);
+  --sl-input-background-color-hover: var(--lm-bg-surface);
+  --sl-input-background-color-focus: var(--lm-bg-recessed);
+  --sl-input-background-color-disabled: var(--lm-bg-surface);
+  --sl-input-border-color: var(--lm-border-default);
+  --sl-input-border-color-hover: var(--lm-border-strong);
+  --sl-input-border-color-focus: var(--lm-accent-text);
+  --sl-input-border-color-disabled: var(--lm-border-subtle);
+  --sl-input-color: var(--lm-text-primary);
+  --sl-input-color-hover: var(--lm-text-primary);
+  --sl-input-color-focus: var(--lm-text-primary);
+  --sl-input-color-disabled: var(--lm-text-muted);
+  --sl-input-placeholder-color: var(--lm-text-muted);
+  --sl-input-label-color: var(--lm-text-secondary);
+  --sl-input-help-text-color: var(--lm-text-muted);
+
+  --sl-focus-ring-color: rgba(178, 161, 232, 0.35);
+  --sl-overlay-background-color: var(--lm-backdrop);
+  --sl-tooltip-background-color: var(--lm-bg-elevated);
+  --sl-tooltip-color: #d4d0ca;
+  --sl-tooltip-border-radius: 6px;
+}
+
+/* ==========================================================================
+   Base Document Styles
+   ========================================================================== */
+
+html,
+body {
+  background-color: var(--lm-bg-canvas);
+  color: var(--lm-text-primary);
+  transition:
+    background-color 0.2s ease,
+    color 0.2s ease;
+}
+
+::selection {
+  background-color: var(--lm-selection-bg);
+  color: var(--lm-selection-text);
+}
+
+/* Hoisted Shoelace popovers, menus, dialogs, and toast alerts */
+:root.sl-theme-dark sl-tooltip::part(base__popup),
+:root[data-theme='dark'] sl-tooltip::part(base__popup) {
+  box-shadow: var(--lm-shadow-popover);
+}
+
+:root.sl-theme-dark sl-alert::part(base),
+:root[data-theme='dark'] sl-alert::part(base) {
+  background-color: var(--lm-bg-elevated);
+  border-color: var(--lm-border-default);
+  color: var(--lm-text-primary);
+  box-shadow: var(--lm-shadow-popover);
+}
+
+:root.sl-theme-dark sl-alert[variant='success']::part(base),
+:root[data-theme='dark'] sl-alert[variant='success']::part(base) {
+  border-top-color: var(--lm-status-success);
+}
+
+:root.sl-theme-dark sl-alert[variant='success']::part(icon),
+:root[data-theme='dark'] sl-alert[variant='success']::part(icon) {
+  color: var(--lm-status-success);
+}
+
+:root.sl-theme-dark sl-alert[variant='danger']::part(base),
+:root[data-theme='dark'] sl-alert[variant='danger']::part(base) {
+  border-top-color: var(--lm-status-danger);
+}
+
+:root.sl-theme-dark sl-alert[variant='danger']::part(icon),
+:root[data-theme='dark'] sl-alert[variant='danger']::part(icon) {
+  color: var(--lm-status-danger);
+}
+
+:root.sl-theme-dark sl-alert[variant='warning']::part(base),
+:root[data-theme='dark'] sl-alert[variant='warning']::part(base) {
+  border-top-color: var(--lm-status-warning);
+}
+
+:root.sl-theme-dark sl-alert[variant='warning']::part(icon),
+:root[data-theme='dark'] sl-alert[variant='warning']::part(icon) {
+  color: var(--lm-status-warning);
+}
+
+:root.sl-theme-dark sl-alert[variant='primary']::part(base),
+:root[data-theme='dark'] sl-alert[variant='primary']::part(base) {
+  border-top-color: var(--lm-accent-text);
+}
+
+:root.sl-theme-dark sl-alert[variant='primary']::part(icon),
+:root[data-theme='dark'] sl-alert[variant='primary']::part(icon) {
+  color: var(--lm-accent-text);
+}
+
+:root.sl-theme-dark sl-alert[variant='neutral']::part(base),
+:root[data-theme='dark'] sl-alert[variant='neutral']::part(base) {
+  border-top-color: var(--lm-border-strong);
+}
+
+:root.sl-theme-dark sl-alert[variant='neutral']::part(icon),
+:root[data-theme='dark'] sl-alert[variant='neutral']::part(icon) {
+  color: var(--lm-text-secondary);
+}
+
+:root.sl-theme-dark sl-skeleton,
+:root[data-theme='dark'] sl-skeleton {
+  --color: var(--lm-bg-hover);
+  --sheen-color: var(--lm-bg-elevated);
+}
+
+:root.sl-theme-dark sl-divider,
+:root[data-theme='dark'] sl-divider {
+  --color: var(--lm-border-subtle);
+}
+
+:root.sl-theme-dark sl-menu,
+:root[data-theme='dark'] sl-menu {
+  background-color: var(--lm-bg-elevated);
+  border-color: var(--lm-border-default);
+}
+
+:root.sl-theme-dark sl-menu-item::part(base),
+:root[data-theme='dark'] sl-menu-item::part(base),
+:root.sl-theme-dark sl-option::part(base),
+:root[data-theme='dark'] sl-option::part(base) {
+  color: var(--lm-text-primary);
+}
+
+:root.sl-theme-dark sl-menu-item:focus-within::part(base),
+:root[data-theme='dark'] sl-menu-item:focus-within::part(base),
+:root.sl-theme-dark sl-menu-item:hover::part(base),
+:root[data-theme='dark'] sl-menu-item:hover::part(base),
+:root.sl-theme-dark sl-option:hover::part(base),
+:root[data-theme='dark'] sl-option:hover::part(base) {
+  background-color: var(--lm-bg-hover);
+  color: var(--lm-text-primary);
+}
+
+:root.sl-theme-dark sl-option[aria-selected='true']::part(base),
+:root[data-theme='dark'] sl-option[aria-selected='true']::part(base) {
+  background-color: var(--lm-accent-soft-bg);
+  color: var(--lm-accent-text);
+}
+
+:root.sl-theme-dark sl-dialog::part(panel),
+:root[data-theme='dark'] sl-dialog::part(panel) {
+  background-color: var(--lm-bg-surface);
+  border: 1px solid var(--lm-border-default);
+  color: var(--lm-text-primary);
+  box-shadow: var(--lm-shadow-card);
+}

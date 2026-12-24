@@ -10,6 +10,7 @@ import {
   WebSearchProviderId,
   WebSearchTimeRange,
 } from '../types/interfaces';
+import { normalizeThemeMode, themeService } from './theme.service';
 
 const defaultSettings: LocalMindSettings = {
   language: 'English',
@@ -63,7 +64,7 @@ const defaultSettings: LocalMindSettings = {
   conversationCostWarningUsd: 0,
 };
 
-const { state: settingsState } = createStore<LocalMindSettings>(defaultSettings);
+const { state: settingsState, onChange: onSettingsChange } = createStore<LocalMindSettings>(defaultSettings);
 const webSearchProviders: WebSearchProviderId[] = ['tavily', 'brave', 'serper', 'searxng', 'duckduckgo'];
 const webSearchDepths: WebSearchDepth[] = ['basic', 'advanced'];
 const webSearchTimeRanges: WebSearchTimeRange[] = ['any', 'day', 'week', 'month', 'year'];
@@ -76,13 +77,18 @@ class SettingsService {
     this.storageKey = 'localmind_user_settings';
     this.init();
     this.setupWatchers();
+    onSettingsChange('theme', value => {
+      themeService.applyTheme(value);
+    });
   }
 
   init() {
     this.loadSettings();
+    themeService.init(settingsState.theme);
   }
 
   setupWatchers() {
+    settingsState.theme = normalizeThemeMode(settingsState.theme);
     settingsState.imageGenEnabled = typeof settingsState.imageGenEnabled === 'boolean' ? settingsState.imageGenEnabled : defaultSettings.imageGenEnabled;
     settingsState.defaultImageModel = typeof settingsState.defaultImageModel === 'string' ? settingsState.defaultImageModel : defaultSettings.defaultImageModel;
     settingsState.unloadLlmBeforeImageGen =
@@ -206,6 +212,7 @@ class SettingsService {
         Object.assign(settingsState, {
           ...defaultSettings,
           ...storedSettings,
+          theme: normalizeThemeMode(storedSettings.theme),
           instructions,
           saveMemories: typeof storedSettings.saveMemories === 'boolean' ? storedSettings.saveMemories : defaultSettings.saveMemories,
           readMemories: typeof storedSettings.readMemories === 'boolean' ? storedSettings.readMemories : defaultSettings.readMemories,
@@ -216,15 +223,23 @@ class SettingsService {
       }
     }
     this.setupWatchers();
+    themeService.applyTheme(settingsState.theme);
   }
 
   saveSettings() {
+    settingsState.theme = normalizeThemeMode(settingsState.theme);
     settingsState.instructions = (settingsState.instructions ?? []).filter(instruction => instruction.trim().length > 0);
     const dataToSave = JSON.stringify(settingsState);
     localStorage.setItem(this.storageKey, dataToSave);
   }
 
   updateSetting<K extends keyof LocalMindSettings>(key: K, value: LocalMindSettings[K]) {
+    if (key === 'theme') {
+      const normalized = normalizeThemeMode(value);
+      settingsState.theme = normalized;
+      themeService.applyTheme(normalized);
+      return;
+    }
     settingsState[key] = value;
   }
 

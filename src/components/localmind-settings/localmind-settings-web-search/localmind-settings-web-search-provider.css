@@ -2,14 +2,25 @@
   display: block;
 }
 
+sl-button[variant='primary']:not([outline])::part(base) {
+  color: var(--lm-sl-btn-on-color);
+}
+
+sl-option {
+  --sl-color-neutral-0: var(--lm-sl-btn-on-color);
+}
+
 .provider-card {
   display: flex;
   flex-direction: column;
   gap: 16px;
   padding: 20px 24px;
-  background: #ffffff;
-  border: 1px solid #f0f0f0;
+  background: var(--lm-bg-surface);
+  border: 1px solid var(--lm-border-subtle);
   border-radius: 8px;
+  transition:
+    background-color 0.2s ease,
+    border-color 0.2s ease;
 }
 
 .provider-header {
@@ -30,8 +41,8 @@
   width: 44px;
   height: 44px;
   border-radius: 10px;
-  background: #f5f3ff;
-  color: #6d28d9;
+  background: var(--lm-accent-soft-bg);
+  color: var(--lm-accent-text);
   display: grid;
   place-items: center;
   font-size: 20px;
@@ -48,13 +59,13 @@
 .provider-title {
   font-size: 15px;
   font-weight: 600;
-  color: #1a1a1a;
+  color: var(--lm-text-primary);
 }
 
 .provider-tagline,
 .provider-description {
   font-size: 12px;
-  color: #666666;
+  color: var(--lm-text-secondary);
 }
 
 .provider-tagline {
@@ -69,9 +80,13 @@
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  color: #6d28d9;
+  color: var(--lm-accent-text);
   font-size: 12px;
   text-decoration: none;
+}
+
+.docs-link:hover {
+  text-decoration: underline;
 }
 
 .docs-link sl-icon {
@@ -98,7 +113,7 @@
 .field-group label {
   font-size: 12px;
   font-weight: 500;
-  color: #4b5563;
+  color: var(--lm-text-secondary);
 }
 
 .label-row {
@@ -116,15 +131,15 @@
 }
 
 .key-status.configured {
-  background: #f0fdf4;
-  color: #166534;
-  border: 1px solid #bbf7d0;
+  background: var(--lm-status-success-bg);
+  color: var(--lm-status-success-text);
+  border: 1px solid var(--lm-status-success-border);
 }
 
 .key-status.empty {
-  background: #fafafa;
-  color: #6b7280;
-  border: 1px solid #e5e7eb;
+  background: var(--lm-bg-recessed);
+  color: var(--lm-text-muted);
+  border: 1px solid var(--lm-border-default);
 }
 
 .key-input-row {
@@ -141,7 +156,7 @@
 
 .field-hint {
   font-size: 11px;
-  color: #6b7280;
+  color: var(--lm-text-muted);
 }
 
 .keyless-controls {
@@ -157,11 +172,11 @@
   align-items: center;
   gap: 8px;
   padding: 10px 12px;
-  background: #fafafa;
-  border: 1px solid #eeeeee;
+  background: var(--lm-bg-recessed);
+  border: 1px solid var(--lm-border-subtle);
   border-radius: 6px;
   font-size: 12px;
-  color: #4b5563;
+  color: var(--lm-text-secondary);
 }
 
 .test-message {
@@ -170,11 +185,11 @@
 }
 
 .test-message.success {
-  color: #166534;
+  color: var(--lm-status-success-text);
 }
 
 .test-message.error {
-  color: #b91c1c;
+  color: var(--lm-status-danger-text);
 }
 
 .searxng-manager {
@@ -182,8 +197,8 @@
   flex-direction: column;
   gap: 12px;
   padding: 16px;
-  background: #fafafa;
-  border: 1px solid #e5e7eb;
+  background: var(--lm-bg-recessed);
+  border: 1px solid var(--lm-border-default);
   border-radius: 8px;
 }
 
@@ -203,20 +218,20 @@
 
 .searxng-manager-title {
   flex-wrap: wrap;
-  color: #1f2937;
+  color: var(--lm-text-primary);
   font-size: 13px;
 }
 
 .searxng-manager-title > sl-icon {
-  color: #6d28d9;
+  color: var(--lm-accent-text);
   font-size: 16px;
 }
 
 .searxng-installing-badge::part(base) {
   animation: searxng-install-pulse 1.5s ease-in-out infinite;
-  background-color: #ede9fe;
-  border-color: #c4b5fd;
-  color: #6d28d9;
+  background-color: var(--lm-accent-soft-bg);
+  border-color: var(--lm-border-accent);
+  color: var(--lm-accent-text);
 }
 
 @keyframes searxng-install-pulse {
@@ -229,14 +244,18 @@
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  color: #6d28d9;
+  color: var(--lm-accent-text);
   font-size: 12px;
   text-decoration: none;
 }
 
+.searxng-project-link:hover {
+  text-decoration: underline;
+}
+
 .searxng-description {
   margin: 0;
-  color: #4b5563;
+  color: var(--lm-text-secondary);
   font-size: 12px;
   line-height: 1.5;
 }
@@ -245,7 +264,7 @@
   display: flex;
   flex-direction: column;
   gap: 9px;
-  color: #4b5563;
+  color: var(--lm-text-secondary);
   font-size: 12px;
 }
 
@@ -256,12 +275,12 @@
 }
 
 .searxng-detail-row strong {
-  color: #374151;
+  color: var(--lm-text-primary);
   font-weight: 500;
 }
 
 .searxng-detail-row code {
-  color: #374151;
+  color: var(--lm-text-primary);
   font-family: monospace;
   overflow-wrap: anywhere;
 }
@@ -270,13 +289,13 @@
   display: flex;
   flex-direction: column;
   gap: 7px;
-  color: #6b21a8;
+  color: var(--lm-accent-text);
   font-size: 12px;
 }
 
 .searxng-progress sl-progress-bar {
-  --indicator-color: #7c3aed;
-  --track-color: #ede9fe;
+  --indicator-color: var(--lm-accent-primary);
+  --track-color: var(--lm-accent-soft-hover);
 }
 
 .searxng-error {

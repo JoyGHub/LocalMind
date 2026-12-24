@@ -33,7 +33,7 @@ export class LocalMindCodeDownload {
     return (
       <sl-tooltip content="Download" placement="top">
         <sl-button variant="text" size="medium" circle onClick={() => this.downloadCode()}>
-          <sl-icon name="download" label="Download" style={{ color: 'var(--sl-color-neutral-600)' }}></sl-icon>
+          <sl-icon name="download" label="Download" style={{ color: 'var(--lm-text-secondary)' }}></sl-icon>
         </sl-button>
       </sl-tooltip>
     );

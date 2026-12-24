@@ -5,7 +5,7 @@
   inset: 0;
   width: 100vw;
   height: 100vh;
-  background-color: rgba(15, 15, 20, 0.5);
+  background-color: var(--lm-backdrop);
   backdrop-filter: blur(3px);
   display: flex;
   justify-content: center;
@@ -14,14 +14,18 @@
 }
 
 .modal-card {
-  background: #ffffff;
+  background: var(--lm-bg-surface);
+  border: 1px solid var(--lm-border-subtle);
   border-radius: 16px;
-  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.2);
+  box-shadow: var(--lm-shadow-card);
   width: calc(100% - 32px);
   max-width: 480px;
   padding: 24px;
   box-sizing: border-box;
   user-select: none;
+  transition:
+    background-color 0.2s ease,
+    border-color 0.2s ease;
 }
 
 .modal-header {
@@ -36,12 +40,12 @@
   font-weight: 650;
   letter-spacing: -0.3px;
   line-height: 1.3;
-  color: #24232b;
+  color: var(--lm-text-primary);
 }
 
 .modal-header sl-icon-button {
   font-size: 18px;
-  color: #777481;
+  color: var(--lm-text-muted);
 }
 
 .modal-header sl-icon-button::part(base) {
@@ -52,24 +56,24 @@
 }
 
 .modal-header sl-icon-button:hover::part(base) {
-  background-color: #f2f0f7;
-  color: #24232b;
+  background-color: var(--lm-bg-hover);
+  color: var(--lm-text-primary);
 }
 
 .modal-body {
   margin-bottom: 24px;
-  color: #55535e;
+  color: var(--lm-text-secondary);
   font-size: 14px;
   line-height: 1.6;
 }
 
 .modal-description {
   margin: 0;
-  color: #777481;
+  color: var(--lm-text-muted);
 }
 
 .modal-description strong {
-  color: #24232b;
+  color: var(--lm-text-primary);
   font-weight: 600;
   overflow-wrap: anywhere;
 }
@@ -77,9 +81,9 @@
 .modal-body sl-checkbox {
   display: block;
   margin-top: 20px;
-  --sl-color-primary-500: #785cff;
-  --sl-color-primary-600: #633cff;
-  --sl-color-primary-700: #5630e8;
+  --sl-color-primary-500: var(--lm-accent-primary-hover);
+  --sl-color-primary-600: var(--lm-accent-primary);
+  --sl-color-primary-700: var(--lm-accent-primary-active);
 }
 
 .modal-body sl-checkbox::part(base) {
@@ -95,11 +99,11 @@
 
 .modal-body sl-checkbox::part(label) {
   font-size: 14px;
-  color: #45434d;
+  color: var(--lm-text-secondary);
 }
 
 .modal-body sl-checkbox:focus-within::part(control) {
-  box-shadow: 0 0 0 3px rgba(99, 60, 255, 0.15);
+  box-shadow: 0 0 0 3px var(--lm-focus-ring);
 }
 
 .modal-footer {
@@ -110,10 +114,10 @@
 .modal-footer sl-button::part(base) {
   min-height: 40px;
   padding: 0 18px;
-  background: #dc2626;
-  border: 1px solid #dc2626;
+  background: var(--lm-status-danger-bg);
+  border: 1px solid var(--lm-status-danger-border);
   border-radius: 8px;
-  color: #ffffff;
+  color: var(--lm-status-danger-text);
   font-size: 14px;
   font-weight: 600;
   transition:
@@ -123,15 +127,18 @@
 }
 
 .modal-footer sl-button:hover::part(base) {
-  background: #b91c1c;
-  border-color: #b91c1c;
+  background: var(--lm-status-danger);
+  border-color: var(--lm-status-danger);
+  color: var(--lm-text-on-accent);
 }
 
 .modal-footer sl-button:active::part(base) {
-  background: #991b1b;
-  border-color: #991b1b;
+  background: var(--lm-status-danger);
+  border-color: var(--lm-status-danger);
+  color: var(--lm-text-on-accent);
+  filter: brightness(0.92);
 }
 
 .modal-footer sl-button:focus-visible::part(base) {
-  box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.2);
+  box-shadow: 0 0 0 3px var(--lm-status-danger-ring);
 }

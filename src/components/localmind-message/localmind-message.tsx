@@ -7,6 +7,7 @@ import { downloadImageAsFormat, ImageDownloadFormat } from '../../utils/image-do
 import { toImageDataUri } from '../../utils/conversation-images';
 import { sanitizeTerminalOutput } from '../../utils/ansi';
 import { renderDiagram } from '../../services/diagram.service';
+import { getActiveEffectiveTheme, themeService, type EffectiveTheme } from '../../services/theme.service';
 import { downloadSvg } from '../../utils/diagram-download';
 
 type ToolStatusPart = { text: string; emphasis?: boolean };
@@ -44,6 +45,7 @@ export class LocalMindMessage {
   @State() fullscreenDiagram: { svg: string; title: string; fileName: string } | null = null;
   @State() isEditing = false;
   @State() editDraft = '';
+  @State() activeTheme: EffectiveTheme = getActiveEffectiveTheme();
 
   @Event({ bubbles: true, composed: true }) editUserMessageEvent!: EventEmitter<{ messageId: string; content: string }>;
 
@@ -52,6 +54,7 @@ export class LocalMindMessage {
   private downloadMenuListeners = new Map<HTMLElement, EventListener>();
   private diagramRenderKeys = new Map<number, string>();
   private diagramRenderTokens = new Map<number, number>();
+  private unsubscribeTheme?: () => void;
 
   @Watch('message')
   handleMessageChange(newMessage: Message | undefined, oldMessage: Message | undefined) {
@@ -117,9 +120,16 @@ export class LocalMindMessage {
   componentDidLoad() {
     this.el.shadowRoot?.addEventListener('sl-show', this.boundHandleCodeExecutionToggle);
     this.el.shadowRoot?.addEventListener('sl-hide', this.boundHandleCodeExecutionToggle);
+    this.unsubscribeTheme = themeService.subscribe(theme => {
+      if (this.activeTheme !== theme) {
+        this.activeTheme = theme;
+      }
+    });
   }
 
   disconnectedCallback() {
+    this.unsubscribeTheme?.();
+    this.unsubscribeTheme = undefined;
     if (this.editTextareaEl) {
       this.editTextareaEl.removeEventListener('sl-input', this.handleEditInput);
       this.editTextareaEl = undefined;
@@ -250,7 +260,7 @@ export class LocalMindMessage {
           return;
         }
 
-        const renderKey = `${this.message.id}:${index}:${diagram.mermaidCode}`;
+        const renderKey = `${this.message.id}:${index}:${this.activeTheme}:${diagram.mermaidCode}`;
         if (this.diagramRenderKeys.get(index) === renderKey) return;
 
         this.diagramRenderKeys.set(index, renderKey);

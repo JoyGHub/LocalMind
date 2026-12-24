@@ -4,7 +4,7 @@
   left: 0;
   width: 100vw;
   height: 100vh;
-  background-color: rgba(0, 0, 0, 0.247);
+  background-color: var(--lm-backdrop);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -27,12 +27,14 @@
 
 .content {
   font-size: 25px;
-  width: 200px;
+  width: 220px;
   text-align: center;
-  color: rgb(31, 31, 31);
-  background: white;
+  color: var(--lm-text-primary);
+  background: var(--lm-bg-surface);
+  border: 1px solid var(--lm-border-default);
+  box-shadow: var(--lm-shadow-card);
   padding: 1.5rem;
-  border-radius: 8px;
+  border-radius: 12px;
   transform: scale(0.95);
   transition: transform 0.1s ease-out;
 }
@@ -43,5 +45,5 @@
 
 sl-icon {
   font-size: 3rem;
-  color: rgb(31, 31, 31);
+  color: var(--lm-accent-text);
 }

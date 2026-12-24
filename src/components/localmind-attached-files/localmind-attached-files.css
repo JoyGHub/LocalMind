@@ -13,15 +13,17 @@
   padding: 12px 16px;
   cursor: pointer;
   border-radius: 8px;
-  background-color: var(--sl-color-neutral-50);
-  transition: background-color 0.2s ease, box-shadow 0.2s ease;
-  -webkit-box-shadow: 0px 0px 10px 0px rgba(0, 0, 0, 0.1);
-  box-shadow: 0px 0px 10px 0px rgba(0, 0, 0, 0.1);
+  background-color: var(--lm-bg-surface);
+  border: 1px solid var(--lm-border-subtle);
+  transition:
+    background-color 0.2s ease,
+    box-shadow 0.2s ease;
+  box-shadow: var(--lm-shadow-subtle);
   max-width: 100%;
 }
 
 .file-card:hover {
-  background-color: var(--sl-color-neutral-100);
+  background-color: var(--lm-bg-hover);
 }
 
 .file-card:hover .remove-action {
@@ -42,11 +44,12 @@
   height: 100%;
   object-fit: cover;
   border-radius: 4px;
+  border: 1px solid var(--lm-border-subtle);
 }
 
 .icon-preview {
   font-size: 28px;
-  color: var(--sl-color-neutral-700);
+  color: var(--lm-text-secondary);
 }
 
 .file-details {
@@ -59,7 +62,7 @@
 .file-name {
   font-size: 14px;
   font-weight: 600;
-  color: var(--sl-color-neutral-900);
+  color: var(--lm-text-primary);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -67,7 +70,7 @@
 
 .file-size {
   font-size: 12px;
-  color: var(--sl-color-neutral-500);
+  color: var(--lm-text-muted);
   margin-top: 2px;
 }
 
@@ -77,7 +80,7 @@
   justify-content: center;
   margin-left: 8px;
   opacity: 0;
-  color: var(--sl-color-danger-600);
+  color: var(--lm-status-danger);
   font-size: 18px;
   transition: opacity 0.2s ease;
   flex-shrink: 0;

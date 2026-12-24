@@ -45,6 +45,12 @@ type LocaleKey =
   | 'settingDescriptionTopK'
   | 'settingTitleTheme'
   | 'settingDescriptionTheme'
+  | 'themeModeSystem'
+  | 'themeModeSystemDesc'
+  | 'themeModeLight'
+  | 'themeModeLightDesc'
+  | 'themeModeDark'
+  | 'themeModeDarkDesc'
   | 'settingTitleLanguage'
   | 'settingDescriptionLanguage'
   | 'settingTitleAccentColor'
@@ -102,8 +108,14 @@ const translations: LocaleStrings = {
     settingDescriptionTopP: 'Probability mass to sample from for each token',
     settingTitleTopK: 'Top K',
     settingDescriptionTopK: 'Number of highest-probability tokens to consider',
-    settingTitleTheme: 'Theme',
-    settingDescriptionTheme: 'Visual theme preset for the app',
+    settingTitleTheme: 'Theme Mode',
+    settingDescriptionTheme: 'Choose how LocalMind looks on your screen',
+    themeModeSystem: 'System',
+    themeModeSystemDesc: 'Follows your OS appearance automatically',
+    themeModeLight: 'Light',
+    themeModeLightDesc: 'Crisp light palette for bright rooms',
+    themeModeDark: 'Dark',
+    themeModeDarkDesc: 'Warm low-glare charcoal designed for night comfort',
     settingTitleLanguage: 'Language',
     settingDescriptionLanguage: 'Preferred UI language',
     settingTitleAccentColor: 'Accent Color',
@@ -156,8 +168,14 @@ const translations: LocaleStrings = {
     settingDescriptionTopP: 'Masa de probabilitate pentru eșantionare',
     settingTitleTopK: 'Top K',
     settingDescriptionTopK: 'Numărul de tokeni cu cea mai mare probabilitate',
-    settingTitleTheme: 'Temă',
-    settingDescriptionTheme: 'Presetare vizuală pentru aplicație',
+    settingTitleTheme: 'Mod temă',
+    settingDescriptionTheme: 'Alege cum arată LocalMind pe ecran',
+    themeModeSystem: 'Sistem',
+    themeModeSystemDesc: 'Urmează automat aspectul sistemului de operare',
+    themeModeLight: 'Luminos',
+    themeModeLightDesc: 'Paletă luminoasă clară pentru camere bine luminate',
+    themeModeDark: 'Întunecat',
+    themeModeDarkDesc: 'Cărbune cald cu strălucire redusă pentru confort noaptea',
     settingTitleLanguage: 'Limbă',
     settingDescriptionLanguage: 'Limbă preferată pentru UI',
     settingTitleAccentColor: 'Culoare accent',

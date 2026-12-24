@@ -2,6 +2,10 @@
   display: block;
 }
 
+sl-option {
+  --sl-color-neutral-0: var(--lm-sl-btn-on-color);
+}
+
 .settings-section {
   display: flex;
   flex-direction: column;
@@ -12,7 +16,7 @@
 .settings-header {
   font-size: 16px;
   font-weight: 600;
-  color: #1a1a1a;
+  color: var(--lm-text-primary);
   margin-bottom: 8px;
 }
 
@@ -28,9 +32,12 @@
   align-items: flex-start;
   gap: 12px;
   padding: 20px 24px;
-  background: white;
-  border: 1px solid #f0f0f0;
+  background: var(--lm-bg-surface);
+  border: 1px solid var(--lm-border-subtle);
   border-radius: 8px;
+  transition:
+    background-color 0.2s ease,
+    border-color 0.2s ease;
 }
 
 .setting-info {
@@ -42,12 +49,12 @@
 .setting-title {
   font-size: 14px;
   font-weight: 500;
-  color: #1a1a1a;
+  color: var(--lm-text-primary);
 }
 
 .setting-description {
   font-size: 12px;
-  color: #666666;
+  color: var(--lm-text-secondary);
 }
 
 .setting-control {

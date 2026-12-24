@@ -12,17 +12,17 @@
   transition:
     background-color 0.2s ease,
     color 0.2s ease;
-  color: #666666;
+  color: var(--lm-text-secondary);
   user-select: none;
 }
 
 .tab-container:hover {
-  background-color: #fafafa;
+  background-color: var(--lm-bg-hover);
 }
 
 .tab-container.active {
-  background-color: #f5f3ff;
-  color: #6d28d9;
+  background-color: var(--lm-accent-soft-bg);
+  color: var(--lm-accent-text);
 }
 
 .tab-icon {
@@ -37,15 +37,19 @@
 .tab-title-text {
   font-size: 14px;
   font-weight: 500;
-  color: #1a1a1a;
+  color: var(--lm-text-primary);
 }
 
 .tab-container.active .tab-title-text {
-  color: #6d28d9;
+  color: var(--lm-accent-text);
 }
 
 .tab-subtitle {
   font-size: 12px;
   margin-top: 4px;
-  opacity: 0.8;
+  color: var(--lm-text-muted);
+}
+
+.tab-container.active .tab-subtitle {
+  color: var(--lm-text-secondary);
 }

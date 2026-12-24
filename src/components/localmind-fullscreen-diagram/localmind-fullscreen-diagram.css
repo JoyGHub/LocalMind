@@ -6,7 +6,8 @@
   align-items: center;
   justify-content: center;
   overflow: hidden;
-  background: rgba(10, 12, 16, 0.92);
+  background: var(--lm-backdrop);
+  backdrop-filter: blur(8px);
   user-select: none;
 }
 
@@ -54,8 +55,8 @@
   right: 20px;
   padding: 6px 12px;
   border-radius: 999px;
-  background: #00000054;
-  color: #ffffff;
+  background: var(--lm-overlay-scrim);
+  color: var(--lm-text-on-accent);
   font-size: 0.85rem;
   font-weight: 600;
 }
@@ -71,15 +72,15 @@
   padding: 0;
   border: 0;
   border-radius: 20px;
-  background: #00000054;
-  color: #ffffff;
+  background: var(--lm-overlay-scrim);
+  color: var(--lm-text-on-accent);
   font-size: 1.2rem;
   cursor: pointer;
 }
 
 .fullscreen-close-button:focus-visible,
 .fullscreen-download-button:focus-visible {
-  outline: 2px solid #ffffff;
+  outline: 2px solid var(--lm-accent-text);
   outline-offset: 3px;
 }
 
@@ -95,5 +96,5 @@
 
 .fullscreen-close-button:hover,
 .fullscreen-download-button:hover {
-  background: rgba(38, 42, 52, 0.95);
+  background: var(--lm-overlay-scrim-hover);
 }

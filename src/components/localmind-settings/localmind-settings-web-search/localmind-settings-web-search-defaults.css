@@ -2,6 +2,14 @@
   display: block;
 }
 
+sl-switch::part(thumb) {
+  background-color: var(--lm-sl-switch-thumb-bg);
+}
+
+sl-option {
+  --sl-color-neutral-0: var(--lm-sl-btn-on-color);
+}
+
 .settings-grid {
   display: grid;
   grid-template-columns: 1fr;
@@ -14,9 +22,12 @@
   align-items: stretch;
   gap: 12px;
   padding: 20px 24px;
-  background: #ffffff;
-  border: 1px solid #f0f0f0;
+  background: var(--lm-bg-surface);
+  border: 1px solid var(--lm-border-subtle);
   border-radius: 8px;
+  transition:
+    background-color 0.2s ease,
+    border-color 0.2s ease;
 }
 
 .toggle-card {
@@ -34,12 +45,12 @@
 .setting-title {
   font-size: 14px;
   font-weight: 500;
-  color: #1a1a1a;
+  color: var(--lm-text-primary);
 }
 
 .setting-description {
   font-size: 12px;
-  color: #666666;
+  color: var(--lm-text-secondary);
 }
 
 .options-row,
@@ -63,7 +74,7 @@
 .field-group label {
   font-size: 12px;
   font-weight: 500;
-  color: #4b5563;
+  color: var(--lm-text-secondary);
 }
 
 @media (max-width: 520px) {

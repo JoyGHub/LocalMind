@@ -310,7 +310,7 @@ export interface LocalMindState {
 export interface LocalMindSettings {
   language: string;
   defaultModel: string;
-  theme: string;
+  theme: 'System' | 'Light' | 'Dark';
   temperature: number;
   top_p: number;
   top_k: number;

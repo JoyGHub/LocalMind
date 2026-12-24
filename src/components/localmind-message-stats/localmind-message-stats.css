@@ -5,11 +5,11 @@
   justify-content: center;
   width: 28px;
   height: 28px;
-  color: var(--sl-color-neutral-600);
+  color: var(--lm-text-secondary);
 }
 
 .stats-hover:focus-visible {
-  outline: 2px solid #8c61ff;
+  outline: 2px solid var(--lm-accent-text);
   outline-offset: 2px;
   border-radius: 4px;
 }
@@ -22,11 +22,11 @@
   box-sizing: border-box;
   overflow-y: auto;
   padding: 14px 16px;
-  border: 1px solid var(--sl-color-neutral-200);
+  border: 1px solid var(--lm-border-default);
   border-radius: 12px;
-  background: var(--sl-color-neutral-0);
-  box-shadow: 0 8px 24px rgb(32 24 51 / 16%);
-  color: var(--sl-color-neutral-900);
+  background: var(--lm-bg-elevated);
+  box-shadow: var(--lm-shadow-popover);
+  color: var(--lm-text-primary);
   font-size: 13px;
   line-height: 1.5;
   opacity: 0;
@@ -45,7 +45,7 @@
 }
 
 .stats-title {
-  color: #5b3ac4;
+  color: var(--lm-accent-text);
   font-size: 14px;
   font-weight: 700;
 }
@@ -53,7 +53,7 @@
 .stats-divider {
   height: 1px;
   margin: 10px 0;
-  background: var(--sl-color-neutral-200);
+  background: var(--lm-border-subtle);
 }
 
 .stats-section {
@@ -69,7 +69,7 @@
 }
 
 .stats-row span:first-child {
-  color: var(--sl-color-neutral-600);
+  color: var(--lm-text-secondary);
 }
 
 .stats-row span:last-child {
@@ -84,7 +84,7 @@
 }
 
 .stats-row-cost .cost-total {
-  color: #5b3ac4;
+  color: var(--lm-accent-text);
 }
 
 .stats-row-sub {
@@ -93,6 +93,6 @@
 }
 
 .stats-savings span:last-child {
-  color: #16a34a;
+  color: var(--lm-status-success-text);
   font-weight: 600;
 }

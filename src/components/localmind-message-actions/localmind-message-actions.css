@@ -20,14 +20,22 @@
   padding-top: 4px;
 }
 
+.actions sl-icon-button::part(base) {
+  color: var(--lm-text-secondary);
+}
+
+.actions sl-icon-button::part(base):hover {
+  color: var(--lm-text-primary);
+}
+
 .usedModel {
   font-size: 13px;
-  color: #a9a9a9;
+  color: var(--lm-text-muted);
   user-select: none;
   padding-left: 10px;
 }
 
 .inline-cost {
-  color: #7c5ce6;
+  color: var(--lm-accent-text);
   font-variant-numeric: tabular-nums;
 }

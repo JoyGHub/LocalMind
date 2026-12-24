@@ -1,7 +1,6 @@
 :host {
   display: block;
   height: 100%;
-  z-index: 1;
 }
 
 .sidebar-layout {
@@ -13,13 +12,14 @@
   height: 100%;
   display: flex;
   flex-direction: column;
-  border-right: 1px solid #f0f0f0;
-  background: #ffffff;
+  border-right: 1px solid var(--lm-border-subtle);
+  background: var(--lm-bg-sidebar);
   box-sizing: border-box;
   overflow: hidden;
   transition:
-    background-color 0.25s ease,
-    border-color 0.25s ease;
+    background-color 0.2s ease,
+    border-color 0.2s ease,
+    color 0.2s ease;
   user-select: none;
 }
 
@@ -36,14 +36,14 @@
   align-items: center;
   gap: 10px;
   min-width: 0;
-  color: #171740;
+  color: var(--lm-brand-text);
   font-size: 1.15rem;
   font-weight: 700;
 }
 
 .brand sl-icon {
   flex: 0 0 auto;
-  color: #5330df;
+  color: var(--lm-brand-icon);
   font-size: 1.65rem;
 }
 
@@ -51,15 +51,15 @@
   width: 32px;
   height: 32px;
   border-radius: 10px;
-  color: #626262;
+  color: var(--lm-text-secondary);
   transition:
     background-color 0.18s ease,
     color 0.18s ease;
 }
 
 .sidebar-toggle::part(base):hover {
-  background: #f2f0f8;
-  color: #333333;
+  background: var(--lm-bg-hover);
+  color: var(--lm-text-primary);
 }
 
 .top {
@@ -74,7 +74,7 @@
 
 .bottom {
   padding: 12px 20px 24px 20px;
-  border-top: 1px solid #f0f0f0;
+  border-top: 1px solid var(--lm-border-subtle);
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -87,18 +87,35 @@ sl-button::part(base) {
   font-size: 0.95rem;
   transition:
     transform 0.1s ease,
-    filter 0.2s ease;
+    background-color 0.2s ease,
+    border-color 0.2s ease,
+    color 0.2s ease;
 }
 
 sl-button::part(base):active {
   transform: scale(0.98);
 }
 
+sl-button.new-chat-button {
+  width: 100%;
+}
+
 sl-button.new-chat-button::part(base) {
-  background: linear-gradient(110deg, #4b20f5, #5428f8);
-  color: white;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--lm-new-chat-bg);
+  color: var(--lm-text-on-accent);
   border: none;
-  box-shadow: 0 4px 10px rgba(83, 48, 223, 0.2);
+  box-shadow: var(--lm-new-chat-shadow);
+}
+
+sl-button.new-chat-button::part(base):hover {
+  background: var(--lm-new-chat-bg-hover);
+}
+
+sl-button.new-chat-button::part(base):active {
+  background: var(--lm-accent-primary-active);
 }
 
 sl-button.new-chat-button sl-icon {
@@ -108,10 +125,14 @@ sl-button.new-chat-button sl-icon {
 sl-button.models-button::part(base) {
   position: relative;
   justify-content: center;
-  background: #f8f7ff;
-  color: #171740;
-  border: 1px solid #e6e3f5;
-  box-shadow: 0 2px 6px rgba(39, 31, 94, 0.06);
+  background: var(--lm-models-btn-bg);
+  color: var(--lm-models-btn-color);
+  border: 1px solid var(--lm-models-btn-border);
+  box-shadow: var(--lm-models-btn-shadow);
+}
+
+sl-button.models-button::part(base):hover {
+  background: var(--lm-accent-soft-hover);
 }
 
 sl-button.models-button::part(suffix) {
@@ -120,7 +141,7 @@ sl-button.models-button::part(suffix) {
   right: 14px;
   margin: 0;
   transform: translateY(-50%);
-  color: #716f91;
+  color: var(--lm-models-btn-chevron);
   font-size: 1rem;
 }
 
@@ -129,21 +150,30 @@ sl-button.models-button::part(label) {
 }
 
 sl-button.models-button sl-icon[slot='prefix'] {
-  color: #171740;
+  color: var(--lm-models-btn-color);
   font-size: 1.15rem;
 }
 
 sl-button.nav-button::part(base) {
   width: 100%;
   justify-content: flex-start;
-  color: #333333;
+  color: var(--lm-text-secondary);
   height: 40px;
   font-weight: 600;
 }
 
+sl-button.nav-button::part(base):hover {
+  background: var(--lm-bg-hover);
+  color: var(--lm-text-primary);
+}
+
 sl-button.nav-button sl-icon {
   font-size: 1.2rem;
-  color: #6b6b6b;
+  color: var(--lm-text-muted);
+}
+
+sl-button.nav-button:hover sl-icon {
+  color: var(--lm-accent-text);
 }
 
 .new-chat-row {
@@ -167,7 +197,7 @@ sl-button.nav-button sl-icon {
 
 .section-title {
   padding: 0 4px;
-  color: #a0a0a0;
+  color: var(--lm-text-muted);
   font-size: 0.75rem;
   font-weight: 600;
   letter-spacing: 0.05em;
@@ -182,16 +212,43 @@ sl-button.nav-button sl-icon {
   scrollbar-width: none;
 }
 
+.project-list:hover {
+  scrollbar-width: thin;
+  scrollbar-color: var(--lm-scrollbar-thumb) transparent;
+}
+
+.project-list::-webkit-scrollbar {
+  width: 4px;
+}
+
+.project-list::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.project-list::-webkit-scrollbar-thumb {
+  background-color: transparent;
+  border-radius: 10px;
+}
+
+.project-list:hover::-webkit-scrollbar-thumb {
+  background-color: var(--lm-scrollbar-thumb);
+}
+
+.project-list:hover::-webkit-scrollbar-thumb:hover {
+  background-color: var(--lm-scrollbar-thumb-hover);
+}
+
 .project-row {
   display: flex;
   align-items: center;
   min-width: 0;
   border-radius: 12px;
+  transition: background-color 0.15s ease;
 }
 
 .project-row:hover,
 .project-row.active {
-  background: #f4f0ff;
+  background: var(--lm-history-active-bg);
 }
 
 .project-item {
@@ -204,15 +261,18 @@ sl-button.nav-button sl-icon {
   border: 0;
   border-radius: 12px;
   background: transparent;
-  color: #4a4a4a;
+  color: var(--lm-text-secondary);
   cursor: pointer;
   font: inherit;
   text-align: left;
 }
 
-.project-item:hover,
+.project-item:hover {
+  color: var(--lm-text-primary);
+}
+
 .project-row.active .project-item {
-  color: #5330df;
+  color: var(--lm-accent-text);
 }
 
 .project-item sl-icon {
@@ -236,25 +296,17 @@ sl-button.nav-button sl-icon {
 .project-row .options-dropdown sl-icon-button::part(base) {
   width: 32px;
   height: 32px;
+  color: var(--lm-text-secondary);
+}
+
+.project-row .options-dropdown sl-icon-button::part(base):hover {
+  color: var(--lm-text-primary);
 }
 
 .project-name {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-sl-button.new-chat-button {
-  width: 100%;
-}
-
-sl-button.new-chat-button::part(base) {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background-color: #633cff;
-  color: white;
-  border: none;
 }
 
 .button-label {

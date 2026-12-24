@@ -1,4 +1,4 @@
 .requestIsPendingSpinner {
   width: 50px;
-  fill: #333;
+  fill: var(--lm-text-secondary);
 }

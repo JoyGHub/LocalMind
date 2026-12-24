@@ -1,14 +1,7 @@
 :host {
-  --border-color: #f0f0f0;
-  --text-main: #1a1a1a;
-  --text-muted: #666666;
-  --bg-hover: #fafafa;
-  --badge-purple-bg: #f5f3ff;
-  --badge-purple-text: #6d28d9;
-
   display: block;
   width: min(100%, 900px);
-  color: var(--text-main);
+  color: var(--lm-text-primary);
   font-family: Inter, Arial, sans-serif;
 }
 
@@ -22,9 +15,9 @@
   width: 100%;
   height: 380px;
   overflow: hidden;
-  border: 1px solid var(--border-color);
+  border: 1px solid var(--lm-border-subtle);
   border-radius: 12px;
-  background: #e9eef5;
+  background: var(--lm-bg-recessed);
 }
 
 .has-places .map-container {
@@ -49,10 +42,12 @@
   inset: 0;
 }
 
+/* Filter applies solely to the map tile canvas, never to markers or popups */
 .map-container canvas.maplibregl-canvas {
   position: absolute;
   left: 0;
   top: 0;
+  filter: var(--lm-map-canvas-filter);
 }
 
 .map-container .maplibregl-ctrl-top-right,
@@ -75,10 +70,10 @@
 
 .map-container .maplibregl-ctrl-group {
   overflow: hidden;
-  border: 1px solid #cbd3df;
+  border: 1px solid var(--lm-border-default);
   border-radius: 8px;
-  background: #fff;
-  box-shadow: 0 2px 8px #17203320;
+  background: var(--lm-bg-elevated);
+  box-shadow: var(--lm-shadow-subtle);
 }
 
 .map-container .maplibregl-ctrl-group button {
@@ -88,22 +83,22 @@
   align-items: center;
   justify-content: center;
   border: 0;
-  background: #fff;
-  color: #172033;
+  background: var(--lm-bg-elevated);
+  color: var(--lm-text-primary);
   cursor: pointer;
 }
 
 .map-container .maplibregl-ctrl-group button:disabled {
-  color: #98a2b3;
+  color: var(--lm-text-muted);
   cursor: not-allowed;
 }
 
 .map-container .maplibregl-ctrl-group button + button {
-  border-top: 1px solid #e1e6ee;
+  border-top: 1px solid var(--lm-border-subtle);
 }
 
 .map-container .maplibregl-ctrl-group button:hover {
-  background: #edf2f8;
+  background: var(--lm-bg-hover);
 }
 
 .map-container .maplibregl-ctrl-zoom-in::after {
@@ -123,22 +118,24 @@
   right: 0;
   bottom: 0;
   padding: 2px 5px;
-  background: #ffffffd9;
+  background: var(--lm-bg-elevated);
+  opacity: 0.88;
   font-size: 10px;
   line-height: 1.4;
+  color: var(--lm-text-muted);
 }
 
 .map-container .maplibregl-ctrl-attrib a {
-  color: #344054;
+  color: var(--lm-text-secondary);
 }
 
 .user-marker {
   width: 18px;
   height: 18px;
-  border: 3px solid #fff;
+  border: 3px solid var(--lm-bg-elevated);
   border-radius: 50%;
-  background: #1769e0;
-  box-shadow: 0 1px 8px #17203388;
+  background: var(--lm-status-info);
+  box-shadow: var(--lm-shadow-popover);
 }
 
 .place-marker {
@@ -147,7 +144,7 @@
   max-width: 220px;
   box-sizing: border-box;
   padding-bottom: 9px;
-  color: #172033;
+  color: var(--lm-text-primary);
   font-family: Inter, Arial, sans-serif;
   white-space: nowrap;
 }
@@ -166,14 +163,14 @@
 }
 
 .place-marker-content::before {
-  border-top: 9px solid #d8d1ff;
+  border-top: 9px solid var(--lm-border-accent);
 }
 
 .place-marker-content::after {
   bottom: -8px;
   border-right-width: 7px;
   border-left-width: 7px;
-  border-top: 8px solid #fff;
+  border-top: 8px solid var(--lm-bg-elevated);
 }
 
 .place-marker-content {
@@ -185,10 +182,10 @@
   align-items: center;
   gap: 7px;
   padding: 6px 10px 6px 6px;
-  border: 1px solid #d8d1ff;
+  border: 1px solid var(--lm-border-accent);
   border-radius: 9px;
-  background: #fff;
-  box-shadow: 0 3px 10px #17203333;
+  background: var(--lm-bg-elevated);
+  box-shadow: var(--lm-shadow-subtle);
 }
 
 .place-marker-number {
@@ -199,8 +196,8 @@
   align-items: center;
   justify-content: center;
   border-radius: 50%;
-  background: #4b39bd;
-  color: #fff;
+  background: var(--lm-accent-primary);
+  color: var(--lm-text-on-accent);
   font-size: 12px;
   font-weight: 700;
 }
@@ -208,7 +205,7 @@
 .place-marker-name {
   min-width: 0;
   overflow: hidden;
-  color: #172033;
+  color: var(--lm-text-primary);
   font-size: 12px;
   font-weight: 600;
   text-overflow: ellipsis;
@@ -216,23 +213,38 @@
 
 .map-container .maplibregl-popup-content {
   padding: 9px 12px;
+  border: 1px solid var(--lm-border-default);
   border-radius: 8px;
-  color: #172033;
+  background: var(--lm-bg-elevated);
+  color: var(--lm-text-primary);
+  box-shadow: var(--lm-shadow-popover);
   font-size: 13px;
+}
+
+.map-container .maplibregl-popup-anchor-bottom .maplibregl-popup-tip {
+  border-top-color: var(--lm-bg-elevated);
+}
+
+.map-container .maplibregl-popup-anchor-top .maplibregl-popup-tip {
+  border-bottom-color: var(--lm-bg-elevated);
+}
+
+.map-container .maplibregl-popup-close-button {
+  color: var(--lm-text-secondary);
 }
 
 .places-list {
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  border: 1px solid var(--border-color);
+  border: 1px solid var(--lm-border-subtle);
   border-top: 0;
   border-radius: 0 0 12px 12px;
-  background: #fff;
+  background: var(--lm-bg-surface);
 }
 
 .place-card + .place-card {
-  border-top: 1px solid var(--border-color);
+  border-top: 1px solid var(--lm-border-subtle);
 }
 
 .place-card-button {
@@ -254,17 +266,17 @@
   flex: 0 0 24px;
   align-items: center;
   justify-content: center;
-  border: 1px solid #ddd6fe;
+  border: 1px solid var(--lm-border-accent);
   border-radius: 50%;
-  background: var(--badge-purple-bg);
-  color: var(--badge-purple-text);
+  background: var(--lm-accent-soft-bg);
+  color: var(--lm-accent-text);
   font-size: 12px;
   font-weight: 600;
 }
 
 .place-card-button:hover,
 .place-card-button:focus-visible {
-  background: var(--bg-hover);
+  background: var(--lm-bg-hover);
 }
 
 .place-heading {
@@ -275,13 +287,13 @@
 
 .place-name {
   flex: 1;
-  color: var(--text-main);
+  color: var(--lm-text-primary);
   font-size: 15px;
   font-weight: 600;
 }
 
 .place-distance {
-  color: var(--text-muted);
+  color: var(--lm-text-muted);
   font-size: 12px;
   font-weight: 600;
   white-space: nowrap;
@@ -289,7 +301,7 @@
 
 .place-category {
   margin: 6px 0 0 34px;
-  color: var(--badge-purple-text);
+  color: var(--lm-accent-text);
   font-size: 12px;
   font-weight: 600;
   text-transform: capitalize;
@@ -298,7 +310,7 @@
 .place-address,
 .place-hours {
   margin: 5px 0 0 34px;
-  color: var(--text-muted);
+  color: var(--lm-text-muted);
   font-size: 12px;
   line-height: 1.5;
 }

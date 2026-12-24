@@ -97,6 +97,8 @@ export class LocalmindAudioVisualizer {
     ctx.clearRect(0, 0, width, height);
 
     const numBars = 40;
+    const isDark = typeof document !== 'undefined' && document.documentElement?.getAttribute('data-theme') === 'dark';
+    const barRgb = isDark ? '178, 161, 232' : '140, 97, 255';
     const gap = 2 * dpr;
     const totalGaps = (numBars - 1) * gap;
     const barWidth = (width - totalGaps) / numBars;
@@ -121,7 +123,7 @@ export class LocalmindAudioVisualizer {
 
       // Set color with opacity based on amplitude
       const opacity = 0.3 + amplitude * 0.7;
-      ctx.fillStyle = `rgba(140, 97, 255, ${opacity})`;
+      ctx.fillStyle = `rgba(${barRgb}, ${opacity})`;
 
       // Draw a rounded rectangle centered vertically
       if (fullBarHeight < radius * 2) {

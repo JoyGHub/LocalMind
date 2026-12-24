@@ -11,7 +11,7 @@
 
 .settings-header {
   margin-bottom: 8px;
-  color: #1a1a1a;
+  color: var(--lm-text-primary);
   font-size: 16px;
   font-weight: 600;
 }
@@ -22,9 +22,12 @@
   justify-content: space-between;
   gap: 16px;
   padding: 20px 24px;
-  background: white;
-  border: 1px solid #f0f0f0;
+  background: var(--lm-bg-surface);
+  border: 1px solid var(--lm-border-subtle);
   border-radius: 8px;
+  transition:
+    background-color 0.2s ease,
+    border-color 0.2s ease;
 }
 
 .setting-info {
@@ -34,13 +37,13 @@
 }
 
 .setting-title {
-  color: #1a1a1a;
+  color: var(--lm-text-primary);
   font-size: 14px;
   font-weight: 500;
 }
 
 .setting-description {
-  color: #666;
+  color: var(--lm-text-secondary);
   font-size: 12px;
 }
 
@@ -68,8 +71,8 @@
   justify-content: space-between;
   gap: 12px;
   padding: 12px;
-  background: #f9fafb;
-  border: 1px solid #f0f0f0;
+  background: var(--lm-bg-recessed);
+  border: 1px solid var(--lm-border-subtle);
   border-radius: 6px;
 }
 
@@ -78,7 +81,7 @@
 }
 
 .memory-text {
-  color: #1a1a1a;
+  color: var(--lm-text-primary);
   font-size: 13px;
   line-height: 1.5;
   overflow-wrap: anywhere;
@@ -87,13 +90,13 @@
 
 .memory-date {
   margin-top: 6px;
-  color: #6b7280;
+  color: var(--lm-text-muted);
   font-size: 11px;
 }
 
 .memory-delete {
   flex: 0 0 auto;
-  color: #6b7280;
+  color: var(--lm-text-muted);
   opacity: 0;
   pointer-events: none;
   transition: opacity 0.15s ease;
@@ -106,7 +109,7 @@
 }
 
 .memory-delete:hover {
-  color: #dc2626;
+  color: var(--lm-status-danger);
 }
 
 .memory-empty,
@@ -117,15 +120,15 @@
 }
 
 .memory-empty {
-  color: #6b7280;
-  background: #f9fafb;
-  border: 1px dashed #d1d5db;
+  color: var(--lm-text-muted);
+  background: var(--lm-bg-recessed);
+  border: 1px dashed var(--lm-border-default);
 }
 
 .memory-error {
-  color: #b91c1c;
-  background: #fef2f2;
-  border: 1px solid #fecaca;
+  color: var(--lm-status-danger-text);
+  background: var(--lm-status-danger-bg);
+  border: 1px solid var(--lm-status-danger-border);
 }
 
 @keyframes fade-in {

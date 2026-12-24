@@ -12,7 +12,7 @@
 .settings-header {
   font-size: 16px;
   font-weight: 600;
-  color: #1a1a1a;
+  color: var(--lm-text-primary);
   margin-bottom: 8px;
 }
 
@@ -26,11 +26,14 @@
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 12px;
+  gap: 14px;
   padding: 20px 24px;
-  background: white;
-  border: 1px solid #f0f0f0;
+  background: var(--lm-bg-surface);
+  border: 1px solid var(--lm-border-subtle);
   border-radius: 8px;
+  transition:
+    background-color 0.2s ease,
+    border-color 0.2s ease;
 }
 
 .setting-info {
@@ -42,12 +45,12 @@
 .setting-title {
   font-size: 14px;
   font-weight: 500;
-  color: #1a1a1a;
+  color: var(--lm-text-primary);
 }
 
 .setting-description {
   font-size: 12px;
-  color: #666666;
+  color: var(--lm-text-secondary);
 }
 
 .setting-control {
@@ -55,6 +58,269 @@
   min-width: 0;
 }
 
+/* Theme mode preview cards */
+.theme-cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.theme-card {
+  appearance: none;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px;
+  text-align: left;
+  font: inherit;
+  background: var(--lm-bg-recessed);
+  border: 1.5px solid var(--lm-border-default);
+  border-radius: 12px;
+  cursor: pointer;
+  transition:
+    background-color 0.18s ease,
+    border-color 0.18s ease,
+    box-shadow 0.18s ease;
+}
+
+.theme-card:hover {
+  border-color: var(--lm-border-strong);
+  background: var(--lm-bg-hover);
+}
+
+.theme-card:focus-visible {
+  outline: none;
+  border-color: var(--lm-accent-text);
+  box-shadow: 0 0 0 3px var(--lm-focus-ring);
+}
+
+.theme-card.active {
+  border-color: var(--lm-accent-text);
+  background: var(--lm-accent-soft-bg);
+  box-shadow: 0 0 0 1px var(--lm-border-accent);
+}
+
+/* Miniature UI preview thumbnails intentionally use literal swatch colors */
+.theme-preview {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  border-radius: 8px;
+  overflow: hidden;
+  border: 1px solid var(--lm-border-default);
+}
+
+.preview-pane {
+  position: absolute;
+  inset: 0;
+  display: flex;
+}
+
+.preview-split-dark {
+  position: absolute;
+  inset: 0;
+  clip-path: polygon(54% 0, 100% 0, 100% 100%, 42% 100%);
+}
+
+.preview-sidebar {
+  width: 28%;
+  height: 100%;
+  padding: 8px 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  box-sizing: border-box;
+  border-right: 1px solid transparent;
+}
+
+.preview-accent-btn {
+  display: block;
+  width: 100%;
+  height: 10px;
+  border-radius: 3px;
+  margin-bottom: 2px;
+}
+
+.preview-nav-line {
+  display: block;
+  width: 85%;
+  height: 4px;
+  border-radius: 2px;
+}
+
+.preview-nav-line.short {
+  width: 62%;
+}
+
+.preview-canvas {
+  flex: 1;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  box-sizing: border-box;
+}
+
+.preview-bubble {
+  display: block;
+  height: 8px;
+  border-radius: 4px;
+}
+
+.preview-bubble.user {
+  width: 48%;
+  align-self: flex-end;
+}
+
+.preview-bubble.assistant {
+  width: 72%;
+  align-self: flex-start;
+}
+
+.preview-bubble.assistant.short {
+  width: 52%;
+}
+
+.preview-composer {
+  margin-top: auto;
+  height: 16px;
+  padding: 0 6px;
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border: 1px solid transparent;
+}
+
+.preview-composer-line {
+  display: block;
+  width: 46%;
+  height: 4px;
+  border-radius: 2px;
+}
+
+.preview-composer-dot {
+  display: block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+/* Light swatch */
+.preview-pane.light .preview-sidebar {
+  background: #fafafa;
+  border-right-color: #ececef;
+}
+
+.preview-pane.light .preview-accent-btn,
+.preview-pane.light .preview-composer-dot {
+  background: #633cff;
+}
+
+.preview-pane.light .preview-nav-line {
+  background: #d9d9e0;
+}
+
+.preview-pane.light .preview-canvas {
+  background: #ffffff;
+}
+
+.preview-pane.light .preview-bubble.user {
+  background: #e8eef8;
+}
+
+.preview-pane.light .preview-bubble.assistant {
+  background: #ececef;
+}
+
+.preview-pane.light .preview-composer {
+  background: #ffffff;
+  border-color: #dcd1fa;
+}
+
+.preview-pane.light .preview-composer-line {
+  background: #c8c8d0;
+}
+
+/* Dark swatch (warm charcoal) */
+.preview-pane.dark .preview-sidebar {
+  background: #181717;
+  border-right-color: #2e2d2b;
+}
+
+.preview-pane.dark .preview-accent-btn,
+.preview-pane.dark .preview-composer-dot {
+  background: #6e58b5;
+}
+
+.preview-pane.dark .preview-nav-line {
+  background: #3a3836;
+}
+
+.preview-pane.dark .preview-canvas {
+  background: #1e1d1c;
+}
+
+.preview-pane.dark .preview-bubble.user {
+  background: #312f2e;
+}
+
+.preview-pane.dark .preview-bubble.assistant {
+  background: #2d2b2a;
+}
+
+.preview-pane.dark .preview-composer {
+  background: #252423;
+  border-color: rgba(178, 161, 232, 0.35);
+}
+
+.preview-pane.dark .preview-composer-line {
+  background: #524f4c;
+}
+
+.theme-card-footer {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.theme-card-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.theme-card-title {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--lm-text-primary);
+}
+
+.theme-card.active .theme-card-title {
+  color: var(--lm-accent-text);
+}
+
+.theme-card-description {
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: var(--lm-text-secondary);
+}
+
+.theme-check {
+  flex: 0 0 auto;
+  font-size: 16px;
+  line-height: 1;
+  color: var(--lm-border-strong);
+  margin-top: 1px;
+}
+
+.theme-card.active .theme-check {
+  color: var(--lm-accent-text);
+}
+
+/* Accent color card */
 .wide-control {
   display: flex;
   flex-direction: column;
@@ -71,9 +337,9 @@
   width: fit-content;
   max-width: 100%;
   padding: 10px 14px;
-  border: 1px solid #e8e8e8;
+  border: 1px solid var(--lm-border-default);
   border-radius: 10px;
-  background: #fafafa;
+  background: var(--lm-bg-recessed);
   box-sizing: border-box;
 }
 
@@ -85,16 +351,22 @@
 .accent-color-hex {
   min-width: 76px;
   padding: 9px 12px;
-  border: 1px solid #e8e8e8;
+  border: 1px solid var(--lm-border-default);
   border-radius: 7px;
-  background: white;
-  color: #444444;
+  background: var(--lm-bg-surface);
+  color: var(--lm-text-secondary);
   font-family: monospace;
   font-size: 13px;
   font-weight: 600;
   letter-spacing: 0.5px;
   text-align: center;
   box-sizing: border-box;
+}
+
+@media (max-width: 720px) {
+  .theme-cards {
+    grid-template-columns: 1fr;
+  }
 }
 
 @keyframes fade-in {

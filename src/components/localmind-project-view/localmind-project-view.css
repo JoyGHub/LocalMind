@@ -16,6 +16,8 @@
   justify-content: center;
   padding: 48px clamp(24px, 6vw, 88px) 40px;
   overflow: hidden;
+  background-color: var(--lm-bg-canvas);
+  transition: background-color 0.2s ease;
 }
 
 .project-header {
@@ -44,16 +46,16 @@
   justify-content: center;
   width: 52px;
   height: 52px;
-  border: 1px solid #e8e2ff;
+  border: 1px solid var(--lm-border-accent);
   border-radius: 16px;
-  background: #f5f2ff;
-  color: #633cff;
+  background: var(--lm-accent-soft-bg);
+  color: var(--lm-accent-text);
   font-size: 1.4rem;
 }
 
 h1 {
   margin: 0;
-  color: #202124;
+  color: var(--lm-text-primary);
   font-size: clamp(2rem, 4vw, 2.8rem);
   font-weight: 600;
   line-height: 1.15;
@@ -69,9 +71,15 @@ localmind-composer {
 
 sl-button.add-sources::part(base) {
   min-height: 42px;
-  border-color: #e5e5e5;
-  color: #3f3f46;
+  border-color: var(--lm-border-default);
+  background: var(--lm-bg-surface);
+  color: var(--lm-text-primary);
   font-weight: 600;
+}
+
+sl-button.add-sources::part(base):hover {
+  background: var(--lm-bg-hover);
+  border-color: var(--lm-border-strong);
 }
 
 .source-count {
@@ -82,8 +90,8 @@ sl-button.add-sources::part(base) {
   justify-content: center;
   margin-left: 5px;
   border-radius: 999px;
-  background: #f0edff;
-  color: #5e43bd;
+  background: var(--lm-accent-soft-bg);
+  color: var(--lm-accent-text);
   font-size: 0.75rem;
 }
 
@@ -103,7 +111,7 @@ sl-button.add-sources::part(base) {
 .project-chats h2 {
   flex: 0 0 auto;
   margin: 0 0 12px;
-  color: #333;
+  color: var(--lm-text-primary);
   font-size: 1.05rem;
   font-weight: 600;
 }
@@ -116,6 +124,8 @@ sl-button.add-sources::part(base) {
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--lm-scrollbar-thumb) transparent;
 }
 
 .project-chat-list::after {
@@ -125,7 +135,7 @@ sl-button.add-sources::part(base) {
   height: 36px;
   margin-top: -36px;
   flex: 0 0 36px;
-  background: linear-gradient(to bottom, rgba(255, 255, 255, 0), #fff);
+  background: linear-gradient(to bottom, var(--lm-fade-transparent), var(--lm-bg-canvas));
   content: '';
   pointer-events: none;
 }
@@ -137,16 +147,19 @@ sl-button.add-sources::part(base) {
   gap: 12px;
   min-width: 0;
   padding: 14px 16px;
-  border: 1px solid #eeeeef;
+  border: 1px solid var(--lm-border-subtle);
   border-radius: 14px;
-  background: #fff;
+  background: var(--lm-bg-surface);
   cursor: pointer;
-  transition: background-color 0.15s ease;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease;
 }
 
 .project-chat:hover,
 .project-chat.active {
-  background: #f8f6ff;
+  background: var(--lm-accent-soft-bg);
+  border-color: var(--lm-border-accent);
 }
 
 .chat-summary {
@@ -155,12 +168,12 @@ sl-button.add-sources::part(base) {
   gap: 12px;
   min-width: 0;
   flex: 1;
-  color: #777;
+  color: var(--lm-text-muted);
 }
 
 .chat-title {
   overflow: hidden;
-  color: #333;
+  color: var(--lm-text-primary);
   font-weight: 500;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -169,7 +182,7 @@ sl-button.add-sources::part(base) {
 .chat-time {
   flex: 0 0 auto;
   margin-left: auto;
-  color: #999;
+  color: var(--lm-text-muted);
   font-size: 0.85rem;
 }
 
@@ -177,6 +190,10 @@ sl-button.add-sources::part(base) {
   flex: 0 0 32px;
   opacity: 0;
   transition: opacity 0.15s ease;
+}
+
+.options-dropdown sl-icon-button::part(base) {
+  color: var(--lm-text-secondary);
 }
 
 .project-chat:hover .options-dropdown,
@@ -191,9 +208,9 @@ sl-button.add-sources::part(base) {
   justify-content: center;
   flex: 1 1 auto;
   min-height: 130px;
-  border: 1px dashed #e2e2e5;
+  border: 1px dashed var(--lm-border-default);
   border-radius: 14px;
-  color: #a0a0a5;
+  color: var(--lm-text-muted);
 }
 
 .empty-state sl-icon {

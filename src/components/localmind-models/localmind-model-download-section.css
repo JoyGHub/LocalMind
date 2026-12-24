@@ -5,9 +5,9 @@
 
 .download-section {
   padding: 24px 32px;
-  border: 1px solid var(--border-color);
+  border: 1px solid var(--lm-border-subtle);
   border-radius: 12px;
-  background: #fafafa;
+  background: var(--lm-bg-recessed);
   user-select: none;
 }
 
@@ -29,20 +29,20 @@
 }
 
 .icon-box.primary-light {
-  background: #f5f3ff;
-  color: #8b5cf6;
+  background: var(--lm-accent-soft-bg);
+  color: var(--lm-accent-text);
 }
 
 .main-title {
   font-size: 20px;
   font-weight: 600;
-  color: var(--text-main);
+  color: var(--lm-text-primary);
   margin-bottom: 4px;
 }
 
 .sub-title {
   font-size: 14px;
-  color: var(--text-muted);
+  color: var(--lm-text-muted);
 }
 
 .download-controls {
@@ -57,24 +57,30 @@
 }
 
 .model-input::part(base) {
-  background: white;
+  background: var(--lm-bg-surface);
+  border-color: var(--lm-border-default);
 }
 
 .primary-btn {
-  --sl-color-primary-600: #6d28d9;
-  --sl-color-primary-500: #7c3aed;
-  --sl-color-primary-700: #5b21b6;
+  --sl-color-primary-600: var(--lm-accent-primary);
+  --sl-color-primary-500: var(--lm-accent-primary-hover);
+  --sl-color-primary-700: var(--lm-accent-primary-active);
 }
 
 .primary-btn::part(base) {
-  background-color: var(--sl-color-primary-600);
-  border-color: var(--sl-color-primary-600);
-  color: white;
+  background-color: var(--lm-accent-primary);
+  border-color: var(--lm-accent-primary);
+  color: var(--lm-text-on-accent);
+}
+
+.primary-btn::part(base):hover {
+  background-color: var(--lm-accent-primary-hover);
+  border-color: var(--lm-accent-primary-hover);
 }
 
 .progress-container {
   font-size: 13px;
-  color: var(--text-muted);
+  color: var(--lm-text-muted);
 }
 
 .inactive-download {
@@ -92,6 +98,6 @@
 .active-download sl-progress-bar {
   flex: 1;
   --height: 6px;
-  --track-color: #e5e7eb;
-  --indicator-color: #6d28d9;
+  --track-color: var(--lm-border-default);
+  --indicator-color: var(--lm-accent-primary);
 }

@@ -2,6 +2,18 @@
   display: block;
 }
 
+sl-button[variant='primary']:not([outline])::part(base) {
+  color: var(--lm-sl-btn-on-color);
+}
+
+sl-switch::part(thumb) {
+  background-color: var(--lm-sl-switch-thumb-bg);
+}
+
+sl-option {
+  --sl-color-neutral-0: var(--lm-sl-btn-on-color);
+}
+
 .settings-section {
   display: flex;
   flex-direction: column;
@@ -12,7 +24,7 @@
 .settings-header {
   font-size: 16px;
   font-weight: 600;
-  color: #1a1a1a;
+  color: var(--lm-text-primary);
   margin-bottom: 8px;
 }
 
@@ -31,9 +43,12 @@
 .engine-card,
 .model-card,
 .models-placeholder {
-  background: #ffffff;
-  border: 1px solid #f0f0f0;
+  background: var(--lm-bg-surface);
+  border: 1px solid var(--lm-border-subtle);
   border-radius: 8px;
+  transition:
+    background-color 0.2s ease,
+    border-color 0.2s ease;
 }
 
 .setting-card {
@@ -59,12 +74,12 @@
 .setting-title {
   font-size: 14px;
   font-weight: 500;
-  color: #1a1a1a;
+  color: var(--lm-text-primary);
 }
 
 .setting-description {
   font-size: 12px;
-  color: #666666;
+  color: var(--lm-text-secondary);
 }
 
 .engine-card {
@@ -101,8 +116,8 @@
   width: 44px;
   height: 44px;
   border-radius: 10px;
-  background: #f5f3ff;
-  color: #6d28d9;
+  background: var(--lm-accent-soft-bg);
+  color: var(--lm-accent-text);
   display: grid;
   place-items: center;
   font-size: 20px;
@@ -111,7 +126,7 @@
 .engine-title {
   font-size: 15px;
   font-weight: 600;
-  color: #1a1a1a;
+  color: var(--lm-text-primary);
 }
 
 .repo-link {
@@ -119,9 +134,13 @@
   align-items: center;
   gap: 5px;
   margin-top: 3px;
-  color: #6d28d9;
+  color: var(--lm-accent-text);
   font-size: 12px;
   text-decoration: none;
+}
+
+.repo-link:hover {
+  text-decoration: underline;
 }
 
 .repo-link sl-icon {
@@ -135,53 +154,53 @@
   border-radius: 999px;
   padding: 5px 9px;
   font-size: 12px;
-  border: 1px solid #e5e7eb;
-  color: #666666;
-  background: #fafafa;
+  border: 1px solid var(--lm-border-default);
+  color: var(--lm-text-secondary);
+  background: var(--lm-bg-recessed);
 }
 
 .status-dot {
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: #9ca3af;
+  background: var(--lm-text-muted);
 }
 
 .status-pill.installed {
-  color: #166534;
-  background: #f0fdf4;
-  border-color: #bbf7d0;
+  color: var(--lm-status-success-text);
+  background: var(--lm-status-success-bg);
+  border-color: var(--lm-status-success-border);
 }
 
 .status-pill.installed .status-dot {
-  background: #22c55e;
+  background: var(--lm-status-success);
 }
 
 .status-pill.installing {
-  color: #6d28d9;
-  background: #f5f3ff;
-  border-color: #ddd6fe;
+  color: var(--lm-accent-text);
+  background: var(--lm-accent-soft-bg);
+  border-color: var(--lm-border-accent);
 }
 
 .status-pill.installing .status-dot {
-  background: #7c3aed;
+  background: var(--lm-accent-text);
   animation: pulse 1.2s infinite;
 }
 
 .status-pill.error {
-  color: #991b1b;
-  background: #fef2f2;
-  border-color: #fecaca;
+  color: var(--lm-status-danger-text);
+  background: var(--lm-status-danger-bg);
+  border-color: var(--lm-status-danger-border);
 }
 
 .status-pill.error .status-dot {
-  background: #ef4444;
+  background: var(--lm-status-danger);
 }
 
 .engine-details {
   gap: 8px;
   flex-wrap: wrap;
-  color: #666666;
+  color: var(--lm-text-secondary);
   font-size: 12px;
 }
 
@@ -193,21 +212,21 @@
 .meta-tag {
   border-radius: 999px;
   padding: 4px 8px;
-  border: 1px solid #ede9fe;
-  background: #f5f3ff;
-  color: #6d28d9;
+  border: 1px solid var(--lm-border-accent);
+  background: var(--lm-accent-soft-bg);
+  color: var(--lm-accent-text);
   font-weight: 500;
 }
 
 .meta-tag {
-  background: #fafafa;
-  border-color: #e5e7eb;
-  color: #4b5563;
+  background: var(--lm-bg-recessed);
+  border-color: var(--lm-border-default);
+  color: var(--lm-text-secondary);
 }
 
 .install-path {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  color: #6b7280;
+  color: var(--lm-text-muted);
   word-break: break-all;
 }
 
@@ -216,8 +235,8 @@
   flex-direction: column;
   gap: 10px;
   padding: 12px 14px;
-  background: #fafafa;
-  border: 1px solid #eeeeee;
+  background: var(--lm-bg-recessed);
+  border: 1px solid var(--lm-border-subtle);
   border-radius: 8px;
 }
 
@@ -234,7 +253,7 @@
 }
 
 .storage-control label {
-  color: #666666;
+  color: var(--lm-text-secondary);
   font-size: 12px;
   font-weight: 500;
 }
@@ -250,7 +269,7 @@
 .storage-usage-line,
 .models-dir-line {
   font-size: 12px;
-  color: #6b7280;
+  color: var(--lm-text-muted);
 }
 
 .storage-path-line {
@@ -261,7 +280,7 @@
 }
 
 .storage-path-label {
-  color: #4b5563;
+  color: var(--lm-text-secondary);
   font-weight: 500;
 }
 
@@ -285,15 +304,15 @@
 }
 
 .storage-notice.warning {
-  background: #fffbeb;
-  border: 1px solid #fde68a;
-  color: #92400e;
+  background: var(--lm-status-warning-bg);
+  border: 1px solid var(--lm-status-warning-border);
+  color: var(--lm-status-warning-text);
 }
 
 .storage-notice.danger {
-  background: #fef2f2;
-  border: 1px solid #fecaca;
-  color: #991b1b;
+  background: var(--lm-status-danger-bg);
+  border: 1px solid var(--lm-status-danger-border);
+  color: var(--lm-status-danger-text);
 }
 
 .storage-action-banner {
@@ -304,18 +323,18 @@
   gap: 12px;
   padding: 12px 14px;
   border-radius: 8px;
-  background: #f5f3ff;
-  border: 1px solid #ddd6fe;
+  background: var(--lm-accent-soft-bg);
+  border: 1px solid var(--lm-border-accent);
 }
 
 .storage-action-banner.warning {
-  background: #fffbeb;
-  border-color: #fde68a;
+  background: var(--lm-status-warning-bg);
+  border-color: var(--lm-status-warning-border);
 }
 
 .storage-action-banner.danger {
-  background: #fef2f2;
-  border-color: #fecaca;
+  background: var(--lm-status-danger-bg);
+  border-color: var(--lm-status-danger-border);
 }
 
 .storage-action-copy {
@@ -329,18 +348,18 @@
 .storage-action-title {
   font-size: 13px;
   font-weight: 600;
-  color: #1f2937;
+  color: var(--lm-text-primary);
 }
 
 .storage-action-subtitle {
   font-size: 12px;
-  color: #4b5563;
+  color: var(--lm-text-secondary);
   line-height: 1.4;
 }
 
 .storage-error-text {
   font-size: 12px;
-  color: #b91c1c;
+  color: var(--lm-status-danger-text);
   font-weight: 500;
 }
 
@@ -352,7 +371,7 @@
 }
 
 .engine-summary {
-  color: #6b7280;
+  color: var(--lm-text-muted);
 }
 
 .engine-controls {
@@ -369,7 +388,7 @@
 }
 
 .backend-control label {
-  color: #666666;
+  color: var(--lm-text-secondary);
   font-size: 12px;
 }
 
@@ -379,15 +398,15 @@
 }
 
 .progress-message {
-  color: #666666;
+  color: var(--lm-text-secondary);
   font-size: 12px;
 }
 
 .models-placeholder {
   padding: 18px 20px;
-  color: #6b7280;
+  color: var(--lm-text-muted);
   font-size: 13px;
-  background: #fafafa;
+  background: var(--lm-bg-recessed);
 }
 
 .models-section {
@@ -413,14 +432,14 @@
 .models-title {
   font-size: 15px;
   font-weight: 600;
-  color: #1a1a1a;
+  color: var(--lm-text-primary);
 }
 
 .count-pill {
   border-radius: 999px;
-  background: #f5f3ff;
-  color: #6d28d9;
-  border: 1px solid #ede9fe;
+  background: var(--lm-accent-soft-bg);
+  color: var(--lm-accent-text);
+  border: 1px solid var(--lm-border-accent);
   padding: 4px 8px;
   font-size: 11px;
 }
@@ -435,7 +454,7 @@
 }
 
 .models-controls sl-icon-button {
-  color: #6d28d9;
+  color: var(--lm-accent-text);
 }
 
 .models-list {
@@ -451,7 +470,7 @@
 }
 
 .model-card.default-model {
-  border-color: #8b5cf6;
+  border-color: var(--lm-accent-text);
 }
 
 .model-main {
@@ -466,7 +485,7 @@
 }
 
 .model-name {
-  color: #1a1a1a;
+  color: var(--lm-text-primary);
   font-size: 14px;
   font-weight: 600;
 }
@@ -476,12 +495,12 @@
 }
 
 .model-description {
-  color: #666666;
+  color: var(--lm-text-secondary);
   font-size: 12px;
 }
 
 .model-recipe {
-  color: #6b7280;
+  color: var(--lm-text-muted);
   font-size: 11px;
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
 }
@@ -493,7 +512,7 @@
 }
 
 .model-progress-message {
-  color: #6d28d9;
+  color: var(--lm-accent-text);
   font-size: 11px;
 }
 
@@ -505,11 +524,11 @@
 }
 
 .models-empty {
-  border: 1px dashed #d1d5db;
+  border: 1px dashed var(--lm-border-default);
   border-radius: 8px;
   padding: 20px;
   text-align: center;
-  color: #6b7280;
+  color: var(--lm-text-muted);
   font-size: 13px;
 }
 
