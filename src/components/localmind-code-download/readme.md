@@ -17,12 +17,12 @@
 
 ### Used by
 
- - [localmind-message](../localmind-message)
+ - [localmind-code-execution](../localmind-message/localmind-code-execution)
 
 ### Graph
 ```mermaid
 graph TD;
-  localmind-message --> localmind-code-download
+  localmind-code-execution --> localmind-code-download
   style localmind-code-download fill:#f9f,stroke:#333,stroke-width:4px
 ```
 

@@ -5,12 +5,10 @@
  * It contains typing information for all components that exist in this project.
  */
 import { HTMLStencilElement, JSXBase } from "@stencil/core/internal";
-import { LocalMindSettings, Message, OllamaModel, ProjectSource, ThinkingLevel } from "./types/interfaces";
-import { GeneratedImageAttachment } from "./components/localmind-generated-image-card/localmind-generated-image-card";
+import { LocalMindSettings, Message, OllamaModel, ProjectSource, ThinkingLevel, ToolCall } from "./types/interfaces";
 import { MapWidgetData } from "./utils/utility";
 import { OllamaModel as OllamaModel1 } from "./components";
-export { LocalMindSettings, Message, OllamaModel, ProjectSource, ThinkingLevel } from "./types/interfaces";
-export { GeneratedImageAttachment } from "./components/localmind-generated-image-card/localmind-generated-image-card";
+export { LocalMindSettings, Message, OllamaModel, ProjectSource, ThinkingLevel, ToolCall } from "./types/interfaces";
 export { MapWidgetData } from "./utils/utility";
 export { OllamaModel as OllamaModel1 } from "./components";
 export namespace Components {
@@ -39,6 +37,11 @@ export namespace Components {
     interface LocalmindCodeDownload {
         "code": string;
         "extension": string;
+    }
+    interface LocalmindCodeExecution {
+        "call": ToolCall;
+        "executionMessage"?: Message;
+        "result": CodeExecutionResult | null;
     }
     interface LocalmindComposer {
         "chatHistory": Message[];
@@ -77,6 +80,10 @@ export namespace Components {
         "hide": () => Promise<void>;
         "open": boolean;
         "show": (id: string, name: string) => Promise<void>;
+    }
+    interface LocalmindDiagramCard {
+        "diagram": DiagramAttachment;
+        "messageId": string;
     }
     interface LocalmindFullscreenDiagram {
         "diagramTitle": string;
@@ -257,6 +264,13 @@ export namespace Components {
     interface LocalmindTempConvCard {
         "isActive": boolean;
     }
+    interface LocalmindToolIndicator {
+        "call": ToolCall;
+    }
+    interface LocalmindUserMessageEdit {
+        "hasAttachments": boolean;
+        "initialContent": string;
+    }
     interface LocalmindWelcome {
         "attachedFiles": File[];
         "chatHistory": Message[];
@@ -285,6 +299,10 @@ export interface LocalmindCreateProjectModalCustomEvent<T> extends CustomEvent<T
 export interface LocalmindDeleteModalCustomEvent<T> extends CustomEvent<T> {
     detail: T;
     target: HTMLLocalmindDeleteModalElement;
+}
+export interface LocalmindDiagramCardCustomEvent<T> extends CustomEvent<T> {
+    detail: T;
+    target: HTMLLocalmindDiagramCardElement;
 }
 export interface LocalmindFullscreenDiagramCustomEvent<T> extends CustomEvent<T> {
     detail: T;
@@ -362,6 +380,10 @@ export interface LocalmindSidebarCustomEvent<T> extends CustomEvent<T> {
     detail: T;
     target: HTMLLocalmindSidebarElement;
 }
+export interface LocalmindUserMessageEditCustomEvent<T> extends CustomEvent<T> {
+    detail: T;
+    target: HTMLLocalmindUserMessageEditElement;
+}
 declare global {
     interface HTMLLocalmindAboutModalElement extends Components.LocalmindAboutModal, HTMLStencilElement {
     }
@@ -409,6 +431,12 @@ declare global {
     var HTMLLocalmindCodeDownloadElement: {
         prototype: HTMLLocalmindCodeDownloadElement;
         new (): HTMLLocalmindCodeDownloadElement;
+    };
+    interface HTMLLocalmindCodeExecutionElement extends Components.LocalmindCodeExecution, HTMLStencilElement {
+    }
+    var HTMLLocalmindCodeExecutionElement: {
+        prototype: HTMLLocalmindCodeExecutionElement;
+        new (): HTMLLocalmindCodeExecutionElement;
     };
     interface HTMLLocalmindComposerElementEventMap {
         "promptEvent": { text: string; files: File[] };
@@ -499,6 +527,23 @@ declare global {
     var HTMLLocalmindDeleteModalElement: {
         prototype: HTMLLocalmindDeleteModalElement;
         new (): HTMLLocalmindDeleteModalElement;
+    };
+    interface HTMLLocalmindDiagramCardElementEventMap {
+        "fullscreenDiagram": { svg: string; title: string; fileName: string };
+    }
+    interface HTMLLocalmindDiagramCardElement extends Components.LocalmindDiagramCard, HTMLStencilElement {
+        addEventListener<K extends keyof HTMLLocalmindDiagramCardElementEventMap>(type: K, listener: (this: HTMLLocalmindDiagramCardElement, ev: LocalmindDiagramCardCustomEvent<HTMLLocalmindDiagramCardElementEventMap[K]>) => any, options?: boolean | AddEventListenerOptions): void;
+        addEventListener<K extends keyof DocumentEventMap>(type: K, listener: (this: Document, ev: DocumentEventMap[K]) => any, options?: boolean | AddEventListenerOptions): void;
+        addEventListener<K extends keyof HTMLElementEventMap>(type: K, listener: (this: HTMLElement, ev: HTMLElementEventMap[K]) => any, options?: boolean | AddEventListenerOptions): void;
+        addEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | AddEventListenerOptions): void;
+        removeEventListener<K extends keyof HTMLLocalmindDiagramCardElementEventMap>(type: K, listener: (this: HTMLLocalmindDiagramCardElement, ev: LocalmindDiagramCardCustomEvent<HTMLLocalmindDiagramCardElementEventMap[K]>) => any, options?: boolean | EventListenerOptions): void;
+        removeEventListener<K extends keyof DocumentEventMap>(type: K, listener: (this: Document, ev: DocumentEventMap[K]) => any, options?: boolean | EventListenerOptions): void;
+        removeEventListener<K extends keyof HTMLElementEventMap>(type: K, listener: (this: HTMLElement, ev: HTMLElementEventMap[K]) => any, options?: boolean | EventListenerOptions): void;
+        removeEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | EventListenerOptions): void;
+    }
+    var HTMLLocalmindDiagramCardElement: {
+        prototype: HTMLLocalmindDiagramCardElement;
+        new (): HTMLLocalmindDiagramCardElement;
     };
     interface HTMLLocalmindFullscreenDiagramElementEventMap {
         "closeFullscreen": void;
@@ -976,6 +1021,30 @@ declare global {
         prototype: HTMLLocalmindTempConvCardElement;
         new (): HTMLLocalmindTempConvCardElement;
     };
+    interface HTMLLocalmindToolIndicatorElement extends Components.LocalmindToolIndicator, HTMLStencilElement {
+    }
+    var HTMLLocalmindToolIndicatorElement: {
+        prototype: HTMLLocalmindToolIndicatorElement;
+        new (): HTMLLocalmindToolIndicatorElement;
+    };
+    interface HTMLLocalmindUserMessageEditElementEventMap {
+        "saveEdit": string;
+        "cancelEdit": void;
+    }
+    interface HTMLLocalmindUserMessageEditElement extends Components.LocalmindUserMessageEdit, HTMLStencilElement {
+        addEventListener<K extends keyof HTMLLocalmindUserMessageEditElementEventMap>(type: K, listener: (this: HTMLLocalmindUserMessageEditElement, ev: LocalmindUserMessageEditCustomEvent<HTMLLocalmindUserMessageEditElementEventMap[K]>) => any, options?: boolean | AddEventListenerOptions): void;
+        addEventListener<K extends keyof DocumentEventMap>(type: K, listener: (this: Document, ev: DocumentEventMap[K]) => any, options?: boolean | AddEventListenerOptions): void;
+        addEventListener<K extends keyof HTMLElementEventMap>(type: K, listener: (this: HTMLElement, ev: HTMLElementEventMap[K]) => any, options?: boolean | AddEventListenerOptions): void;
+        addEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | AddEventListenerOptions): void;
+        removeEventListener<K extends keyof HTMLLocalmindUserMessageEditElementEventMap>(type: K, listener: (this: HTMLLocalmindUserMessageEditElement, ev: LocalmindUserMessageEditCustomEvent<HTMLLocalmindUserMessageEditElementEventMap[K]>) => any, options?: boolean | EventListenerOptions): void;
+        removeEventListener<K extends keyof DocumentEventMap>(type: K, listener: (this: Document, ev: DocumentEventMap[K]) => any, options?: boolean | EventListenerOptions): void;
+        removeEventListener<K extends keyof HTMLElementEventMap>(type: K, listener: (this: HTMLElement, ev: HTMLElementEventMap[K]) => any, options?: boolean | EventListenerOptions): void;
+        removeEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | EventListenerOptions): void;
+    }
+    var HTMLLocalmindUserMessageEditElement: {
+        prototype: HTMLLocalmindUserMessageEditElement;
+        new (): HTMLLocalmindUserMessageEditElement;
+    };
     interface HTMLLocalmindWelcomeElement extends Components.LocalmindWelcome, HTMLStencilElement {
     }
     var HTMLLocalmindWelcomeElement: {
@@ -989,11 +1058,13 @@ declare global {
         "localmind-attachment-overlay": HTMLLocalmindAttachmentOverlayElement;
         "localmind-audio-visualizer": HTMLLocalmindAudioVisualizerElement;
         "localmind-code-download": HTMLLocalmindCodeDownloadElement;
+        "localmind-code-execution": HTMLLocalmindCodeExecutionElement;
         "localmind-composer": HTMLLocalmindComposerElement;
         "localmind-context-indicator": HTMLLocalmindContextIndicatorElement;
         "localmind-cost-indicator": HTMLLocalmindCostIndicatorElement;
         "localmind-create-project-modal": HTMLLocalmindCreateProjectModalElement;
         "localmind-delete-modal": HTMLLocalmindDeleteModalElement;
+        "localmind-diagram-card": HTMLLocalmindDiagramCardElement;
         "localmind-fullscreen-diagram": HTMLLocalmindFullscreenDiagramElement;
         "localmind-fullscreen-image": HTMLLocalmindFullscreenImageElement;
         "localmind-generated-image-card": HTMLLocalmindGeneratedImageCardElement;
@@ -1036,6 +1107,8 @@ declare global {
         "localmind-sidebar": HTMLLocalmindSidebarElement;
         "localmind-splash": HTMLLocalmindSplashElement;
         "localmind-temp-conv-card": HTMLLocalmindTempConvCardElement;
+        "localmind-tool-indicator": HTMLLocalmindToolIndicatorElement;
+        "localmind-user-message-edit": HTMLLocalmindUserMessageEditElement;
         "localmind-welcome": HTMLLocalmindWelcomeElement;
     }
 }
@@ -1064,6 +1137,11 @@ declare namespace LocalJSX {
     interface LocalmindCodeDownload {
         "code": string;
         "extension"?: string;
+    }
+    interface LocalmindCodeExecution {
+        "call": ToolCall;
+        "executionMessage"?: Message;
+        "result"?: CodeExecutionResult | null;
     }
     interface LocalmindComposer {
         "chatHistory": Message[];
@@ -1108,6 +1186,11 @@ declare namespace LocalJSX {
         "onDeleteConfirm"?: (event: LocalmindDeleteModalCustomEvent<string>) => void;
         "onProjectDeleteConfirm"?: (event: LocalmindDeleteModalCustomEvent<{ id: string; deleteChats: boolean }>) => void;
         "open"?: boolean;
+    }
+    interface LocalmindDiagramCard {
+        "diagram": DiagramAttachment;
+        "messageId"?: string;
+        "onFullscreenDiagram"?: (event: LocalmindDiagramCardCustomEvent<{ svg: string; title: string; fileName: string }>) => void;
     }
     interface LocalmindFullscreenDiagram {
         "diagramTitle"?: string;
@@ -1297,6 +1380,15 @@ declare namespace LocalJSX {
     interface LocalmindTempConvCard {
         "isActive"?: boolean;
     }
+    interface LocalmindToolIndicator {
+        "call": ToolCall;
+    }
+    interface LocalmindUserMessageEdit {
+        "hasAttachments"?: boolean;
+        "initialContent"?: string;
+        "onCancelEdit"?: (event: LocalmindUserMessageEditCustomEvent<void>) => void;
+        "onSaveEdit"?: (event: LocalmindUserMessageEditCustomEvent<string>) => void;
+    }
     interface LocalmindWelcome {
         "attachedFiles"?: File[];
         "chatHistory"?: Message[];
@@ -1308,11 +1400,13 @@ declare namespace LocalJSX {
         "localmind-attachment-overlay": LocalmindAttachmentOverlay;
         "localmind-audio-visualizer": LocalmindAudioVisualizer;
         "localmind-code-download": LocalmindCodeDownload;
+        "localmind-code-execution": LocalmindCodeExecution;
         "localmind-composer": LocalmindComposer;
         "localmind-context-indicator": LocalmindContextIndicator;
         "localmind-cost-indicator": LocalmindCostIndicator;
         "localmind-create-project-modal": LocalmindCreateProjectModal;
         "localmind-delete-modal": LocalmindDeleteModal;
+        "localmind-diagram-card": LocalmindDiagramCard;
         "localmind-fullscreen-diagram": LocalmindFullscreenDiagram;
         "localmind-fullscreen-image": LocalmindFullscreenImage;
         "localmind-generated-image-card": LocalmindGeneratedImageCard;
@@ -1355,6 +1449,8 @@ declare namespace LocalJSX {
         "localmind-sidebar": LocalmindSidebar;
         "localmind-splash": LocalmindSplash;
         "localmind-temp-conv-card": LocalmindTempConvCard;
+        "localmind-tool-indicator": LocalmindToolIndicator;
+        "localmind-user-message-edit": LocalmindUserMessageEdit;
         "localmind-welcome": LocalmindWelcome;
     }
 }
@@ -1368,11 +1464,13 @@ declare module "@stencil/core" {
             "localmind-attachment-overlay": LocalJSX.LocalmindAttachmentOverlay & JSXBase.HTMLAttributes<HTMLLocalmindAttachmentOverlayElement>;
             "localmind-audio-visualizer": LocalJSX.LocalmindAudioVisualizer & JSXBase.HTMLAttributes<HTMLLocalmindAudioVisualizerElement>;
             "localmind-code-download": LocalJSX.LocalmindCodeDownload & JSXBase.HTMLAttributes<HTMLLocalmindCodeDownloadElement>;
+            "localmind-code-execution": LocalJSX.LocalmindCodeExecution & JSXBase.HTMLAttributes<HTMLLocalmindCodeExecutionElement>;
             "localmind-composer": LocalJSX.LocalmindComposer & JSXBase.HTMLAttributes<HTMLLocalmindComposerElement>;
             "localmind-context-indicator": LocalJSX.LocalmindContextIndicator & JSXBase.HTMLAttributes<HTMLLocalmindContextIndicatorElement>;
             "localmind-cost-indicator": LocalJSX.LocalmindCostIndicator & JSXBase.HTMLAttributes<HTMLLocalmindCostIndicatorElement>;
             "localmind-create-project-modal": LocalJSX.LocalmindCreateProjectModal & JSXBase.HTMLAttributes<HTMLLocalmindCreateProjectModalElement>;
             "localmind-delete-modal": LocalJSX.LocalmindDeleteModal & JSXBase.HTMLAttributes<HTMLLocalmindDeleteModalElement>;
+            "localmind-diagram-card": LocalJSX.LocalmindDiagramCard & JSXBase.HTMLAttributes<HTMLLocalmindDiagramCardElement>;
             "localmind-fullscreen-diagram": LocalJSX.LocalmindFullscreenDiagram & JSXBase.HTMLAttributes<HTMLLocalmindFullscreenDiagramElement>;
             "localmind-fullscreen-image": LocalJSX.LocalmindFullscreenImage & JSXBase.HTMLAttributes<HTMLLocalmindFullscreenImageElement>;
             "localmind-generated-image-card": LocalJSX.LocalmindGeneratedImageCard & JSXBase.HTMLAttributes<HTMLLocalmindGeneratedImageCardElement>;
@@ -1415,6 +1513,8 @@ declare module "@stencil/core" {
             "localmind-sidebar": LocalJSX.LocalmindSidebar & JSXBase.HTMLAttributes<HTMLLocalmindSidebarElement>;
             "localmind-splash": LocalJSX.LocalmindSplash & JSXBase.HTMLAttributes<HTMLLocalmindSplashElement>;
             "localmind-temp-conv-card": LocalJSX.LocalmindTempConvCard & JSXBase.HTMLAttributes<HTMLLocalmindTempConvCardElement>;
+            "localmind-tool-indicator": LocalJSX.LocalmindToolIndicator & JSXBase.HTMLAttributes<HTMLLocalmindToolIndicatorElement>;
+            "localmind-user-message-edit": LocalJSX.LocalmindUserMessageEdit & JSXBase.HTMLAttributes<HTMLLocalmindUserMessageEditElement>;
             "localmind-welcome": LocalJSX.LocalmindWelcome & JSXBase.HTMLAttributes<HTMLLocalmindWelcomeElement>;
         }
     }

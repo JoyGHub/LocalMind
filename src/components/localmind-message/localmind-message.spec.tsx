@@ -13,6 +13,10 @@ jest.mock('../../services/diagram.service', () => ({
 import { LocalMindMessage } from './localmind-message';
 import { LocalMindFullscreenDiagram } from '../localmind-fullscreen-diagram/localmind-fullscreen-diagram';
 import { LocalMindGeneratedImageCard } from '../localmind-generated-image-card/localmind-generated-image-card';
+import { LocalMindCodeExecution } from './localmind-code-execution/localmind-code-execution';
+import { LocalMindDiagramCard } from './localmind-diagram-card/localmind-diagram-card';
+import { LocalMindToolIndicator } from './localmind-tool-indicator/localmind-tool-indicator';
+import { LocalMindUserMessageEdit } from './localmind-user-message-edit/localmind-user-message-edit';
 import { renderDiagram } from '../../services/diagram.service';
 
 describe('localmind-message', () => {
@@ -89,7 +93,7 @@ describe('localmind-message', () => {
 
   it('renders diagram attachments through Mermaid without changing Markdown rendering', async () => {
     const page = await newSpecPage({
-      components: [LocalMindMessage, LocalMindFullscreenDiagram],
+      components: [LocalMindMessage, LocalMindDiagramCard, LocalMindFullscreenDiagram],
       html: '<localmind-message></localmind-message>',
     });
     page.rootInstance.message = {
@@ -107,15 +111,16 @@ describe('localmind-message', () => {
     await Promise.resolve();
     await page.waitForChanges();
 
+    const diagramCard = page.root!.shadowRoot!.querySelector('localmind-diagram-card')!;
     expect(renderDiagram).toHaveBeenCalledWith('flowchart LR\n  web --> api', expect.any(String));
-    expect(page.root!.shadowRoot!.querySelector('.diagram-title')?.textContent).toBe('Service architecture');
-    expect(page.root!.shadowRoot!.querySelector('.diagram-render .rendered-diagram')).not.toBeNull();
-    expect(page.root!.shadowRoot!.querySelector('.diagram-source code')?.textContent).toBe('flowchart LR\n  web --> api');
+    expect(diagramCard.shadowRoot!.querySelector('.diagram-title')?.textContent).toBe('Service architecture');
+    expect(diagramCard.shadowRoot!.querySelector('.diagram-render .rendered-diagram')).not.toBeNull();
+    expect(diagramCard.shadowRoot!.querySelector('.diagram-source code')?.textContent).toBe('flowchart LR\n  web --> api');
     expect(page.root!.shadowRoot!.querySelector('.assistant-response-content')?.innerHTML).toBe('Here is the architecture.');
-    expect(page.root!.shadowRoot!.querySelector('[aria-label="View diagram fullscreen"]')).not.toBeNull();
-    expect(page.root!.shadowRoot!.querySelector('[aria-label="Download diagram as SVG"]')).not.toBeNull();
+    expect(diagramCard.shadowRoot!.querySelector('[aria-label="View diagram fullscreen"]')).not.toBeNull();
+    expect(diagramCard.shadowRoot!.querySelector('[aria-label="Download diagram as SVG"]')).not.toBeNull();
 
-    page.root!.shadowRoot!.querySelector<HTMLButtonElement>('[aria-label="View diagram fullscreen"]')!.click();
+    diagramCard.shadowRoot!.querySelector<HTMLButtonElement>('[aria-label="View diagram fullscreen"]')!.click();
     await page.waitForChanges();
     const fullscreenDiagram = page.root!.shadowRoot!.querySelector('localmind-fullscreen-diagram') as (HTMLElement & { svg: string; diagramTitle: string }) | null;
     expect(fullscreenDiagram?.svg).toContain('<svg class="rendered-diagram"></svg>');
@@ -125,7 +130,7 @@ describe('localmind-message', () => {
 
   it('shows tool calls even when the assistant also returned text', async () => {
     const page = await newSpecPage({
-      components: [LocalMindMessage],
+      components: [LocalMindMessage, LocalMindToolIndicator],
       html: '<localmind-message></localmind-message>',
     });
     page.rootInstance.message = {
@@ -137,7 +142,7 @@ describe('localmind-message', () => {
     };
     await page.waitForChanges();
 
-    const indicator = page.root!.shadowRoot!.querySelector('.tool-indicator');
+    const indicator = page.root!.shadowRoot!.querySelector('localmind-tool-indicator')?.shadowRoot?.querySelector('.tool-indicator');
     expect(indicator?.textContent).toContain('Searching for example...');
     expect(indicator?.querySelector('strong')?.textContent).toBe('example');
     expect(indicator?.querySelector('sl-icon')?.getAttribute('name')).toBe('search');
@@ -145,7 +150,7 @@ describe('localmind-message', () => {
 
   it('formats tool arguments into clear status messages', async () => {
     const page = await newSpecPage({
-      components: [LocalMindMessage],
+      components: [LocalMindMessage, LocalMindToolIndicator],
       html: '<localmind-message></localmind-message>',
     });
     page.rootInstance.message = {
@@ -160,7 +165,9 @@ describe('localmind-message', () => {
     };
     await page.waitForChanges();
 
-    const indicators = Array.from(page.root!.shadowRoot!.querySelectorAll('.tool-indicator'));
+    const indicators = Array.from(page.root!.shadowRoot!.querySelectorAll('localmind-tool-indicator')).map(el =>
+      el.shadowRoot!.querySelector('.tool-indicator')!,
+    );
     expect(indicators[0].textContent).toContain('Converting from km to mi...');
     expect(Array.from(indicators[0].querySelectorAll('strong')).map(element => element.textContent)).toEqual(['km', 'mi']);
     expect(indicators[1].textContent).toContain('Generating a PDF about A guide to gardening...');
@@ -169,7 +176,7 @@ describe('localmind-message', () => {
 
   it('updates code execution output as progress messages arrive', async () => {
     const page = await newSpecPage({
-      components: [LocalMindMessage],
+      components: [LocalMindMessage, LocalMindCodeExecution],
       html: '<localmind-message></localmind-message>',
     });
     page.rootInstance.message = {
@@ -201,7 +208,7 @@ describe('localmind-message', () => {
     ];
     await page.waitForChanges();
 
-    const codeExecution = page.root!.shadowRoot!.querySelector('.code-execution');
+    const codeExecution = page.root!.shadowRoot!.querySelector('localmind-code-execution')?.shadowRoot?.querySelector('.code-execution');
     expect(codeExecution?.hasAttribute('open')).toBe(true);
     expect(codeExecution?.textContent).toContain('Run Python');
     expect(codeExecution?.textContent).toContain('print("hello")');
@@ -235,7 +242,7 @@ describe('localmind-message', () => {
 
   it('strips ANSI escape sequences from stderr and marks failed executions', async () => {
     const page = await newSpecPage({
-      components: [LocalMindMessage],
+      components: [LocalMindMessage, LocalMindCodeExecution],
       html: '<localmind-message></localmind-message>',
     });
     page.rootInstance.message = {
@@ -271,7 +278,7 @@ describe('localmind-message', () => {
     ];
     await page.waitForChanges();
 
-    const codeExecution = page.root!.shadowRoot!.querySelector('.code-execution');
+    const codeExecution = page.root!.shadowRoot!.querySelector('localmind-code-execution')?.shadowRoot?.querySelector('.code-execution');
     expect(codeExecution?.classList.contains('code-execution-failed')).toBe(true);
     expect(codeExecution?.textContent).toContain('stderr');
     expect(codeExecution?.textContent).not.toContain('Output');
@@ -285,7 +292,7 @@ describe('localmind-message', () => {
 
   it('renders clean failure status when execute_code fails without exit_code or duration_ms', async () => {
     const page = await newSpecPage({
-      components: [LocalMindMessage],
+      components: [LocalMindMessage, LocalMindCodeExecution],
       html: '<localmind-message></localmind-message>',
     });
     page.rootInstance.message = {
@@ -308,7 +315,7 @@ describe('localmind-message', () => {
     ];
     await page.waitForChanges();
 
-    const codeExecution = page.root!.shadowRoot!.querySelector('.code-execution');
+    const codeExecution = page.root!.shadowRoot!.querySelector('localmind-code-execution')?.shadowRoot?.querySelector('.code-execution');
     expect(codeExecution?.classList.contains('code-execution-failed')).toBe(true);
     expect(codeExecution?.classList.contains('code-execution-running')).toBe(false);
     expect(codeExecution?.textContent).toContain('network error');
@@ -319,7 +326,7 @@ describe('localmind-message', () => {
 
   it('preserves user collapse state across execution updates', async () => {
     const page = await newSpecPage({
-      components: [LocalMindMessage],
+      components: [LocalMindMessage, LocalMindCodeExecution],
       html: '<localmind-message></localmind-message>',
     });
     page.rootInstance.message = {
@@ -332,7 +339,7 @@ describe('localmind-message', () => {
     };
     await page.waitForChanges();
 
-    const codeExecution = page.root!.shadowRoot!.querySelector('.code-execution')!;
+    const codeExecution = page.root!.shadowRoot!.querySelector('localmind-code-execution')!.shadowRoot!.querySelector('.code-execution')!;
     expect(codeExecution.hasAttribute('open')).toBe(true);
 
     codeExecution.dispatchEvent(new CustomEvent('sl-hide', { bubbles: true }));
@@ -365,7 +372,7 @@ describe('localmind-message', () => {
 
   it('renders user-uploaded images as previews and shows Image-to-Image badge on edited results', async () => {
     const page = await newSpecPage({
-      components: [LocalMindMessage, LocalMindGeneratedImageCard],
+      components: [LocalMindMessage, LocalMindGeneratedImageCard, LocalMindToolIndicator, LocalMindUserMessageEdit],
       html: '<localmind-message></localmind-message>',
     });
     page.rootInstance.message = {
@@ -407,7 +414,7 @@ describe('localmind-message', () => {
     };
     await page.waitForChanges();
 
-    const indicator = page.root!.shadowRoot!.querySelector('.tool-indicator');
+    const indicator = page.root!.shadowRoot!.querySelector('localmind-tool-indicator')?.shadowRoot?.querySelector('.tool-indicator');
     expect(indicator?.textContent).toContain('Editing img_1: watercolor cat...');
     const imageCard = page.root!.shadowRoot!.querySelector('localmind-generated-image-card');
     expect(imageCard).not.toBeNull();

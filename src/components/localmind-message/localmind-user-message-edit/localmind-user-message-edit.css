@@ -1,0 +1,24 @@
+:host {
+  display: block;
+  width: 100%;
+}
+
+.user-edit-container {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.user-edit-textarea {
+  width: 100%;
+}
+
+.user-edit-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+sl-button[variant='primary']:not([outline])::part(base) {
+  color: var(--lm-sl-btn-on-color);
+}

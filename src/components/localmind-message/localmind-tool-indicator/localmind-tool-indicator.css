@@ -1,0 +1,31 @@
+:host {
+  display: block;
+}
+
+.tool-indicator {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: fit-content;
+  max-width: 100%;
+  margin-bottom: 15px;
+  padding: 7px 12px;
+  border-left: 3px solid var(--lm-accent-text);
+  border-radius: 0 8px 8px 0;
+  background: var(--lm-bg-surface);
+  color: var(--lm-text-secondary);
+  font-size: 0.9em;
+  line-height: 1.5;
+  user-select: none;
+}
+
+.tool-indicator sl-icon {
+  flex: 0 0 auto;
+  color: var(--lm-accent-text);
+  font-size: 1.05em;
+}
+
+.tool-indicator strong {
+  color: var(--lm-text-primary);
+  font-weight: 700;
+}

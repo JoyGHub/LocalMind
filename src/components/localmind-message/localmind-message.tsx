@@ -1,28 +1,8 @@
 import { Component, Element, Event, EventEmitter, h, Listen, Prop, State, Watch } from '@stencil/core';
-import hljs from 'highlight.js';
 import { Message, MessageAttachment, MessagePart, ToolCall } from '../../types/interfaces';
 import { MarkdownService } from '../../services/markdown.service';
 import { getMessageAttachments, getMessageParts } from '../../utils/message-parts';
 import { toImageDataUri } from '../../utils/conversation-images';
-import { sanitizeTerminalOutput } from '../../utils/ansi';
-import { renderDiagram } from '../../services/diagram.service';
-import { getActiveEffectiveTheme, themeService, type EffectiveTheme } from '../../services/theme.service';
-import { downloadSvg } from '../../utils/diagram-download';
-
-type ToolStatusPart = { text: string; emphasis?: boolean };
-type ToolStatus = { icon: string; parts: ToolStatusPart[] };
-type CodeExecutionResult = {
-  language: string;
-  stdout: string;
-  stderr: string;
-  exit_code: number | null;
-  success: boolean;
-  error: string | null;
-  duration_ms: number;
-  running?: boolean;
-};
-
-let nextDiagramRenderId = 0;
 
 @Component({
   tag: 'localmind-message',
@@ -39,28 +19,18 @@ export class LocalMindMessage {
   @Prop() isLastMessage!: boolean;
 
   @State() isHovered = false;
-  @State() openCodeExecutionBlocks: Record<number, boolean> = {};
   @State() fullscreenImage: { src: string; alt: string; fileName?: string } | null = null;
   @State() fullscreenDiagram: { svg: string; title: string; fileName: string } | null = null;
   @State() isEditing = false;
-  @State() editDraft = '';
-  @State() activeTheme: EffectiveTheme = getActiveEffectiveTheme();
 
   @Event({ bubbles: true, composed: true }) editUserMessageEvent!: EventEmitter<{ messageId: string; content: string }>;
 
   previousResponseText: string | null = null;
-  private editTextareaEl?: HTMLElement & { value?: string };
-  private diagramRenderKeys = new Map<number, string>();
-  private diagramRenderTokens = new Map<number, number>();
-  private unsubscribeTheme?: () => void;
 
   @Watch('message')
   handleMessageChange(newMessage: Message | undefined, oldMessage: Message | undefined) {
     if (newMessage?.id !== oldMessage?.id) {
-      this.openCodeExecutionBlocks = {};
-      this.diagramRenderKeys.clear();
       this.isEditing = false;
-      this.editDraft = '';
     }
   }
 
@@ -68,86 +38,17 @@ export class LocalMindMessage {
   handleEditRequested(event: CustomEvent<string>) {
     if (this.message?.role !== 'user' || event.detail !== this.message.id) return;
     event.stopPropagation();
-    this.editDraft = this.message.content;
     this.isEditing = true;
   }
 
   private handleEditCancel = () => {
     this.isEditing = false;
-    this.editDraft = '';
   };
 
-  private registerEditTextarea = (el: Element | undefined) => {
-    const textarea = el as (HTMLElement & { value?: string }) | undefined;
-    if (this.editTextareaEl === textarea) return;
-    if (this.editTextareaEl) {
-      this.editTextareaEl.removeEventListener('sl-input', this.handleEditInput);
-    }
-    this.editTextareaEl = textarea;
-    if (this.editTextareaEl) {
-      this.editTextareaEl.addEventListener('sl-input', this.handleEditInput);
-    }
-  };
-
-  private handleEditSave = () => {
+  private handleEditSave = (event: CustomEvent<string>) => {
     if (!this.message || this.message.role !== 'user') return;
-    const rawValue = this.editTextareaEl?.value ?? this.editDraft;
-    const trimmed = rawValue.trim();
-    const hasAttachments = Boolean(this.message.images?.length || this.message.attachedFiles?.length);
-    if (!trimmed && !hasAttachments) return;
-
     this.isEditing = false;
-    this.editUserMessageEvent.emit({ messageId: this.message.id, content: trimmed });
-  };
-
-  private handleEditKeyDown = (event: KeyboardEvent) => {
-    if (event.key === 'Escape') {
-      event.preventDefault();
-      this.handleEditCancel();
-    } else if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
-      event.preventDefault();
-      this.handleEditSave();
-    }
-  };
-
-  private handleEditInput = (event: Event) => {
-    const target = event.target as HTMLTextAreaElement & { value?: string };
-    this.editDraft = target?.value ?? '';
-  };
-
-  componentDidLoad() {
-    this.el.shadowRoot?.addEventListener('sl-show', this.boundHandleCodeExecutionToggle);
-    this.el.shadowRoot?.addEventListener('sl-hide', this.boundHandleCodeExecutionToggle);
-    this.unsubscribeTheme = themeService.subscribe(theme => {
-      if (this.activeTheme !== theme) {
-        this.activeTheme = theme;
-      }
-    });
-  }
-
-  disconnectedCallback() {
-    this.unsubscribeTheme?.();
-    this.unsubscribeTheme = undefined;
-    if (this.editTextareaEl) {
-      this.editTextareaEl.removeEventListener('sl-input', this.handleEditInput);
-      this.editTextareaEl = undefined;
-    }
-    this.el.shadowRoot?.removeEventListener('sl-show', this.boundHandleCodeExecutionToggle);
-    this.el.shadowRoot?.removeEventListener('sl-hide', this.boundHandleCodeExecutionToggle);
-  }
-
-  boundHandleCodeExecutionToggle = (event: Event) => {
-    const target = event.target as HTMLElement | null;
-    if (!target?.classList?.contains('code-execution')) return;
-    const indexAttr = target.getAttribute('data-code-index');
-    if (indexAttr === null) return;
-    const index = Number(indexAttr);
-    if (Number.isNaN(index)) return;
-
-    const isOpen = event.type === 'sl-show';
-    if ((this.openCodeExecutionBlocks[index] ?? true) !== isOpen) {
-      this.openCodeExecutionBlocks = { ...this.openCodeExecutionBlocks, [index]: isOpen };
-    }
+    this.editUserMessageEvent.emit({ messageId: this.message.id, content: event.detail });
   };
 
   getAssistantMessageForToolCall(call: ToolCall): Message {
@@ -163,26 +64,16 @@ export class LocalMindMessage {
     this.openFullscreenImage(generatedImage.url, generatedImage.prompt || 'Generated image', generatedImage.name);
   };
 
+  handleDiagramFullscreen = (event: CustomEvent<{ svg: string; title: string; fileName: string }>) => {
+    this.fullscreenDiagram = event.detail;
+  };
+
   handleCloseFullscreen = () => {
     this.fullscreenImage = null;
     this.fullscreenDiagram = null;
   };
 
-  openFullscreenDiagram = (diagram: Extract<MessageAttachment, { type: 'diagram' }>, index: number) => {
-    const svg = this.el.shadowRoot?.querySelector<SVGElement>(`.diagram-render[data-diagram-index="${index}"] svg`);
-    if (!svg) return;
-    this.fullscreenDiagram = { svg: svg.outerHTML, title: diagram.title, fileName: diagram.title };
-  };
-
-  downloadDiagram = (diagram: Extract<MessageAttachment, { type: 'diagram' }>, index: number) => {
-    const svg = this.el.shadowRoot?.querySelector<SVGElement>(`.diagram-render[data-diagram-index="${index}"] svg`);
-    if (!svg) return;
-    downloadSvg(svg.outerHTML, diagram.title);
-  };
-
   componentDidRender() {
-    void this.renderDiagramAttachment();
-
     const contentElements = this.el.shadowRoot?.querySelectorAll('.assistant-response-content');
     if (!contentElements?.length) return;
 
@@ -215,46 +106,6 @@ export class LocalMindMessage {
     }
   }
 
-  private async renderDiagramAttachment() {
-    const diagrams = this.message
-      ? getMessageAttachments(this.message).filter(
-        (attachment): attachment is Extract<MessageAttachment, { type: 'diagram' }> => attachment.type === 'diagram',
-      )
-      : [];
-    if (diagrams.length === 0) {
-      this.diagramRenderKeys.clear();
-      return;
-    }
-
-    await Promise.all(
-      diagrams.map(async (diagram, index) => {
-        const container = this.el.shadowRoot?.querySelector<HTMLElement>(`.diagram-render[data-diagram-index="${index}"]`);
-        if (!container) {
-          this.diagramRenderKeys.delete(index);
-          return;
-        }
-
-        const renderKey = `${this.message.id}:${index}:${this.activeTheme}:${diagram.mermaidCode}`;
-        if (this.diagramRenderKeys.get(index) === renderKey) return;
-
-        this.diagramRenderKeys.set(index, renderKey);
-        const renderToken = (this.diagramRenderTokens.get(index) ?? 0) + 1;
-        this.diagramRenderTokens.set(index, renderToken);
-        container.textContent = 'Rendering diagram...';
-
-        try {
-          const svg = await renderDiagram(diagram.mermaidCode, `localmind-diagram-${++nextDiagramRenderId}`);
-          if (renderToken !== this.diagramRenderTokens.get(index) || !container.isConnected) return;
-          container.innerHTML = svg;
-        } catch (error) {
-          if (renderToken !== this.diagramRenderTokens.get(index) || !container.isConnected) return;
-          const message = error instanceof Error ? error.message : String(error);
-          container.textContent = `Unable to render diagram: ${message}`;
-        }
-      }),
-    );
-  }
-
   animateTextFrom(content: Element, startIndex: number) {
     const textNodes: Text[] = [];
     const walker = document.createTreeWalker(content, NodeFilter.SHOW_TEXT);
@@ -278,232 +129,7 @@ export class LocalMindMessage {
     }
   }
 
-  getToolStatus(call: ToolCall): ToolStatus {
-    const args = call.function.arguments;
-    const getText = (key: string) => {
-      const value = args[key];
-      return typeof value === 'string' && value.trim() ? value.trim() : undefined;
-    };
-    const withDetail = (icon: string, prefix: string, detail: string | undefined, fallback: string) => ({
-      icon,
-      parts: [{ text: prefix }, { text: detail || fallback, emphasis: Boolean(detail) }, { text: '...' }],
-    });
-
-    switch (call.function.name) {
-      case 'search_web':
-        return withDetail('search', 'Searching for ', getText('query'), 'information');
-      case 'fetch_web_page':
-        return withDetail('globe', 'Reading ', getText('url'), 'the requested web page');
-      case 'search_place_by_query':
-        return withDetail('geo-alt', 'Finding places matching ', getText('query'), 'your search');
-      case 'search_nearby_places':
-        return withDetail('geo-alt', 'Finding nearby ', getText('category'), 'places');
-      case 'get_weather':
-        return withDetail('cloud-sun', 'Getting weather for ', getText('location'), 'your location');
-      case 'get_country_info':
-        return withDetail('globe', 'Getting info on ', getText('country_name'), 'the requested country');
-      case 'get_wikipedia_summary':
-        return withDetail('book', 'Looking up ', getText('topic'), 'that topic');
-      case 'get_world_time':
-        return withDetail('clock', 'Checking the time in ', getText('timezone'), 'the requested location');
-      case 'get_crypto_price':
-        return withDetail('currency-bitcoin', 'Checking the price of ', getText('coin_id'), 'that cryptocurrency');
-      case 'search_memories':
-        return withDetail('journal-text', 'Searching your memories for ', getText('query'), 'relevant details');
-      case 'generate_pdf_report':
-        return withDetail('file-earmark-pdf', 'Generating a PDF about ', getText('title'), 'your topic');
-      case 'generate_image': {
-        const inputImage = getText('input_image');
-        if (inputImage) {
-          return withDetail('image', `Editing ${inputImage}: `, getText('prompt'), 'your image');
-        }
-        return withDetail('image', 'Generating an image of ', getText('prompt'), 'your description');
-      }
-      case 'upscale_image': {
-        const rawScale = args?.scale;
-        const scaleLabel =
-          typeof rawScale === 'number' && Number.isFinite(rawScale)
-            ? `${rawScale}x`
-            : typeof rawScale === 'string' && rawScale.trim()
-              ? `${rawScale.trim().replace(/x$/i, '')}x`
-              : undefined;
-        return withDetail('arrows-angle-expand', 'Upscaling image ', scaleLabel, 'locally');
-      }
-      case 'calculator':
-        return { icon: 'calculator', parts: [{ text: 'Calculating...' }] };
-      case 'convert_units': {
-        const from = getText('from_unit');
-        const to = getText('to_unit');
-        return {
-          icon: 'arrow-left-right',
-          parts: [
-            { text: 'Converting from ' },
-            { text: from || 'one unit', emphasis: Boolean(from) },
-            { text: ' to ' },
-            { text: to || 'another unit', emphasis: Boolean(to) },
-            { text: '...' },
-          ],
-        };
-      }
-      case 'convert_timestamp_to_date':
-        return { icon: 'calendar3', parts: [{ text: 'Converting timestamp...' }] };
-      case 'get_user_latitude_and_longitude':
-        return { icon: 'geo-alt', parts: [{ text: 'Getting your location...' }] };
-      case 'get_all_memories':
-        return { icon: 'journal-text', parts: [{ text: 'Retrieving your saved memories...' }] };
-      case 'add_memory':
-        return { icon: 'bookmark-plus', parts: [{ text: 'Saving a memory...' }] };
-      default:
-        return {
-          icon: 'gear',
-          parts: [{ text: `Running ${call.function.name.replace(/_/g, ' ')}...` }],
-        };
-    }
-  }
-
-  getCodeExecutionResult(message?: Message): CodeExecutionResult | null {
-    if (!message) return null;
-    if (message.role !== 'tool' || message.name !== 'execute_code') return null;
-    try {
-      return JSON.parse(message.content);
-    } catch {
-      return null;
-    }
-  }
-
-  formatCodeLanguage(language: string): string {
-    const normalized = language.trim().toLowerCase();
-    if (normalized === 'python') return 'Python';
-    if (normalized === 'javascript') return 'JavaScript';
-    return language.trim() || 'code';
-  }
-
-  highlightCode(code: string, language: string): string {
-    const normalizedLang = language.trim().toLowerCase();
-    try {
-      if (normalizedLang && hljs.getLanguage(normalizedLang)) {
-        return hljs.highlight(code, { language: normalizedLang }).value;
-      }
-      return hljs.highlightAuto(code).value;
-    } catch {
-      return code.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-    }
-  }
-
-  getExecutionSummaryStatus(result: CodeExecutionResult | null): string {
-    if (!result || result.running) return 'Running...';
-    const hasDuration = typeof result.duration_ms === 'number' && Number.isFinite(result.duration_ms);
-    const durationSuffix = hasDuration ? ` · ${result.duration_ms} ms` : '';
-    if (result.success) return `Completed${durationSuffix}`;
-    if (result.exit_code === null) return `Timed out${durationSuffix}`;
-    if (typeof result.exit_code !== 'number') return `Failed${durationSuffix}`;
-    return `Failed (exit ${result.exit_code})${durationSuffix}`;
-  }
-
-  renderExecutionOutput(result: CodeExecutionResult | null) {
-    const stdout = sanitizeTerminalOutput(result?.stdout ?? '');
-    const stderr = sanitizeTerminalOutput(result?.stderr ?? '');
-    const error = sanitizeTerminalOutput(result?.error ?? '');
-    const hasStdout = stdout.length > 0;
-    const hasStderr = stderr.length > 0;
-    const hasError = error.length > 0;
-    const isRunning = !result || Boolean(result.running);
-    const statusText = result
-      ? result.running
-        ? hasStdout || hasStderr
-          ? 'Execution in progress...'
-          : 'Waiting for output...'
-        : result.exit_code === null
-          ? 'Exit code: timed out'
-          : typeof result.exit_code === 'number'
-            ? `Exit code: ${result.exit_code}`
-            : result.success
-              ? 'Completed'
-              : 'Execution failed'
-      : 'Waiting for output...';
-
-    return (
-      <div class="execution-output">
-        {hasStdout && (
-          <section class="execution-section">
-            <div class="execution-section-header">
-              <span class="execution-section-label">Output</span>
-              <sl-copy-button value={stdout}></sl-copy-button>
-            </div>
-            <pre class="execution-pre">{stdout}</pre>
-          </section>
-        )}
-        {hasStderr && (
-          <section class="execution-section execution-stderr-section">
-            <div class="execution-section-header">
-              <span class="execution-section-label">stderr</span>
-              <sl-copy-button value={stderr}></sl-copy-button>
-            </div>
-            <pre class="execution-pre execution-stderr-pre">{stderr}</pre>
-          </section>
-        )}
-        {hasError && <p class="execution-error">{error}</p>}
-        <div class="execution-status">
-          {isRunning && <sl-spinner></sl-spinner>}
-          <span>{statusText}</span>
-        </div>
-      </div>
-    );
-  }
-
-  renderCodeExecutionBlock(call: ToolCall, index: number, executionResult: CodeExecutionResult | null) {
-    const language = String(call.function.arguments.language || 'code');
-    const code = String(call.function.arguments.code || '');
-    const isRunning = !executionResult || Boolean(executionResult.running);
-    const isFailed = Boolean(executionResult && !executionResult.running && !executionResult.success);
-    const isOpen = this.openCodeExecutionBlocks[index] ?? true;
-
-    return (
-      <sl-details
-        key={index}
-        data-code-index={String(index)}
-        open={isOpen}
-        class={{
-          'code-execution': true,
-          'code-execution-running': isRunning,
-          'code-execution-failed': isFailed,
-        }}
-      >
-        <span slot="summary" class="code-execution-summary">
-          <span class="code-execution-title">
-            <sl-icon name={isFailed ? 'exclamation-triangle' : 'terminal'} aria-hidden="true"></sl-icon>
-            <span>Run {this.formatCodeLanguage(language)}</span>
-          </span>
-          <span
-            class={{
-              'code-execution-badge': true,
-              'is-running': isRunning,
-              'is-failed': isFailed,
-              'is-success': !isRunning && !isFailed,
-            }}
-          >
-            {isRunning && <sl-spinner></sl-spinner>}
-            <span>{this.getExecutionSummaryStatus(executionResult)}</span>
-          </span>
-        </span>
-        <section class="execution-section">
-          <div class="execution-section-header">
-            <span class="execution-section-label">{language}</span>
-            <div class="execution-section-actions">
-              <localmind-code-download code={encodeURIComponent(code)} extension={language || 'txt'}></localmind-code-download>
-              <sl-copy-button value={code}></sl-copy-button>
-            </div>
-          </div>
-          <pre class="execution-pre">
-            <code class={`hljs ${language}`} innerHTML={this.highlightCode(code, language)}></code>
-          </pre>
-        </section>
-        {this.renderExecutionOutput(executionResult)}
-      </sl-details>
-    );
-  }
-
-  renderPart(part: MessagePart, index: number, executionResult: CodeExecutionResult | null = null) {
+  renderPart(part: MessagePart, index: number, executionMessage?: Message) {
     switch (part.type) {
       case 'thinking':
         return (
@@ -528,16 +154,10 @@ export class LocalMindMessage {
         }
 
         if (part.call.function.name === 'execute_code') {
-          return this.renderCodeExecutionBlock(part.call, index, executionResult);
+          return <localmind-code-execution key={index} call={part.call} executionMessage={executionMessage}></localmind-code-execution>;
         }
 
-        const status = this.getToolStatus(part.call);
-        return (
-          <div key={index} class="tool-indicator">
-            <sl-icon name={status.icon} aria-hidden="true"></sl-icon>
-            <span>{status.parts.map(part => (part.emphasis ? <strong>{part.text}</strong> : part.text))}</span>
-          </div>
-        );
+        return <localmind-tool-indicator key={index} call={part.call}></localmind-tool-indicator>;
       }
       case 'map':
         return (
@@ -569,7 +189,6 @@ export class LocalMindMessage {
       ? (this.message.attachedFiles ?? []).filter(file => !file.type?.startsWith('image/'))
       : (this.message.attachedFiles ?? []);
     const hasUserAttachments = Boolean(this.message.images?.length || this.message.attachedFiles?.length);
-    const canSaveEdit = Boolean(this.editDraft.trim() || hasUserAttachments);
 
     if (this.message.role === 'user') {
       return (
@@ -587,24 +206,12 @@ export class LocalMindMessage {
             }}
           >
             {this.isEditing ? (
-              <div class="user-edit-container">
-                <sl-textarea
-                  class="user-edit-textarea"
-                  resize="auto"
-                  rows={2}
-                  value={this.editDraft}
-                  ref={this.registerEditTextarea}
-                  onKeyDown={this.handleEditKeyDown}
-                ></sl-textarea>
-                <div class="user-edit-actions">
-                  <sl-button size="small" variant="default" onClick={this.handleEditCancel}>
-                    Cancel
-                  </sl-button>
-                  <sl-button size="small" variant="primary" disabled={!canSaveEdit} onClick={this.handleEditSave}>
-                    Save &amp; Regenerate
-                  </sl-button>
-                </div>
-              </div>
+              <localmind-user-message-edit
+                initialContent={this.message.content}
+                hasAttachments={hasUserAttachments}
+                onSaveEdit={this.handleEditSave}
+                onCancelEdit={this.handleEditCancel}
+              ></localmind-user-message-edit>
             ) : (
               this.message.content.trim() !== '' && <p>{this.message.content}</p>
             )}
@@ -678,9 +285,9 @@ export class LocalMindMessage {
         id={this.message.id}
       >
         {messageParts.map((part, index) => {
-          const callResult =
-            part.type === 'tool_call' && part.call.function.name === 'execute_code' ? this.getCodeExecutionResult(this.executionMessages[codeExecutionIndex++]) : null;
-          return this.renderPart(part, index, callResult);
+          const executionMessage =
+            part.type === 'tool_call' && part.call.function.name === 'execute_code' ? this.executionMessages[codeExecutionIndex++] : undefined;
+          return this.renderPart(part, index, executionMessage);
         })}
 
         {/* File Attachment Cards (Ensure they're outside the text elements) */}
@@ -693,34 +300,12 @@ export class LocalMindMessage {
         ))}
 
         {diagrams.map((diagram, index) => (
-          <section key={`${diagram.title}-${index}`} class="diagram-card" aria-label={diagram.title}>
-            <div class="diagram-header">
-              <h3 class="diagram-title">{diagram.title}</h3>
-              <div class="diagram-actions">
-                <button
-                  class="diagram-action-button"
-                  type="button"
-                  aria-label="View diagram fullscreen"
-                  onClick={() => this.openFullscreenDiagram(diagram, index)}
-                >
-                  <sl-icon name="arrows-fullscreen"></sl-icon>
-                </button>
-                <button
-                  class="diagram-action-button"
-                  type="button"
-                  aria-label="Download diagram as SVG"
-                  onClick={() => this.downloadDiagram(diagram, index)}
-                >
-                  <sl-icon name="download"></sl-icon>
-                </button>
-              </div>
-            </div>
-            <div class="diagram-render" data-diagram-index={String(index)} role="img" aria-label={diagram.title}></div>
-            <details class="diagram-source">
-              <summary>Mermaid source</summary>
-              <pre><code>{diagram.mermaidCode}</code></pre>
-            </details>
-          </section>
+          <localmind-diagram-card
+            key={`${diagram.title}-${index}`}
+            diagram={diagram}
+            messageId={this.message.id}
+            onFullscreenDiagram={this.handleDiagramFullscreen}
+          ></localmind-diagram-card>
         ))}
 
         {this.fullscreenImage && (

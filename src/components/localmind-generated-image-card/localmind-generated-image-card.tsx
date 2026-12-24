@@ -2,7 +2,7 @@ import { Component, Event, EventEmitter, h, Prop } from '@stencil/core';
 import { MessageAttachment } from '../../types/interfaces';
 import { downloadImageAsFormat, ImageDownloadFormat } from '../../utils/image-download';
 
-export type GeneratedImageAttachment = Extract<MessageAttachment, { type: 'generated-image' }>;
+type GeneratedImageAttachment = Extract<MessageAttachment, { type: 'generated-image' }>;
 
 @Component({
   tag: 'localmind-generated-image-card',

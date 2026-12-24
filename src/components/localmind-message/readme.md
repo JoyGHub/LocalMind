@@ -31,24 +31,31 @@
 
 ### Depends on
 
-- [localmind-code-download](../localmind-code-download)
 - [localmind-question-card](../localmind-question-card)
+- [localmind-code-execution](localmind-code-execution)
+- [localmind-tool-indicator](localmind-tool-indicator)
 - [localmind-map](../localmind-map)
+- [localmind-user-message-edit](localmind-user-message-edit)
 - [localmind-message-actions](../localmind-message-actions)
 - [localmind-fullscreen-image](../localmind-fullscreen-image)
 - [localmind-generated-image-card](../localmind-generated-image-card)
+- [localmind-diagram-card](localmind-diagram-card)
 - [localmind-fullscreen-diagram](../localmind-fullscreen-diagram)
 
 ### Graph
 ```mermaid
 graph TD;
-  localmind-message --> localmind-code-download
   localmind-message --> localmind-question-card
+  localmind-message --> localmind-code-execution
+  localmind-message --> localmind-tool-indicator
   localmind-message --> localmind-map
+  localmind-message --> localmind-user-message-edit
   localmind-message --> localmind-message-actions
   localmind-message --> localmind-fullscreen-image
   localmind-message --> localmind-generated-image-card
+  localmind-message --> localmind-diagram-card
   localmind-message --> localmind-fullscreen-diagram
+  localmind-code-execution --> localmind-code-download
   localmind-message-actions --> localmind-message-stats
   localmind-message-actions --> localmind-message-share-card
   localmind-app --> localmind-message

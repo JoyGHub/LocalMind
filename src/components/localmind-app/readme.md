@@ -67,13 +67,17 @@ graph TD;
   localmind-composer --> localmind-cost-indicator
   localmind-composer --> localmind-context-indicator
   localmind-project-sources-modal --> localmind-project-source-entry-modal
-  localmind-message --> localmind-code-download
   localmind-message --> localmind-question-card
+  localmind-message --> localmind-code-execution
+  localmind-message --> localmind-tool-indicator
   localmind-message --> localmind-map
+  localmind-message --> localmind-user-message-edit
   localmind-message --> localmind-message-actions
   localmind-message --> localmind-fullscreen-image
   localmind-message --> localmind-generated-image-card
+  localmind-message --> localmind-diagram-card
   localmind-message --> localmind-fullscreen-diagram
+  localmind-code-execution --> localmind-code-download
   localmind-message-actions --> localmind-message-stats
   localmind-message-actions --> localmind-message-share-card
   localmind-models --> localmind-model-overview
