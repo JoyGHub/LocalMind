@@ -30,6 +30,7 @@ export interface Message {
   attachments?: MessageAttachment[];
   images?: string[];
   stagedImages?: StagedImageInfo[];
+  stagedFiles?: StagedFileInfo[];
   attachedFiles?: {
     name: string;
     size: number;
@@ -691,6 +692,21 @@ export interface StagedImageInfo {
   imageUrl?: string;
   width: number;
   height: number;
+}
+
+export type StagedFileCategory = 'text' | 'code' | 'document' | 'spreadsheet' | 'presentation' | 'ebook' | 'archive' | 'audio' | 'video';
+
+export interface StagedFileInfo {
+  fileId: string;
+  fileName: string;
+  originalName: string;
+  fileUrl: string;
+  extension: string;
+  mimeType: string;
+  category: StagedFileCategory;
+  sizeBytes: number;
+  lineCount?: number;
+  pageCount?: number;
 }
 
 export interface UpscalerInstallProgress {

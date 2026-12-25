@@ -4,6 +4,7 @@ import { toolRegistry } from './tools';
 import state, { storeService } from '../store/store';
 import { llmAttachmentService } from './llm-attachment.service';
 import { imageCleanupService } from './image-cleanup.service';
+import { collectConversationFiles } from '../utils/conversation-files';
 import { collectConversationImages } from '../utils/conversation-images';
 
 export class ToolService {
@@ -96,6 +97,9 @@ export class ToolService {
       const conversationImages = isActiveConversation() ? collectConversationImages(state.activeMessages).entries : [];
       const latestImage = conversationImages[conversationImages.length - 1];
       const activeImageId = latestImage?.stagedImageId || latestImage?.id;
+      const conversationFiles = isActiveConversation() ? collectConversationFiles(state.activeMessages).entries : [];
+      const latestFile = conversationFiles[conversationFiles.length - 1];
+      const activeFileId = latestFile?.fileId;
 
       let toolResult: any;
       try {
@@ -106,6 +110,8 @@ export class ToolService {
           onProgress: publishProgress,
           conversationImages,
           activeImageId,
+          conversationFiles,
+          activeFileId,
         });
       } catch (error) {
         if (signal?.aborted || (error instanceof Error && error.name === 'AbortError')) {

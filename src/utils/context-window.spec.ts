@@ -204,6 +204,46 @@ describe('context-window utilities', () => {
     expect(summary.draftPercent).toBeGreaterThan(0);
   });
 
+  it('does not silently cap large inline file estimates, and uses a small catalog estimate when file tools are active', () => {
+    const bigCsv = { name: 'big.csv', type: 'text/csv', size: 400_000 } as File;
+
+    const inlineSummary = calculateContextUsage({
+      messages: [],
+      selectedModel: makeModel({ capabilities: ['tools'] }),
+      contextWindow: 128000,
+      attachedFiles: [bigCsv],
+      toolSchemas: [{ type: 'function', function: { name: 'search_web' } }],
+    });
+    expect(inlineSummary.draftEstimateTokens).toBe(100_000);
+
+    const stagedSummary = calculateContextUsage({
+      messages: [],
+      selectedModel: makeModel({ capabilities: ['tools'] }),
+      contextWindow: 128000,
+      attachedFiles: [bigCsv],
+      toolSchemas: [{ type: 'function', function: { name: 'read_document' } }],
+    });
+    expect(stagedSummary.draftEstimateTokens).toBe(40);
+  });
+
+  it('includes project sources in token estimates even after assistant messages exist when no stats are anchored', () => {
+    const projectSources: ProjectSource[] = [
+      { id: 'src-1', projectId: 'proj-1', type: 'text', title: 'Spec', content: 'a'.repeat(4000), createdAt: 1 },
+    ];
+    const summary = calculateContextUsage({
+      messages: [
+        { id: 'u1', role: 'user', content: 'Hi', timestamp: 1 },
+        { id: 'a1', role: 'assistant', content: 'Hello', timestamp: 2 },
+      ],
+      selectedModel: makeModel({ capabilities: [] }),
+      contextWindow: 32000,
+      projectSources,
+      toolSchemas: [],
+    });
+    expect(summary.projectSourcesEstimateTokens).toBeGreaterThan(1000);
+    expect(summary.usedTokens).toBeGreaterThan(1000);
+  });
+
   it('measures context from summary + post-compaction messages and ignores pre-compaction stats', () => {
     const messages: Message[] = [
       { id: 'u1', role: 'user', content: 'Huge earlier message', timestamp: 1 },

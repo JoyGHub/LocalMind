@@ -222,6 +222,56 @@ describe('ToolService.executeToolCalls', () => {
     expect(capturedMessageId).toBe('assistant-round-2');
   });
 
+  it('passes conversationFiles and activeFileId from staged message files to tool execute context', async () => {
+    mockState.activeMessages = [
+      {
+        id: 'u1',
+        conversationId: 'conv-1',
+        role: 'user',
+        content: 'check files',
+        timestamp: 1,
+        stagedFiles: [
+          {
+            fileId: 'file-a',
+            fileName: 'file-a.pdf',
+            originalName: 'first.pdf',
+            fileUrl: 'http://localhost:5000/api/files/file-a.pdf',
+            extension: 'pdf',
+            mimeType: 'application/pdf',
+            category: 'document',
+            sizeBytes: 120,
+          },
+          {
+            fileId: 'file-b',
+            fileName: 'file-b.csv',
+            originalName: 'second.csv',
+            fileUrl: 'http://localhost:5000/api/files/file-b.csv',
+            extension: 'csv',
+            mimeType: 'text/csv',
+            category: 'text',
+            sizeBytes: 80,
+          },
+        ],
+      },
+    ];
+    let capturedFiles: any;
+    let capturedActiveFileId: string | undefined;
+    mockToolRegistry.set('calculator', {
+      name: 'calculator',
+      execute: jest.fn(async (_args: any, context: any) => {
+        capturedFiles = context.conversationFiles;
+        capturedActiveFileId = context.activeFileId;
+        return { ok: true };
+      }),
+    });
+
+    const service = new ToolService();
+    await service.executeToolCalls([{ function: { name: 'calculator', arguments: {} } }], 'conv-1', 'wf-1');
+
+    expect(capturedFiles.map((f: any) => f.id)).toEqual(['file_1', 'file_2']);
+    expect(capturedActiveFileId).toBe('file-b');
+  });
+
   it('returns all attachments produced within a single tool round', async () => {
     const imgAttachment = { type: 'generated-image', name: 'a.png', url: 'http://localhost:5000/api/image-gen/images/a.png' };
     const diagramAttachment = { type: 'diagram', title: 'Arch', mermaidCode: 'flowchart LR; A-->B' };

@@ -1,11 +1,51 @@
+import {
+  ACCEPTED_FILE_EXTENSIONS,
+  CODE_FILE_EXTENSIONS,
+  IMAGE_FILE_EXTENSIONS,
+  INLINE_TEXT_MAX_BYTES,
+  PDF_FILE_EXTENSIONS,
+  TEXT_FILE_EXTENSIONS,
+} from '../constants/constants';
+
+const TEXT_EXT_SET = new Set<string>(TEXT_FILE_EXTENSIONS);
+const CODE_EXT_SET = new Set<string>(CODE_FILE_EXTENSIONS);
+const PDF_EXT_SET = new Set<string>(PDF_FILE_EXTENSIONS);
+const IMAGE_EXT_SET = new Set<string>(IMAGE_FILE_EXTENSIONS);
+const ACCEPTED_EXT_SET = new Set<string>(ACCEPTED_FILE_EXTENSIONS);
+
 export class AttachmentService {
+  getFileExtension(fileName: string): string {
+    const cleaned = String(fileName || '').trim();
+    const lastDot = cleaned.lastIndexOf('.');
+    if (lastDot <= 0 || lastDot === cleaned.length - 1) return '';
+    return cleaned.slice(lastDot + 1).toLowerCase();
+  }
+
+  isImageFile(file: Pick<File, 'name' | 'type'>): boolean {
+    if (file.type?.startsWith('image/')) return true;
+    return IMAGE_EXT_SET.has(this.getFileExtension(file.name));
+  }
+
+  isAcceptedFile(file: Pick<File, 'name' | 'type'>, options: { allowImages?: boolean } = {}): boolean {
+    if (this.isImageFile(file)) {
+      return Boolean(options.allowImages);
+    }
+    const ext = this.getFileExtension(file.name);
+    return Boolean(ext && ACCEPTED_EXT_SET.has(ext));
+  }
+
+  isSmallInlineTextFile(file: Pick<File, 'name' | 'size'>): boolean {
+    const ext = this.getFileExtension(file.name);
+    return (TEXT_EXT_SET.has(ext) || CODE_EXT_SET.has(ext)) && file.size <= INLINE_TEXT_MAX_BYTES;
+  }
+
   async processAttachments(files: File[]): Promise<{ images: string[]; textContext: string }> {
     const images: string[] = [];
     let textContext = '';
 
     for (const file of files) {
       try {
-        if (file.type.startsWith('image/')) {
+        if (this.isImageFile(file)) {
           const base64 = await this.fileToBase64(file);
           const base64Clean = base64.split(',')[1];
           if (!base64Clean) {
@@ -29,18 +69,12 @@ export class AttachmentService {
   }
 
   async extractTextFromFile(file: File): Promise<string> {
-    const extension = file.name.split('.').pop()?.toLowerCase() || '';
-    const validTextExtensions = [
-      'txt', 'md', 'mdx', 'csv', 'tsv', 'json', 'xml', 'yaml', 'yml', 'ini', 'log', 'env',
-      'js', 'ts', 'jsx', 'tsx', 'py', 'java', 'c', 'cpp', 'cs', 'go', 'rs', 'php', 'rb',
-      'sh', 'bat', 'ps1', 'sql', 'swift', 'kt', 'html', 'htm', 'css', 'scss', 'less',
-      'svg', 'vue', 'svelte',
-    ];
+    const extension = this.getFileExtension(file.name);
 
-    if (extension === 'pdf') {
+    if (PDF_EXT_SET.has(extension)) {
       return this.extractPdfText(file);
     }
-    if (!validTextExtensions.includes(extension)) {
+    if (!TEXT_EXT_SET.has(extension) && !CODE_EXT_SET.has(extension)) {
       throw new Error('Unsupported file format for text extraction.');
     }
 
@@ -56,6 +90,21 @@ export class AttachmentService {
       reader.onerror = () => reject(reader.error ?? new Error('The file could not be read.'));
       reader.readAsText(file);
     });
+  }
+
+  async getPdfPageCount(file: File): Promise<number | undefined> {
+    if (!PDF_EXT_SET.has(this.getFileExtension(file.name))) return undefined;
+    try {
+      const pdfjsLib = await import('pdfjs-dist');
+      if (!pdfjsLib.GlobalWorkerOptions.workerSrc) {
+        pdfjsLib.GlobalWorkerOptions.workerSrc = new URL('assets/pdf.worker.min.js', document.baseURI).toString();
+      }
+      const arrayBuffer = await file.arrayBuffer();
+      const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+      return pdf.numPages;
+    } catch {
+      return undefined;
+    }
   }
 
   async extractPdfText(file: File): Promise<string> {

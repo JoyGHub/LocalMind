@@ -98,6 +98,9 @@ jest.mock('../../services/speech-recognition.service', () => ({
 jest.mock('../../services/attachment.service', () => ({
   attachmentService: {
     processAttachments: jest.fn(async () => ({ textContext: '', images: [] })),
+    isImageFile: jest.fn((file: Pick<File, 'name' | 'type'>) => Boolean(file.type?.startsWith('image/'))),
+    isSmallInlineTextFile: jest.fn(() => false),
+    getPdfPageCount: jest.fn(async () => undefined),
   },
 }));
 
@@ -110,6 +113,7 @@ jest.mock('../../services/alert.service', () => ({
 
 import { attachmentService } from '../../services/attachment.service';
 import { chatService } from '../../services/chat.service';
+import { fileUploadService } from '../../services/file-upload.service';
 import { imageGenService } from '../../services/image-gen.service';
 import { upscalerService } from '../../services/upscaler.service';
 import { LocalMindApp } from './localmind-app';
@@ -239,6 +243,64 @@ describe('LocalMindApp tool-enabled prompts', () => {
       hiddenContext: undefined,
     });
     expect(execSpy).toHaveBeenCalledTimes(1);
+    app.disconnectedCallback();
+  });
+
+  it('stages attached non-image files via fileUploadService.uploadFile and falls back to inline text if offline', async () => {
+    const page = await newSpecPage({
+      components: [LocalMindApp],
+      html: '<localmind-app></localmind-app>',
+    });
+    await new Promise(resolve => setTimeout(resolve, 50));
+    await page.waitForChanges();
+    const app = page.rootInstance as LocalMindApp;
+    app.selectedModel = {
+      model: 'qwen3:8b',
+      label: 'qwen3:8b | 5 GB',
+      size: 1,
+      formattedSize: '5 GB',
+      digest: 'd',
+      modified_at: '',
+      details: {},
+      capabilities: ['tools'],
+    };
+
+    const samplePdf = new File(['%PDF-1.4'], 'report.pdf', { type: 'application/pdf' });
+    const stagedPdf = {
+      fileId: 'pdf-1',
+      fileName: 'pdf-1.pdf',
+      originalName: 'report.pdf',
+      fileUrl: 'http://localhost:5000/api/files/pdf-1.pdf',
+      extension: 'pdf',
+      mimeType: 'application/pdf',
+      category: 'document' as const,
+      sizeBytes: samplePdf.size,
+    };
+    jest.spyOn(fileUploadService, 'uploadFile').mockResolvedValueOnce(stagedPdf);
+    jest.spyOn(attachmentService, 'getPdfPageCount').mockResolvedValueOnce(7);
+    jest.spyOn(attachmentService, 'processAttachments').mockResolvedValueOnce({
+      images: [],
+      textContext: '\n--- START OF FILE: report.pdf ---\nHello\n--- END OF FILE: report.pdf ---\n',
+    });
+    const addMessageSpy = jest.spyOn(chatService, 'addMessage').mockResolvedValue();
+    jest.spyOn(chatService, 'executeWorkflow').mockImplementation(async (_m, _t, onComplete) => {
+      onComplete();
+    });
+
+    await app.handlePromptEvent(
+      new CustomEvent('promptEvent', {
+        detail: { text: 'summarize this', files: [samplePdf] },
+      }),
+    );
+
+    expect(fileUploadService.uploadFile).toHaveBeenCalledWith(samplePdf);
+    expect(addMessageSpy).toHaveBeenCalledWith('summarize this', true, undefined, {
+      images: undefined,
+      stagedImages: undefined,
+      stagedFiles: [{ ...stagedPdf, pageCount: 7 }],
+      attachedFiles: [{ name: 'report.pdf', size: samplePdf.size, type: 'application/pdf' }],
+      hiddenContext: '\n--- START OF FILE: report.pdf ---\nHello\n--- END OF FILE: report.pdf ---\n',
+    });
     app.disconnectedCallback();
   });
 

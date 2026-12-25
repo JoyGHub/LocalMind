@@ -3,6 +3,7 @@ import { Message, MessageAttachment, MessagePart, ToolCall } from '../../types/i
 import { MarkdownService } from '../../services/markdown.service';
 import { getMessageAttachments, getMessageParts } from '../../utils/message-parts';
 import { toImageDataUri } from '../../utils/conversation-images';
+import { formatBytes, getIconForFile } from '../../utils/utils';
 
 @Component({
   tag: 'localmind-message',
@@ -221,25 +222,17 @@ export class LocalMindMessage {
 
             {nonImageAttachedFiles.length > 0 && (
               <div class="attached-files-container">
-                {nonImageAttachedFiles.map(file => {
-                  const extension = file.name.split('.').pop()?.toLowerCase();
-
-                  let iconName = 'file-earmark';
-                  if (extension === 'pdf') iconName = 'file-earmark-pdf';
-                  else if (['txt', 'md', 'csv', 'json', 'xml', 'js', 'ts', 'html', 'css', 'py'].includes(extension || '')) iconName = 'file-earmark-code';
-
-                  return (
-                    <div class="file-card read-only">
-                      <div class="file-icon-container">
-                        <sl-icon name={iconName} class="icon-preview"></sl-icon>
-                      </div>
-                      <div class="file-details">
-                        <span class="file-name">{file.name}</span>
-                        <span class="file-size">{(file.size / 1024).toFixed(2)} KB</span>
-                      </div>
+                {nonImageAttachedFiles.map(file => (
+                  <div class="file-card read-only">
+                    <div class="file-icon-container">
+                      <sl-icon name={getIconForFile(file)} class="icon-preview"></sl-icon>
                     </div>
-                  );
-                })}
+                    <div class="file-details">
+                      <span class="file-name">{file.name}</span>
+                      <span class="file-size">{formatBytes(file.size)}</span>
+                    </div>
+                  </div>
+                ))}
               </div>
             )}
           </div>

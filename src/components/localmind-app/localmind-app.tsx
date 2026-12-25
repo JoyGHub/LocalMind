@@ -2,7 +2,7 @@ import { Component, State, Element, Listen, h } from '@stencil/core';
 import { bytesToGbMb } from '../../utils/utils';
 import { ollamaService } from '../../services/ollama.service';
 import { Alert } from '../../services/alert.service';
-import { Message, OllamaModel, StagedImageInfo, ThinkingLevel } from '../../types/interfaces';
+import { Message, OllamaModel, StagedFileInfo, StagedImageInfo, ThinkingLevel } from '../../types/interfaces';
 import { appendMessagePart, getMessageAttachments, getMessageParts } from '../../utils/message-parts';
 import { attachmentService } from '../../services/attachment.service';
 import state, { storeService } from '../../store/store';
@@ -10,8 +10,12 @@ import { NotificationService } from '../../services/notification.service';
 import { chatService } from '../../services/chat.service';
 import { settingsService, settingsState } from '../../services/settings.service';
 import type { MapWidgetEventDetail } from '../../utils/utility';
+import { fileCleanupService } from '../../services/file-cleanup.service';
+import { fileUploadService } from '../../services/file-upload.service';
 import { imageCleanupService } from '../../services/image-cleanup.service';
 import { upscalerService } from '../../services/upscaler.service';
+import { getOllamaToolsSchema } from '../../services/tools';
+import { hasFileAnalysisTools } from '../../utils/conversation-files';
 import { audioRecorderService } from '../../services/speech-recognition.service';
 import { getPendingAskUserMessage } from '../../utils/ask-user';
 import {
@@ -83,7 +87,9 @@ export class LocalMindApp {
     let attachedImages: string[] = [];
     let attachedFilesData: { name: string; size: number; type: string }[] = [];
     let stagedImages: StagedImageInfo[] = [];
+    let stagedFiles: StagedFileInfo[] = [];
     let hiddenContext: string | undefined = undefined;
+    let messageCommitted = false;
 
     this.requestIsPending = true;
     try {
@@ -96,22 +102,85 @@ export class LocalMindApp {
       if (files && files.length > 0) {
         attachedFilesData = files.map(f => ({ name: f.name, size: f.size, type: f.type }));
 
-        const processed = await attachmentService.processAttachments(files);
-        if (requestId !== this.requestId) return;
+        const imageFiles = files.filter(file => attachmentService.isImageFile(file));
+        const nonImageFiles = files.filter(file => !attachmentService.isImageFile(file));
+        const supportsTools = Boolean(this.selectedModel.capabilities?.includes('tools'));
+        const fileToolsActive = supportsTools && hasFileAnalysisTools(getOllamaToolsSchema());
 
-        if (processed.textContext) {
-          hiddenContext = processed.textContext;
+        let fallbackNonImageFiles: File[] = [];
+        if (nonImageFiles.length > 0) {
+          const uploadResults = await Promise.all(
+            nonImageFiles.map(async file => {
+              try {
+                const staged = await fileUploadService.uploadFile(file);
+                if (staged.extension === 'pdf') {
+                  const pageCount = await attachmentService.getPdfPageCount(file);
+                  if (pageCount !== undefined) {
+                    return { file, staged: { ...staged, pageCount }, offline: false, error: null as unknown };
+                  }
+                }
+                return { file, staged, offline: false, error: null as unknown };
+              } catch (err) {
+                if (err instanceof TypeError) {
+                  console.warn(`Failed to stage file "${file.name}" (backend unreachable):`, err);
+                  return { file, staged: null, offline: true, error: null as unknown };
+                }
+                return { file, staged: null, offline: false, error: err };
+              }
+            }),
+          );
+          const succeededFiles = uploadResults
+            .map(item => item.staged)
+            .filter((item): item is StagedFileInfo => item !== null);
+          const firstError = uploadResults.find(item => item.error !== null)?.error;
+          if (requestId !== this.requestId) {
+            if (succeededFiles.length > 0) {
+              void fileCleanupService.deleteFileRefs(succeededFiles.map(item => item.fileUrl));
+            }
+            return;
+          }
+          if (firstError !== undefined) {
+            if (succeededFiles.length > 0) {
+              void fileCleanupService.deleteFileRefs(succeededFiles.map(item => item.fileUrl));
+            }
+            throw firstError;
+          }
+          stagedFiles = succeededFiles;
+          fallbackNonImageFiles = uploadResults.filter(item => item.offline).map(item => item.file);
         }
-        attachedImages = processed.images;
 
-        const imageFiles = files.filter(file => file.type.startsWith('image/'));
-        if (imageFiles.length > 0 && settingsState.upscalerEnabled) {
+        const filesForInlineExtraction =
+          nonImageFiles.length === 0
+            ? files
+            : [
+                ...imageFiles,
+                ...nonImageFiles.filter(
+                  file => !fileToolsActive || attachmentService.isSmallInlineTextFile(file) || fallbackNonImageFiles.includes(file),
+                ),
+              ];
+
+        if (filesForInlineExtraction.length > 0) {
+          const processed = await attachmentService.processAttachments(filesForInlineExtraction);
+          if (requestId !== this.requestId) {
+            if (stagedFiles.length > 0) {
+              void fileCleanupService.deleteFileRefs(stagedFiles.map(item => item.fileUrl));
+            }
+            return;
+          }
+
+          if (processed.textContext) {
+            hiddenContext = processed.textContext;
+          }
+          attachedImages = processed.images;
+        }
+
+        if (imageFiles.length > 0) {
           const uploadedResults = await Promise.all(
             imageFiles.map(async file => {
               try {
                 return await upscalerService.uploadImage(file);
               } catch (err) {
-                console.warn(`Failed to stage image "${file.name}" for upscaling:`, err);
+                console.warn(`Failed to stage image "${file.name}" for backend processing:`, err);
                 return null;
               }
             }),
@@ -122,6 +191,9 @@ export class LocalMindApp {
               .map(item => item.imageUrl);
             if (orphanedUrls.length > 0) {
               void imageCleanupService.deleteImageRefs(orphanedUrls);
+            }
+            if (stagedFiles.length > 0) {
+              void fileCleanupService.deleteFileRefs(stagedFiles.map(item => item.fileUrl));
             }
             return;
           }
@@ -145,9 +217,11 @@ export class LocalMindApp {
       await chatService.addMessage(finalPrompt, true, undefined, {
         images: attachedImages.length > 0 ? attachedImages : undefined,
         stagedImages: stagedImages.length > 0 ? stagedImages : undefined,
+        ...(stagedFiles.length > 0 ? { stagedFiles } : {}),
         attachedFiles: attachedFilesData.length > 0 ? attachedFilesData : undefined,
         hiddenContext: hiddenContext
       });
+      messageCommitted = true;
       if (requestId !== this.requestId) return;
 
       this.isWritingAnswer = true;
@@ -163,6 +237,17 @@ export class LocalMindApp {
         this.models,
       );
     } catch (error) {
+      if (!messageCommitted) {
+        const orphanedImageUrls = stagedImages
+          .map(item => item.imageUrl)
+          .filter((url): url is string => Boolean(url));
+        if (orphanedImageUrls.length > 0) {
+          void imageCleanupService.deleteImageRefs(orphanedImageUrls);
+        }
+        if (stagedFiles.length > 0) {
+          void fileCleanupService.deleteFileRefs(stagedFiles.map(item => item.fileUrl));
+        }
+      }
       if (requestId === this.requestId) {
         Alert.error(error instanceof Error ? error.message : String(error));
       }

@@ -61,10 +61,12 @@ else:
   from web_search import SearchProviderError, search_web
 
 if __package__:
+  from .files.routes import register_files_routes
   from .image_gen.routes import register_image_gen_routes
   from .searxng.routes import register_searxng_routes
   from .upscaler.routes import register_upscaler_routes
 else:
+  from files.routes import register_files_routes
   from image_gen.routes import register_image_gen_routes
   from searxng.routes import register_searxng_routes
   from upscaler.routes import register_upscaler_routes
@@ -73,6 +75,7 @@ else:
 
 app = Flask(__name__)
 CORS(app)
+register_files_routes(app)
 register_image_gen_routes(app)
 register_searxng_routes(app)
 register_upscaler_routes(app)

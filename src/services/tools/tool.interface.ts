@@ -1,3 +1,4 @@
+import type { ConversationFileEntry } from '../../utils/conversation-files';
 import type { ConversationImageEntry } from '../../utils/conversation-images';
 
 export interface ToolDefinition {
@@ -29,4 +30,6 @@ export interface ToolExecutionContext {
   ollamaModelName?: string;
   conversationImages?: ConversationImageEntry[];
   activeImageId?: string;
+  conversationFiles?: ConversationFileEntry[];
+  activeFileId?: string;
 }

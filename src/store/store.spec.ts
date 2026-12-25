@@ -25,7 +25,15 @@ jest.mock('../services/image-cleanup.service', () => ({
   },
 }));
 
+jest.mock('../services/file-cleanup.service', () => ({
+  fileCleanupService: {
+    deleteFilesForMessages: jest.fn(async () => {}),
+    flushPendingDeletions: jest.fn(async () => {}),
+  },
+}));
+
 import { dbService } from '../services/database.service';
+import { fileCleanupService } from '../services/file-cleanup.service';
 import { imageCleanupService } from '../services/image-cleanup.service';
 import state, { storeService } from './store';
 
@@ -66,6 +74,7 @@ describe('StoreService image cleanup on chat & project deletion', () => {
 
     expect(dbService.deleteConversation).toHaveBeenCalledWith('conv-1');
     expect(imageCleanupService.deleteImagesForMessages).toHaveBeenCalledWith([...deletedMsgs, ...deletedMsgs]);
+    expect(fileCleanupService.deleteFilesForMessages).toHaveBeenCalledWith([...deletedMsgs, ...deletedMsgs]);
     expect(state.activeConversationId).toBeNull();
     expect(state.activeMessages).toEqual([]);
   });
@@ -87,9 +96,11 @@ describe('StoreService image cleanup on chat & project deletion', () => {
 
     await storeService.deleteProject('proj-1', false);
     expect(imageCleanupService.deleteImagesForMessages).not.toHaveBeenCalled();
+    expect(fileCleanupService.deleteFilesForMessages).not.toHaveBeenCalled();
 
     await storeService.deleteProject('proj-2', true);
     expect(imageCleanupService.deleteImagesForMessages).toHaveBeenCalledWith(projectMsgs);
+    expect(fileCleanupService.deleteFilesForMessages).toHaveBeenCalledWith(projectMsgs);
   });
 
   it('cleans up temporary chat images when starting a new chat or switching conversations', async () => {
@@ -107,6 +118,7 @@ describe('StoreService image cleanup on chat & project deletion', () => {
 
     storeService.startNewChat();
     expect(imageCleanupService.deleteImagesForMessages).toHaveBeenCalledWith(tempMsgs, undefined);
+    expect(fileCleanupService.deleteFilesForMessages).toHaveBeenCalledWith(tempMsgs, undefined);
     expect(state.isTemporaryChat).toBe(false);
     expect(state.activeMessages).toEqual([]);
   });
@@ -135,6 +147,9 @@ describe('StoreService image cleanup on chat & project deletion', () => {
     await storeService.removeMessageFromDB('old-a');
 
     expect(imageCleanupService.deleteImagesForMessages).toHaveBeenCalledWith([removedMsg], {
+      excludeMessages: [remainingUserMsg],
+    });
+    expect(fileCleanupService.deleteFilesForMessages).toHaveBeenCalledWith([removedMsg], {
       excludeMessages: [remainingUserMsg],
     });
   });
@@ -272,6 +287,10 @@ describe('StoreService.removeMessagesFrom', () => {
       [trailingAssistant, trailingUser],
       { excludeMessages: [keptUser] },
     );
+    expect(fileCleanupService.deleteFilesForMessages).toHaveBeenCalledWith(
+      [trailingAssistant, trailingUser],
+      { excludeMessages: [keptUser] },
+    );
   });
 
   it('skips DB deletion in temporary chats while still cleaning up server image refs', async () => {
@@ -292,6 +311,9 @@ describe('StoreService.removeMessagesFrom', () => {
     expect(state.activeMessages).toEqual([keptUser]);
     expect(dbService.deleteMessages).not.toHaveBeenCalled();
     expect(imageCleanupService.deleteImagesForMessages).toHaveBeenCalledWith([trailingAssistant], {
+      excludeMessages: [keptUser],
+    });
+    expect(fileCleanupService.deleteFilesForMessages).toHaveBeenCalledWith([trailingAssistant], {
       excludeMessages: [keptUser],
     });
   });

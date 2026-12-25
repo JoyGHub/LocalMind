@@ -1,5 +1,6 @@
 import { createStore } from '@stencil/store';
 import { dbService } from '../services/database.service';
+import { fileCleanupService } from '../services/file-cleanup.service';
 import { imageCleanupService } from '../services/image-cleanup.service';
 import { Conversation, LocalMindState, Message, ProjectSource } from '../types/interfaces';
 import { nanoid } from 'nanoid';
@@ -27,12 +28,14 @@ export class StoreService {
     await this.loadConversations();
     await this.loadProjects();
     void imageCleanupService.flushPendingDeletions();
+    void fileCleanupService.flushPendingDeletions();
   }
 
   cleanupTemporaryChatImages(options?: { keepalive?: boolean }) {
     if (state.isTemporaryChat && state.activeMessages.length > 0) {
       const tempMessages = [...state.activeMessages];
       void imageCleanupService.deleteImagesForMessages(tempMessages, options);
+      void fileCleanupService.deleteFilesForMessages(tempMessages, options);
     }
   }
 
@@ -191,7 +194,11 @@ export class StoreService {
     await this.loadConversations();
 
     if (deleteConversations) {
-      await imageCleanupService.deleteImagesForMessages([...deletedMessages, ...activeMessagesSnapshot]);
+      const removed = [...deletedMessages, ...activeMessagesSnapshot];
+      await Promise.all([
+        imageCleanupService.deleteImagesForMessages(removed),
+        fileCleanupService.deleteFilesForMessages(removed),
+      ]);
     }
   }
 
@@ -229,7 +236,11 @@ export class StoreService {
       state.activeMessages = [];
     }
 
-    await imageCleanupService.deleteImagesForMessages([...deletedMessages, ...activeMessagesSnapshot]);
+    const removed = [...deletedMessages, ...activeMessagesSnapshot];
+    await Promise.all([
+      imageCleanupService.deleteImagesForMessages(removed),
+      fileCleanupService.deleteFilesForMessages(removed),
+    ]);
   }
 
   // --- NEW WORKFLOW METHODS ---
@@ -288,9 +299,14 @@ export class StoreService {
         deletedMessage.conversationId && deletedMessage.conversationId !== state.activeConversationId
           ? await dbService.getMessagesForConversation(deletedMessage.conversationId)
           : state.activeMessages;
-      await imageCleanupService.deleteImagesForMessages([deletedMessage], {
-        excludeMessages: remainingMessages,
-      });
+      await Promise.all([
+        imageCleanupService.deleteImagesForMessages([deletedMessage], {
+          excludeMessages: remainingMessages,
+        }),
+        fileCleanupService.deleteFilesForMessages([deletedMessage], {
+          excludeMessages: remainingMessages,
+        }),
+      ]);
     }
   }
 
@@ -302,9 +318,14 @@ export class StoreService {
     state.activeMessages = state.activeMessages.filter(msg => !idSet.has(msg.id));
 
     if (state.isTemporaryChat) {
-      await imageCleanupService.deleteImagesForMessages(uiRemoved, {
-        excludeMessages: state.activeMessages,
-      });
+      await Promise.all([
+        imageCleanupService.deleteImagesForMessages(uiRemoved, {
+          excludeMessages: state.activeMessages,
+        }),
+        fileCleanupService.deleteFilesForMessages(uiRemoved, {
+          excludeMessages: state.activeMessages,
+        }),
+      ]);
       return;
     }
 
@@ -322,9 +343,14 @@ export class StoreService {
         targetConversationId && targetConversationId !== state.activeConversationId
           ? await dbService.getMessagesForConversation(targetConversationId)
           : state.activeMessages;
-      await imageCleanupService.deleteImagesForMessages(deletedMessages, {
-        excludeMessages: remainingMessages,
-      });
+      await Promise.all([
+        imageCleanupService.deleteImagesForMessages(deletedMessages, {
+          excludeMessages: remainingMessages,
+        }),
+        fileCleanupService.deleteFilesForMessages(deletedMessages, {
+          excludeMessages: remainingMessages,
+        }),
+      ]);
     }
   }
 

@@ -69,31 +69,61 @@ export function formatAssistantTimestamp(timestamp: number): string {
     : `${date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}, ${timeString}`;
 }
 
-export function getIconForFile(file: File): string {
+export function getIconForFile(file: Pick<File, 'name'>): string {
   const extension = file.name.split('.').pop()?.toLowerCase();
 
   switch (extension) {
     case 'pdf':
       return 'file-earmark-pdf';
     case 'txt':
+    case 'md':
+    case 'mdx':
+    case 'log':
+    case 'ini':
+    case 'env':
       return 'file-earmark-text';
     case 'csv':
+    case 'tsv':
     case 'xlsx':
     case 'xls':
+    case 'ods':
       return 'file-earmark-excel';
     case 'doc':
     case 'docx':
+    case 'rtf':
+    case 'odt':
       return 'file-earmark-word';
     case 'js':
+    case 'jsx':
     case 'ts':
+    case 'tsx':
     case 'py':
-    case 'html':
-    case 'css':
-    case 'json':
+    case 'java':
+    case 'c':
     case 'cpp':
     case 'cs':
+    case 'go':
+    case 'rs':
+    case 'php':
+    case 'rb':
+    case 'sh':
+    case 'bat':
+    case 'ps1':
+    case 'sql':
+    case 'swift':
+    case 'kt':
+    case 'html':
+    case 'htm':
+    case 'css':
+    case 'scss':
+    case 'less':
+    case 'svg':
+    case 'vue':
+    case 'svelte':
+    case 'json':
     case 'xml':
     case 'yaml':
+    case 'yml':
       return 'file-earmark-code';
     default:
       return 'file-earmark';

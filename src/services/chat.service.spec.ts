@@ -750,6 +750,56 @@ describe('ChatService.executeWorkflow generation options payload', () => {
     settingsState.maxTokens = originalMaxTokens;
   });
 
+  it('keeps project sources active on follow-up turns and injects staged file catalog for tool models', async () => {
+    const prevProjectId = mockState.activeProjectId;
+    const prevSources = mockState.activeProjectSources;
+    mockState.activeProjectId = 'proj-1';
+    mockState.activeProjectSources = [
+      { id: 'src-1', projectId: 'proj-1', type: 'text', title: 'Handbook', content: 'Key policy', createdAt: 1 },
+    ];
+    mockState.activeMessages = [
+      {
+        id: 'u1',
+        conversationId: 'conv-1',
+        role: 'user',
+        content: 'Check the report',
+        timestamp: 1,
+        stagedFiles: [
+          {
+            fileId: 'f1',
+            fileName: 'f1.pdf',
+            originalName: 'report.pdf',
+            fileUrl: 'http://localhost:5000/api/files/f1.pdf',
+            extension: 'pdf',
+            mimeType: 'application/pdf',
+            category: 'document',
+            sizeBytes: 2048,
+            pageCount: 10,
+          },
+        ],
+      },
+      { id: 'a1', conversationId: 'conv-1', role: 'assistant', content: 'Sure.', timestamp: 2 },
+      { id: 'u2', conversationId: 'conv-1', role: 'user', content: 'And what about page 3?', timestamp: 3 },
+    ];
+
+    try {
+      const chatSpy = jest.spyOn(ollamaService, 'chat').mockResolvedValue(makeDoneStream());
+      const chatService = new ChatService();
+      jest.spyOn(chatService, 'scrollToBottom').mockImplementation(() => {});
+
+      await chatService.executeWorkflow(model, 'off', () => {});
+
+      const sentMessages = chatSpy.mock.calls[0][1];
+      expect(sentMessages.some(msg => msg.role === 'system' && msg.content.includes('Key policy'))).toBe(true);
+      expect(sentMessages.some(msg => msg.role === 'system' && msg.content.includes('file_1: "report.pdf"'))).toBe(true);
+      const firstUser = sentMessages.find(msg => msg.id === 'u1');
+      expect(firstUser?.content).toContain('[Files in this message: file_1 (report.pdf)]');
+    } finally {
+      mockState.activeProjectId = prevProjectId;
+      mockState.activeProjectSources = prevSources;
+    }
+  });
+
   it('omits num_ctx when Auto (null) and sends num_predict -1 for Unlimited', async () => {
     mockState.activeMessages = [{ id: 'u1', conversationId: 'conv-1', role: 'user', content: 'Hi', timestamp: 1 }];
     settingsState.contextWindow = null;

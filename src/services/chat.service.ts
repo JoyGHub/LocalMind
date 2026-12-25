@@ -8,6 +8,7 @@ import { NotificationService } from './notification.service';
 import { Alert } from './alert.service';
 import { settingsState } from './settings.service';
 import { appendMessagePart, getMessageAttachments, getMessageParts } from '../utils/message-parts';
+import { collectConversationFiles, formatConversationFilesContext, hasFileAnalysisTools } from '../utils/conversation-files';
 import { collectConversationImages, formatConversationImagesContext } from '../utils/conversation-images';
 import { getPendingAskUserMessage } from '../utils/ask-user';
 import {
@@ -203,8 +204,7 @@ export class ChatService {
       !state.isTemporaryChat &&
       state.activeProjectId &&
       state.activeProjectSources.length > 0 &&
-      initialNonCompactionMessages.some(message => message.role === 'user') &&
-      !initialNonCompactionMessages.some(message => message.role === 'assistant')
+      initialNonCompactionMessages.some(message => message.role === 'user')
         ? {
             id: nanoid(),
             role: 'system',
@@ -287,6 +287,17 @@ export class ChatService {
         const compactionSummaryMessage = activeCompaction ? buildCompactionSummarySystemMessage(activeCompaction) : undefined;
 
         const { entries: conversationImages, byMessageId: imagesByMessageId } = collectConversationImages(nonCompactionMessages);
+        const { entries: conversationFiles, byMessageId: filesByMessageId } = collectConversationFiles(nonCompactionMessages);
+        const fileToolsActive = Boolean(hasTools && hasFileAnalysisTools(activeToolsSchema));
+        const fileContextMessage: Message | undefined =
+          hasTools && conversationFiles.length > 0
+            ? {
+                id: nanoid(),
+                role: 'system',
+                content: formatConversationFilesContext(conversationFiles, { hasFileTools: fileToolsActive }),
+                timestamp: Date.now(),
+              }
+            : undefined;
         const ocrActive = Boolean(hasTools);
         const visionHintActions: string[] = [];
         if (imageGenActive) visionHintActions.push('pass the image ID (e.g. "img_1") to `generate_image` when editing or transforming an image');
@@ -317,11 +328,18 @@ export class ChatService {
           ...(projectSourceMessage ? [projectSourceMessage] : []),
           ...(compactionSummaryMessage ? [compactionSummaryMessage] : []),
           ...(imageContextMessage ? [imageContextMessage] : []),
+          ...(fileContextMessage ? [fileContextMessage] : []),
           ...contextMessages.map(msg => {
             let payloadContent = msg.content;
 
             if (msg.hiddenContext) {
               payloadContent = `Context:\n${msg.hiddenContext}\n\nUser Question:\n${payloadContent || 'Please analyze the attached files.'}`;
+            }
+
+            const msgFiles = filesByMessageId.get(msg.id);
+            if (hasTools && msgFiles && msgFiles.length > 0) {
+              const fileLabels = msgFiles.map(entry => `${entry.id} (${entry.originalName})`).join(', ');
+              payloadContent = `${payloadContent ? `${payloadContent}\n\n` : ''}[Files in this message: ${fileLabels}]`;
             }
 
             const msgImages = imagesByMessageId.get(msg.id);

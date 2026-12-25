@@ -1,6 +1,7 @@
 export const MAX_FILES_LIMIT = 5;
-export const MAX_FILE_SIZE_MB = 10;
+export const MAX_FILE_SIZE_MB = 25;
 export const MAX_FILE_SIZE_BYTES = MAX_FILE_SIZE_MB * 1024 * 1024;
+export const INLINE_TEXT_MAX_BYTES = 8 * 1024;
 export const WELCOME_MESSAGES = [
   'What can I help you with?',
   'How can I assist you today?',
@@ -24,11 +25,7 @@ export const WELCOME_MESSAGES = [
   'How can I brighten your day?',
   "What's your next move?",
 ];
-export const ACCEPTED_FILE_EXTENSIONS = [
-  // =====================================================================
-  // 1. NATIVE PLAIN TEXT (Zero dependencies)
-  // Parser: Native Browser FileReader (readAsText)
-  // =====================================================================
+export const TEXT_FILE_EXTENSIONS = [
   'txt',
   'md',
   'mdx',
@@ -41,11 +38,9 @@ export const ACCEPTED_FILE_EXTENSIONS = [
   'ini',
   'log',
   'env',
+] as const;
 
-  // =====================================================================
-  // 2. SOURCE CODE (Zero dependencies)
-  // Parser: Native Browser FileReader (readAsText)
-  // =====================================================================
+export const CODE_FILE_EXTENSIONS = [
   'js',
   'ts',
   'jsx',
@@ -73,68 +68,28 @@ export const ACCEPTED_FILE_EXTENSIONS = [
   'svg',
   'vue',
   'svelte',
+] as const;
 
-  // =====================================================================
-  // 3. PDF DOCUMENTS
-  // Parser (Frontend): pdf.js (Mozilla)
-  // Parser (Backend): PyMuPDF, pdfplumber, or PyPDF2 (Python)
-  // =====================================================================
-  'pdf',
+export const PDF_FILE_EXTENSIONS = ['pdf'] as const;
 
-  // =====================================================================
-  // 4. MICROSOFT WORD & RICH TEXT
-  // Parser (Frontend): mammoth.js (only does .docx, skips legacy .doc)
-  // Parser (Backend): python-docx (.docx). Legacy .doc or .rtf usually require headless LibreOffice or antiword.
-  // =====================================================================
-  'docx',
-  'doc',
-  'rtf',
-  'odt',
+export const IMAGE_FILE_EXTENSIONS = ['png', 'jpg', 'jpeg', 'webp', 'bmp', 'gif'] as const;
 
-  // =====================================================================
-  // 5. EXCEL SPREADSHEETS
-  // Parser (Frontend): SheetJS (xlsx package)
-  // Parser (Backend): pandas, openpyxl, or xlrd (Python)
-  // =====================================================================
-  'xlsx',
-  'xls',
-  'ods',
-
-  // =====================================================================
-  // 6. POWERPOINT PRESENTATIONS
-  // Parser (Frontend): Very difficult, no robust lightweight libraries.
-  // Parser (Backend): python-pptx (Python) to extract slide text.
-  // =====================================================================
-  'pptx',
-  'ppt',
-  'odp',
-
-  // =====================================================================
-  // 7. E-BOOKS
-  // Parser (Frontend): JSZip (to unzip) + DOMParser (to read inner HTML)
-  // Parser (Backend): ebooklib or BeautifulSoup (Python)
-  // =====================================================================
-  'epub',
-
-  // =====================================================================
-  // 8. AUDIO (Requires AI Transcription)
-  // Parser (Backend): OpenAI Whisper running locally via your Python Flask proxy.
-  // =====================================================================
-  'mp3',
-  'wav',
-  'ogg',
-  'm4a',
-  'flac',
-
-  // =====================================================================
-  // 9. VIDEO (Requires complex pipeline)
-  // Parser (Backend): FFmpeg (to extract audio/frames) -> Whisper (for text) + Vision Model (for frames).
-  // =====================================================================
-  'mp4',
-  'webm',
-  'mov',
-  'mkv',
+// Keep this list strictly aligned with formats that LocalMind can actually parse right now.
+// Planned groups to enable alongside backend parsers:
+// - Office docs: docx, doc, rtf, odt
+// - Spreadsheets: xlsx, xls, ods
+// - Presentations: pptx, ppt, odp
+// - E-books & archives: epub, zip, tar, gz
+// - Audio/Video: mp3, wav, ogg, m4a, flac, mp4, webm, mov, mkv
+export const ACCEPTED_FILE_EXTENSIONS: string[] = [
+  ...TEXT_FILE_EXTENSIONS,
+  ...CODE_FILE_EXTENSIONS,
+  ...PDF_FILE_EXTENSIONS,
 ];
+
+export function getMaxFileSizeBytes(_fileName: string): number {
+  return MAX_FILE_SIZE_BYTES;
+}
 export const FILE_EXTENSIONS_MAP: Record<string, string> = {
   python: 'py',
   javascript: 'js',

@@ -1,8 +1,10 @@
 import { Component, EventEmitter, State, h, Event, Prop, Listen } from '@stencil/core';
 import { Message, OllamaModel, ProjectSource, ThinkingLevel } from '../../types/interfaces';
 import { Alert } from '../../services/alert.service';
+import { attachmentService } from '../../services/attachment.service';
 import { audioRecorderService } from '../../services/speech-recognition.service';
-import { ACCEPTED_FILE_EXTENSIONS, MAX_FILE_SIZE_BYTES, MAX_FILE_SIZE_MB, MAX_FILES_LIMIT } from '../../constants/constants';
+import { ACCEPTED_FILE_EXTENSIONS, getMaxFileSizeBytes, MAX_FILE_SIZE_MB, MAX_FILES_LIMIT } from '../../constants/constants';
+import { formatBytes } from '../../utils/utils';
 import { settingsState } from '../../services/settings.service';
 import { cloudPricingService, cloudPricingState } from '../../services/cloud-pricing.service';
 import { formatRateCompact, isCloudModelName } from '../../utils/cloud-cost';
@@ -350,7 +352,12 @@ export class LocalMindComposer {
     }
   }
 
-  processDroppedFiles(files: File[]) {
+  private canAttachImages(): boolean {
+    const hasVision = this.selectedModel?.capabilities?.includes('vision');
+    return Boolean(hasVision || settingsState.imageGenEnabled || settingsState.upscalerEnabled);
+  }
+
+  private validateAndAddFiles(files: File[]) {
     const currentCount = this.attachedFiles?.length || 0;
 
     if (currentCount + files.length > MAX_FILES_LIMIT) {
@@ -358,7 +365,9 @@ export class LocalMindComposer {
       return;
     }
 
+    const allowImages = this.canAttachImages();
     const validFiles: File[] = [];
+    const existingFiles = this.attachedFiles || [];
 
     for (const file of files) {
       if (file.size === 0) {
@@ -366,12 +375,25 @@ export class LocalMindComposer {
         continue;
       }
 
-      if (file.size > MAX_FILE_SIZE_BYTES) {
-        Alert.error(`"${file.name}" exceeds the ${MAX_FILE_SIZE_MB}MB size limit.`);
+      if (!attachmentService.isAcceptedFile(file, { allowImages })) {
+        if (attachmentService.isImageFile(file)) {
+          Alert.error(`"${file.name}" cannot be attached because the selected model does not support vision and image tools are disabled.`);
+        } else {
+          const ext = attachmentService.getFileExtension(file.name);
+          const label = ext ? `".${ext}"` : 'This';
+          Alert.error(`${label} file format is not supported yet. Currently supported: PDF, plain text, CSV/TSV, JSON/XML/YAML, and source code.`);
+        }
         continue;
       }
 
-      const isDuplicate = (this.attachedFiles || []).some(existingFile => existingFile.name === file.name && existingFile.size === file.size);
+      const maxBytes = getMaxFileSizeBytes(file.name);
+      if (file.size > maxBytes) {
+        const limitLabel = maxBytes === MAX_FILE_SIZE_MB * 1024 * 1024 ? `${MAX_FILE_SIZE_MB}MB` : formatBytes(maxBytes);
+        Alert.error(`"${file.name}" exceeds the ${limitLabel} size limit.`);
+        continue;
+      }
+
+      const isDuplicate = [...existingFiles, ...validFiles].some(existingFile => existingFile.name === file.name && existingFile.size === file.size);
 
       if (isDuplicate) {
         Alert.error(`"${file.name}" is already attached.`);
@@ -381,7 +403,13 @@ export class LocalMindComposer {
       validFiles.push(file);
     }
 
-    this.attachedFiles = [...(this.attachedFiles || []), ...validFiles];
+    if (validFiles.length > 0) {
+      this.attachedFiles = [...existingFiles, ...validFiles];
+    }
+  }
+
+  processDroppedFiles(files: File[]) {
+    this.validateAndAddFiles(files);
   }
 
   onAttachFiles = () => {
@@ -391,38 +419,7 @@ export class LocalMindComposer {
   onFilesSelected = (e: Event) => {
     const input = e.target as HTMLInputElement;
     const newFiles = Array.from(input.files ?? []);
-
-    const currentCount = this.attachedFiles?.length || 0;
-    if (currentCount + newFiles.length > MAX_FILES_LIMIT) {
-      Alert.error(`You can only attach up to ${MAX_FILES_LIMIT} files at once.`);
-      this.resetFileInput();
-      return;
-    }
-
-    const validNewFiles: File[] = [];
-
-    for (const file of newFiles) {
-      if (file.size === 0) {
-        Alert.error(`"${file.name}" is empty and cannot be attached.`);
-        continue;
-      }
-
-      if (file.size > MAX_FILE_SIZE_BYTES) {
-        Alert.error(`"${file.name}" exceeds the ${MAX_FILE_SIZE_MB}MB size limit.`);
-        continue;
-      }
-
-      const isDuplicate = (this.attachedFiles || []).some(existingFile => existingFile.name === file.name && existingFile.size === file.size);
-
-      if (isDuplicate) {
-        Alert.error(`"${file.name}" is already attached.`);
-        continue;
-      }
-
-      validNewFiles.push(file);
-    }
-
-    this.attachedFiles = [...(this.attachedFiles || []), ...validNewFiles];
+    this.validateAndAddFiles(newFiles);
     this.resetFileInput();
   };
 
@@ -452,8 +449,7 @@ export class LocalMindComposer {
 
   render() {
     const hasHistory = this.chatHistory && this.chatHistory.length > 0;
-    const hasVision = this.selectedModel?.capabilities?.includes('vision');
-    const canAttachImages = Boolean(hasVision || settingsState.imageGenEnabled || settingsState.upscalerEnabled);
+    const canAttachImages = this.canAttachImages();
     const baseString = ACCEPTED_FILE_EXTENSIONS.map(ext => `.${ext}`).join(',');
     const acceptedFileTypes = canAttachImages ? `image/*,${baseString}` : baseString;
     const isRecordingOrTranscribing = this.isListening || this.isTranscribing;

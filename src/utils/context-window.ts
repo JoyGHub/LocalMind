@@ -1,4 +1,6 @@
 import type { Message, OllamaModel, OllamaModelInfoResponse, ProjectSource } from '../types/interfaces';
+import { INLINE_TEXT_MAX_BYTES } from '../constants/constants';
+import { hasFileAnalysisTools } from './conversation-files';
 import {
   COMPACTION_SUMMARY_FRAMING_TOKENS,
   getActiveCompactionMessage,
@@ -47,8 +49,8 @@ export interface ContextUsageInput {
 
 const DEFAULT_CONTEXT_WINDOW = 32768;
 const TOKENS_PER_IMAGE_ESTIMATE = 512;
+const TOKENS_PER_STAGED_FILE_CATALOG_ESTIMATE = 40;
 const TOKENS_PER_TOOL_SCHEMA_ESTIMATE = 165;
-const MAX_ESTIMATED_FILE_BYTES = 200_000;
 
 export interface ParsedModelParameters {
   num_ctx?: number;
@@ -195,7 +197,12 @@ export function estimateProjectSourcesTokens(projectSources?: ProjectSource[]): 
   return Math.ceil(chars / 4);
 }
 
-export function estimateDraftTokens(draftText?: string, attachedFiles?: File[], hasVision: boolean = false): number {
+export function estimateDraftTokens(
+  draftText?: string,
+  attachedFiles?: File[],
+  hasVision: boolean = false,
+  hasFileTools: boolean = false,
+): number {
   let total = estimateTextTokens(draftText?.trim());
 
   if (attachedFiles && attachedFiles.length > 0) {
@@ -205,8 +212,11 @@ export function estimateDraftTokens(draftText?: string, attachedFiles?: File[], 
           total += TOKENS_PER_IMAGE_ESTIMATE;
         }
       } else if (typeof file.size === 'number' && file.size > 0) {
-        const cappedBytes = Math.min(file.size, MAX_ESTIMATED_FILE_BYTES);
-        total += Math.ceil(cappedBytes / 4);
+        if (hasFileTools && file.size > INLINE_TEXT_MAX_BYTES) {
+          total += TOKENS_PER_STAGED_FILE_CATALOG_ESTIMATE;
+        } else {
+          total += Math.ceil(file.size / 4);
+        }
       }
     }
   }
@@ -279,10 +289,13 @@ export function calculateContextUsage(input: ContextUsageInput): ContextUsageSum
     input.toolSchemas,
     input.enabledToolCount,
   );
-  const hasAssistantMessage = nonCompactionMessages.some(msg => msg.role === 'assistant');
-  const projectSourcesEstimateTokens = !hasAssistantMessage ? estimateProjectSourcesTokens(input.projectSources) : 0;
+  const projectSourcesEstimateTokens = estimateProjectSourcesTokens(input.projectSources);
   const hasVision = Boolean(selectedModel?.capabilities?.includes('vision'));
-  const draftEstimateTokens = estimateDraftTokens(input.draftText, input.attachedFiles, hasVision);
+  const hasFileTools = Boolean(
+    selectedModel?.capabilities?.includes('tools') &&
+      hasFileAnalysisTools(input.toolSchemas as Array<{ function?: { name?: string } }> | undefined),
+  );
+  const draftEstimateTokens = estimateDraftTokens(input.draftText, input.attachedFiles, hasVision, hasFileTools);
 
   let usedTokens = 0;
   let isEstimated = true;
