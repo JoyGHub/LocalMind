@@ -9,6 +9,7 @@ httpx
 ollama
 Pillow
 piper-tts
+pypdf
 python-multipart
 rapidocr
 uvicorn

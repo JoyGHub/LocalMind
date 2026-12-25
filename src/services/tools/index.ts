@@ -24,6 +24,7 @@ import { fetchWebPageTool } from './fetch-web-page.tool';
 import { askUserTool } from './ask-user.tool';
 import { renderDiagramTool } from './render-diagram.tool';
 import { extractImageTextTool } from './extract-image-text.tool';
+import { inspectFileTool } from './inspect-file.tool';
 import { reverseImageSearchTool } from './reverse-image-search.tool';
 
 export const AVAILABLE_TOOLS: ToolDefinition[] = [
@@ -52,6 +53,7 @@ export const AVAILABLE_TOOLS: ToolDefinition[] = [
   fetchWebPageTool,
   renderDiagramTool,
   extractImageTextTool,
+  inspectFileTool,
   reverseImageSearchTool,
   // Planned / suggested tools:
   // searchConversationsTool, // Search past conversations & messages in IndexedDB

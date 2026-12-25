@@ -289,12 +289,16 @@ export class ChatService {
         const { entries: conversationImages, byMessageId: imagesByMessageId } = collectConversationImages(nonCompactionMessages);
         const { entries: conversationFiles, byMessageId: filesByMessageId } = collectConversationFiles(nonCompactionMessages);
         const fileToolsActive = Boolean(hasTools && hasFileAnalysisTools(activeToolsSchema));
+        const hasInspectTool = Boolean(hasTools && activeToolsSchema?.some(tool => tool.function.name === 'inspect_file'));
         const fileContextMessage: Message | undefined =
           hasTools && conversationFiles.length > 0
             ? {
                 id: nanoid(),
                 role: 'system',
-                content: formatConversationFilesContext(conversationFiles, { hasFileTools: fileToolsActive }),
+                content: formatConversationFilesContext(conversationFiles, {
+                  hasFileTools: fileToolsActive,
+                  hasInspectTool,
+                }),
                 timestamp: Date.now(),
               }
             : undefined;

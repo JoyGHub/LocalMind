@@ -20,6 +20,8 @@ function getToolStatus(call: ToolCall): ToolStatus {
       return withDetail('search', 'Searching for ', getText('query'), 'information');
     case 'fetch_web_page':
       return withDetail('globe', 'Reading ', getText('url'), 'the requested web page');
+    case 'inspect_file':
+      return withDetail('file-earmark-search', 'Inspecting ', getText('file_id'), 'the attached file');
     case 'search_place_by_query':
       return withDetail('geo-alt', 'Finding places matching ', getText('query'), 'your search');
     case 'search_nearby_places':

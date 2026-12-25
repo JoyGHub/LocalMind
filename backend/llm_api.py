@@ -61,11 +61,13 @@ else:
   from web_search import SearchProviderError, search_web
 
 if __package__:
+  from .files.inspector import inspect_file
   from .files.routes import register_files_routes
   from .image_gen.routes import register_image_gen_routes
   from .searxng.routes import register_searxng_routes
   from .upscaler.routes import register_upscaler_routes
 else:
+  from files.inspector import inspect_file
   from files.routes import register_files_routes
   from image_gen.routes import register_image_gen_routes
   from searxng.routes import register_searxng_routes
@@ -161,6 +163,31 @@ def extract_image_text_route():
     return jsonify({"error": f"OCR extraction failed: {error}"}), 500
 
   return jsonify(result)
+
+@app.route("/api/tools/inspect_file", methods=["POST"])
+def inspect_file_route():
+  data = request.get_json(silent=True)
+  if not isinstance(data, dict):
+    return jsonify({"error": "A JSON request body is required"}), 400
+
+  origin = request.headers.get("Origin")
+  if origin:
+    try:
+      origin_host = urlsplit(origin).hostname
+    except ValueError:
+      origin_host = None
+    if origin_host not in {"localhost", "127.0.0.1", "::1"}:
+      return jsonify({"error": "File inspection is available only to the local application."}), 403
+
+  try:
+    return jsonify(inspect_file(data))
+  except FileNotFoundError as error:
+    return jsonify({"error": str(error)}), 404
+  except ValueError as error:
+    return jsonify({"error": str(error)}), 400
+  except Exception as error:
+    app.logger.exception("File inspection failed")
+    return jsonify({"error": f"File inspection failed: {error}"}), 500
 
 @app.route("/api/tools/reverse_image_search", methods=["POST"])
 def reverse_image_search_route():

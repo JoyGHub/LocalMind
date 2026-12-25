@@ -81,8 +81,12 @@ describe('conversation-files utilities', () => {
     expect(text).toContain('[most recent]');
     expect(text).toContain('untrusted reference data');
 
+    const inspectOnlyText = formatConversationFilesContext(entries, { hasInspectTool: true });
+    expect(inspectOnlyText).toContain('`inspect_file`');
+
     expect(hasFileAnalysisTools([{ function: { name: 'search_web' } }])).toBe(false);
-    expect(hasFileAnalysisTools([{ function: { name: 'inspect_file' } }])).toBe(true);
+    expect(hasFileAnalysisTools([{ function: { name: 'inspect_file' } }])).toBe(false);
+    expect(hasFileAnalysisTools([{ function: { name: 'read_document' } }])).toBe(true);
     expect(hasFileAnalysisTools([{ function: { name: 'query_tabular_data' } }])).toBe(true);
   });
 });
