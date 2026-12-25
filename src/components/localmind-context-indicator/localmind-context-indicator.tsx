@@ -1,4 +1,4 @@
-import { Component, Event, EventEmitter, h, Prop } from '@stencil/core';
+import { Component, Event, EventEmitter, h, Prop, State } from '@stencil/core';
 import { settingsState } from '../../services/settings.service';
 import type { Message, OllamaModel, ProjectSource } from '../../types/interfaces';
 import { planCompactionSplit } from '../../utils/compaction';
@@ -24,11 +24,34 @@ export class LocalMindContextIndicator {
   @Prop() isBusy: boolean = false;
   @Prop() isCompacting: boolean = false;
 
+  @State() isDropdownOpen: boolean = false;
+
   @Event({ bubbles: true, composed: true }) newChatRequested!: EventEmitter<void>;
   @Event({ bubbles: true, composed: true }) openModelSettingsRequested!: EventEmitter<void>;
   @Event({ bubbles: true, composed: true }) compactConversationRequested!: EventEmitter<void>;
 
   private dropdownEl?: HTMLElement & { hide?: () => void };
+  private boundHandleDropdownShow = (event: Event) => {
+    if (event.target === this.dropdownEl) this.isDropdownOpen = true;
+  };
+  private boundHandleDropdownHide = (event: Event) => {
+    if (event.target === this.dropdownEl) this.isDropdownOpen = false;
+  };
+
+  disconnectedCallback() {
+    this.dropdownEl?.removeEventListener('sl-show', this.boundHandleDropdownShow);
+    this.dropdownEl?.removeEventListener('sl-hide', this.boundHandleDropdownHide);
+  }
+
+  private setDropdownElement(el: (HTMLElement & { hide?: () => void }) | undefined) {
+    if (this.dropdownEl === el) return;
+
+    this.dropdownEl?.removeEventListener('sl-show', this.boundHandleDropdownShow);
+    this.dropdownEl?.removeEventListener('sl-hide', this.boundHandleDropdownHide);
+    this.dropdownEl = el;
+    this.dropdownEl?.addEventListener('sl-show', this.boundHandleDropdownShow);
+    this.dropdownEl?.addEventListener('sl-hide', this.boundHandleDropdownHide);
+  }
 
   private handleNewChatClick = () => {
     this.dropdownEl?.hide?.();
@@ -86,35 +109,35 @@ export class LocalMindContextIndicator {
         class="context-dropdown"
         placement="top-end"
         hoist
-        ref={(el: any) => (this.dropdownEl = el)}
+        ref={(el: any) => this.setDropdownElement(el)}
       >
-        <button
-          slot="trigger"
-          type="button"
-          class={{
-            'context-pill': true,
-            [`severity-${summary.severity}`]: true,
-            'is-empty': summary.isEmpty,
-          }}
-          aria-label={ariaLabel}
-          title={`Context window: ${usedFormatted} / ${limitFormatted} tokens`}
-        >
-          <svg class="context-ring" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
-            <circle class="ring-track" cx="8" cy="8" r={RING_RADIUS} fill="none" stroke-width="2" />
-            <circle
-              class="ring-fill"
-              cx="8"
-              cy="8"
-              r={RING_RADIUS}
-              fill="none"
-              stroke-width="2"
-              stroke-linecap="round"
-              stroke-dasharray={`${RING_CIRCUMFERENCE}`}
-              stroke-dashoffset={`${dashOffset}`}
-            />
-          </svg>
-          <span class="context-percent">{pillPercentLabel}</span>
-        </button>
+        <sl-tooltip slot="trigger" content="Context Window" placement="top" disabled={this.isDropdownOpen}>
+          <button
+            type="button"
+            class={{
+              'context-pill': true,
+              [`severity-${summary.severity}`]: true,
+              'is-empty': summary.isEmpty,
+            }}
+            aria-label={ariaLabel}
+          >
+            <svg class="context-ring" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+              <circle class="ring-track" cx="8" cy="8" r={RING_RADIUS} fill="none" stroke-width="2" />
+              <circle
+                class="ring-fill"
+                cx="8"
+                cy="8"
+                r={RING_RADIUS}
+                fill="none"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-dasharray={`${RING_CIRCUMFERENCE}`}
+                stroke-dashoffset={`${dashOffset}`}
+              />
+            </svg>
+            <span class="context-percent">{pillPercentLabel}</span>
+          </button>
+        </sl-tooltip>
 
         <div class="context-popover" role="dialog" aria-label="Context window details">
           <div class="popover-header">

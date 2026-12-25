@@ -7,6 +7,10 @@
   display: inline-flex;
 }
 
+.cost-dropdown sl-tooltip[slot='trigger'] {
+  display: inline-flex;
+}
+
 .cost-pill {
   display: inline-flex;
   align-items: center;

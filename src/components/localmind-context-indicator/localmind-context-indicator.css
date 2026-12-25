@@ -11,6 +11,10 @@ sl-button[variant='primary']:not([outline])::part(base) {
   display: inline-flex;
 }
 
+.context-dropdown sl-tooltip[slot='trigger'] {
+  display: inline-flex;
+}
+
 .context-pill {
   display: inline-flex;
   align-items: center;

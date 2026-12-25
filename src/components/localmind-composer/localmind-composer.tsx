@@ -32,6 +32,7 @@ export class LocalMindComposer {
   @State() usesBrowserSpeechRecognition: boolean = false;
   @State() isTranscribing: boolean = false;
   @State() elapsedRecordingTime: string = '0:00';
+  @State() isThinkingMenuOpen: boolean = false;
 
   @Event() promptEvent!: EventEmitter<{ text: string; files: File[] }>;
   @Event() cancelGenerationEvent!: EventEmitter<void>;
@@ -41,12 +42,19 @@ export class LocalMindComposer {
   fileInputEl!: HTMLInputElement;
   textAreaEl!: HTMLTextAreaElement;
   modelsSelectEl!: HTMLSelectElement;
+  thinkingDropdownEl?: HTMLElement;
   thinkingMenuEl?: HTMLElement;
   basePromptText!: string;
   elapsedTimerInterval!: ReturnType<typeof setInterval> | null;
   pendingSendAfterTranscribe!: boolean;
   boundHandleSelectionChange = (event: any) => this.handleSelectionChange(event);
   boundHandleThinkingLevelChange = (event: Event) => this.handleThinkingLevelChange(event);
+  boundHandleThinkingDropdownShow = (event: Event) => {
+    if (event.target === this.thinkingDropdownEl) this.isThinkingMenuOpen = true;
+  };
+  boundHandleThinkingDropdownHide = (event: Event) => {
+    if (event.target === this.thinkingDropdownEl) this.isThinkingMenuOpen = false;
+  };
 
   componentDidLoad() {
     if (this.modelsSelectEl) {
@@ -57,6 +65,10 @@ export class LocalMindComposer {
   disconnectedCallback() {
     if (this.modelsSelectEl) {
       this.modelsSelectEl.removeEventListener('sl-change', this.boundHandleSelectionChange);
+    }
+    if (this.thinkingDropdownEl) {
+      this.thinkingDropdownEl.removeEventListener('sl-show', this.boundHandleThinkingDropdownShow);
+      this.thinkingDropdownEl.removeEventListener('sl-hide', this.boundHandleThinkingDropdownHide);
     }
     if (this.thinkingMenuEl) {
       this.thinkingMenuEl.removeEventListener('sl-select', this.boundHandleThinkingLevelChange);
@@ -71,6 +83,16 @@ export class LocalMindComposer {
     this.modelsSelectEl?.removeEventListener('sl-change', this.boundHandleSelectionChange);
     this.modelsSelectEl = selectEl as HTMLSelectElement;
     this.modelsSelectEl?.addEventListener('sl-change', this.boundHandleSelectionChange);
+  }
+
+  setThinkingDropdownElement(dropdown: HTMLElement | undefined) {
+    if (this.thinkingDropdownEl === dropdown) return;
+
+    this.thinkingDropdownEl?.removeEventListener('sl-show', this.boundHandleThinkingDropdownShow);
+    this.thinkingDropdownEl?.removeEventListener('sl-hide', this.boundHandleThinkingDropdownHide);
+    this.thinkingDropdownEl = dropdown;
+    this.thinkingDropdownEl?.addEventListener('sl-show', this.boundHandleThinkingDropdownShow);
+    this.thinkingDropdownEl?.addEventListener('sl-hide', this.boundHandleThinkingDropdownHide);
   }
 
   setThinkingMenuElement(menu: HTMLElement | undefined) {
@@ -496,18 +518,24 @@ export class LocalMindComposer {
                     <sl-icon-button name="paperclip" label="Attach file" onClick={this.onAttachFiles}></sl-icon-button>
                   </sl-tooltip>,
                   this.selectedModel?.capabilities?.includes('thinking') && (
-                    <sl-dropdown class="thinking-level-dropdown" placement="top-start" hoist>
-                      <button
-                        slot="trigger"
-                        type="button"
-                        class="thinking-level-trigger"
-                        aria-label={`Thinking level: ${this.thinkingLevel}`}
-                        aria-haspopup="menu"
-                      >
-                        <sl-icon name="mortarboard-fill" aria-hidden="true"></sl-icon>
-                        <span>{this.thinkingLevel.charAt(0).toUpperCase() + this.thinkingLevel.slice(1)}</span>
-                        <sl-icon class="thinking-level-chevron" name="chevron-down" aria-hidden="true"></sl-icon>
-                      </button>
+                    <sl-dropdown
+                      class="thinking-level-dropdown"
+                      placement="top-start"
+                      hoist
+                      ref={(el: HTMLElement | undefined) => this.setThinkingDropdownElement(el as HTMLElement | undefined)}
+                    >
+                      <sl-tooltip slot="trigger" content="Thinking Level" placement="top" disabled={this.isThinkingMenuOpen}>
+                        <button
+                          type="button"
+                          class="thinking-level-trigger"
+                          aria-label={`Thinking level: ${this.thinkingLevel}`}
+                          aria-haspopup="menu"
+                        >
+                          <sl-icon name="mortarboard-fill" aria-hidden="true"></sl-icon>
+                          <span>{this.thinkingLevel.charAt(0).toUpperCase() + this.thinkingLevel.slice(1)}</span>
+                          <sl-icon class="thinking-level-chevron" name="chevron-down" aria-hidden="true"></sl-icon>
+                        </button>
+                      </sl-tooltip>
                       <sl-menu ref={(el: HTMLElement | undefined) => this.setThinkingMenuElement(el as HTMLElement | undefined)}>
                         {(['off', 'low', 'medium', 'high'] as ThinkingLevel[]).map(level => (
                           <sl-menu-item value={level}>

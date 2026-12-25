@@ -1,4 +1,4 @@
-import { Component, Event, EventEmitter, h, Prop } from '@stencil/core';
+import { Component, Event, EventEmitter, h, Prop, State } from '@stencil/core';
 import { cloudPricingService, cloudPricingState } from '../../services/cloud-pricing.service';
 import { settingsState } from '../../services/settings.service';
 import type { Message, OllamaModel, ProjectSource } from '../../types/interfaces';
@@ -6,7 +6,6 @@ import {
   calculateConversationCostSummary,
   estimateNextInputCost,
   formatUsd,
-  formatUsdExact,
   isCloudModelName,
 } from '../../utils/cloud-cost';
 import { calculateContextUsage } from '../../utils/context-window';
@@ -26,9 +25,32 @@ export class LocalMindCostIndicator {
   @Prop() attachedFiles: File[] = [];
   @Prop() projectSources: ProjectSource[] = [];
 
+  @State() isDropdownOpen: boolean = false;
+
   @Event({ bubbles: true, composed: true }) openCloudSettingsRequested!: EventEmitter<void>;
 
   private dropdownEl?: HTMLElement & { hide?: () => void };
+  private boundHandleDropdownShow = (event: Event) => {
+    if (event.target === this.dropdownEl) this.isDropdownOpen = true;
+  };
+  private boundHandleDropdownHide = (event: Event) => {
+    if (event.target === this.dropdownEl) this.isDropdownOpen = false;
+  };
+
+  disconnectedCallback() {
+    this.dropdownEl?.removeEventListener('sl-show', this.boundHandleDropdownShow);
+    this.dropdownEl?.removeEventListener('sl-hide', this.boundHandleDropdownHide);
+  }
+
+  private setDropdownElement(el: (HTMLElement & { hide?: () => void }) | undefined) {
+    if (this.dropdownEl === el) return;
+
+    this.dropdownEl?.removeEventListener('sl-show', this.boundHandleDropdownShow);
+    this.dropdownEl?.removeEventListener('sl-hide', this.boundHandleDropdownHide);
+    this.dropdownEl = el;
+    this.dropdownEl?.addEventListener('sl-show', this.boundHandleDropdownShow);
+    this.dropdownEl?.addEventListener('sl-hide', this.boundHandleDropdownHide);
+  }
 
   private getEnabledToolCount(): number {
     let count = BASE_ENABLED_TOOL_COUNT;
@@ -86,21 +108,21 @@ export class LocalMindCostIndicator {
         class="cost-dropdown"
         placement="top-end"
         hoist
-        ref={(el: any) => (this.dropdownEl = el)}
+        ref={(el: any) => this.setDropdownElement(el)}
       >
-        <button
-          slot="trigger"
-          type="button"
-          class={{
-            'cost-pill': true,
-            'is-warning': isOverWarning,
-          }}
-          aria-label={`Conversation cloud cost: ${pillLabel}`}
-          title={`Conversation cloud cost: ${formatUsdExact(summary.totalUsd)}`}
-        >
-          <sl-icon name="coin" aria-hidden="true"></sl-icon>
-          <span class="cost-label">{pillLabel}</span>
-        </button>
+        <sl-tooltip slot="trigger" content="Conversation Cloud Cost" placement="top" disabled={this.isDropdownOpen}>
+          <button
+            type="button"
+            class={{
+              'cost-pill': true,
+              'is-warning': isOverWarning,
+            }}
+            aria-label={`Conversation cloud cost: ${pillLabel}`}
+          >
+            <sl-icon name="coin" aria-hidden="true"></sl-icon>
+            <span class="cost-label">{pillLabel}</span>
+          </button>
+        </sl-tooltip>
 
         <div class="cost-popover" role="dialog" aria-label="Conversation cost details">
           <div class="popover-header">
