@@ -335,7 +335,7 @@ export class LocalMindSettingsCloud {
 
         <div class="settings-grid">
           <div class="setting-row">
-            <div class="setting-card">
+            <div class="setting-card api-key-card">
               <div class="setting-info">
                 <div class="setting-title">
                   <span>API Key</span>

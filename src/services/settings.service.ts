@@ -322,7 +322,9 @@ class SettingsService {
 
   saveSettings() {
     settingsState.theme = normalizeThemeMode(settingsState.theme);
-    settingsState.instructions = (settingsState.instructions ?? []).filter(instruction => instruction.trim().length > 0);
+    settingsState.instructions = (settingsState.instructions ?? [])
+      .map(instruction => instruction.trim())
+      .filter(instruction => instruction.length > 0);
     const dataToSave = JSON.stringify(settingsState);
     localStorage.setItem(this.storageKey, dataToSave);
   }

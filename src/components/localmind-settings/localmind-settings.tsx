@@ -64,7 +64,6 @@ export class LocalMindSettings {
         }
       }
       settingsService.saveSettings();
-      Alert.success(t('saveSuccess', locale));
       this.open = false;
     } catch (error) {
       console.error('Failed to save settings:', error);

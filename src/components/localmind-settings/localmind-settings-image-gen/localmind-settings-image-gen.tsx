@@ -12,6 +12,11 @@ import {
   ImageGenMoveProgress,
 } from '../../../types/interfaces';
 
+type ResettableImageGenSetting = 'imageGenEnabled' | 'unloadLlmBeforeImageGen';
+
+const DEFAULT_IMAGE_GEN_ENABLED = true;
+const DEFAULT_UNLOAD_LLM = false;
+
 const IDLE_INSTALL_STATE: ImageGenInstallProgress = {
   status: 'idle',
   stage: 'idle',
@@ -47,8 +52,6 @@ export class LocalMindSettingsImageGen {
     installedCount: 0,
   };
   @State() modelsLoading = false;
-  @State() modelFilter: 'all' | 'installed' = 'all';
-  @State() modelSearch = '';
   @State() actionError = '';
   @State() installing = false;
   @State() uninstalling = false;
@@ -60,29 +63,26 @@ export class LocalMindSettingsImageGen {
   @State() moveProgress: ImageGenMoveProgress | null = null;
   @State() downloadingModels: Record<string, ImageGenModelDownloadProgress> = {};
 
-  private imageGenSwitchEl?: HTMLElement;
-  private unloadSwitchEl?: HTMLElement;
-  private driveSelectEl?: HTMLElement;
-  private backendSelectEl?: HTMLElement;
-  private modelSearchInputEl?: HTMLElement;
+  private imageGenSwitchEl?: HTMLElement & { checked?: boolean };
+  private unloadSwitchEl?: HTMLElement & { checked?: boolean };
+  private driveSelectEl?: HTMLElement & { value?: string };
+  private backendSelectEl?: HTMLElement & { value?: string };
 
   private boundHandleImageGenSwitch = (event: Event) => this.handleSwitchChange('imageGenEnabled', event);
   private boundHandleUnloadSwitch = (event: Event) => this.handleSwitchChange('unloadLlmBeforeImageGen', event);
   private boundHandleDriveChange = (event: Event) => this.handleDriveChange(event);
   private boundHandleBackendChange = (event: Event) => this.handleBackendChange(event);
-  private boundHandleModelSearchInput = (event: Event) => {
-    this.modelSearch = (event.target as HTMLInputElement | null)?.value || '';
-  };
 
-  private bindElementEvent(
+  private bindElementEvents(
     current: HTMLElement | undefined,
     next: HTMLElement | undefined,
-    eventName: string,
-    handler: EventListener,
+    bindings: ReadonlyArray<[string, EventListener]>,
   ): HTMLElement | undefined {
     if (current === next) return current;
-    current?.removeEventListener(eventName, handler);
-    next?.addEventListener(eventName, handler);
+    for (const [eventName, handler] of bindings) {
+      current?.removeEventListener(eventName, handler);
+      next?.addEventListener(eventName, handler);
+    }
     return next;
   }
 
@@ -91,11 +91,10 @@ export class LocalMindSettingsImageGen {
   }
 
   disconnectedCallback() {
-    this.imageGenSwitchEl?.removeEventListener('sl-change', this.boundHandleImageGenSwitch);
-    this.unloadSwitchEl?.removeEventListener('sl-change', this.boundHandleUnloadSwitch);
-    this.driveSelectEl?.removeEventListener('sl-change', this.boundHandleDriveChange);
-    this.backendSelectEl?.removeEventListener('sl-change', this.boundHandleBackendChange);
-    this.modelSearchInputEl?.removeEventListener('sl-input', this.boundHandleModelSearchInput);
+    this.bindElementEvents(this.imageGenSwitchEl, undefined, [['sl-change', this.boundHandleImageGenSwitch]]);
+    this.bindElementEvents(this.unloadSwitchEl, undefined, [['sl-change', this.boundHandleUnloadSwitch]]);
+    this.bindElementEvents(this.driveSelectEl, undefined, [['sl-change', this.boundHandleDriveChange]]);
+    this.bindElementEvents(this.backendSelectEl, undefined, [['sl-change', this.boundHandleBackendChange]]);
   }
 
   async loadStatus() {
@@ -132,8 +131,18 @@ export class LocalMindSettingsImageGen {
     );
   }
 
-  handleSwitchChange(key: 'imageGenEnabled' | 'unloadLlmBeforeImageGen', event: any) {
+  handleSwitchChange(key: ResettableImageGenSetting, event: any) {
     settingsService.updateSetting(key, Boolean(event.target?.checked));
+  }
+
+  handleResetSetting(key: ResettableImageGenSetting) {
+    if (key === 'imageGenEnabled') {
+      if (this.imageGenSwitchEl) this.imageGenSwitchEl.checked = DEFAULT_IMAGE_GEN_ENABLED;
+      settingsService.updateSetting('imageGenEnabled', DEFAULT_IMAGE_GEN_ENABLED);
+    } else {
+      if (this.unloadSwitchEl) this.unloadSwitchEl.checked = DEFAULT_UNLOAD_LLM;
+      settingsService.updateSetting('unloadLlmBeforeImageGen', DEFAULT_UNLOAD_LLM);
+    }
   }
 
   handleBackendChange(event: any) {
@@ -183,7 +192,7 @@ export class LocalMindSettingsImageGen {
   }
 
   async moveToSelectedDrive() {
-    const targetDrive = ((this.driveSelectEl as HTMLSelectElement | undefined)?.value || this.selectedDrive || '').trim();
+    const targetDrive = (this.driveSelectEl?.value || this.selectedDrive || '').trim();
     const activeDrive = this.status.storage?.selectedDrive || '';
     if (!targetDrive || targetDrive === activeDrive || this.isBusy) return;
 
@@ -237,8 +246,7 @@ export class LocalMindSettingsImageGen {
     };
 
     try {
-      const targetDrive =
-        ((this.driveSelectEl as HTMLSelectElement | undefined)?.value || this.selectedDrive || this.status.storage?.selectedDrive || '').trim() || undefined;
+      const targetDrive = (this.driveSelectEl?.value || this.selectedDrive || this.status.storage?.selectedDrive || '').trim() || undefined;
       this.status = await imageGenService.installEngine(
         settingsState.imageGenBackend,
         progress => {
@@ -368,7 +376,12 @@ export class LocalMindSettingsImageGen {
       await imageGenService.deleteModel(model.id);
       await this.loadStatus();
       if (settingsState.defaultImageModel === model.id) {
-        settingsService.updateSetting('defaultImageModel', '');
+        const nextDefault = this.sortedModels().find(m => m.installed && m.id !== model.id);
+        settingsService.updateSetting('defaultImageModel', nextDefault?.id ?? '');
+        if (nextDefault) {
+          Alert.success(`${model.name} deleted. ${nextDefault.name} is now the default.`);
+          return;
+        }
       }
       Alert.success(`${model.name} deleted successfully.`);
     } catch (error) {
@@ -389,16 +402,16 @@ export class LocalMindSettingsImageGen {
     return detected;
   }
 
-  filteredModels() {
-    const search = this.modelSearch.trim().toLowerCase();
-    return this.modelsResponse.models.filter(model => {
-      if (this.modelFilter === 'installed' && !model.installed) return false;
-      if (!search) return true;
-      return [
-        model.name,
-        model.family,
-        ...(model.tags || []),
-      ].some(value => value.toLowerCase().includes(search));
+  private sortedModels(): ImageGenModel[] {
+    const defaultId = settingsState.defaultImageModel;
+    return [...this.modelsResponse.models].sort((a, b) => {
+      const aDefault = a.id === defaultId ? 0 : 1;
+      const bDefault = b.id === defaultId ? 0 : 1;
+      if (aDefault !== bDefault) return aDefault - bDefault;
+
+      const aInstalled = a.installed ? 0 : 1;
+      const bInstalled = b.installed ? 0 : 1;
+      return aInstalled - bInstalled;
     });
   }
 
@@ -416,45 +429,96 @@ export class LocalMindSettingsImageGen {
     return `${Math.max(1, Math.round(mb))} MB`;
   }
 
-  renderToggleCard(title: string, description: string, checked: boolean, settingKey: 'imageGenEnabled' | 'unloadLlmBeforeImageGen') {
-    const setRef = (el: HTMLElement | undefined) => {
-      if (settingKey === 'imageGenEnabled') {
-        this.imageGenSwitchEl = this.bindElementEvent(this.imageGenSwitchEl, el, 'sl-change', this.boundHandleImageGenSwitch);
-      } else {
-        this.unloadSwitchEl = this.bindElementEvent(this.unloadSwitchEl, el, 'sl-change', this.boundHandleUnloadSwitch);
-      }
-    };
+  private renderResetButton(key: ResettableImageGenSetting) {
     return (
-      <div class="setting-card toggle-card">
-        <div class="setting-info">
-          <div class="setting-title">{title}</div>
-          <div class="setting-description">{description}</div>
-        </div>
-        <sl-switch
-          checked={checked}
-          ref={(el: any) => setRef(el as HTMLElement | undefined)}
-        ></sl-switch>
+      <div class="reset-btn-slot">
+        <sl-tooltip content="Reset to Default" placement="bottom">
+          <sl-icon-button
+            name="arrow-counterclockwise"
+            label="Reset to Default"
+            class="reset-default-btn"
+            onClick={(event: MouseEvent) => {
+              this.handleResetSetting(key);
+              (event.currentTarget as HTMLElement | null)?.blur?.();
+            }}
+          ></sl-icon-button>
+        </sl-tooltip>
       </div>
     );
   }
 
-  renderStatusPill() {
-    if (this.movingStorage || this.moveProgress) {
-      return <span class="status-pill installing"><span class="status-dot"></span>Moving...</span>;
-    }
-    if (this.installing || this.status.installState.status === 'installing') {
-      return <span class="status-pill installing"><span class="status-dot"></span>Installing...</span>;
-    }
-    if (this.status.installState.status === 'error' || this.actionError) {
-      return <span class="status-pill error"><span class="status-dot"></span>Error</span>;
-    }
-    if (this.status.installed) {
-      return <span class="status-pill installed"><span class="status-dot"></span>Installed</span>;
-    }
-    return <span class="status-pill neutral"><span class="status-dot"></span>Not Installed</span>;
+  private renderToggleRow(title: string, description: string, checked: boolean, settingKey: ResettableImageGenSetting, hint?: string) {
+    const setRef = (el: HTMLElement | undefined) => {
+      if (settingKey === 'imageGenEnabled') {
+        this.imageGenSwitchEl = this.bindElementEvents(this.imageGenSwitchEl, el, [['sl-change', this.boundHandleImageGenSwitch]]) as
+          | (HTMLElement & { checked?: boolean })
+          | undefined;
+      } else {
+        this.unloadSwitchEl = this.bindElementEvents(this.unloadSwitchEl, el, [['sl-change', this.boundHandleUnloadSwitch]]) as
+          | (HTMLElement & { checked?: boolean })
+          | undefined;
+      }
+    };
+
+    return (
+      <div class="setting-row">
+        <div class="setting-card">
+          <div class="setting-info">
+            <div class="setting-title">{title}</div>
+            <div class="setting-description">{description}</div>
+            {hint && <div class="setting-hint">{hint}</div>}
+          </div>
+          <div class="setting-control switch-control">
+            <sl-switch checked={checked} aria-label={title} ref={(el: any) => setRef(el as HTMLElement | undefined)}></sl-switch>
+          </div>
+        </div>
+        {this.renderResetButton(settingKey)}
+      </div>
+    );
   }
 
-  renderStorageSection() {
+  private renderStatusBadge() {
+    if (this.movingStorage || this.moveProgress) {
+      return (
+        <span class="status-badge status-active">
+          <span class="status-dot"></span>
+          <span>Moving…</span>
+        </span>
+      );
+    }
+    if (this.installing || this.status.installState.status === 'installing') {
+      return (
+        <span class="status-badge status-active">
+          <span class="status-dot"></span>
+          <span>Installing…</span>
+        </span>
+      );
+    }
+    if (this.status.installState.status === 'error' || this.actionError) {
+      return (
+        <span class="status-badge status-error">
+          <span class="status-dot"></span>
+          <span>Error</span>
+        </span>
+      );
+    }
+    if (this.status.installed) {
+      return (
+        <span class="status-badge status-installed">
+          <sl-icon name="check-circle-fill" aria-hidden="true"></sl-icon>
+          <span>Installed</span>
+        </span>
+      );
+    }
+    return (
+      <span class="status-badge">
+        <span class="status-dot"></span>
+        <span>Not installed</span>
+      </span>
+    );
+  }
+
+  private renderStorageSection() {
     const storage = this.status.storage;
     if (!storage || !this.status.backendOnline) return null;
 
@@ -466,20 +530,46 @@ export class LocalMindSettingsImageGen {
     const hasInstalledData = storage.hasInstalledData;
     const isPendingMove = hasInstalledData && Boolean(currentSelection) && currentSelection !== activeDrive;
     const requiredMoveBytes = (storage.totalUsedBytes || 0) + MOVE_SAFETY_BUFFER_BYTES;
-    const hasSpaceForMove =
-      !isPendingMove || !targetDriveObj || storage.totalUsedBytes === 0 || targetDriveObj.freeBytes >= requiredMoveBytes;
+    const hasSpaceForMove = !isPendingMove || !targetDriveObj || storage.totalUsedBytes === 0 || targetDriveObj.freeBytes >= requiredMoveBytes;
     const showLowSpaceWarning = Boolean(targetDriveObj) && targetDriveObj!.freeBytes < LOW_FREE_SPACE_WARNING_BYTES;
+
+    const usageSummary = hasInstalledData
+      ? [
+          `Used ${this.formatStorageBytes(storage.totalUsedBytes)}`,
+          storage.engineSizeBytes > 0 ? `Engine ${this.formatStorageBytes(storage.engineSizeBytes)}` : '',
+          storage.modelsSizeBytes > 0 ? `Models ${this.formatStorageBytes(storage.modelsSizeBytes)}` : '',
+          storage.generatedImagesSizeBytes > 0 ? `Generated ${this.formatStorageBytes(storage.generatedImagesSizeBytes)}` : '',
+          activeDriveObj ? `${this.formatStorageBytes(activeDriveObj.freeBytes)} free` : '',
+        ]
+          .filter(Boolean)
+          .join(' · ')
+      : targetDriveObj
+        ? `${this.formatStorageBytes(targetDriveObj.freeBytes)} free of ${this.formatStorageBytes(targetDriveObj.totalBytes)} on ${targetDriveObj.id}`
+        : '';
 
     return (
       <div class="storage-panel">
-        <div class="storage-panel-header">
-          <div class="storage-control">
-            <label>Install Drive</label>
-            {drives.length > 0 && (
+        <div class="engine-subrow">
+          <div class="setting-info">
+            <div class="engine-subrow-title">Storage drive</div>
+            <div class="storage-path-line">
+              <span class="install-path">{targetDriveObj?.storageRoot || storage.storageRoot}</span>
+            </div>
+            {usageSummary && <div class="storage-usage-line">{usageSummary}</div>}
+          </div>
+          {drives.length > 0 && (
+            <div class="engine-subrow-control">
               <sl-select
+                class="engine-select"
+                placement="bottom"
                 value={currentSelection}
+                aria-label="Install drive"
                 disabled={this.isBusy || !this.status.backendOnline}
-                ref={(el: any) => (this.driveSelectEl = this.bindElementEvent(this.driveSelectEl, el as HTMLElement | undefined, 'sl-change', this.boundHandleDriveChange))}
+                ref={(el: any) =>
+                  (this.driveSelectEl = this.bindElementEvents(this.driveSelectEl, el as HTMLElement | undefined, [['sl-change', this.boundHandleDriveChange]]) as
+                    | (HTMLElement & { value?: string })
+                    | undefined)
+                }
               >
                 {drives.map(drive => (
                   <sl-option key={drive.id} value={drive.id} disabled={drive.writable === false}>
@@ -487,80 +577,47 @@ export class LocalMindSettingsImageGen {
                   </sl-option>
                 ))}
               </sl-select>
-            )}
-          </div>
-
-          <div class="storage-summary">
-            <div class="storage-path-line">
-              <span class="storage-path-label">{hasInstalledData ? 'Active location:' : 'Install location:'}</span>
-              <span class="install-path">{targetDriveObj?.storageRoot || storage.storageRoot}</span>
             </div>
-            {hasInstalledData ? (
-              <div class="storage-usage-line">
-                Used: {this.formatStorageBytes(storage.totalUsedBytes)}
-                {storage.engineSizeBytes > 0 && ` · Engine ${this.formatStorageBytes(storage.engineSizeBytes)}`}
-                {storage.modelsSizeBytes > 0 && ` · Models ${this.formatStorageBytes(storage.modelsSizeBytes)}`}
-                {storage.generatedImagesSizeBytes > 0 && ` · Generated ${this.formatStorageBytes(storage.generatedImagesSizeBytes)}`}
-                {activeDriveObj && ` · ${this.formatStorageBytes(activeDriveObj.freeBytes)} free`}
-              </div>
-            ) : (
-              targetDriveObj && (
-                <div class="storage-usage-line">
-                  {this.formatStorageBytes(targetDriveObj.freeBytes)} free of {this.formatStorageBytes(targetDriveObj.totalBytes)} on {targetDriveObj.id}
-                </div>
-              )
-            )}
-          </div>
+          )}
         </div>
 
         {showLowSpaceWarning && targetDriveObj && (
           <div class="storage-notice warning">
-            <sl-icon name="exclamation-triangle"></sl-icon>
+            <sl-icon name="exclamation-triangle" aria-hidden="true"></sl-icon>
             <span>
               {hasInstalledData && currentSelection === activeDrive
-                ? `Low free space on ${targetDriveObj.id} (${this.formatStorageBytes(targetDriveObj.freeBytes)} remaining). Clean up ${targetDriveObj.id} or move image generation to another drive before downloading more models.`
-                : `You shouldn't install on ${targetDriveObj.id} — only ${this.formatStorageBytes(targetDriveObj.freeBytes)} free (at least 10 GB recommended for the engine and image models). Clean up ${targetDriveObj.id} or choose another drive before installing.`}
+                ? `Low free space on ${targetDriveObj.id} (${this.formatStorageBytes(targetDriveObj.freeBytes)} left). Clean up ${targetDriveObj.id} or move storage before downloading more models.`
+                : `You shouldn't install on ${targetDriveObj.id} — only ${this.formatStorageBytes(targetDriveObj.freeBytes)} free (10 GB recommended). Clean up ${targetDriveObj.id} or choose another drive.`}
             </span>
           </div>
         )}
 
         {!storage.driveAvailable && (
           <div class="storage-notice danger">
-            <sl-icon name="exclamation-octagon"></sl-icon>
-            <span>The configured drive ({activeDrive}) is currently unavailable. Select an available drive above.</span>
+            <sl-icon name="exclamation-octagon" aria-hidden="true"></sl-icon>
+            <span>Configured drive ({activeDrive}) is unavailable. Select another drive above.</span>
           </div>
         )}
 
         {isPendingMove && !this.movingStorage && (
-          <div class="storage-action-banner">
-            <div class="storage-action-copy">
-              <div class="storage-action-title">
-                Move all image generation files ({this.formatStorageBytes(storage.totalUsedBytes)}) to {targetDriveObj?.storageRoot || currentSelection}?
+          <div class="inline-banner">
+            <div class="inline-banner-copy">
+              <div class="inline-banner-title">
+                Move {this.formatStorageBytes(storage.totalUsedBytes)} to {targetDriveObj?.storageRoot || currentSelection}?
               </div>
-              <div class="storage-action-subtitle">
-                Copies engine, downloaded models, and generated images to {currentSelection} before cleaning up {activeDrive}.
-              </div>
+              <div class="inline-banner-subtitle">Copies engine, models, and generated images, then cleans up {activeDrive}.</div>
               {!hasSpaceForMove && targetDriveObj && (
-                <div class="storage-error-text">
-                  Not enough free space on {targetDriveObj.id}: need {this.formatStorageBytes(requiredMoveBytes)}, only {this.formatStorageBytes(targetDriveObj.freeBytes)} available.
+                <div class="inline-banner-error">
+                  Need {this.formatStorageBytes(requiredMoveBytes)}, only {this.formatStorageBytes(targetDriveObj.freeBytes)} free on {targetDriveObj.id}.
                 </div>
               )}
             </div>
-            <div class="storage-action-buttons">
-              <sl-button
-                size="small"
-                variant="primary"
-                disabled={!hasSpaceForMove || this.isBusy}
-                onClick={() => this.moveToSelectedDrive()}
-              >
+            <div class="inline-banner-actions">
+              <sl-button size="small" variant="primary" disabled={!hasSpaceForMove || this.isBusy} onClick={() => this.moveToSelectedDrive()}>
                 <sl-icon slot="prefix" name="folder-symlink"></sl-icon>
                 Move to {currentSelection}
               </sl-button>
-              <sl-button
-                size="small"
-                disabled={this.isBusy}
-                onClick={() => (this.selectedDrive = activeDrive)}
-              >
+              <sl-button size="small" disabled={this.isBusy} onClick={() => (this.selectedDrive = activeDrive)}>
                 Cancel
               </sl-button>
             </div>
@@ -568,36 +625,26 @@ export class LocalMindSettingsImageGen {
         )}
 
         {this.movingStorage && this.moveProgress && (
-          <div class="install-progress">
+          <div class="progress-block">
             <sl-progress-bar value={this.moveProgress.percent || 0}></sl-progress-bar>
             <div class="progress-message">
-              {this.moveProgress.percent}% · {this.moveProgress.message || 'Moving files...'}
-              {this.moveProgress.totalBytes > 0 &&
-                ` (${this.formatStorageBytes(this.moveProgress.copiedBytes)} / ${this.formatStorageBytes(this.moveProgress.totalBytes)})`}
+              {this.moveProgress.percent}% · {this.moveProgress.message || 'Moving files…'}
+              {this.moveProgress.totalBytes > 0 && ` (${this.formatStorageBytes(this.moveProgress.copiedBytes)} / ${this.formatStorageBytes(this.moveProgress.totalBytes)})`}
             </div>
           </div>
         )}
 
         {!this.status.installed && storage.modelsSizeBytes > 0 && !isPendingMove && (
-          <div class="storage-action-banner warning">
-            <div class="storage-action-copy">
-              <div class="storage-action-title">
-                {storage.installedModelCount} downloaded model(s) ({this.formatStorageBytes(storage.modelsSizeBytes)}) remain on {activeDrive}
+          <div class="inline-banner warning">
+            <div class="inline-banner-copy">
+              <div class="inline-banner-title">
+                {storage.installedModelCount} model(s) ({this.formatStorageBytes(storage.modelsSizeBytes)}) remain on {activeDrive}
               </div>
-              <div class="storage-action-subtitle">
-                You can reinstall the engine here, move these models to another drive above, or delete them to free disk space.
-              </div>
+              <div class="inline-banner-subtitle">Reinstall the engine, move these models, or delete them.</div>
             </div>
-            <div class="storage-action-buttons">
-              <sl-button
-                size="small"
-                variant="danger"
-                outline
-                disabled={this.isBusy}
-                loading={this.deletingAllModels}
-                onClick={() => this.deleteAllModels()}
-              >
-                Delete Remaining Models
+            <div class="inline-banner-actions">
+              <sl-button size="small" variant="danger" outline disabled={this.isBusy} loading={this.deletingAllModels} onClick={() => this.deleteAllModels()}>
+                Delete models
               </sl-button>
             </div>
           </div>
@@ -606,7 +653,7 @@ export class LocalMindSettingsImageGen {
     );
   }
 
-  renderEngineCard() {
+  private renderEngineCard() {
     const progress = this.status.installState;
     const isInstalling = this.installing || progress.status === 'installing';
     const storage = this.status.storage;
@@ -614,96 +661,71 @@ export class LocalMindSettingsImageGen {
     const installBlockedByPendingMove = Boolean(storage?.hasInstalledData && this.selectedDrive && this.selectedDrive !== activeDrive);
 
     return (
-      <div class="engine-card">
-        <div class="engine-header">
-          <div class="engine-heading">
-            <div class="engine-icon"><sl-icon name="image"></sl-icon></div>
-            <div>
-              <div class="engine-title">stable-diffusion.cpp</div>
-              <a
-                class="repo-link"
-                href={this.status.repoUrl || 'https://github.com/leejet/stable-diffusion.cpp'}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                github.com/leejet/stable-diffusion.cpp
-                <sl-icon name="box-arrow-up-right"></sl-icon>
-              </a>
-            </div>
-          </div>
-          {this.renderStatusPill()}
-        </div>
-
-        <div class="engine-details">
-          <span class="acceleration-badge">{this.accelerationLabel()}</span>
-          {this.status.installed ? (
-            <div class="fragment-wrapper">
-              {this.status.version && <span class="meta-tag">{this.status.version}</span>}
-              <span class="install-path">{this.status.installPath}</span>
-            </div>
-          ) : (
-            <span class="engine-summary">Lightweight C/C++ diffusion runtime — zero Python or PyTorch bloat</span>
-          )}
-        </div>
-
-        {this.renderStorageSection()}
-
-        {isInstalling && (
-          <div class="install-progress">
-            <sl-progress-bar value={progress.percent || 0}></sl-progress-bar>
-            <div class="progress-message">{progress.percent}% · {progress.message || 'Installing...'}</div>
-          </div>
-        )}
-
-        {this.confirmUninstall && (
-          <div class="storage-action-banner danger">
-            <div class="storage-action-copy">
-              <div class="storage-action-title">
-                Uninstall stable-diffusion.cpp from {activeDrive || 'this drive'}?
+      <div class="setting-row">
+        <div class="setting-card engine-card">
+          <div class="engine-header">
+            <div class="engine-heading">
+              <div class="engine-icon">
+                <sl-icon name="image" aria-hidden="true"></sl-icon>
               </div>
-              <div class="storage-action-subtitle">
-                You have {storage?.installedModelCount || 0} downloaded model(s) ({this.formatStorageBytes(storage?.modelsSizeBytes || 0)}). Deleting models frees space so you can select another drive cleanly. Past generated chat images are always kept.
+              <div class="engine-heading-text">
+                <div class="engine-title-row">
+                  <span class="engine-title">stable-diffusion.cpp</span>
+                  {this.renderStatusBadge()}
+                </div>
+                <div class="engine-meta-line">
+                  <a class="inline-link" href={this.status.repoUrl || 'https://github.com/leejet/stable-diffusion.cpp'} target="_blank" rel="noopener noreferrer">
+                    github.com/leejet/stable-diffusion.cpp
+                    <sl-icon name="box-arrow-up-right" aria-hidden="true"></sl-icon>
+                  </a>
+                  {this.status.installed && (
+                    <span class="engine-installed-meta">
+                      · {this.accelerationLabel()}
+                      {this.status.version ? ` · ${this.status.version}` : ''}
+                    </span>
+                  )}
+                </div>
               </div>
             </div>
-            <div class="storage-action-buttons">
-              <sl-button
-                size="small"
-                variant="danger"
-                disabled={this.isBusy}
-                loading={this.uninstalling}
-                onClick={() => this.uninstall(true)}
-              >
-                Uninstall Engine & Delete Models
-              </sl-button>
-              <sl-button
-                size="small"
-                variant="default"
-                disabled={this.isBusy}
-                onClick={() => this.uninstall(false)}
-              >
-                Uninstall Engine Only
-              </sl-button>
-              <sl-button
-                size="small"
-                variant="text"
-                disabled={this.isBusy}
-                onClick={() => (this.confirmUninstall = false)}
-              >
-                Cancel
-              </sl-button>
+
+            <div class="engine-actions">
+              {!this.status.installed ? (
+                <sl-button variant="primary" disabled={this.isBusy || !this.status.backendOnline || installBlockedByPendingMove} onClick={() => this.install()}>
+                  <sl-icon slot="prefix" name="download"></sl-icon>
+                  Install
+                </sl-button>
+              ) : (
+                <div class="engine-action-group">
+                  <sl-button variant="default" size="small" disabled={this.isBusy} onClick={() => this.install()}>
+                    <sl-icon slot="prefix" name="arrow-repeat"></sl-icon>
+                    Update
+                  </sl-button>
+                  <sl-button variant="danger" size="small" outline disabled={this.isBusy} loading={this.uninstalling} onClick={() => this.requestUninstall()}>
+                    Uninstall
+                  </sl-button>
+                </div>
+              )}
             </div>
           </div>
-        )}
 
-        <div class="engine-controls">
-          {!this.status.installed ? (
-            <div class="fragment-wrapper">
-              <div class="backend-control">
-                <label>Acceleration</label>
+          {!this.status.installed && (
+            <div class="engine-subrow engine-subrow--divided">
+              <div class="setting-info">
+                <div class="engine-subrow-title">Acceleration</div>
+                <div class="setting-description">Detected: {this.accelerationLabel()}</div>
+              </div>
+              <div class="engine-subrow-control">
                 <sl-select
+                  class="engine-select"
+                  placement="bottom"
                   value={settingsState.imageGenBackend}
+                  aria-label="Acceleration backend"
                   disabled={this.isBusy || !this.status.backendOnline}
-                  ref={(el: any) => (this.backendSelectEl = this.bindElementEvent(this.backendSelectEl, el as HTMLElement | undefined, 'sl-change', this.boundHandleBackendChange))}
+                  ref={(el: any) =>
+                    (this.backendSelectEl = this.bindElementEvents(this.backendSelectEl, el as HTMLElement | undefined, [['sl-change', this.boundHandleBackendChange]]) as
+                      | (HTMLElement & { value?: string })
+                      | undefined)
+                  }
                 >
                   <sl-option value="auto">Auto</sl-option>
                   <sl-option value="cuda">CUDA</sl-option>
@@ -712,46 +734,48 @@ export class LocalMindSettingsImageGen {
                   <sl-option value="cpu">CPU</sl-option>
                 </sl-select>
               </div>
-              <sl-button
-                variant="primary"
-                disabled={this.isBusy || !this.status.backendOnline || installBlockedByPendingMove}
-                onClick={() => this.install()}
-              >
-                <sl-icon slot="prefix" name="download"></sl-icon>
-                Install Engine
-              </sl-button>
             </div>
-          ) : (
-            <div class="fragment-wrapper">
-              <sl-button variant="primary" disabled={this.isBusy} onClick={() => this.install()}>
-                <sl-icon slot="prefix" name="arrow-repeat"></sl-icon>
-                Reinstall / Update
-              </sl-button>
-              <sl-button
-                variant="danger"
-                outline
-                disabled={this.isBusy}
-                loading={this.uninstalling}
-                onClick={() => this.requestUninstall()}
-              >
-                Uninstall
-              </sl-button>
+          )}
+
+          {this.renderStorageSection()}
+
+          {isInstalling && (
+            <div class="progress-block progress-block--divided">
+              <sl-progress-bar value={progress.percent || 0}></sl-progress-bar>
+              <div class="progress-message">
+                {progress.percent}% · {progress.message || 'Installing…'}
+              </div>
+            </div>
+          )}
+
+          {this.confirmUninstall && (
+            <div class="inline-banner danger">
+              <div class="inline-banner-copy">
+                <div class="inline-banner-title">Uninstall stable-diffusion.cpp?</div>
+                <div class="inline-banner-subtitle">
+                  {storage?.installedModelCount || 0} model(s) ({this.formatStorageBytes(storage?.modelsSizeBytes || 0)}) on {activeDrive || 'this drive'}. Past generated images are kept.
+                </div>
+              </div>
+              <div class="inline-banner-actions">
+                <sl-button size="small" variant="danger" disabled={this.isBusy} loading={this.uninstalling} onClick={() => this.uninstall(true)}>
+                  Uninstall Engine &amp; Delete Models
+                </sl-button>
+                <sl-button size="small" variant="default" disabled={this.isBusy} onClick={() => this.uninstall(false)}>
+                  Engine Only
+                </sl-button>
+                <sl-button size="small" variant="text" disabled={this.isBusy} onClick={() => (this.confirmUninstall = false)}>
+                  Cancel
+                </sl-button>
+              </div>
             </div>
           )}
         </div>
+        <div class="reset-btn-slot reset-btn-spacer" aria-hidden="true"></div>
       </div>
     );
   }
 
-  renderPlaceholder() {
-    return (
-      <div class="models-placeholder">
-        Install stable-diffusion.cpp above to browse compatible image models and choose your default model.
-      </div>
-    );
-  }
-
-  renderModelCard(model: ImageGenModel) {
+  private renderModelRow(model: ImageGenModel) {
     const isDefault = settingsState.defaultImageModel === model.id;
     const downloadProgress = this.downloadingModels[model.id];
     const isDownloading = Boolean(downloadProgress);
@@ -759,147 +783,152 @@ export class LocalMindSettingsImageGen {
     const storage = this.status.storage;
     const driveFreeBytes = storage?.driveFreeBytes || 0;
     const lowSpaceForModel = !model.installed && driveFreeBytes > 0 && driveFreeBytes < model.estimatedSizeBytes;
+    const resolutionLabel = width && height ? `${width}×${height}` : model.defaultResolution;
+    const subtitle = model.description ? `${model.family} · ${model.description}` : model.family;
 
     return (
-      <div class={`model-card${isDefault ? ' default-model' : ''}`} key={model.id}>
-        <div class="model-main">
-          <div class="model-name-row">
-            <span class="model-name">{model.name}</span>
-            {isDefault && <sl-badge variant="primary">Default</sl-badge>}
-          </div>
-          <div class="model-badges">
-            <sl-tag size="small">{model.family}</sl-tag>
-            <sl-tag size="small">{model.minVramGb} GB VRAM</sl-tag>
-            <sl-tag size="small">{model.sizeLabel || this.formatBytes(model.estimatedSizeBytes)}</sl-tag>
-            {model.supportsRefEdit && <sl-tag size="small" variant="primary">Ref Image Edit</sl-tag>}
-            {lowSpaceForModel && storage && (
-              <sl-tag size="small" variant="warning">Low space on {storage.selectedDrive}</sl-tag>
-            )}
-            {(model.tags || []).map(tag => <sl-tag key={tag} size="small" variant="neutral">{tag}</sl-tag>)}
-          </div>
-          <div class="model-description">{model.description}</div>
-          <div class="model-recipe">
-            {model.defaultSteps} steps · {width || model.defaultResolution}{height ? `×${height}` : ''}
-          </div>
-          {isDownloading && downloadProgress && (
-            <div class="model-download-progress">
-              <sl-progress-bar value={downloadProgress.percent || 0}></sl-progress-bar>
-              <div class="model-progress-message">
-                File {downloadProgress.fileIndex}/{downloadProgress.totalFiles}
-                {downloadProgress.fileName ? ` · ${downloadProgress.fileName}` : ''}
-                {' '}({downloadProgress.percent}%)
-              </div>
+      <div class={{ 'model-row': true, 'is-default': isDefault }} key={model.id}>
+        <div class="model-row-main">
+          <div class="model-cell-info">
+            <div class="model-name-row">
+              <span class="model-name">{model.name}</span>
+              {isDefault && <span class="model-pill model-pill-accent">Default</span>}
+              {model.isCustom && <span class="model-pill">Custom</span>}
+              {lowSpaceForModel && storage && <span class="model-pill model-pill-warning">Low space</span>}
             </div>
-          )}
+            <div class="model-subtitle" title={subtitle}>
+              {subtitle}
+            </div>
+          </div>
+
+          <div class="model-cell-meta numeric-col">
+            <span class="model-primary-meta">{model.sizeLabel || this.formatBytes(model.estimatedSizeBytes)}</span>
+            <span class="model-secondary-meta">{model.minVramGb} GB VRAM</span>
+          </div>
+
+          <div class="model-cell-meta defaults-col numeric-col">
+            <span class="model-primary-meta">{model.defaultSteps} steps</span>
+            <span class="model-secondary-meta">{resolutionLabel}</span>
+          </div>
+
+          <div class="model-cell-status">
+            {isDownloading && downloadProgress ? (
+              <span class="row-status status-downloading">{downloadProgress.percent}%</span>
+            ) : model.installed ? (
+              <span class="row-status status-downloaded">
+                <span class="status-dot"></span>
+                <span>Installed</span>
+              </span>
+            ) : null}
+          </div>
+
+          <div class="model-cell-actions">
+            {model.installed ? (
+              <div class="model-action-group">
+                {!isDefault && (
+                  <sl-tooltip content="Set as default" placement="bottom">
+                    <sl-icon-button
+                      class="model-action-btn default-model-btn"
+                      name="star"
+                      label={`Set ${model.name} as default`}
+                      onClick={(event: MouseEvent) => {
+                        this.setDefaultModel(model);
+                        (event.currentTarget as HTMLElement | null)?.blur?.();
+                      }}
+                    ></sl-icon-button>
+                  </sl-tooltip>
+                )}
+                <sl-tooltip content="Delete" placement="bottom">
+                  <sl-icon-button
+                    class="model-action-btn delete-model-btn"
+                    name="trash"
+                    label={`Delete ${model.name}`}
+                    disabled={this.isBusy}
+                    onClick={() => this.deleteModel(model)}
+                  ></sl-icon-button>
+                </sl-tooltip>
+              </div>
+            ) : (
+              <sl-tooltip content={isDownloading ? 'Downloading…' : 'Download'} placement="bottom">
+                <sl-icon-button
+                  class="model-action-btn download-model-btn"
+                  name="download"
+                  label={`Download ${model.name}`}
+                  disabled={isDownloading || this.movingStorage || this.uninstalling}
+                  onClick={() => this.downloadModel(model)}
+                ></sl-icon-button>
+              </sl-tooltip>
+            )}
+          </div>
         </div>
-        <div class="model-actions">
-          {model.installed ? (
-            <sl-badge variant="success">Downloaded</sl-badge>
-          ) : (
-            <sl-badge variant="neutral">Not Downloaded</sl-badge>
-          )}
-          {model.installed && !isDefault && (
-            <sl-button size="small" onClick={() => this.setDefaultModel(model)}>
-              Set as Default
-            </sl-button>
-          )}
-          {!model.installed && (
-            <sl-button
-              size="small"
-              variant="primary"
-              outline
-              disabled={isDownloading || this.movingStorage || this.uninstalling}
-              onClick={() => this.downloadModel(model)}
-            >
-              <sl-icon slot="prefix" name="download"></sl-icon>
-              {isDownloading ? 'Downloading...' : 'Download'}
-            </sl-button>
-          )}
-          {model.installed && (
-            <sl-icon-button
-              name="trash"
-              label={`Delete ${model.name}`}
-              disabled={this.isBusy}
-              onClick={() => this.deleteModel(model)}
-            ></sl-icon-button>
-          )}
-        </div>
+
+        {isDownloading && downloadProgress && (
+          <div class="model-download-progress">
+            <sl-progress-bar value={downloadProgress.percent || 0}></sl-progress-bar>
+            <div class="model-progress-message">
+              File {downloadProgress.fileIndex}/{downloadProgress.totalFiles}
+              {downloadProgress.fileName ? ` · ${downloadProgress.fileName}` : ''} ({downloadProgress.percent}%)
+            </div>
+          </div>
+        )}
       </div>
     );
   }
 
-  renderModelsSection() {
-    if (!this.status.installed) return this.renderPlaceholder();
-
+  private renderModelsSection() {
     const installedCount = this.modelsResponse.installedCount;
-    const availableCount = this.modelsResponse.models.length;
-    const filtered = this.filteredModels();
-    const storage = this.status.storage;
+    const models = this.sortedModels();
+    const availableCount = models.length;
 
     return (
       <div class="models-section">
-        <div class="models-toolbar">
-          <div>
-            <div class="models-title-row">
-              <span class="models-title">Image Models</span>
-              <span class="count-pill">{installedCount} installed / {availableCount} available</span>
-            </div>
-            <div class="models-dir-line">
-              <span class="install-path">{this.modelsResponse.modelsDir}</span>
-              {storage && storage.driveFreeBytes > 0 && (
-                <span> · {this.formatStorageBytes(storage.driveFreeBytes)} free on {storage.selectedDrive}</span>
+        <div class="setting-row subsection-header-row">
+          <div class="subsection-header-content">
+            <div class="subsection-title-group">
+              <span class="subsection-title">Image Models</span>
+              {this.status.installed && (
+                <code class="setting-param">
+                  {installedCount} / {availableCount} installed
+                </code>
               )}
             </div>
+            {this.status.installed && (
+              <div class="subsection-actions">
+                <sl-icon-button class="refresh-btn" name="arrow-clockwise" label="Refresh image models" onClick={() => this.loadModels()}></sl-icon-button>
+              </div>
+            )}
           </div>
-          <div class="models-controls">
-            <div class="filter-buttons">
-              <sl-button
-                size="small"
-                variant={this.modelFilter === 'all' ? 'primary' : 'default'}
-                onClick={() => (this.modelFilter = 'all')}
-              >
-                All
-              </sl-button>
-              <sl-button
-                size="small"
-                variant={this.modelFilter === 'installed' ? 'primary' : 'default'}
-                onClick={() => (this.modelFilter = 'installed')}
-              >
-                Installed
-              </sl-button>
-            </div>
-            <sl-input
-              size="small"
-              clearable
-              placeholder="Search name, family, or tag"
-              value={this.modelSearch}
-              ref={(el: any) => (this.modelSearchInputEl = this.bindElementEvent(this.modelSearchInputEl, el as HTMLElement | undefined, 'sl-input', this.boundHandleModelSearchInput))}
-            >
-              <sl-icon slot="prefix" name="search"></sl-icon>
-            </sl-input>
-            <sl-icon-button
-              name="arrow-clockwise"
-              label="Refresh image models"
-              onClick={() => this.loadModels()}
-            ></sl-icon-button>
-          </div>
+          <div class="reset-btn-slot reset-btn-spacer" aria-hidden="true"></div>
         </div>
 
-        {this.modelsLoading ? (
-          <div class="models-list">
-            {[0, 1, 2].map(index => (
-              <div class="model-card skeleton-card" key={index}>
-                <sl-skeleton effect="pulse"></sl-skeleton>
-                <sl-skeleton effect="pulse"></sl-skeleton>
-              </div>
-            ))}
-          </div>
-        ) : (
-          <div class="models-list">
-            {filtered.map(model => this.renderModelCard(model))}
-            {!filtered.length && <div class="models-empty">No image models match your filter.</div>}
-          </div>
-        )}
+        <div class="setting-row">
+          {!this.status.installed ? (
+            <div class="models-placeholder">Install stable-diffusion.cpp above to browse and download image models.</div>
+          ) : (
+            <div class="models-table-card">
+              {this.modelsLoading ? (
+                <div class="models-loading">
+                  <sl-spinner></sl-spinner>
+                  <span>Loading models…</span>
+                </div>
+              ) : models.length > 0 ? (
+                <div class="models-table">
+                  <div class="models-table-header">
+                    <span>Model</span>
+                    <span class="numeric-col">Size</span>
+                    <span class="numeric-col defaults-col">Defaults</span>
+                    <span class="status-col">Status</span>
+                    <span class="actions-col">Actions</span>
+                  </div>
+                  {models.map(model => this.renderModelRow(model))}
+                </div>
+              ) : (
+                <div class="empty-state">No image models available.</div>
+              )}
+            </div>
+          )}
+          <div class="reset-btn-slot reset-btn-spacer" aria-hidden="true"></div>
+        </div>
       </div>
     );
   }
@@ -910,37 +939,44 @@ export class LocalMindSettingsImageGen {
         <div class="settings-header">Image Generation</div>
 
         <div class="settings-grid">
-          {this.renderToggleCard(
-            'Enable Image Generation',
-            'Generate and edit images locally (text-to-image & image-to-image) using stable-diffusion.cpp',
-            settingsState.imageGenEnabled,
-            'imageGenEnabled',
-          )}
-          {this.renderToggleCard(
-            'Auto-Unload LLM Before Generating',
-            'Frees GPU VRAM by unloading the active Ollama model before generating images — recommended for GPUs under 24 GB',
+          {this.renderToggleRow('Enable image generation', 'Generate and edit images locally with stable-diffusion.cpp.', settingsState.imageGenEnabled, 'imageGenEnabled')}
+          {this.renderToggleRow(
+            'Unload LLM before generating',
+            'Frees VRAM by unloading the active Ollama model.',
             settingsState.unloadLlmBeforeImageGen,
             'unloadLlmBeforeImageGen',
+            'Recommended on GPUs under 24 GB VRAM.',
           )}
         </div>
 
-        <div class="settings-header engine-section-title">Engine & Storage</div>
-        {!this.status.backendOnline && (
-          <sl-alert variant="warning" open>
-            <sl-icon slot="icon" name="exclamation-triangle"></sl-icon>
-            Image generation backend is offline — start the LocalMind backend server on port 5000 to manage installation and models.
-          </sl-alert>
-        )}
-        {this.actionError && (
-          <sl-alert variant="danger" open>
-            <sl-icon slot="icon" name="exclamation-octagon"></sl-icon>
-            {this.actionError}
-            <sl-button slot="suffix" size="small" onClick={() => this.loadStatus()}>
-              Refresh
-            </sl-button>
-          </sl-alert>
-        )}
-        {this.renderEngineCard()}
+        <div class="settings-subsection-header">Engine &amp; Storage</div>
+        <div class="settings-grid">
+          {!this.status.backendOnline && (
+            <div class="setting-row">
+              <div class="status-notice warning">
+                <sl-icon name="exclamation-triangle" aria-hidden="true"></sl-icon>
+                <span>Image generation backend is offline. Start the server on port 5000 to manage installation and models.</span>
+              </div>
+              <div class="reset-btn-slot reset-btn-spacer" aria-hidden="true"></div>
+            </div>
+          )}
+          {this.actionError && (
+            <div class="setting-row">
+              <div class="status-notice danger" role="alert">
+                <div class="status-notice-content">
+                  <sl-icon name="exclamation-octagon" aria-hidden="true"></sl-icon>
+                  <span>{this.actionError}</span>
+                </div>
+                <sl-button size="small" variant="default" onClick={() => this.loadStatus()}>
+                  Refresh
+                </sl-button>
+              </div>
+              <div class="reset-btn-slot reset-btn-spacer" aria-hidden="true"></div>
+            </div>
+          )}
+          {this.renderEngineCard()}
+        </div>
+
         {this.renderModelsSection()}
       </div>
     );

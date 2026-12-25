@@ -12,6 +12,7 @@ export class LocalMindSettingsInstructions {
   @State() formValues: Partial<LocalMindSettings> = {};
 
   instructionInputEls: Array<HTMLTextAreaElement | undefined> = [];
+  private shouldFocusLast = false;
 
   componentWillLoad() {
     this.formValues = {
@@ -21,6 +22,11 @@ export class LocalMindSettingsInstructions {
 
   componentDidRender() {
     this.instructionInputEls.forEach(el => this.autoResizeTextarea(el));
+    if (this.shouldFocusLast) {
+      this.shouldFocusLast = false;
+      const lastEl = this.instructionInputEls[this.instructionInputEls.length - 1];
+      lastEl?.focus?.();
+    }
   }
 
   autoResizeTextarea(el: HTMLTextAreaElement | undefined) {
@@ -34,6 +40,7 @@ export class LocalMindSettingsInstructions {
 
   addInstruction() {
     const instructions = [...this.getInstructionValues(), ''];
+    this.shouldFocusLast = true;
     this.formValues = { ...this.formValues, instructions };
     settingsService.updateSetting('instructions', instructions);
   }
@@ -66,19 +73,31 @@ export class LocalMindSettingsInstructions {
     return (
       <div class="settings-section">
         <div class="settings-header">{t('tabInstructions', locale)}</div>
-        <div class="settings-grid">
-          <div class="setting-card">
-            <div class="setting-info">
-              <div class="setting-title">{t('settingTitleInstructions', locale)}</div>
-              <div class="setting-description">{t('settingDescriptionInstructions', locale)}</div>
+
+        <div class="setting-row toolbar-row">
+          <div class="toolbar-content">
+            <div class="toolbar-title-group">
+              <span class="toolbar-description">{t('settingDescriptionInstructions', locale)}</span>
+              {instructions.length > 0 && <code class="setting-param">{instructions.length}</code>}
             </div>
-            <div class="setting-control wide-control instructions-control">
+            <sl-button size="small" variant="default" class="instruction-add" onClick={() => this.addInstruction()}>
+              <sl-icon slot="prefix" name="plus-lg"></sl-icon>
+              {t('addInstruction', locale)}
+            </sl-button>
+          </div>
+          <div class="reset-btn-slot reset-btn-spacer" aria-hidden="true"></div>
+        </div>
+
+        <div class="setting-row">
+          <div class="instructions-card">
+            {instructions.length > 0 ? (
               <div class="instructions-list">
                 {instructions.map((instruction, index) => (
                   <div class="instruction-row" key={index}>
                     <textarea
                       class="instruction-textarea"
                       aria-label={`${t('instructionLabel', locale)} ${index + 1}`}
+                      placeholder={`${t('instructionLabel', locale)} ${index + 1}…`}
                       rows={1}
                       ref={(el: HTMLTextAreaElement | undefined) => (this.instructionInputEls[index] = el)}
                       value={instruction}
@@ -92,18 +111,12 @@ export class LocalMindSettingsInstructions {
                     ></sl-icon-button>
                   </div>
                 ))}
-                {instructions.length === 0 && <div class="instructions-empty">{t('emptyInstructions', locale)}</div>}
               </div>
-              <div class="instruction-actions">
-                <sl-icon-button
-                  name="plus-lg"
-                  label={t('addInstruction', locale)}
-                  class="instruction-add"
-                  onClick={() => this.addInstruction()}
-                ></sl-icon-button>
-              </div>
-            </div>
+            ) : (
+              <div class="empty-state">{t('emptyInstructions', locale)}</div>
+            )}
           </div>
+          <div class="reset-btn-slot reset-btn-spacer" aria-hidden="true"></div>
         </div>
       </div>
     );

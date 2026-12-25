@@ -128,6 +128,10 @@ sl-switch::part(thumb) {
     border-color 0.2s ease;
 }
 
+.setting-card.api-key-card {
+  grid-template-columns: minmax(0, 1fr) minmax(360px, 524px);
+}
+
 .setting-card.credits-card,
 .setting-card.usage-card {
   display: flex;
@@ -569,7 +573,8 @@ sl-switch::part(thumb) {
     pointer-events: auto;
   }
 
-  .setting-card {
+  .setting-card,
+  .setting-card.api-key-card {
     grid-template-columns: 1fr;
     gap: 12px;
   }

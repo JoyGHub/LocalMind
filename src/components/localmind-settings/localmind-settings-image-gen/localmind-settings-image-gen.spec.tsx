@@ -22,6 +22,7 @@ jest.mock('../../../services/alert.service', () => ({
 }));
 
 import { imageGenService } from '../../../services/image-gen.service';
+import { settingsService, settingsState } from '../../../services/settings.service';
 import { ImageGenEngineStatus } from '../../../types/interfaces';
 import { LocalMindSettingsImageGen } from './localmind-settings-image-gen';
 
@@ -320,5 +321,296 @@ describe('localmind-settings-image-gen', () => {
     const warning = page.root!.shadowRoot!.querySelector('.storage-notice.warning');
     expect(warning?.textContent).toContain("shouldn't install on C:\\");
     expect(warning?.textContent).toContain('Clean up C:\\');
+  });
+
+  it('renders image models in a table without filter, search, or Ref edit pill and uses icon actions', async () => {
+    const base = makeStatus();
+    const installedStatus = makeStatus({
+      installed: true,
+      version: 'master-1151',
+      backend: 'cuda',
+      storage: {
+        ...base.storage!,
+        engineSizeBytes: 1.3 * 1024 ** 3,
+        modelsSizeBytes: 3.5 * 1024 ** 3,
+        totalUsedBytes: 4.8 * 1024 ** 3,
+        installedModelCount: 1,
+        hasInstalledData: true,
+      },
+    });
+
+    jest.spyOn(imageGenService, 'getStatus').mockResolvedValue(installedStatus);
+    jest.spyOn(imageGenService, 'getModels').mockResolvedValue({
+      modelsDir: installedStatus.storage!.modelsDir,
+      installedCount: 1,
+      models: [
+        {
+          id: 'sd-turbo',
+          name: 'SD Turbo',
+          family: 'Stable Diffusion',
+          description: 'Fast single-step generation.',
+          minVramGb: 4,
+          sizeLabel: '2-4 GB',
+          estimatedSizeBytes: 3_500_000_000,
+          tags: ['Turbo', 'Fast'],
+          supportsImg2Img: true,
+          supportsRefEdit: false,
+          defaultSteps: 4,
+          defaultCfg: 1,
+          defaultResolution: '512x512',
+          installed: true,
+          isCustom: false,
+        },
+        {
+          id: 'flux2-klein-4b',
+          name: 'FLUX.2 Klein 4B',
+          family: 'FLUX.2',
+          description: 'Text-to-image and reference-image editing.',
+          minVramGb: 8,
+          sizeLabel: '10-11 GB',
+          estimatedSizeBytes: 10_850_000_000,
+          tags: ['FLUX', 'Editing'],
+          supportsImg2Img: true,
+          supportsRefEdit: true,
+          defaultSteps: 20,
+          defaultCfg: 3.5,
+          defaultResolution: '1024x1024',
+          installed: false,
+          isCustom: false,
+        },
+      ],
+    });
+
+    const page = await newSpecPage({
+      components: [LocalMindSettingsImageGen],
+      html: '<localmind-settings-image-gen></localmind-settings-image-gen>',
+    });
+    await page.waitForChanges();
+
+    const shadow = page.root!.shadowRoot!;
+    expect(shadow.querySelector('.models-table')).not.toBeNull();
+    expect(shadow.querySelector('.models-table-header')).not.toBeNull();
+    expect(shadow.querySelector('.range-segmented')).toBeNull();
+    expect(shadow.querySelector('.model-search-input')).toBeNull();
+    expect(shadow.textContent).not.toContain('Ref edit');
+
+    const rows = Array.from(shadow.querySelectorAll('.model-row'));
+    expect(rows).toHaveLength(2);
+    expect(shadow.querySelectorAll('.model-card')).toHaveLength(0);
+    expect(rows[0].querySelector('.model-cell-status')?.textContent?.trim()).toBe('Installed');
+    expect(rows[1].querySelector('.model-cell-status')?.textContent?.trim()).toBe('');
+
+    expect(rows[0].querySelector('sl-icon-button.default-model-btn')).not.toBeNull();
+    expect(rows[0].querySelector('sl-icon-button.delete-model-btn')).not.toBeNull();
+    expect(rows[0].querySelector('sl-button')).toBeNull();
+    expect(rows[1].querySelector('sl-icon-button.download-model-btn')).not.toBeNull();
+    expect(rows[1].querySelector('sl-button')).toBeNull();
+  });
+
+  it('sorts the default model first, followed by other installed models, then uninstalled models', async () => {
+    const previousDefault = settingsState.defaultImageModel;
+    settingsState.defaultImageModel = 'qwen-image-2.1';
+    try {
+      const base = makeStatus();
+      const installedStatus = makeStatus({
+        installed: true,
+        storage: { ...base.storage!, installedModelCount: 2, hasInstalledData: true },
+      });
+      jest.spyOn(imageGenService, 'getStatus').mockResolvedValue(installedStatus);
+      jest.spyOn(imageGenService, 'getModels').mockResolvedValue({
+        modelsDir: installedStatus.storage!.modelsDir,
+        installedCount: 2,
+        models: [
+          {
+            id: 'sd-turbo',
+            name: 'SD Turbo',
+            family: 'Stable Diffusion',
+            description: 'Fast.',
+            minVramGb: 4,
+            sizeLabel: '2-4 GB',
+            estimatedSizeBytes: 3_500_000_000,
+            tags: [],
+            defaultSteps: 4,
+            defaultCfg: 1,
+            defaultResolution: '512x512',
+            installed: false,
+            isCustom: false,
+          },
+          {
+            id: 'sdxl-turbo',
+            name: 'SDXL Turbo',
+            family: 'SDXL',
+            description: 'Fast SDXL.',
+            minVramGb: 6,
+            sizeLabel: '6-7 GB',
+            estimatedSizeBytes: 7_000_000_000,
+            tags: [],
+            defaultSteps: 4,
+            defaultCfg: 1,
+            defaultResolution: '1024x1024',
+            installed: true,
+            isCustom: false,
+          },
+          {
+            id: 'flux1-schnell',
+            name: 'FLUX.1 Schnell',
+            family: 'FLUX',
+            description: 'Quick.',
+            minVramGb: 12,
+            sizeLabel: '12 GB',
+            estimatedSizeBytes: 12_000_000_000,
+            tags: [],
+            defaultSteps: 4,
+            defaultCfg: 1,
+            defaultResolution: '1024x1024',
+            installed: false,
+            isCustom: false,
+          },
+          {
+            id: 'qwen-image-2.1',
+            name: 'Qwen-Image 2.1',
+            family: 'Qwen',
+            description: 'High quality.',
+            minVramGb: 16,
+            sizeLabel: '20 GB',
+            estimatedSizeBytes: 20_000_000_000,
+            tags: [],
+            defaultSteps: 20,
+            defaultCfg: 4,
+            defaultResolution: '1024x1024',
+            installed: true,
+            isCustom: false,
+          },
+        ],
+      });
+
+      const page = await newSpecPage({
+        components: [LocalMindSettingsImageGen],
+        html: '<localmind-settings-image-gen></localmind-settings-image-gen>',
+      });
+      await page.waitForChanges();
+
+      const names = Array.from(page.root!.shadowRoot!.querySelectorAll('.model-name')).map(el => el.textContent);
+      expect(names).toEqual(['Qwen-Image 2.1', 'SDXL Turbo', 'SD Turbo', 'FLUX.1 Schnell']);
+    } finally {
+      settingsState.defaultImageModel = previousDefault;
+    }
+  });
+
+  it('promotes the next installed model when the default model is deleted', async () => {
+    const previousDefault = settingsState.defaultImageModel;
+    settingsState.defaultImageModel = 'qwen-image-2.1';
+    (settingsService.updateSetting as jest.Mock).mockClear();
+    try {
+      const base = makeStatus();
+      const qwen = {
+        id: 'qwen-image-2.1',
+        name: 'Qwen-Image 2.1',
+        family: 'Qwen',
+        description: 'High quality.',
+        minVramGb: 16,
+        sizeLabel: '20 GB',
+        estimatedSizeBytes: 20_000_000_000,
+        tags: [],
+        defaultSteps: 20,
+        defaultCfg: 4,
+        defaultResolution: '1024x1024',
+        installed: true,
+        isCustom: false,
+      };
+      const sdxl = {
+        id: 'sdxl-turbo',
+        name: 'SDXL Turbo',
+        family: 'SDXL',
+        description: 'Fast SDXL.',
+        minVramGb: 6,
+        sizeLabel: '6-7 GB',
+        estimatedSizeBytes: 7_000_000_000,
+        tags: [],
+        defaultSteps: 4,
+        defaultCfg: 1,
+        defaultResolution: '1024x1024',
+        installed: true,
+        isCustom: false,
+      };
+      const sdTurbo = {
+        id: 'sd-turbo',
+        name: 'SD Turbo',
+        family: 'Stable Diffusion',
+        description: 'Fast.',
+        minVramGb: 4,
+        sizeLabel: '2-4 GB',
+        estimatedSizeBytes: 3_500_000_000,
+        tags: [],
+        defaultSteps: 4,
+        defaultCfg: 1,
+        defaultResolution: '512x512',
+        installed: false,
+        isCustom: false,
+      };
+      const installedStatus = makeStatus({
+        installed: true,
+        storage: { ...base.storage!, installedModelCount: 2, hasInstalledData: true },
+      });
+      const afterFirstDeleteStatus = makeStatus({
+        installed: true,
+        storage: { ...base.storage!, installedModelCount: 1, hasInstalledData: true },
+      });
+      const afterSecondDeleteStatus = makeStatus({
+        installed: true,
+        storage: { ...base.storage!, installedModelCount: 0, hasInstalledData: true },
+      });
+
+      jest
+        .spyOn(imageGenService, 'getStatus')
+        .mockResolvedValueOnce(installedStatus)
+        .mockResolvedValueOnce(afterFirstDeleteStatus)
+        .mockResolvedValueOnce(afterSecondDeleteStatus);
+      jest
+        .spyOn(imageGenService, 'getModels')
+        .mockResolvedValueOnce({ modelsDir: installedStatus.storage!.modelsDir, installedCount: 2, models: [sdTurbo, sdxl, qwen] })
+        .mockResolvedValueOnce({ modelsDir: installedStatus.storage!.modelsDir, installedCount: 1, models: [sdTurbo, sdxl, { ...qwen, installed: false }] })
+        .mockResolvedValueOnce({
+          modelsDir: installedStatus.storage!.modelsDir,
+          installedCount: 0,
+          models: [sdTurbo, { ...sdxl, installed: false }, { ...qwen, installed: false }],
+        });
+      jest.spyOn(imageGenService, 'deleteModel').mockResolvedValue(undefined);
+
+      const page = await newSpecPage({
+        components: [LocalMindSettingsImageGen],
+        html: '<localmind-settings-image-gen></localmind-settings-image-gen>',
+      });
+      await page.waitForChanges();
+
+      await page.rootInstance.deleteModel(qwen);
+      expect(settingsService.updateSetting).toHaveBeenCalledWith('defaultImageModel', 'sdxl-turbo');
+
+      // Simulate store update so deleting the last installed model clears the default.
+      settingsState.defaultImageModel = 'sdxl-turbo';
+      await page.rootInstance.deleteModel(sdxl);
+      expect(settingsService.updateSetting).toHaveBeenCalledWith('defaultImageModel', '');
+    } finally {
+      settingsState.defaultImageModel = previousDefault;
+    }
+  });
+
+  it('resets image generation toggle settings to defaults', async () => {
+    (settingsService.updateSetting as jest.Mock).mockClear();
+    jest.spyOn(imageGenService, 'getStatus').mockResolvedValue(makeStatus());
+
+    const page = await newSpecPage({
+      components: [LocalMindSettingsImageGen],
+      html: '<localmind-settings-image-gen></localmind-settings-image-gen>',
+    });
+    await page.waitForChanges();
+
+    const resetButtons = Array.from(page.root!.shadowRoot!.querySelectorAll<HTMLElement>('sl-icon-button.reset-default-btn'));
+    expect(resetButtons).toHaveLength(2);
+    resetButtons[0].click();
+    resetButtons[1].click();
+
+    expect(settingsService.updateSetting).toHaveBeenCalledWith('imageGenEnabled', true);
+    expect(settingsService.updateSetting).toHaveBeenCalledWith('unloadLlmBeforeImageGen', false);
   });
 });
