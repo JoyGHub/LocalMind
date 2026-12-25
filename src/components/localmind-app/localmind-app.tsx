@@ -1071,7 +1071,7 @@ export class LocalMindApp {
                       label={isCompacting ? 'Compacting context...' : undefined}
                     ></localmind-request-spinner>
                   </div>
-                  <div class="bottom-fade"></div>
+                  {displayableMessages.length > 0 && <div class="bottom-fade"></div>}
                 </div>
               </div>
               <localmind-composer

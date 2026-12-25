@@ -623,4 +623,26 @@ describe('LocalMindApp tool-enabled prompts', () => {
 
     app.disconnectedCallback();
   });
+
+  it('hides bottom-fade when there are no messages and shows it when messages exist', async () => {
+    const page = await newSpecPage({
+      components: [LocalMindApp],
+      html: '<localmind-app></localmind-app>',
+    });
+    const app = page.rootInstance as LocalMindApp;
+
+    mockState.activeMessages = [];
+    forceUpdate(app);
+    await page.waitForChanges();
+    expect(page.root!.shadowRoot!.querySelector('.bottom-fade')).toBeNull();
+
+    mockState.activeMessages = [
+      { id: 'm1', conversationId: 'conv-1', role: 'user', content: 'Hello', timestamp: 1 },
+    ];
+    forceUpdate(app);
+    await page.waitForChanges();
+    expect(page.root!.shadowRoot!.querySelector('.bottom-fade')).not.toBeNull();
+
+    app.disconnectedCallback();
+  });
 });

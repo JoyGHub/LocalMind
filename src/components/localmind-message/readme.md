@@ -20,9 +20,10 @@
 
 ## Events
 
-| Event                  | Description | Type                                                   |
-| ---------------------- | ----------- | ------------------------------------------------------ |
-| `editUserMessageEvent` |             | `CustomEvent<{ messageId: string; content: string; }>` |
+| Event                      | Description | Type                                                            |
+| -------------------------- | ----------- | --------------------------------------------------------------- |
+| `editUserMessageEvent`     |             | `CustomEvent<{ messageId: string; content: string; }>`          |
+| `fullscreenImageRequested` |             | `CustomEvent<{ src: string; alt: string; fileName?: string; }>` |
 
 
 ## Dependencies
@@ -39,7 +40,6 @@
 - [localmind-map](localmind-map)
 - [localmind-user-message-edit](localmind-user-message-edit)
 - [localmind-message-actions](localmind-message-actions)
-- [localmind-fullscreen-image](localmind-fullscreen-image)
 - [localmind-generated-image-card](localmind-generated-image-card)
 - [localmind-diagram-card](localmind-diagram-card)
 - [localmind-fullscreen-diagram](localmind-fullscreen-diagram)
@@ -53,7 +53,6 @@ graph TD;
   localmind-message --> localmind-map
   localmind-message --> localmind-user-message-edit
   localmind-message --> localmind-message-actions
-  localmind-message --> localmind-fullscreen-image
   localmind-message --> localmind-generated-image-card
   localmind-message --> localmind-diagram-card
   localmind-message --> localmind-fullscreen-diagram
