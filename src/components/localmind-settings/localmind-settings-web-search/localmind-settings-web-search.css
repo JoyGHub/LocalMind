@@ -9,24 +9,11 @@
   animation: fade-in 0.2s ease-out;
 }
 
-.section-header {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-
 .settings-header {
   font-size: 16px;
   font-weight: 600;
   color: var(--lm-text-primary);
-  margin-bottom: 4px;
-}
-
-.settings-subtext {
-  font-size: 12px;
-  color: var(--lm-text-secondary);
+  margin-bottom: 8px;
 }
 
 @keyframes fade-in {

@@ -26,16 +26,17 @@ jest.mock('../../../services/settings.service', () => {
 
 jest.mock('../../../services/searxng.service', () => ({
   searxngService: {
-    getStatus: () => Promise.resolve({
-      installed: false,
-      running: false,
-      instanceUrl: 'http://127.0.0.1:8888',
-      port: 8888,
-      installPath: 'modules/searxng',
-      version: null,
-      installedAt: null,
-      installState: { status: 'idle', stage: 'idle', percent: 0, message: '' },
-    }),
+    getStatus: () =>
+      Promise.resolve({
+        installed: false,
+        running: false,
+        instanceUrl: 'http://127.0.0.1:8888',
+        port: 8888,
+        installPath: 'modules/searxng',
+        version: null,
+        installedAt: null,
+        installState: { status: 'idle', stage: 'idle', percent: 0, message: '' },
+      }),
     install: async () => ({ installed: true, running: true }),
     uninstall: async () => {},
     start: async () => ({ installed: true, running: true }),
@@ -43,7 +44,8 @@ jest.mock('../../../services/searxng.service', () => ({
   },
 }));
 
-import { settingsState } from '../../../services/settings.service';
+import { settingsService, settingsState } from '../../../services/settings.service';
+import { webSearchService } from '../../../services/web-search.service';
 import { LocalMindSettingsWebSearch } from './localmind-settings-web-search';
 import { LocalMindSettingsWebSearchDefaults } from './localmind-settings-web-search-defaults';
 import { LocalMindSettingsWebSearchProvider } from './localmind-settings-web-search-provider';
@@ -92,10 +94,36 @@ describe('localmind-settings-web-search', () => {
     expect(providerPanel.textContent).toContain('Instance URL');
     expect(providerPanel.textContent).toContain('Optional Auth / Bearer Token');
     expect(providerPanel.textContent).toContain('Managed Local SearXNG');
-    expect(providerPanel.textContent).toContain('Install & Start Local SearXNG');
+    expect(providerPanel.textContent).toContain('Install & Start');
   });
 
-  it('persists search defaults for tool calls', async () => {
+  it('renders keyless connection row for DuckDuckGo without API key or SearXNG manager', async () => {
+    settingsState.webSearchProvider = 'duckduckgo';
+    const page = await newSpecPage({
+      components: [LocalMindSettingsWebSearch, LocalMindSettingsWebSearchProvider, LocalMindSettingsWebSearchDefaults],
+      html: '<localmind-settings-web-search></localmind-settings-web-search>',
+    });
+
+    const providerPanel = page.root!.shadowRoot!.querySelector('localmind-settings-web-search-provider')!.shadowRoot!;
+    expect(providerPanel.querySelector('sl-input[type="password"]')).toBeNull();
+    expect(providerPanel.querySelector('.engine-card')).toBeNull();
+    expect(providerPanel.textContent).toContain('requires no API key');
+
+    jest.spyOn(webSearchService, 'search').mockResolvedValue({
+      query: 'LocalMind web search connection test',
+      source: 'DuckDuckGo',
+      results: [{ title: 'OK', url: 'https://duckduckgo.com', snippet: '' }],
+    } as any);
+    (providerPanel.querySelector('.connection-control sl-button') as HTMLElement).click();
+    await page.waitForChanges();
+    await page.waitForChanges();
+
+    const connectionControl = providerPanel.querySelector('.connection-control')!;
+    expect(connectionControl.querySelector('.setting-feedback.success')?.textContent).toContain('DuckDuckGo connection succeeded.');
+    expect(connectionControl.querySelector('sl-button')).not.toBeNull();
+  });
+
+  it('persists search defaults and resets all default controls', async () => {
     const page = await newSpecPage({
       components: [LocalMindSettingsWebSearch, LocalMindSettingsWebSearchProvider, LocalMindSettingsWebSearchDefaults],
       html: '<localmind-settings-web-search></localmind-settings-web-search>',
@@ -113,5 +141,16 @@ describe('localmind-settings-web-search', () => {
 
     expect(settingsState.webSearchIncludeAiAnswer).toBe(false);
     expect(settingsState.webSearchMaxResults).toBe(8);
+
+    const resetButtons = Array.from(defaultsPanel.querySelectorAll<HTMLElement>('sl-icon-button.reset-default-btn'));
+    expect(resetButtons).toHaveLength(6);
+    resetButtons.forEach(btn => btn.click());
+
+    expect(settingsService.updateSetting).toHaveBeenCalledWith('webSearchIncludeAiAnswer', true);
+    expect(settingsService.updateSetting).toHaveBeenCalledWith('webSearchDepth', 'basic');
+    expect(settingsService.updateSetting).toHaveBeenCalledWith('webSearchMaxResults', 5);
+    expect(settingsService.updateSetting).toHaveBeenCalledWith('webSearchTimeRange', 'any');
+    expect(settingsService.updateSetting).toHaveBeenCalledWith('webSearchIncludeDomains', '');
+    expect(settingsService.updateSetting).toHaveBeenCalledWith('webSearchExcludeDomains', '');
   });
 });

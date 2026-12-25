@@ -43,9 +43,9 @@ export class LocalMindSettingsWebSearchProvider {
   @State() failedSearxngAction: 'install' | 'start' = 'install';
   @State() searxngStatusLoading = true;
 
-  private providerSelectEl?: HTMLElement;
-  private apiKeyInputEl?: HTMLElement;
-  private endpointInputEl?: HTMLElement;
+  private providerSelectEl?: HTMLElement & { value?: string };
+  private apiKeyInputEl?: HTMLElement & { value?: string };
+  private endpointInputEl?: HTMLElement & { value?: string };
   private boundHandleProviderChange: EventListener = event => this.handleProviderChange(event);
   private boundHandleApiKeyInput: EventListener = event => this.handleApiKeyInput(event);
   private boundHandleEndpointInput: EventListener = event => this.handleEndpointInput(event);
@@ -64,22 +64,31 @@ export class LocalMindSettingsWebSearchProvider {
     if (document.visibilityState === 'visible' && !this.searxngOperation) void this.refreshSearxngStatus();
   }
 
-  private bindElementEvent(
+  private bindElementEvents(
     current: HTMLElement | undefined,
     next: HTMLElement | undefined,
-    eventName: string,
-    handler: EventListener,
+    bindings: ReadonlyArray<[string, EventListener]>,
   ): HTMLElement | undefined {
     if (current === next) return current;
-    current?.removeEventListener(eventName, handler);
-    next?.addEventListener(eventName, handler);
+    for (const [eventName, handler] of bindings) {
+      current?.removeEventListener(eventName, handler);
+      next?.addEventListener(eventName, handler);
+    }
     return next;
   }
 
   disconnectedCallback() {
-    this.providerSelectEl?.removeEventListener('sl-change', this.boundHandleProviderChange);
-    this.apiKeyInputEl?.removeEventListener('sl-input', this.boundHandleApiKeyInput);
-    this.endpointInputEl?.removeEventListener('sl-input', this.boundHandleEndpointInput);
+    this.bindElementEvents(this.providerSelectEl, undefined, [['sl-change', this.boundHandleProviderChange]]);
+    this.bindElementEvents(this.apiKeyInputEl, undefined, [
+      ['sl-input', this.boundHandleApiKeyInput],
+      ['sl-change', this.boundHandleApiKeyInput],
+      ['sl-clear', this.boundHandleApiKeyInput],
+    ]);
+    this.bindElementEvents(this.endpointInputEl, undefined, [
+      ['sl-input', this.boundHandleEndpointInput],
+      ['sl-change', this.boundHandleEndpointInput],
+      ['sl-clear', this.boundHandleEndpointInput],
+    ]);
   }
 
   get activeProvider() {
@@ -95,20 +104,14 @@ export class LocalMindSettingsWebSearchProvider {
   }
 
   handleApiKeyInput(event: Event) {
-    const value = (event.target as HTMLInputElement).value;
+    const value = (event.target as HTMLInputElement).value ?? '';
     this.apiKeys = { ...this.apiKeys, [this.selectedProvider]: value };
     settingsService.updateSetting('webSearchApiKeys', this.apiKeys);
     this.testMessage = '';
   }
 
-  clearCurrentApiKey() {
-    this.apiKeys = { ...this.apiKeys, [this.selectedProvider]: '' };
-    settingsService.updateSetting('webSearchApiKeys', this.apiKeys);
-    this.testMessage = '';
-  }
-
   handleEndpointInput(event: Event) {
-    this.searxngEndpoint = (event.target as HTMLInputElement).value;
+    this.searxngEndpoint = (event.target as HTMLInputElement).value ?? '';
     settingsService.updateSetting('webSearchSearxngEndpoint', this.searxngEndpoint);
     this.testMessage = '';
   }
@@ -130,6 +133,7 @@ export class LocalMindSettingsWebSearchProvider {
 
   private setLocalEndpoint() {
     this.searxngEndpoint = LOCAL_SEARXNG_URL;
+    if (this.endpointInputEl) this.endpointInputEl.value = LOCAL_SEARXNG_URL;
     settingsService.updateSetting('webSearchSearxngEndpoint', LOCAL_SEARXNG_URL);
     this.testMessage = '';
   }
@@ -230,6 +234,7 @@ export class LocalMindSettingsWebSearchProvider {
       await searxngService.uninstall();
       if (this.endpointUsesLocalInstance()) {
         this.searxngEndpoint = '';
+        if (this.endpointInputEl) this.endpointInputEl.value = '';
         settingsService.updateSetting('webSearchSearxngEndpoint', '');
       }
       this.searxngStatus = {
@@ -264,83 +269,191 @@ export class LocalMindSettingsWebSearchProvider {
     return Number.isNaN(date.getTime()) ? value : date.toLocaleString();
   }
 
+  private renderTestFeedback() {
+    if (!this.testMessage) return null;
+    return (
+      <div class={{ 'setting-feedback': true, 'success': this.testSucceeded, 'error': !this.testSucceeded }} role={this.testSucceeded ? 'status' : 'alert'}>
+        <sl-icon name={this.testSucceeded ? 'check-circle-fill' : 'exclamation-circle'} aria-hidden="true"></sl-icon>
+        <span>{this.testMessage}</span>
+      </div>
+    );
+  }
+
+  private renderSearxngStatusBadge(isInstalling: boolean, hasError: boolean) {
+    if (isInstalling) {
+      return (
+        <span class="status-badge status-active">
+          <span class="status-dot"></span>
+          <span>Installing…</span>
+        </span>
+      );
+    }
+    if (hasError) {
+      return (
+        <span class="status-badge status-error">
+          <span class="status-dot"></span>
+          <span>Error</span>
+        </span>
+      );
+    }
+    if (this.searxngStatusLoading) {
+      return (
+        <span class="status-badge">
+          <span class="status-dot"></span>
+          <span>Checking…</span>
+        </span>
+      );
+    }
+    if (this.searxngStatus.installed && this.searxngStatus.running) {
+      return (
+        <span class="status-badge status-installed">
+          <sl-icon name="check-circle-fill" aria-hidden="true"></sl-icon>
+          <span>Running</span>
+        </span>
+      );
+    }
+    if (this.searxngStatus.installed) {
+      return (
+        <span class="status-badge">
+          <span class="status-dot"></span>
+          <span>Stopped</span>
+        </span>
+      );
+    }
+    return (
+      <span class="status-badge">
+        <span class="status-dot"></span>
+        <span>Not installed</span>
+      </span>
+    );
+  }
+
   private renderSearxngManager() {
     const isInstalling = this.searxngOperation === 'install' || this.searxngProgress.status === 'installing' || this.searxngStatus.installState.status === 'installing';
     const hasError = Boolean(this.searxngError || this.searxngStatusError || this.searxngStatus.installState.status === 'error');
-    const badgeText = isInstalling ? 'Installing...' : hasError ? 'Error' : this.searxngStatusLoading ? 'Checking...' : this.searxngStatus.installed ? (this.searxngStatus.running ? 'Running' : 'Stopped') : 'Not Installed';
-    const badgeVariant = isInstalling ? 'primary' : hasError ? 'danger' : this.searxngStatus.installed && this.searxngStatus.running ? 'success' : 'neutral';
     const errorMessage = this.searxngError || this.searxngStatusError || this.searxngStatus.installState.error || '';
     const currentProgress = this.searxngProgress.status === 'installing' || this.searxngProgress.status === 'error' ? this.searxngProgress : this.searxngStatus.installState;
     const isBusy = this.isSearxngBusy || this.searxngStatusLoading || isInstalling;
 
     return (
-      <section class="searxng-manager">
-        <div class="searxng-manager-header">
-          <div class="searxng-manager-title">
-            <sl-icon name="server"></sl-icon>
-            <strong>Managed Local SearXNG</strong>
-            <sl-badge class={{ 'searxng-installing-badge': isInstalling }} variant={badgeVariant} pill>{badgeText}</sl-badge>
-          </div>
-          <a class="searxng-project-link" href="https://github.com/searxng/searxng" target="_blank" rel="noopener noreferrer">
-            Project
-            <sl-icon name="box-arrow-up-right"></sl-icon>
-          </a>
-        </div>
+      <div class="searxng-section">
+        <div class="settings-subsection-header">Local SearXNG</div>
 
-        {this.searxngStatus.installed ? (
-          <div class="searxng-details">
-            <div class="searxng-detail-row">
-              <span><strong>Local Endpoint</strong><code>{LOCAL_SEARXNG_URL}</code></span>
-              {!this.endpointUsesLocalInstance() && (
-                <sl-button size="small" variant="default" disabled={isBusy} onClick={() => this.setLocalEndpoint()}>Use Local URL</sl-button>
-              )}
-            </div>
-            <div class="searxng-detail-row"><strong>Install Directory</strong><code>{this.searxngStatus.installPath}</code></div>
-            <div class="searxng-detail-row"><strong>Version / Commit</strong><span>{this.searxngStatus.version || 'Unknown'}</span></div>
-            <div class="searxng-detail-row"><strong>Installed Date</strong><span>{this.formatInstalledDate(this.searxngStatus.installedAt)}</span></div>
-          </div>
-        ) : (
-          <p class="searxng-description">
-            Clone and run a private, self-hosted SearXNG metasearch instance locally in an isolated Python environment — no Docker required.
-          </p>
-        )}
-
-        {isInstalling && (
-          <div class="searxng-progress">
-            <div class="searxng-progress-label">{currentProgress.message || 'Installing SearXNG...'}</div>
-            <sl-progress-bar value={currentProgress.percent} aria-label="SearXNG installation progress"></sl-progress-bar>
-          </div>
-        )}
-
-        {hasError && (
-          <sl-alert class="searxng-error" variant="danger" open>
-            <sl-icon slot="icon" name="exclamation-octagon"></sl-icon>
-            <span>{errorMessage || 'SearXNG could not be started.'}</span>
-            <sl-button size="small" variant="danger" outline disabled={isBusy} onClick={() => this.retrySearxngAction()}>Retry</sl-button>
-          </sl-alert>
-        )}
-
-        <div class="searxng-actions">
-          {!this.searxngStatus.installed ? (
-            <sl-button variant="primary" disabled={isBusy} onClick={() => this.installSearxng()}>
-              <sl-icon name="download" slot="prefix"></sl-icon>
-              {isInstalling ? 'Installing...' : 'Install & Start Local SearXNG'}
-            </sl-button>
-          ) : this.searxngStatus.running ? (
-            <div class="searxng-actions-row">
-              <sl-button variant="default" disabled={isBusy} onClick={() => this.stopSearxng()}>Stop Server</sl-button>
-              <sl-button variant="primary" outline disabled={isBusy} onClick={() => this.restartSearxng()}>Restart</sl-button>
-              <sl-button class="searxng-uninstall" variant="danger" outline disabled={isBusy} onClick={() => this.uninstallSearxng()}>Uninstall</sl-button>
-            </div>
-          ) : (
-            <div class="searxng-actions-row">
-              <sl-button variant="primary" disabled={isBusy} onClick={() => this.startSearxng()}>Start Server</sl-button>
-              <sl-button variant="default" outline disabled={isBusy} onClick={() => this.installSearxng()}>Update / Reinstall</sl-button>
-              <sl-button class="searxng-uninstall" variant="danger" outline disabled={isBusy} onClick={() => this.uninstallSearxng()}>Uninstall</sl-button>
+        <div class="settings-grid">
+          {hasError && (
+            <div class="setting-row">
+              <div class="status-notice danger" role="alert">
+                <div class="status-notice-content">
+                  <sl-icon name="exclamation-octagon" aria-hidden="true"></sl-icon>
+                  <span>{errorMessage || 'SearXNG could not be started.'}</span>
+                </div>
+                <sl-button size="small" variant="default" disabled={isBusy} onClick={() => this.retrySearxngAction()}>
+                  Retry
+                </sl-button>
+              </div>
+              <div class="reset-btn-slot reset-btn-spacer" aria-hidden="true"></div>
             </div>
           )}
+
+          <div class="setting-row">
+            <div class="setting-card engine-card">
+              <div class="engine-header">
+                <div class="engine-heading">
+                  <div class="engine-icon">
+                    <sl-icon name="server" aria-hidden="true"></sl-icon>
+                  </div>
+                  <div class="engine-heading-text">
+                    <div class="engine-title-row">
+                      <span class="engine-title">Managed Local SearXNG</span>
+                      {this.renderSearxngStatusBadge(isInstalling, hasError)}
+                    </div>
+                    <div class="engine-meta-line">
+                      <a class="inline-link" href="https://github.com/searxng/searxng" target="_blank" rel="noopener noreferrer">
+                        github.com/searxng/searxng
+                        <sl-icon name="box-arrow-up-right" aria-hidden="true"></sl-icon>
+                      </a>
+                      {this.searxngStatus.installed && this.searxngStatus.version && <span class="engine-installed-meta">· {this.searxngStatus.version}</span>}
+                    </div>
+                  </div>
+                </div>
+
+                <div class="engine-actions">
+                  {!this.searxngStatus.installed ? (
+                    <sl-button variant="primary" disabled={isBusy} onClick={() => this.installSearxng()}>
+                      <sl-icon name="download" slot="prefix"></sl-icon>
+                      {isInstalling ? 'Installing…' : 'Install & Start'}
+                    </sl-button>
+                  ) : this.searxngStatus.running ? (
+                    <div class="engine-action-group">
+                      <sl-button variant="default" size="small" disabled={isBusy} onClick={() => this.stopSearxng()}>
+                        Stop
+                      </sl-button>
+                      <sl-button variant="default" size="small" disabled={isBusy} onClick={() => this.restartSearxng()}>
+                        Restart
+                      </sl-button>
+                      <sl-button variant="danger" size="small" outline disabled={isBusy} loading={this.searxngOperation === 'uninstall'} onClick={() => this.uninstallSearxng()}>
+                        Uninstall
+                      </sl-button>
+                    </div>
+                  ) : (
+                    <div class="engine-action-group">
+                      <sl-button variant="primary" size="small" disabled={isBusy} onClick={() => this.startSearxng()}>
+                        Start
+                      </sl-button>
+                      <sl-button variant="default" size="small" disabled={isBusy} onClick={() => this.installSearxng()}>
+                        Update
+                      </sl-button>
+                      <sl-button variant="danger" size="small" outline disabled={isBusy} loading={this.searxngOperation === 'uninstall'} onClick={() => this.uninstallSearxng()}>
+                        Uninstall
+                      </sl-button>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {this.searxngStatus.installed ? (
+                <div class="engine-details">
+                  <div class="engine-meta-row">
+                    <span class="engine-meta-label">Local endpoint</span>
+                    <div class="engine-meta-value">
+                      <span class="install-path">{LOCAL_SEARXNG_URL}</span>
+                      {!this.endpointUsesLocalInstance() && (
+                        <sl-button size="small" variant="default" disabled={isBusy} onClick={() => this.setLocalEndpoint()}>
+                          Use local URL
+                        </sl-button>
+                      )}
+                    </div>
+                  </div>
+                  <div class="engine-meta-row">
+                    <span class="engine-meta-label">Install path</span>
+                    <span class="install-path">{this.searxngStatus.installPath}</span>
+                  </div>
+                  <div class="engine-meta-row">
+                    <span class="engine-meta-label">Version</span>
+                    <span class="engine-meta-text">{this.searxngStatus.version || 'Unknown'}</span>
+                  </div>
+                  <div class="engine-meta-row">
+                    <span class="engine-meta-label">Installed</span>
+                    <span class="engine-meta-text">{this.formatInstalledDate(this.searxngStatus.installedAt)}</span>
+                  </div>
+                </div>
+              ) : (
+                !isInstalling && <div class="engine-summary">Runs locally in an isolated Python environment — no Docker required.</div>
+              )}
+
+              {isInstalling && (
+                <div class="progress-block progress-block--divided">
+                  <sl-progress-bar value={currentProgress.percent} aria-label="SearXNG installation progress"></sl-progress-bar>
+                  <div class="progress-message">
+                    {currentProgress.percent}% · {currentProgress.message || 'Installing SearXNG…'}
+                  </div>
+                </div>
+              )}
+            </div>
+            <div class="reset-btn-slot reset-btn-spacer" aria-hidden="true"></div>
+          </div>
         </div>
-      </section>
+      </div>
     );
   }
 
@@ -367,119 +480,136 @@ export class LocalMindSettingsWebSearchProvider {
     const canTest = !this.testing && (!provider.requiresApiKey || hasKey) && (!provider.requiresEndpoint || Boolean(this.searxngEndpoint.trim()));
 
     return (
-      <div class="provider-card">
-        <div class="provider-header">
-          <div class="provider-heading">
-            <div class="provider-icon">
-              <sl-icon name="globe"></sl-icon>
-            </div>
-            <div>
-              <div class="provider-title-row">
-                <span class="provider-title">{provider.name}</span>
-                <sl-badge variant="success">Available</sl-badge>
+      <div class="provider-section">
+        <div class="settings-grid">
+          <div class="setting-row">
+            <div class="setting-card">
+              <div class="setting-info">
+                <div class="setting-title">Search provider</div>
+                <div class="setting-description">
+                  {provider.tagline}.{' '}
+                  <a class="inline-link" href={provider.docsUrl} target="_blank" rel="noopener noreferrer">
+                    {provider.docsLabel}
+                    <sl-icon name="box-arrow-up-right" aria-hidden="true"></sl-icon>
+                  </a>
+                </div>
               </div>
-              <div class="provider-tagline">{provider.tagline}</div>
+              <div class="setting-control">
+                <sl-select
+                  id="web-search-provider"
+                  class="param-select"
+                  placement="bottom"
+                  aria-label="Search provider"
+                  value={this.selectedProvider}
+                  ref={(el: any) =>
+                    (this.providerSelectEl = this.bindElementEvents(this.providerSelectEl, el as HTMLElement | undefined, [['sl-change', this.boundHandleProviderChange]]) as
+                      | (HTMLElement & { value?: string })
+                      | undefined)
+                  }
+                >
+                  {WEB_SEARCH_PROVIDERS.map(item => (
+                    <sl-option key={item.id} value={item.id}>
+                      {item.name}
+                    </sl-option>
+                  ))}
+                </sl-select>
+              </div>
             </div>
-          </div>
-          <a class="docs-link" href={provider.docsUrl} target="_blank" rel="noopener noreferrer">
-            {provider.docsLabel}
-            <sl-icon name="box-arrow-up-right"></sl-icon>
-          </a>
-        </div>
-
-        <div class="provider-description">{provider.description}</div>
-
-        <div class="provider-controls-grid">
-          <div class="field-group">
-            <label htmlFor="web-search-provider">Search Provider</label>
-            <sl-select
-              id="web-search-provider"
-              value={this.selectedProvider}
-              ref={(el: any) =>
-                (this.providerSelectEl = this.bindElementEvent(
-                  this.providerSelectEl,
-                  el as HTMLElement | undefined,
-                  'sl-change',
-                  this.boundHandleProviderChange,
-                ))
-              }
-            >
-              {WEB_SEARCH_PROVIDERS.map(item => (
-                <sl-option key={item.id} value={item.id}>
-                  {item.name}
-                </sl-option>
-              ))}
-            </sl-select>
+            <div class="reset-btn-slot reset-btn-spacer" aria-hidden="true"></div>
           </div>
 
           {provider.requiresEndpoint && (
-            <div class="field-group">
-              <label htmlFor="searxng-endpoint">Instance URL</label>
-              <sl-input
-                id="searxng-endpoint"
-                placeholder="http://localhost:8080"
-                value={this.searxngEndpoint}
-                clearable
-                ref={(el: any) =>
-                  (this.endpointInputEl = this.bindElementEvent(
-                    this.endpointInputEl,
-                    el as HTMLElement | undefined,
-                    'sl-input',
-                    this.boundHandleEndpointInput,
-                  ))
-                }
-              ></sl-input>
+            <div class="setting-row">
+              <div class="setting-card">
+                <div class="setting-info">
+                  <div class="setting-title">Instance URL</div>
+                  <div class="setting-description">Local or LAN SearXNG server URL.</div>
+                </div>
+                <div class="setting-control">
+                  <sl-input
+                    id="searxng-endpoint"
+                    placeholder="http://localhost:8080"
+                    aria-label="Instance URL"
+                    value={this.searxngEndpoint}
+                    clearable
+                    ref={(el: any) =>
+                      (this.endpointInputEl = this.bindElementEvents(this.endpointInputEl, el as HTMLElement | undefined, [
+                        ['sl-input', this.boundHandleEndpointInput],
+                        ['sl-change', this.boundHandleEndpointInput],
+                        ['sl-clear', this.boundHandleEndpointInput],
+                      ]) as (HTMLElement & { value?: string }) | undefined)
+                    }
+                  ></sl-input>
+                </div>
+              </div>
+              <div class="reset-btn-slot reset-btn-spacer" aria-hidden="true"></div>
             </div>
           )}
 
-          {(provider.requiresApiKey || provider.requiresEndpoint) && (
-            <div class="field-group full-width">
-              <div class="label-row">
-                <label htmlFor="web-search-api-key">{provider.keyLabel || 'API Key'}</label>
-                {provider.requiresApiKey && <span class={`key-status ${hasKey ? 'configured' : 'empty'}`}>{hasKey ? 'Key entered' : 'Not configured'}</span>}
+          {provider.requiresApiKey || provider.requiresEndpoint ? (
+            <div class="setting-row">
+              <div class="setting-card api-key-card">
+                <div class="setting-info">
+                  <div class="setting-title">
+                    <span>{provider.keyLabel || 'API Key'}</span>
+                    {provider.requiresApiKey && hasKey && (
+                      <span class="status-badge status-connected">
+                        <sl-icon name="check-circle-fill" aria-hidden="true"></sl-icon>
+                        <span>Key entered</span>
+                      </span>
+                    )}
+                  </div>
+                  <div class="setting-description">Saved in this browser when you save settings.</div>
+                </div>
+                <div class="setting-control">
+                  <div class="api-key-control">
+                    <sl-input
+                      id="web-search-api-key"
+                      class="api-key-input"
+                      type="password"
+                      password-toggle
+                      clearable
+                      aria-label={provider.keyLabel || 'API Key'}
+                      placeholder={provider.keyPlaceholder || 'Enter API key'}
+                      value={currentKey}
+                      ref={(el: any) =>
+                        (this.apiKeyInputEl = this.bindElementEvents(this.apiKeyInputEl, el as HTMLElement | undefined, [
+                          ['sl-input', this.boundHandleApiKeyInput],
+                          ['sl-change', this.boundHandleApiKeyInput],
+                          ['sl-clear', this.boundHandleApiKeyInput],
+                        ]) as (HTMLElement & { value?: string }) | undefined)
+                      }
+                    ></sl-input>
+                    <sl-button class="action-btn" variant="default" loading={this.testing} disabled={!canTest} onClick={() => this.testConnection()}>
+                      Test
+                    </sl-button>
+                  </div>
+                  {this.renderTestFeedback()}
+                </div>
               </div>
-              <div class="key-input-row">
-                <sl-input
-                  id="web-search-api-key"
-                  type="password"
-                  password-toggle
-                  clearable
-                  placeholder={provider.keyPlaceholder || 'Enter API key'}
-                  value={currentKey}
-                  ref={(el: any) =>
-                    (this.apiKeyInputEl = this.bindElementEvent(
-                      this.apiKeyInputEl,
-                      el as HTMLElement | undefined,
-                      'sl-input',
-                      this.boundHandleApiKeyInput,
-                    ))
-                  }
-                ></sl-input>
-                <sl-button variant="default" disabled={!hasKey} onClick={() => this.clearCurrentApiKey()}>
-                  Clear
-                </sl-button>
-                <sl-button variant="primary" outline disabled={!canTest} onClick={() => this.testConnection()}>
-                  {this.testing ? 'Testing…' : 'Test Connection'}
-                </sl-button>
-              </div>
-              <div class="field-hint">Credentials are saved in this browser when you save settings and sent only to your local backend when searching.</div>
-              {this.testMessage && <div class={{ 'test-message': true, success: this.testSucceeded, error: !this.testSucceeded }}>{this.testMessage}</div>}
+              <div class="reset-btn-slot reset-btn-spacer" aria-hidden="true"></div>
             </div>
-          )}
-
-          {!provider.requiresApiKey && !provider.requiresEndpoint && (
-            <div class="keyless-controls">
-              <div class="keyless-note">
-                <sl-icon name="info-circle"></sl-icon>
-                <span>{provider.name} does not require an API key.</span>
+          ) : (
+            <div class="setting-row">
+              <div class="setting-card">
+                <div class="setting-info">
+                  <div class="setting-title">Connection</div>
+                  <div class="setting-description">{provider.name} requires no API key.</div>
+                </div>
+                <div class="setting-control">
+                  <div class="connection-control">
+                    {this.renderTestFeedback()}
+                    <sl-button class="action-btn" variant="default" loading={this.testing} disabled={!canTest} onClick={() => this.testConnection()}>
+                      Test
+                    </sl-button>
+                  </div>
+                </div>
               </div>
-              <sl-button variant="primary" outline disabled={!canTest} onClick={() => this.testConnection()}>
-                {this.testing ? 'Testing…' : 'Test Connection'}
-              </sl-button>
-              {this.testMessage && <div class={{ 'test-message': true, success: this.testSucceeded, error: !this.testSucceeded }}>{this.testMessage}</div>}
+              <div class="reset-btn-slot reset-btn-spacer" aria-hidden="true"></div>
             </div>
           )}
         </div>
+
         {provider.id === 'searxng' && this.renderSearxngManager()}
       </div>
     );

@@ -9,12 +9,7 @@ export class LocalMindSettingsWebSearch {
   render() {
     return (
       <div class="settings-section">
-        <div class="section-header">
-          <div>
-            <div class="settings-header">Web Search</div>
-            <div class="settings-subtext">Choose a search provider and configure credentials and default search behavior.</div>
-          </div>
-        </div>
+        <div class="settings-header">Web Search</div>
         <localmind-settings-web-search-provider></localmind-settings-web-search-provider>
         <localmind-settings-web-search-defaults></localmind-settings-web-search-defaults>
       </div>
