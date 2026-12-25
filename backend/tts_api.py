@@ -7,18 +7,30 @@ import time
 import uuid
 from pathlib import Path
 from typing import Optional
-from fastapi import Body, FastAPI, File, Form, HTTPException, Query, UploadFile
-from fastapi.responses import FileResponse
+from fastapi import Body, FastAPI, File, Form, HTTPException, Query, Request, UploadFile
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from contextlib import asynccontextmanager
 
 if __package__:
+    from .http_security import (
+        CORS_ALLOWED_HEADERS,
+        CORS_ALLOWED_METHODS,
+        LOCAL_ORIGIN_REGEX,
+        validate_local_request,
+    )
     from .tts import tts_router
     from .tts.catalog import resolve_voice_model_path
     from .tts.voice_manager import get_piper_voice
     from .whisper_stt import whisper_manager
 else:
+    from http_security import (
+        CORS_ALLOWED_HEADERS,
+        CORS_ALLOWED_METHODS,
+        LOCAL_ORIGIN_REGEX,
+        validate_local_request,
+    )
     from tts import tts_router
     from tts.catalog import resolve_voice_model_path
     from tts.voice_manager import get_piper_voice
@@ -33,11 +45,26 @@ app = FastAPI(title="Local Piper TTS", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_origin_regex=LOCAL_ORIGIN_REGEX,
+    allow_credentials=False,
+    allow_methods=CORS_ALLOWED_METHODS,
+    allow_headers=CORS_ALLOWED_HEADERS,
 )
+
+
+@app.middleware("http")
+async def enforce_local_http_security(request: Request, call_next):
+    allowed, reason = validate_local_request(
+        method=request.method,
+        headers=request.headers,
+        host=request.headers.get("host"),
+        path=request.url.path,
+    )
+    if not allowed:
+        return JSONResponse(status_code=403, content={"detail": reason or "Request forbidden."})
+    return await call_next(request)
+
+
 app.include_router(tts_router)
 
 BASE_DIR = Path(__file__).resolve().parent

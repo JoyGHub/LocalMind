@@ -1,0 +1,55 @@
+{
+  "uv": {
+    "version": "0.14.0",
+    "baseUrl": "https://github.com/astral-sh/uv/releases/download/0.14.0",
+    "assets": {
+      "uv-x86_64-pc-windows-msvc.zip": "4599e5fcab7f4eb1c1524c2ead0a95f825971b5d32015cdc22477193b4b7e27f",
+      "uv-aarch64-pc-windows-msvc.zip": "8499027486706f43a068b484e8ff22cc2eafe84d9207da46de848832544ff404",
+      "uv-aarch64-apple-darwin.tar.gz": "9f29a3f22aff771cb5695eb5e3f77e359177e6d09ea0278b0aa3928ec6b63fb1",
+      "uv-x86_64-apple-darwin.tar.gz": "07fdb9ee2c47f75a690aa112499a47795d16f4d4c6003e1fb039d129a7f75f45",
+      "uv-x86_64-unknown-linux-gnu.tar.gz": "5ef099434875a9c9178db4c6d058b829f9b0619aaf9258ee38dec848acc216b9",
+      "uv-aarch64-unknown-linux-gnu.tar.gz": "8c02faed8eca1fba99194a9ee56c4795ff78d894bb28559cc2898257d7a88fef"
+    }
+  },
+  "stable_diffusion_cpp": {
+    "tag": "master-1307-0a45f1e",
+    "assets": {
+      "cudart-sd-bin-win-cu12-x64.zip": "fe20366827d357c00797eebb58244dddab7fd9a348d70090c3871004c320f38d",
+      "sd-master-0a45f1e-bin-Darwin-macOS-26.7.3-arm64.zip": "01c76ce533a1b1071a6e9c790de6a48f0cbdf254b19f039948e4b94caa6b3b11",
+      "sd-master-0a45f1e-bin-Linux-Ubuntu-24.04-x86_64-rocm-10.1.0.zip": "349d9b69d6473c172f1cc22c3af386125edbb00fb363a77eb4ae31d469867319",
+      "sd-master-0a45f1e-bin-Linux-Ubuntu-24.04-x86_64-vulkan.zip": "1ad5020b26750e9002e33926f6bcf2f9b94e9c5c3c0e83c04da697ddec0c31e8",
+      "sd-master-0a45f1e-bin-Linux-Ubuntu-24.04-x86_64.zip": "f260e334c67355a7b40f97121d188c55a683cdb94571ff79c7d8b64293bf99d1",
+      "sd-master-0a45f1e-bin-win-cpu-x64.zip": "c607a9bff99c0c654561e666a26d95d266e559fca16b997b6eae28b244c137d8",
+      "sd-master-0a45f1e-bin-win-cuda12-x64.zip": "b5af0f0f6ef5e758646ff217bada1ac2a922890c9ffab1871120efcd1a9f51c7",
+      "sd-master-0a45f1e-bin-win-rocm-10.1.0-x64.zip": "4816635314af638fa4d8deb11002dc83d7714473f682d60e25213953d766e962",
+      "sd-master-0a45f1e-bin-win-vulkan-x64.zip": "c5243240d92027d2b59e835e8e863d83bfad5494b2ba551707189767ef56b8f8"
+    }
+  },
+  "upscayl_ncnn": {
+    "tag": "20251207-174704",
+    "assets": {
+      "upscayl-bin-20251207-174704-linux.zip": "a9fab3c770b62f2b7a35d8d6d61eb4e8b3aef79128b665c919d080b85a2292f2",
+      "upscayl-bin-20251207-174704-macos.zip": "277419791281a56eae0c739c70120b974d7267cf7c2de8e86dc09798d4b314db",
+      "upscayl-bin-20251207-174704-windows.zip": "1f0f65c5d2ade866555e2ac467d35952c35a47080a4060fe56a1ab028f67258a"
+    }
+  },
+  "searxng": {
+    "commit": "9d6818d9a54aaea9a11f0f47c67cc3e2574aa02e"
+  },
+  "catalog_commits": {
+    "upscayl/upscayl": "a00d55fee90e0f9435d5eaa86e76700df8199af8",
+    "upscayl/custom-models": "4b6d2cfa59c7442af115dfc6e50fd8d7d40b96ef",
+    "rhasspy/piper-voices": "6992629d6fdfcf57cbf19cae34e747a532a390f6",
+    "Comfy-Org/Flux-2-Klein-4B": "5b3abca5c0dc1ecd4eaf3340868d09063fc1c965",
+    "Comfy-Org/Qwen-Image_ComfyUI": "1f12b17be14c89b026c51a91d67c32f84bb047bc",
+    "Comfy-Org/z_image_turbo": "6fc90a3b1b653e935a0d175e260736de25b84df5",
+    "city96/FLUX.1-schnell-gguf": "f495746ed9c5efcf4661f53ef05401dceadc17d2",
+    "city96/Qwen-Image-gguf": "e77babc55af111419e1714a7a0a848b9cac25db7",
+    "comfyanonymous/flux_text_encoders": "6af2a98e3f615bdfa612fbd85da93d1ed5f69ef5",
+    "leejet/FLUX.2-klein-4B-GGUF": "3b1f5a9dc3abb32238b053aeb3d823c30afdacbd",
+    "leejet/Z-Image-Turbo-GGUF": "c61c0e422dc8b541b7548cf33a4ef8302b0f8085",
+    "stabilityai/sd-turbo": "b261bac6fd2cf515557d5d0707481eafa0485ec2",
+    "stabilityai/sdxl-turbo": "71153311d3dbb46851df1931d3ca6e939de83304"
+  },
+  "catalog_files": {}
+}

@@ -3,14 +3,46 @@ import os
 import platform
 import shutil
 import subprocess
-import zipfile
 from datetime import datetime, timezone
 from fnmatch import fnmatch
 from pathlib import Path
 from typing import Callable, Dict, Optional
-from urllib.request import Request, urlopen
 
-if __package__:
+if __package__ and "." in __package__:
+    from ..archive_utils import (
+        download_verified_file,
+        get_expected_asset_sha256,
+        load_checksums_manifest,
+        open_safe_url,
+        safe_extract_zip,
+        validate_asset_filename,
+        validate_download_url,
+    )
+    from .storage import (
+        DEFAULT_INSTALL_DIR,
+        PROJECT_ROOT,
+        _format_gb_label,
+        _normalize_drive_id,
+        _remove_empty_dirs,
+        get_drive_disk_usage,
+        get_install_dir,
+        get_models_dir,
+        get_selected_drive,
+        get_storage_status,
+        get_temp_dir,
+        operation_guard,
+        set_storage_drive,
+    )
+elif __package__:
+    from archive_utils import (
+        download_verified_file,
+        get_expected_asset_sha256,
+        load_checksums_manifest,
+        open_safe_url,
+        safe_extract_zip,
+        validate_asset_filename,
+        validate_download_url,
+    )
     from .storage import (
         DEFAULT_INSTALL_DIR,
         PROJECT_ROOT,
@@ -27,6 +59,15 @@ if __package__:
         set_storage_drive,
     )
 else:
+    from archive_utils import (
+        download_verified_file,
+        get_expected_asset_sha256,
+        load_checksums_manifest,
+        open_safe_url,
+        safe_extract_zip,
+        validate_asset_filename,
+        validate_download_url,
+    )
     from storage import (
         DEFAULT_INSTALL_DIR,
         PROJECT_ROOT,
@@ -46,7 +87,8 @@ else:
 
 INSTALL_DIR = DEFAULT_INSTALL_DIR
 META_FILE = INSTALL_DIR / "install_meta.json"
-RELEASES_URL = "https://api.github.com/repos/leejet/stable-diffusion.cpp/releases/latest"
+PINNED_RELEASE_TAG = str(load_checksums_manifest()["stable_diffusion_cpp"]["tag"])
+RELEASES_URL = f"https://api.github.com/repos/leejet/stable-diffusion.cpp/releases/tags/{PINNED_RELEASE_TAG}"
 REPO_URL = "https://github.com/leejet/stable-diffusion.cpp"
 
 
@@ -206,11 +248,11 @@ def progress(status: str, stage: str, percent: int, message: str,
 
 
 def fetch_release_assets() -> Dict:
-    request = Request(RELEASES_URL, headers={
-        "Accept": "application/vnd.github+json",
-        "User-Agent": "LocalMind",
-    })
-    with urlopen(request, timeout=60) as response:
+    with open_safe_url(
+        RELEASES_URL,
+        headers={"Accept": "application/vnd.github+json"},
+        timeout=60,
+    ) as response:
         return json.load(response)
 
 
@@ -271,80 +313,61 @@ def select_assets(release: Dict, requested_backend: str) -> tuple[str, Optional[
 
 
 def safe_extract(zip_path: Path, destination: Path) -> None:
-    destination.mkdir(parents=True, exist_ok=True)
-    is_posix = platform.system().lower() in {"darwin", "linux"}
-    with zipfile.ZipFile(zip_path) as archive:
-        destination_resolved = destination.resolve()
-        members = archive.infolist()
-        for member in members:
-            target = (destination / member.filename).resolve()
-            if destination_resolved != target and destination_resolved not in target.parents:
-                raise RuntimeError("Release archive contains an unsafe file path.")
-        archive.extractall(destination)
-        if is_posix:
-            for member in members:
-                if member.is_dir():
-                    continue
-                unix_mode = (member.external_attr >> 16) & 0o777
-                if unix_mode:
-                    target = destination / member.filename
-                    if target.is_file():
-                        try:
-                            os.chmod(target, unix_mode)
-                        except OSError:
-                            pass
+    safe_extract_zip(zip_path, destination)
 
 
 def download_asset(asset_name: str, release: Dict, callback: Callable[[Dict], None],
                    base_percent: int, span: int) -> Path:
+    safe_name = validate_asset_filename(asset_name)
     asset = next(
-        (item for item in release.get("assets", []) if item.get("name") == asset_name),
+        (item for item in release.get("assets", []) if item.get("name") == safe_name),
         None,
     )
     if not asset:
-        raise RuntimeError(f"Release asset not found: {asset_name}")
+        raise RuntimeError(f"Release asset not found: {safe_name}")
 
     total_bytes = int(asset.get("size") or 0)
-    download_url = asset.get("browser_download_url")
-    if not download_url:
-        raise RuntimeError(f"Release asset has no download URL: {asset_name}")
+    download_url = validate_download_url(asset.get("browser_download_url"))
+    expected_sha256 = get_expected_asset_sha256("stable_diffusion_cpp", safe_name)
+    if not expected_sha256:
+        raise RuntimeError(f"No pinned SHA-256 checksum found for release asset: {safe_name}")
 
-    install_dir = _active_install_dir()
     temp_dir = _active_temp_dir()
-    install_dir.mkdir(parents=True, exist_ok=True)
     temp_dir.mkdir(parents=True, exist_ok=True)
 
     if total_bytes > 0:
         free_bytes, _ = get_drive_disk_usage(get_selected_drive())
         if free_bytes > 0 and free_bytes < total_bytes:
             raise RuntimeError(
-                f"Not enough free disk space on {get_selected_drive()} to download {asset_name} "
+                f"Not enough free disk space on {get_selected_drive()} to download {safe_name} "
                 f"(need {_format_gb_label(total_bytes)}, {_format_gb_label(free_bytes)} available)."
             )
 
-    archive_path = temp_dir / asset_name
-    downloaded = 0
-    request = Request(download_url, headers={"User-Agent": "LocalMind"})
+    archive_path = temp_dir / safe_name
 
-    with urlopen(request, timeout=60) as response, archive_path.open("wb") as handle:
-        while True:
-            chunk = response.read(1024 * 1024)
-            if not chunk:
-                break
-            handle.write(chunk)
-            downloaded += len(chunk)
-            percent = base_percent + (
-                int((downloaded / total_bytes) * span) if total_bytes else 0
-            )
-            callback(progress(
-                "installing",
-                "downloading",
-                min(base_percent + span, percent),
-                f"Downloading {asset_name}",
-                downloaded,
-                total_bytes,
-            ))
-    return archive_path
+    def on_chunk(downloaded: int, header_total: int) -> None:
+        effective_total = total_bytes or header_total
+        percent = base_percent + (
+            int((downloaded / effective_total) * span) if effective_total else 0
+        )
+        callback(progress(
+            "installing",
+            "downloading",
+            min(base_percent + span, percent),
+            f"Downloading {safe_name}",
+            downloaded,
+            effective_total,
+        ))
+
+    return download_verified_file(
+        download_url,
+        archive_path,
+        expected_sha256=expected_sha256,
+        require_sha256=True,
+        chunk_size=1024 * 1024,
+        timeout=60,
+        on_chunk=on_chunk,
+    )
 
 
 def install(
@@ -359,7 +382,7 @@ def install(
                 set_storage_drive(normalized_target)
 
         hardware = detect_hardware()
-        callback(progress("installing", "fetching_release", 5, "Fetching latest stable-diffusion.cpp release"))
+        callback(progress("installing", "fetching_release", 5, f"Fetching stable-diffusion.cpp {PINNED_RELEASE_TAG}"))
 
         release = fetch_release_assets()
         main_asset, runtime_asset = select_assets(release, requested_backend)
@@ -372,8 +395,8 @@ def install(
         temp_dir = _active_temp_dir()
         meta_file = _active_meta_file()
 
-        _remove_install_and_temp_dirs()
-        install_dir.mkdir(parents=True, exist_ok=True)
+        if temp_dir.exists():
+            shutil.rmtree(temp_dir, ignore_errors=True)
 
         main_zip: Optional[Path] = None
         runtime_zip: Optional[Path] = None
@@ -386,6 +409,9 @@ def install(
                 runtime_zip = download_asset(runtime_asset, release, callback, 65, 15)
 
             callback(progress("installing", "extracting", 82, "Extracting stable-diffusion.cpp"))
+            if install_dir.exists():
+                shutil.rmtree(install_dir)
+            install_dir.mkdir(parents=True, exist_ok=True)
             safe_extract(main_zip, install_dir)
             if runtime_zip:
                 safe_extract(runtime_zip, install_dir)

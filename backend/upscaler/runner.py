@@ -515,7 +515,7 @@ def _run_upscale_impl(
 ) -> Dict:
     _raise_if_cancelled(cancel_event, client_socket)
 
-    auto_install = bool(payload.get("auto_install", True))
+    auto_install = bool(payload.get("auto_install", False))
     binary = installer.find_binary()
     if binary is None:
         if not auto_install:

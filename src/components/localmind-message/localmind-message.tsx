@@ -1,8 +1,9 @@
 import { Component, Element, Event, EventEmitter, h, Listen, Prop, State, Watch } from '@stencil/core';
-import { Message, MessageAttachment, MessagePart, ToolCall } from '../../types/interfaces';
+import { CodeExecutionSandboxMode, Message, MessageAttachment, MessagePart, ToolCall } from '../../types/interfaces';
 import { MarkdownService } from '../../services/markdown.service';
 import { getMessageAttachments, getMessageParts } from '../../utils/message-parts';
 import { toImageDataUri } from '../../utils/conversation-images';
+import { getPendingApprovalCalls, getToolCallResolutionMessage, hasUntrustedContext } from '../../utils/tool-approval';
 import { formatBytes, getIconForFile } from '../../utils/utils';
 
 @Component({
@@ -20,6 +21,8 @@ export class LocalMindMessage {
   @Prop() isLastMessage!: boolean;
   @Prop() highlighted: boolean = false;
   @Prop() isTemporary: boolean = false;
+  @Prop() projectSourcesCount: number = 0;
+  @Prop() codeExecutionSandboxMode: CodeExecutionSandboxMode = 'wasm';
 
   @State() isHovered = false;
   @State() fullscreenDiagram: { svg: string; title: string; fileName: string } | null = null;
@@ -156,7 +159,61 @@ export class LocalMindMessage {
         }
 
         if (part.call.function.name === 'execute_code') {
-          return <localmind-code-execution key={index} call={part.call} executionMessage={executionMessage}></localmind-code-execution>;
+          const assistantMessage = this.getAssistantMessageForToolCall(part.call);
+          const callIndex = assistantMessage.tool_calls?.indexOf(part.call) ?? -1;
+          const resolvedMsg =
+            executionMessage ??
+            (callIndex >= 0 ? getToolCallResolutionMessage(this.history, assistantMessage, callIndex) : undefined);
+          const pendingApprovals = getPendingApprovalCalls(this.history);
+          const isPendingApproval = Boolean(
+            !resolvedMsg &&
+              callIndex >= 0 &&
+              pendingApprovals.some(
+                item => item.assistantMessage.id === assistantMessage.id && item.callIndex === callIndex,
+              ),
+          );
+          const untrusted = hasUntrustedContext(this.history, this.projectSourcesCount);
+
+          return (
+            <localmind-code-execution
+              key={index}
+              call={part.call}
+              executionMessage={resolvedMsg}
+              assistantMessage={assistantMessage}
+              callIndex={callIndex >= 0 ? callIndex : 0}
+              pendingApproval={isPendingApproval}
+              untrustedReasons={untrusted.reasons}
+              sandboxMode={this.codeExecutionSandboxMode}
+            ></localmind-code-execution>
+          );
+        }
+
+        if (part.call.function.name === 'install_code_module') {
+          const assistantMessage = this.getAssistantMessageForToolCall(part.call);
+          const callIndex = assistantMessage.tool_calls?.indexOf(part.call) ?? -1;
+          const resultMessage =
+            callIndex >= 0 ? getToolCallResolutionMessage(this.history, assistantMessage, callIndex) : undefined;
+          const pendingApprovals = getPendingApprovalCalls(this.history);
+          const isPendingApproval = Boolean(
+            !resultMessage &&
+              callIndex >= 0 &&
+              pendingApprovals.some(
+                item => item.assistantMessage.id === assistantMessage.id && item.callIndex === callIndex,
+              ),
+          );
+          const untrusted = hasUntrustedContext(this.history, this.projectSourcesCount);
+
+          return (
+            <localmind-package-install-approval
+              key={index}
+              call={part.call}
+              resultMessage={resultMessage}
+              assistantMessage={assistantMessage}
+              callIndex={callIndex >= 0 ? callIndex : 0}
+              pendingApproval={isPendingApproval}
+              untrustedReasons={untrusted.reasons}
+            ></localmind-package-install-approval>
+          );
         }
 
         return <localmind-tool-indicator key={index} call={part.call}></localmind-tool-indicator>;

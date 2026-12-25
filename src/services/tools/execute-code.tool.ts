@@ -1,5 +1,7 @@
 import { ollamaService } from '../ollama.service';
-import { resolveConversationFile } from '../../utils/conversation-files';
+import { settingsState } from '../settings.service';
+import { wasmCodeExecutionService } from '../wasm-code-execution.service';
+import { ConversationFileEntry, resolveConversationFile } from '../../utils/conversation-files';
 import { ToolDefinition, ToolExecutionContext } from './tool.interface';
 
 interface CodeExecutionResult {
@@ -19,8 +21,10 @@ const executeCode = async (args: Record<string, unknown>, context?: ToolExecutio
     language: args.language,
     code: args.code,
     ...(args.timeout_seconds !== undefined ? { timeout_seconds: args.timeout_seconds } : {}),
+    ...(settingsState.codeExecutionSandboxMode ? { sandbox_mode: settingsState.codeExecutionSandboxMode } : {}),
   };
 
+  const resolvedEntries: ConversationFileEntry[] = [];
   if (Array.isArray(args.files) && args.files.length > 0) {
     const conversationFiles = context?.conversationFiles ?? [];
     const resolvedFiles: Array<{ file_id: string; original_name: string }> = [];
@@ -31,11 +35,28 @@ const executeCode = async (args: Record<string, unknown>, context?: ToolExecutio
       if (!entry) {
         throw new Error(`Attached file "${ref}" was not found in this conversation.`);
       }
+      resolvedEntries.push(entry);
       resolvedFiles.push({ file_id: entry.fileName, original_name: entry.originalName });
     }
     if (resolvedFiles.length > 0) {
       payload.files = resolvedFiles;
     }
+  }
+
+  if (settingsState.codeExecutionSandboxMode === 'wasm' && wasmCodeExecutionService.isSupported()) {
+    return wasmCodeExecutionService.execute({
+      language: String(args.language ?? ''),
+      code: String(args.code ?? ''),
+      timeoutSeconds: typeof args.timeout_seconds === 'number' ? args.timeout_seconds : undefined,
+      mountedEntries: resolvedEntries,
+      signal: context?.signal,
+      onProgress: context?.onProgress,
+    });
+  }
+
+  // Backend supports auto / container / local modes; map wasm fallback to auto if Worker is unavailable.
+  if (payload.sandbox_mode === 'wasm') {
+    payload.sandbox_mode = 'auto';
   }
 
   const response = await fetch(`${ollamaService.proxyUrl}/tools/execute_code`, {

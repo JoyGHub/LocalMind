@@ -56,6 +56,7 @@ graph TD;
   localmind-settings --> localmind-settings-appearance
   localmind-settings --> localmind-settings-memories
   localmind-settings --> localmind-settings-tts
+  localmind-settings --> localmind-settings-code-execution
   localmind-settings --> localmind-settings-image-gen
   localmind-settings --> localmind-settings-upscaler
   localmind-settings --> localmind-settings-web-search
@@ -75,6 +76,7 @@ graph TD;
   localmind-project-sources-modal --> localmind-project-source-entry-modal
   localmind-message --> localmind-question-card
   localmind-message --> localmind-code-execution
+  localmind-message --> localmind-package-install-approval
   localmind-message --> localmind-tool-indicator
   localmind-message --> localmind-map
   localmind-message --> localmind-user-message-edit

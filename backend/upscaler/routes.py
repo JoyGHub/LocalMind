@@ -7,28 +7,23 @@ from typing import List
 from urllib.parse import urlsplit
 from flask import Blueprint, Response, jsonify, request, send_from_directory
 
-if __package__:
+if __package__ and "." in __package__:
+    from ..http_security import enforce_flask_local_request
+    from . import catalog, installer, runner
+elif __package__:
+    from http_security import enforce_flask_local_request
     from . import catalog, installer, runner
 else:
+    from http_security import enforce_flask_local_request
     import catalog
     import installer
     import runner
 
 
 upscaler_blueprint = Blueprint("upscaler", __name__, url_prefix="/api/upscale")
+upscaler_blueprint.before_request(enforce_flask_local_request)
 ALLOWED_SERVED_SUFFIXES = {".png", ".jpg", ".jpeg", ".webp"}
 LOCAL_ORIGIN_HOSTS = {"localhost", "127.0.0.1", "::1"}
-
-
-def _is_allowed_local_origin() -> bool:
-    origin = request.headers.get("Origin")
-    if not origin:
-        return True
-    try:
-        origin_host = (urlsplit(origin).hostname or "").lower()
-    except ValueError:
-        return False
-    return origin_host in LOCAL_ORIGIN_HOSTS
 
 
 def _extract_safe_upscale_filename(raw_ref: str, expected_prefixes: tuple[str, ...], allow_bare_id: bool = False) -> str:
@@ -230,8 +225,6 @@ def serve_upload_route(filename: str):
 
 @upscaler_blueprint.route("/uploads/<path:filename>", methods=["DELETE"])
 def delete_upload_route(filename: str):
-    if not _is_allowed_local_origin():
-        return jsonify({"error": "Image deletion is available only to the local application."}), 403
     try:
         safe_name = _extract_safe_upscale_filename(filename, ("/api/upscale/uploads/",), allow_bare_id=True)
     except ValueError as error:
@@ -249,8 +242,6 @@ def serve_upscaled_image_route(filename: str):
 
 @upscaler_blueprint.route("/images/<path:filename>", methods=["DELETE"])
 def delete_upscaled_image_route(filename: str):
-    if not _is_allowed_local_origin():
-        return jsonify({"error": "Image deletion is available only to the local application."}), 403
     try:
         safe_name = _extract_safe_upscale_filename(filename, ("/api/upscale/images/",), allow_bare_id=False)
     except ValueError as error:
@@ -263,9 +254,6 @@ def delete_upscaled_image_route(filename: str):
 
 @upscaler_blueprint.route("/files/delete", methods=["POST"])
 def delete_upscale_files_batch_route():
-    if not _is_allowed_local_origin():
-        return jsonify({"error": "Image deletion is available only to the local application."}), 403
-
     data = request.get_json(silent=True)
     if not isinstance(data, dict):
         return jsonify({"error": "Invalid JSON request"}), 400

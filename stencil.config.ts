@@ -5,6 +5,11 @@ export const config: Config = {
   globalScript: 'src/global/app.ts',
   taskQueue: 'async',
   namespace: 'localmind',
+  testing: {
+    moduleNameMapper: {
+      '^marked$': '<rootDir>/node_modules/marked/lib/marked.umd.js',
+    },
+  },
   outputTargets: [
     {
       type: 'dist',

@@ -11,6 +11,7 @@ import { appendMessagePart, getMessageAttachments, getMessageParts } from '../ut
 import { collectConversationFiles, formatConversationFilesContext, hasFileAnalysisTools } from '../utils/conversation-files';
 import { collectConversationImages, formatConversationImagesContext } from '../utils/conversation-images';
 import { getPendingAskUserMessage } from '../utils/ask-user';
+import { getPendingApprovalCalls, isApprovalRequiredTool } from '../utils/tool-approval';
 import {
   buildCompactionSummarySystemMessage,
   getActiveCompactionMessage,
@@ -134,6 +135,112 @@ export class ChatService {
       throw new Error('Please provide an answer to the clarifying question.');
     }
     await this.recordAskUserAnswer(answer.trim(), false, assistantMessageId);
+    await this.executeWorkflow(model, thinkingLevel, onComplete, availableModels);
+  }
+
+  async resolveToolApproval(
+    assistantMessageId: string,
+    callIndex: number,
+    approved: boolean,
+    model: OllamaModel,
+    thinkingLevel: ThinkingLevel,
+    onComplete: () => void,
+    availableModels: OllamaModel[] = [],
+  ): Promise<void> {
+    const assistantMessage = state.activeMessages.find(
+      message => message.id === assistantMessageId && message.role === 'assistant',
+    );
+    const targetCall = assistantMessage?.tool_calls?.[callIndex];
+    if (!assistantMessage || !targetCall || !isApprovalRequiredTool(targetCall.function.name)) {
+      throw new Error('This tool approval request is no longer active.');
+    }
+
+    const pendingBefore = getPendingApprovalCalls(state.activeMessages);
+    const isStillPending = pendingBefore.some(
+      item => item.assistantMessage.id === assistantMessageId && item.callIndex === callIndex,
+    );
+    if (!isStillPending) {
+      throw new Error('This tool call has already been resolved.');
+    }
+
+    const conversationId = state.activeConversationId!;
+    const workflowId = assistantMessage.workflowId;
+
+    if (!approved) {
+      const deniedPayload =
+        targetCall.function.name === 'execute_code'
+          ? {
+              language: String(targetCall.function.arguments?.language || ''),
+              stdout: '',
+              stderr: '',
+              exit_code: null,
+              success: false,
+              denied: true,
+              error:
+                'Code execution was denied by the user. Do not retry execute_code automatically; explain what happened and ask the user how they would like to proceed.',
+              duration_ms: 0,
+              running: false,
+            }
+          : {
+              language: String(targetCall.function.arguments?.language || ''),
+              package: String(targetCall.function.arguments?.package || ''),
+              stdout: '',
+              stderr: '',
+              exit_code: null,
+              success: false,
+              denied: true,
+              error:
+                'Package installation was denied by the user. Do not retry installing packages automatically; proceed without it or ask the user.',
+            };
+
+      const deniedMessage: Message = {
+        id: nanoid(),
+        conversationId,
+        role: 'tool',
+        name: targetCall.function.name,
+        content: JSON.stringify(deniedPayload),
+        timestamp: Date.now(),
+        workflowId,
+      };
+      storeService.pushMessageToUI(deniedMessage);
+      await storeService.commitMessageToDB(deniedMessage);
+    } else {
+      this.chatController?.abort();
+      const controller = new AbortController();
+      this.chatController = controller;
+      try {
+        await toolService.executeToolCalls(
+          [targetCall],
+          conversationId,
+          workflowId,
+          controller.signal,
+          model.model,
+          { approved: true },
+        );
+        if (controller.signal.aborted) {
+          onComplete();
+          return;
+        }
+      } catch (error: any) {
+        if (controller.signal.aborted || error?.name === 'AbortError') {
+          onComplete();
+          return;
+        }
+        throw error;
+      } finally {
+        if (this.chatController === controller) {
+          this.chatController = null;
+        }
+      }
+    }
+
+    const remainingApprovals = getPendingApprovalCalls(state.activeMessages);
+    const remainingAskUser = getPendingAskUserMessage(state.activeMessages);
+    if (remainingApprovals.length > 0 || remainingAskUser) {
+      onComplete();
+      return;
+    }
+
     await this.executeWorkflow(model, thinkingLevel, onComplete, availableModels);
   }
 
@@ -565,11 +672,21 @@ export class ChatService {
         };
 
         if (toolCallsDetected.length > 0) {
-          const askUserCalls = toolCallsDetected.filter(call => call.function.name === 'ask_user');
-          if (askUserCalls.length > 0) {
-            const otherToolCalls = toolCallsDetected.filter(call => call.function.name !== 'ask_user');
-            if (otherToolCalls.length > 0) {
-              const roundAttachments = await toolService.executeToolCalls(otherToolCalls, conversationId!, workflowId, controller.signal, model.model);
+          const pausedCalls = toolCallsDetected.filter(
+            call => call.function.name === 'ask_user' || isApprovalRequiredTool(call.function.name),
+          );
+          if (pausedCalls.length > 0) {
+            const immediateToolCalls = toolCallsDetected.filter(
+              call => call.function.name !== 'ask_user' && !isApprovalRequiredTool(call.function.name),
+            );
+            if (immediateToolCalls.length > 0) {
+              const roundAttachments = await toolService.executeToolCalls(
+                immediateToolCalls,
+                conversationId!,
+                workflowId,
+                controller.signal,
+                model.model,
+              );
               if (controller.signal.aborted) return;
               await persistRoundAttachments(roundAttachments);
             }

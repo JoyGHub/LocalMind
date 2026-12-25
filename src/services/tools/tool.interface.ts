@@ -34,4 +34,5 @@ export interface ToolExecutionContext {
   conversationFiles?: ConversationFileEntry[];
   activeFileId?: string;
   projectSources?: ProjectSource[];
+  approved?: boolean;
 }

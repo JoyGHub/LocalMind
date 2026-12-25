@@ -14,6 +14,7 @@ export class ToolService {
     workflowId?: string,
     signal?: AbortSignal,
     ollamaModelName?: string,
+    options?: { approved?: boolean },
   ): Promise<MessageAttachment[]> {
     const detectedAttachments: MessageAttachment[] = [];
     const targetConversationId = conversationId ?? null;
@@ -117,6 +118,7 @@ export class ToolService {
           conversationFiles,
           activeFileId,
           projectSources,
+          approved: options?.approved,
         });
       } catch (error) {
         if (signal?.aborted || (error instanceof Error && error.name === 'AbortError')) {

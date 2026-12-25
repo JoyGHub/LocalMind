@@ -1,5 +1,5 @@
 import { ollamaService } from '../ollama.service';
-import { ToolDefinition } from './tool.interface';
+import { ToolDefinition, ToolExecutionContext } from './tool.interface';
 
 interface ModuleInstallResult {
   language: string;
@@ -44,11 +44,16 @@ export const installCodeModuleTool: ToolDefinition = {
     },
     required: ['language', 'package'],
   },
-  execute: async (args): Promise<ModuleInstallResult> => {
+  execute: async (args, context?: ToolExecutionContext): Promise<ModuleInstallResult> => {
+    if (context?.approved !== true) {
+      throw new Error('Package installation requires explicit user approval.');
+    }
+
     const response = await fetch(`${ollamaService.proxyUrl}/tools/install_code_module`, {
       method: 'POST',
+      signal: context?.signal,
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(args),
+      body: JSON.stringify({ ...args, approved: true }),
     });
 
     const result: unknown = await response.json();

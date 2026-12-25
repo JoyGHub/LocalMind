@@ -1,5 +1,6 @@
 import { Component, Event, EventEmitter, h, Listen, Prop } from '@stencil/core';
 import { Alert } from '../../services/alert.service';
+import { exportConversationToMarkdownFile } from '../../utils/chat-export';
 import { formatTime } from '../../utils/utils';
 import { storeService } from '../../store/store';
 import state from '../../store/store';
@@ -73,6 +74,20 @@ export class LocalMindProjectView {
     }
   }
 
+  async exportConversation(conversation: Conversation) {
+    try {
+      const project = state.projects.find(item => item.id === (conversation.projectId ?? state.activeProjectId));
+      const fallbackMessages = state.activeConversationId === conversation.id ? state.activeMessages : undefined;
+      const fileName = await exportConversationToMarkdownFile(conversation, {
+        projectName: project?.name,
+        fallbackMessages,
+      });
+      Alert.success(`Exported chat to ${fileName}`);
+    } catch (error) {
+      Alert.error(`Failed to export conversation: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  }
+
   renderMenu(conversation: Conversation) {
     return (
       <sl-dropdown placement="bottom-end" class="options-dropdown" onClick={(event: Event) => event.stopPropagation()}>
@@ -81,6 +96,10 @@ export class LocalMindProjectView {
           <sl-menu-item onClick={() => this.openRename(conversation)}>
             <sl-icon slot="prefix" name="pencil"></sl-icon>
             Rename
+          </sl-menu-item>
+          <sl-menu-item onClick={() => this.exportConversation(conversation)}>
+            <sl-icon slot="prefix" name="download"></sl-icon>
+            Export chat (.md)
           </sl-menu-item>
           <sl-menu-item onClick={() => this.removeFromProject(conversation)}>
             <sl-icon slot="prefix" name="folder-minus"></sl-icon>

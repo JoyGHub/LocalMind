@@ -97,6 +97,106 @@
   color: var(--lm-status-danger-text);
 }
 
+.code-execution-badge.is-pending {
+  background: var(--lm-status-warning-bg, rgba(245, 158, 11, 0.16));
+  color: var(--lm-status-warning-text, #b45309);
+}
+
+.code-execution-badge.is-denied {
+  background: var(--lm-bg-elevated);
+  color: var(--lm-text-secondary);
+}
+
+.code-execution.code-execution-pending::part(base) {
+  border-left-color: var(--lm-status-warning-text, #d97706);
+}
+
+.code-execution.code-execution-denied::part(base) {
+  border-left-color: var(--lm-text-muted);
+}
+
+.approval-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.approval-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.approval-sandbox-pill,
+.approval-risk-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.78em;
+  font-weight: 600;
+}
+
+.approval-sandbox-pill {
+  background: var(--lm-bg-elevated);
+  color: var(--lm-text-secondary);
+  border: 1px solid var(--lm-border-subtle);
+}
+
+.approval-risk-pill {
+  background: var(--lm-status-warning-bg, rgba(245, 158, 11, 0.16));
+  color: var(--lm-status-warning-text, #b45309);
+  border: 1px solid var(--lm-status-warning-border, rgba(245, 158, 11, 0.35));
+}
+
+.approval-files {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 0.84em;
+  color: var(--lm-text-secondary);
+}
+
+.approval-files-label {
+  font-weight: 600;
+  color: var(--lm-text-primary);
+}
+
+.approval-warning {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 6px;
+  border: 1px solid var(--lm-status-warning-border, rgba(245, 158, 11, 0.4));
+  background: var(--lm-status-warning-bg, rgba(245, 158, 11, 0.12));
+  color: var(--lm-status-warning-text, #b45309);
+  font-size: 0.85em;
+  line-height: 1.4;
+}
+
+.approval-warning sl-icon {
+  flex: 0 0 auto;
+  margin-top: 2px;
+}
+
+.approval-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.execution-denied-note {
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 6px;
+  background: var(--lm-bg-elevated);
+  color: var(--lm-text-secondary);
+  font-size: 0.88em;
+}
+
 .execution-section {
   border: 1px solid var(--lm-border-subtle);
   border-radius: 8px;

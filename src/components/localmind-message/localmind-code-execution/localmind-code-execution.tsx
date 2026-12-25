@@ -1,7 +1,8 @@
-import { Component, Element, h, Prop, State } from '@stencil/core';
+import { Component, Element, Event, EventEmitter, h, Prop, State } from '@stencil/core';
 import hljs from 'highlight.js';
-import { Message, ToolCall } from '../../../types/interfaces';
+import { CodeExecutionSandboxMode, Message, ToolCall } from '../../../types/interfaces';
 import { sanitizeTerminalOutput } from '../../../utils/ansi';
+import { analyzeCodeRisks } from '../../../utils/tool-approval';
 
 type CodeExecutionResult = {
   language: string;
@@ -12,6 +13,8 @@ type CodeExecutionResult = {
   error: string | null;
   duration_ms: number;
   running?: boolean;
+  denied?: boolean;
+  sandbox?: string;
 };
 
 function parseCodeExecutionResult(message?: Message): CodeExecutionResult | null {
@@ -34,8 +37,21 @@ export class LocalMindCodeExecution {
   @Prop() call!: ToolCall;
   @Prop() result: CodeExecutionResult | null = null;
   @Prop() executionMessage?: Message;
+  @Prop() assistantMessage?: Message;
+  @Prop() callIndex: number = 0;
+  @Prop() pendingApproval: boolean = false;
+  @Prop() untrustedReasons: string[] = [];
+  @Prop() sandboxMode: CodeExecutionSandboxMode = 'wasm';
+
+  @Event({ bubbles: true, composed: true }) toolApprovalDecided!: EventEmitter<{
+    assistantMessageId: string;
+    callIndex: number;
+    toolName: string;
+    approved: boolean;
+  }>;
 
   @State() isOpen = true;
+  @State() localDecision: 'approved' | 'denied' | null = null;
 
   componentDidLoad() {
     this.el.shadowRoot?.addEventListener('sl-show', this.handleToggle);
@@ -54,6 +70,17 @@ export class LocalMindCodeExecution {
     if (this.isOpen !== nextOpen) {
       this.isOpen = nextOpen;
     }
+  };
+
+  private handleDecision = (approved: boolean) => {
+    if (this.localDecision || !this.assistantMessage?.id) return;
+    this.localDecision = approved ? 'approved' : 'denied';
+    this.toolApprovalDecided.emit({
+      assistantMessageId: this.assistantMessage.id,
+      callIndex: this.callIndex,
+      toolName: 'execute_code',
+      approved,
+    });
   };
 
   private formatCodeLanguage(language: string): string {
@@ -75,7 +102,9 @@ export class LocalMindCodeExecution {
     }
   }
 
-  private getExecutionSummaryStatus(result: CodeExecutionResult | null): string {
+  private getExecutionSummaryStatus(result: CodeExecutionResult | null, awaitingApproval: boolean): string {
+    if (awaitingApproval) return 'Approval required';
+    if (result?.denied || this.localDecision === 'denied') return 'Denied';
     if (!result || result.running) return 'Running...';
     const hasDuration = typeof result.duration_ms === 'number' && Number.isFinite(result.duration_ms);
     const durationSuffix = hasDuration ? ` · ${result.duration_ms} ms` : '';
@@ -85,7 +114,68 @@ export class LocalMindCodeExecution {
     return `Failed (exit ${result.exit_code})${durationSuffix}`;
   }
 
+  private formatSandboxModeLabel(): string {
+    if (this.sandboxMode === 'wasm') return 'Browser WASM (Pyodide / Web Worker)';
+    if (this.sandboxMode === 'container') return 'Container only (Docker/Podman)';
+    if (this.sandboxMode === 'local') return 'Hardened local';
+    return 'Auto (Container if available, else Hardened local)';
+  }
+
+  private renderApprovalPanel(language: string, code: string, mountedFiles: string[]) {
+    const hasUntrusted = this.untrustedReasons.length > 0;
+    const riskSignals = analyzeCodeRisks(language, code);
+    return (
+      <div class="approval-panel" role="region" aria-label="Code execution approval">
+        <div class="approval-meta">
+          <span class="approval-sandbox-pill">
+            <sl-icon name="shield-check" aria-hidden="true"></sl-icon>
+            <span>Sandbox: {this.formatSandboxModeLabel()}</span>
+          </span>
+          {riskSignals.map(signal => (
+            <span key={signal.id} class="approval-risk-pill">
+              <sl-icon name="exclamation-triangle" aria-hidden="true"></sl-icon>
+              <span>{signal.label}</span>
+            </span>
+          ))}
+        </div>
+        {mountedFiles.length > 0 && (
+          <div class="approval-files">
+            <span class="approval-files-label">Mounted read-only files:</span>
+            <span>{mountedFiles.join(', ')}</span>
+          </div>
+        )}
+        {hasUntrusted && (
+          <div class="approval-warning">
+            <sl-icon name="shield-exclamation" aria-hidden="true"></sl-icon>
+            <span>
+              This conversation includes untrusted external content ({this.untrustedReasons.join(', ')}). Review the
+              code carefully before running it.
+            </span>
+          </div>
+        )}
+        <div class="approval-actions">
+          <sl-button size="small" variant="primary" class="approve-btn" onClick={() => this.handleDecision(true)}>
+            <sl-icon slot="prefix" name="play-fill"></sl-icon>
+            Run once
+          </sl-button>
+          <sl-button size="small" variant="default" class="deny-btn" onClick={() => this.handleDecision(false)}>
+            <sl-icon slot="prefix" name="x-circle"></sl-icon>
+            Deny
+          </sl-button>
+        </div>
+      </div>
+    );
+  }
+
   private renderExecutionOutput(result: CodeExecutionResult | null) {
+    if (result?.denied) {
+      return (
+        <div class="execution-output">
+          <p class="execution-denied-note">{sanitizeTerminalOutput(result.error || 'Code execution was denied by the user.')}</p>
+        </div>
+      );
+    }
+
     const stdout = sanitizeTerminalOutput(result?.stdout ?? '');
     const stderr = sanitizeTerminalOutput(result?.stderr ?? '');
     const error = sanitizeTerminalOutput(result?.error ?? '');
@@ -141,9 +231,15 @@ export class LocalMindCodeExecution {
 
     const executionResult = this.result ?? parseCodeExecutionResult(this.executionMessage);
     const language = String(this.call.function.arguments.language || 'code');
+    const safeLanguage = /^[a-z0-9_+-]+$/i.test(language.trim()) ? language.trim().toLowerCase() : '';
     const code = String(this.call.function.arguments.code || '');
-    const isRunning = !executionResult || Boolean(executionResult.running);
-    const isFailed = Boolean(executionResult && !executionResult.running && !executionResult.success);
+    const mountedFiles = Array.isArray(this.call.function.arguments.files)
+      ? this.call.function.arguments.files.map((item: unknown) => String(item || '')).filter(Boolean)
+      : [];
+    const awaitingApproval = Boolean(this.pendingApproval && !executionResult && !this.localDecision);
+    const isDenied = Boolean(executionResult?.denied || (!executionResult && this.localDecision === 'denied'));
+    const isRunning = !awaitingApproval && !isDenied && (!executionResult || Boolean(executionResult.running));
+    const isFailed = Boolean(!isDenied && executionResult && !executionResult.running && !executionResult.success);
 
     return (
       <sl-details
@@ -152,11 +248,16 @@ export class LocalMindCodeExecution {
           'code-execution': true,
           'code-execution-running': isRunning,
           'code-execution-failed': isFailed,
+          'code-execution-pending': awaitingApproval,
+          'code-execution-denied': isDenied,
         }}
       >
         <span slot="summary" class="code-execution-summary">
           <span class="code-execution-title">
-            <sl-icon name={isFailed ? 'exclamation-triangle' : 'terminal'} aria-hidden="true"></sl-icon>
+            <sl-icon
+              name={awaitingApproval ? 'shield-lock' : isDenied ? 'slash-circle' : isFailed ? 'exclamation-triangle' : 'terminal'}
+              aria-hidden="true"
+            ></sl-icon>
             <span>Run {this.formatCodeLanguage(language)}</span>
           </span>
           <span
@@ -164,26 +265,28 @@ export class LocalMindCodeExecution {
               'code-execution-badge': true,
               'is-running': isRunning,
               'is-failed': isFailed,
-              'is-success': !isRunning && !isFailed,
+              'is-pending': awaitingApproval,
+              'is-denied': isDenied,
+              'is-success': !isRunning && !isFailed && !awaitingApproval && !isDenied,
             }}
           >
             {isRunning && <sl-spinner></sl-spinner>}
-            <span>{this.getExecutionSummaryStatus(executionResult)}</span>
+            <span>{this.getExecutionSummaryStatus(executionResult, awaitingApproval)}</span>
           </span>
         </span>
         <section class="execution-section">
           <div class="execution-section-header">
             <span class="execution-section-label">{language}</span>
             <div class="execution-section-actions">
-              <localmind-code-download code={encodeURIComponent(code)} extension={language || 'txt'}></localmind-code-download>
+              <localmind-code-download code={encodeURIComponent(code)} extension={safeLanguage || 'txt'}></localmind-code-download>
               <sl-copy-button value={code}></sl-copy-button>
             </div>
           </div>
           <pre class="execution-pre">
-            <code class={`hljs ${language}`} innerHTML={this.highlightCode(code, language)}></code>
+            <code class={safeLanguage ? `hljs ${safeLanguage}` : 'hljs'} innerHTML={this.highlightCode(code, safeLanguage || language)}></code>
           </pre>
         </section>
-        {this.renderExecutionOutput(executionResult)}
+        {awaitingApproval ? this.renderApprovalPanel(language, code, mountedFiles) : this.renderExecutionOutput(executionResult)}
       </sl-details>
     );
   }

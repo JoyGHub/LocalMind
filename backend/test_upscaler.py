@@ -106,9 +106,9 @@ class UpscalerTests(unittest.TestCase):
             release_json = {
                 "tag_name": "20251207-174704",
                 "assets": [
-                    {"name": "upscayl-bin-20251207-linux.zip", "size": 100, "browser_download_url": "https://example.invalid/linux.zip"},
-                    {"name": "upscayl-bin-20251207-macos.zip", "size": 100, "browser_download_url": "https://example.invalid/macos.zip"},
-                    {"name": "upscayl-bin-20251207-windows.zip", "size": len(zip_bytes), "browser_download_url": "https://example.invalid/win.zip"},
+                    {"name": "upscayl-bin-20251207-linux.zip", "size": 100, "browser_download_url": "https://github.com/upscayl/upscayl-ncnn/releases/download/20251207-174704/linux.zip"},
+                    {"name": "upscayl-bin-20251207-macos.zip", "size": 100, "browser_download_url": "https://github.com/upscayl/upscayl-ncnn/releases/download/20251207-174704/macos.zip"},
+                    {"name": "upscayl-bin-20251207-windows.zip", "size": len(zip_bytes), "browser_download_url": "https://github.com/upscayl/upscayl-ncnn/releases/download/20251207-174704/win.zip"},
                 ],
             }
 
@@ -126,7 +126,11 @@ class UpscalerTests(unittest.TestCase):
                 def __exit__(self, *args):
                     return False
 
-            def fake_urlopen(req, timeout=60):
+            import hashlib
+            import backend.archive_utils as archive_utils
+            zip_sha256 = hashlib.sha256(zip_bytes).hexdigest()
+
+            def fake_urlopen(req, headers=None, timeout=60):
                 url = req.full_url if hasattr(req, "full_url") else str(req)
                 if "api.github.com" in url:
                     return FakeResp(json.dumps(release_json).encode("utf-8"))
@@ -137,7 +141,9 @@ class UpscalerTests(unittest.TestCase):
                 patch.object(catalog, "BUNDLED_MODELS_DIR", bundled_dir),
                 patch.object(catalog, "MODELS_DIR", models_dir),
                 patch.object(installer, "detect_platform", return_value="windows"),
-                patch.object(installer, "urlopen", side_effect=fake_urlopen),
+                patch.object(installer, "get_expected_asset_sha256", return_value=zip_sha256),
+                patch.object(installer, "open_safe_url", side_effect=fake_urlopen),
+                patch.object(archive_utils, "open_safe_url", side_effect=fake_urlopen),
             ):
                 events = []
                 status = installer.install(events.append)
@@ -308,7 +314,7 @@ class UpscalerTests(unittest.TestCase):
                 patch.object(catalog, "MODELS_DIR", models_dir),
                 patch.object(catalog, "UPLOADS_DIR", uploads_dir),
                 patch.object(catalog, "GENERATED_IMAGES_DIR", generated_dir),
-                patch.object(catalog, "urlopen", side_effect=lambda req, timeout=60: FakeResp(b"model-data")),
+                patch.object(catalog, "open_safe_url", side_effect=lambda req, headers=None, timeout=60: FakeResp(b"model-data")),
             ):
                 dl_resp = self.client.post("/api/upscale/models/4x-UltraSharp/download")
                 self.assertEqual(dl_resp.status_code, 200)

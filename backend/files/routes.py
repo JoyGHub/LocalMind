@@ -3,24 +3,19 @@ from __future__ import annotations
 from urllib.parse import urlsplit
 from flask import Blueprint, Flask, jsonify, request, send_from_directory
 
-if __package__:
+if __package__ and "." in __package__:
+    from ..http_security import enforce_flask_local_request
+    from . import storage
+elif __package__:
+    from http_security import enforce_flask_local_request
     from . import storage
 else:
+    from http_security import enforce_flask_local_request
     import storage
 
 
 files_blueprint = Blueprint("files", __name__, url_prefix="/api/files")
-
-
-def _is_allowed_local_origin() -> bool:
-    origin = request.headers.get("Origin")
-    if not origin:
-        return True
-    try:
-        origin_host = (urlsplit(origin).hostname or "").lower()
-    except ValueError:
-        return False
-    return origin_host in storage.LOCAL_ORIGIN_HOSTS
+files_blueprint.before_request(enforce_flask_local_request)
 
 
 def _extract_delete_ref(raw_ref: str) -> str:
@@ -39,9 +34,6 @@ def _extract_delete_ref(raw_ref: str) -> str:
 
 @files_blueprint.route("/upload", methods=["POST"])
 def upload_file_route():
-    if not _is_allowed_local_origin():
-        return jsonify({"error": "File uploads are available only to the local application."}), 403
-
     uploaded = request.files.get("file")
     if uploaded is None or not uploaded.filename:
         return jsonify({"error": "A multipart 'file' field is required."}), 400
@@ -62,9 +54,6 @@ def upload_file_route():
 
 @files_blueprint.route("/<path:filename>", methods=["GET"])
 def serve_file_route(filename: str):
-    if not _is_allowed_local_origin():
-        return jsonify({"error": "File access is available only to the local application."}), 403
-
     try:
         safe_name = storage.extract_safe_filename(filename, allow_bare_prefix=False)
         target = storage.resolve_staged_file_path(safe_name)
@@ -84,9 +73,6 @@ def serve_file_route(filename: str):
 
 @files_blueprint.route("/<path:filename>", methods=["DELETE"])
 def delete_file_route(filename: str):
-    if not _is_allowed_local_origin():
-        return jsonify({"error": "File deletion is available only to the local application."}), 403
-
     try:
         safe_name = storage.extract_safe_filename(filename, allow_bare_prefix=False)
     except ValueError as error:
@@ -99,9 +85,6 @@ def delete_file_route(filename: str):
 
 @files_blueprint.route("/delete", methods=["POST"])
 def delete_files_batch_route():
-    if not _is_allowed_local_origin():
-        return jsonify({"error": "File deletion is available only to the local application."}), 403
-
     data = request.get_json(silent=True)
     if not isinstance(data, dict):
         return jsonify({"error": "A JSON request body is required."}), 400

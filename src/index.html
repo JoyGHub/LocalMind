@@ -3,40 +3,15 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=5.0" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self' blob: 'wasm-unsafe-eval' https://cdn.jsdelivr.net; worker-src 'self' blob:; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://fonts.googleapis.com; font-src 'self' data: https://cdn.jsdelivr.net https://fonts.gstatic.com; img-src 'self' data: blob: http://localhost:5000 http://127.0.0.1:5000 https:; media-src 'self' data: blob: http://localhost:8000 http://127.0.0.1:8000; connect-src 'self' http://localhost:5000 http://127.0.0.1:5000 http://localhost:8000 http://127.0.0.1:8000 http://localhost:11434 http://127.0.0.1:11434 ws://localhost:* ws://127.0.0.1:* https:; object-src 'none'; base-uri 'self'; form-action 'self';"
+    />
     <title>LocalMind</title>
     <link rel="icon" type="image/png" href="/assets/favicon.png" />
 
-    <script>
-      (function () {
-        try {
-          var raw = localStorage.getItem('localmind_user_settings');
-          var theme = 'system';
-          if (raw) {
-            var parsed = JSON.parse(raw);
-            if (parsed && typeof parsed.theme === 'string') {
-              theme = parsed.theme.trim().toLowerCase();
-            }
-          }
-          var isDark =
-            theme === 'dark' ||
-            (theme !== 'light' &&
-              window.matchMedia &&
-              window.matchMedia('(prefers-color-scheme: dark)').matches);
-          var root = document.documentElement;
-          if (isDark) {
-            root.classList.add('sl-theme-dark');
-            root.classList.remove('sl-theme-light');
-          } else {
-            root.classList.remove('sl-theme-dark');
-            root.classList.add('sl-theme-light');
-          }
-          root.setAttribute('data-theme', isDark ? 'dark' : 'light');
-          root.style.colorScheme = isDark ? 'dark' : 'light';
-        } catch (e) {
-          // Ignore storage or matchMedia access errors
-        }
-      })();
-    </script>
+    <script src="/assets/runtime-config.js"></script>
+    <script src="/assets/theme-init.js"></script>
 
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@shoelace-style/shoelace@2.15.0/cdn/themes/light.css" />
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@shoelace-style/shoelace@2.15.0/cdn/themes/dark.css" />

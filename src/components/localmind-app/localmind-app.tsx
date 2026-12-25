@@ -295,6 +295,44 @@ export class LocalMindApp {
     }
   }
 
+  @Listen('toolApprovalDecided')
+  async handleToolApprovalDecided(
+    event: CustomEvent<{ assistantMessageId: string; callIndex: number; toolName: string; approved: boolean }>,
+  ) {
+    if (!this.selectedModel) {
+      Alert.error('Please select a model first.');
+      return;
+    }
+
+    const requestId = ++this.requestId;
+    this.requestIsPending = true;
+    this.isWritingAnswer = true;
+    try {
+      await chatService.resolveToolApproval(
+        event.detail.assistantMessageId,
+        event.detail.callIndex,
+        event.detail.approved,
+        this.selectedModel,
+        this.thinkingLevel,
+        () => {
+          if (requestId !== this.requestId) return;
+          this.requestIsPending = false;
+          this.isWritingAnswer = false;
+        },
+        this.models,
+      );
+    } catch (error) {
+      if (requestId === this.requestId) {
+        Alert.error(error instanceof Error ? error.message : String(error));
+      }
+    } finally {
+      if (requestId === this.requestId) {
+        this.requestIsPending = false;
+        this.isWritingAnswer = false;
+      }
+    }
+  }
+
   @Listen('cancelGenerationEvent')
   handleCancelGenerationEvent() {
     this.cancelActiveRequest();
@@ -1055,6 +1093,8 @@ export class LocalMindApp {
                         }
                         isWritingAnswer={this.isWritingAnswer && index === displayableMessages.length - 1 && message.role === 'assistant'}
                         isLastMessage={index === displayableMessages.length - 1}
+                        projectSourcesCount={state.activeProjectSources?.length ?? 0}
+                        codeExecutionSandboxMode={settingsState.codeExecutionSandboxMode}
                         highlighted={this.highlightedMessageId === message.id}
                         isTemporary={state.isTemporaryChat}
                       />,

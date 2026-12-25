@@ -7,15 +7,17 @@
 
 ## Properties
 
-| Property                       | Attribute           | Description | Type        | Default     |
-| ------------------------------ | ------------------- | ----------- | ----------- | ----------- |
-| `executionMessages`            | --                  |             | `Message[]` | `[]`        |
-| `highlighted`                  | `highlighted`       |             | `boolean`   | `false`     |
-| `history`                      | --                  |             | `Message[]` | `[]`        |
-| `isLastMessage` _(required)_   | `is-last-message`   |             | `boolean`   | `undefined` |
-| `isTemporary`                  | `is-temporary`      |             | `boolean`   | `false`     |
-| `isWritingAnswer` _(required)_ | `is-writing-answer` |             | `boolean`   | `undefined` |
-| `message` _(required)_         | --                  |             | `Message`   | `undefined` |
+| Property                       | Attribute                     | Description | Type                                         | Default     |
+| ------------------------------ | ----------------------------- | ----------- | -------------------------------------------- | ----------- |
+| `codeExecutionSandboxMode`     | `code-execution-sandbox-mode` |             | `"auto" \| "container" \| "local" \| "wasm"` | `'wasm'`    |
+| `executionMessages`            | --                            |             | `Message[]`                                  | `[]`        |
+| `highlighted`                  | `highlighted`                 |             | `boolean`                                    | `false`     |
+| `history`                      | --                            |             | `Message[]`                                  | `[]`        |
+| `isLastMessage` _(required)_   | `is-last-message`             |             | `boolean`                                    | `undefined` |
+| `isTemporary`                  | `is-temporary`                |             | `boolean`                                    | `false`     |
+| `isWritingAnswer` _(required)_ | `is-writing-answer`           |             | `boolean`                                    | `undefined` |
+| `message` _(required)_         | --                            |             | `Message`                                    | `undefined` |
+| `projectSourcesCount`          | `project-sources-count`       |             | `number`                                     | `0`         |
 
 
 ## Events
@@ -36,6 +38,7 @@
 
 - [localmind-question-card](localmind-question-card)
 - [localmind-code-execution](localmind-code-execution)
+- [localmind-package-install-approval](localmind-package-install-approval)
 - [localmind-tool-indicator](localmind-tool-indicator)
 - [localmind-map](localmind-map)
 - [localmind-user-message-edit](localmind-user-message-edit)
@@ -49,6 +52,7 @@
 graph TD;
   localmind-message --> localmind-question-card
   localmind-message --> localmind-code-execution
+  localmind-message --> localmind-package-install-approval
   localmind-message --> localmind-tool-indicator
   localmind-message --> localmind-map
   localmind-message --> localmind-user-message-edit

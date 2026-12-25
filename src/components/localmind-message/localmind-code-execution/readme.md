@@ -7,11 +7,23 @@
 
 ## Properties
 
-| Property            | Attribute | Description | Type                                                                                                                                                | Default     |
-| ------------------- | --------- | ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- |
-| `call` _(required)_ | --        |             | `ToolCall`                                                                                                                                          | `undefined` |
-| `executionMessage`  | --        |             | `Message`                                                                                                                                           | `undefined` |
-| `result`            | --        |             | `{ language: string; stdout: string; stderr: string; exit_code: number; success: boolean; error: string; duration_ms: number; running?: boolean; }` | `null`      |
+| Property            | Attribute          | Description | Type                                                                                                                                                                                    | Default     |
+| ------------------- | ------------------ | ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- |
+| `assistantMessage`  | --                 |             | `Message`                                                                                                                                                                               | `undefined` |
+| `call` _(required)_ | --                 |             | `ToolCall`                                                                                                                                                                              | `undefined` |
+| `callIndex`         | `call-index`       |             | `number`                                                                                                                                                                                | `0`         |
+| `executionMessage`  | --                 |             | `Message`                                                                                                                                                                               | `undefined` |
+| `pendingApproval`   | `pending-approval` |             | `boolean`                                                                                                                                                                               | `false`     |
+| `result`            | --                 |             | `{ language: string; stdout: string; stderr: string; exit_code: number; success: boolean; error: string; duration_ms: number; running?: boolean; denied?: boolean; sandbox?: string; }` | `null`      |
+| `sandboxMode`       | `sandbox-mode`     |             | `"auto" \| "container" \| "local" \| "wasm"`                                                                                                                                            | `'wasm'`    |
+| `untrustedReasons`  | --                 |             | `string[]`                                                                                                                                                                              | `[]`        |
+
+
+## Events
+
+| Event                 | Description | Type                                                                                                   |
+| --------------------- | ----------- | ------------------------------------------------------------------------------------------------------ |
+| `toolApprovalDecided` |             | `CustomEvent<{ assistantMessageId: string; callIndex: number; toolName: string; approved: boolean; }>` |
 
 
 ## Dependencies

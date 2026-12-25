@@ -1,0 +1,103 @@
+import { describe, expect, it, jest } from '@jest/globals';
+import hljs from 'highlight.js';
+import katex from 'katex';
+import { MarkdownService, escapeHtml } from './markdown.service';
+
+describe('MarkdownService security sanitization', () => {
+  it('strips inline scripts, iframes, svgs, and event handler attributes', () => {
+    const payload = [
+      'Hello <script>alert(1)</script>',
+      '<img src="https://example.com/a.png" onerror="fetch(\'http://localhost:5000/api/tools/execute_code\')">',
+      '<svg onload="alert(2)"><circle cx="10" cy="10" r="5" /></svg>',
+      '<iframe src="https://evil.example"></iframe>',
+      '<a href="https://example.com" onclick="alert(3)">safe</a>',
+    ].join('\n\n');
+
+    const html = MarkdownService.render(payload);
+    expect(html).not.toContain('<script');
+    expect(html).not.toContain('alert(1)');
+    expect(html).not.toContain('onerror');
+    expect(html).not.toContain('<svg');
+    expect(html).not.toContain('<iframe');
+    expect(html).not.toContain('onclick');
+    expect(html).toContain('Hello');
+    expect(html).toContain('safe');
+  });
+
+  it('removes javascript: and data: link schemes and hardens https links', () => {
+    const md = [
+      '[bad js](javascript:alert(1))',
+      '[bad data](data:text/html,<script>alert(1)</script>)',
+      '[good](https://example.com/docs)',
+    ].join(' ');
+
+    const html = MarkdownService.render(md);
+    expect(html).not.toMatch(/href\s*=\s*["']\s*javascript:/i);
+    expect(html).not.toMatch(/href\s*=\s*["']\s*data:/i);
+    expect(html).toContain('href="https://example.com/docs"');
+    expect(html).toContain('target="_blank"');
+    expect(html).toContain('rel="noopener noreferrer"');
+  });
+
+  it('prevents fenced code block info-string attribute/tag breakout', () => {
+    const md = '```python" onclick="alert(1)"><img src=x onerror=alert(2)>\nprint("<script>x</script>")\n```';
+    const html = MarkdownService.render(md);
+    const host = document.createElement('div');
+    host.innerHTML = html;
+
+    expect(html).not.toContain('onclick');
+    expect(html).not.toContain('onerror');
+    expect(host.querySelector('script')).toBeNull();
+    expect(host.querySelector('img')).toBeNull();
+    expect(host.querySelector('localmind-code-download')).not.toBeNull();
+    expect(host.querySelector('sl-copy-button')).not.toBeNull();
+    expect(host.querySelector('code')?.textContent).toContain('print("<script>x</script>")');
+  });
+
+  it('safely escapes raw text when hljs or katex throws', () => {
+    const hljsSpy = jest.spyOn(hljs, 'highlightAuto').mockImplementation(() => {
+      throw new Error('boom');
+    });
+    const katexSpy = jest.spyOn(katex, 'renderToString').mockImplementation(() => {
+      throw new Error('bad math');
+    });
+
+    try {
+      const codeHtml = MarkdownService.render('```\n<img src=x onerror=alert(1)>\n```');
+      const codeHost = document.createElement('div');
+      codeHost.innerHTML = codeHtml;
+      expect(codeHost.querySelector('img')).toBeNull();
+      expect(codeHost.querySelector('code')?.innerHTML).toContain('&lt;img');
+
+      const mathHtml = MarkdownService.render('$<img src=x onerror=alert(1)>$');
+      const mathHost = document.createElement('div');
+      mathHost.innerHTML = mathHtml;
+      expect(mathHost.querySelector('img')).toBeNull();
+      expect(mathHtml).toContain('&lt;img');
+    } finally {
+      hljsSpy.mockRestore();
+      katexSpy.mockRestore();
+    }
+  });
+
+  it('preserves legitimate markdown, syntax highlighting, KaTeX, copy button, and code download', () => {
+    const md = [
+      '# Title',
+      '',
+      'Inline math $E = mc^2$ works.',
+      '',
+      '```js',
+      'const x = "a & b < c";',
+      '```',
+    ].join('\n');
+
+    const html = MarkdownService.render(md);
+    expect(html).toContain('<h1>Title</h1>');
+    expect(html).toContain('katex');
+    expect(html).toContain('<localmind-code-download');
+    expect(html).toContain('extension="js"');
+    expect(html).toContain('<sl-copy-button');
+    expect(html).toContain('class="hljs js"');
+    expect(escapeHtml(`a&b<c>"d"'e'`)).toBe('a&amp;b&lt;c&gt;&quot;d&quot;&#39;e&#39;');
+  });
+});

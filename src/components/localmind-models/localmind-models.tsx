@@ -137,46 +137,23 @@ export class LocalMindModels {
     }
 
     try {
-      const response = await fetch('http://localhost:11434/api/show', {
+      const response = await fetch('http://localhost:5000/api/models/reveal', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({ name: modelName }),
+        body: JSON.stringify({ model: modelName }),
       });
 
-      if (response.ok) {
-        const data = await response.json();
-        const modelfileContent = data.modelfile;
-        if (typeof modelfileContent !== 'string') {
-          Alert.error(`No modelfile was returned for ${modelName}.`);
-          return;
+      if (!response.ok) {
+        let detail = `Failed to locate model file (status ${response.status}).`;
+        try {
+          const payload = await response.json();
+          if (payload?.error) detail = payload.error;
+        } catch {
+          // Ignore invalid error JSON
         }
-
-        const pathMatch = modelfileContent.match(/FROM\s+([A-Za-z]:\\[^\r\n]+)/);
-
-        if (pathMatch && pathMatch[1]) {
-          const filePath = pathMatch[1].trim();
-
-          try {
-            const proxyResponse = await fetch('http://localhost:5000/api/open-explorer', {
-              method: 'POST',
-              headers: {
-                'Content-Type': 'application/json',
-              },
-              body: JSON.stringify({ path: filePath }),
-            });
-            if (!proxyResponse.ok) throw new Error(`Proxy returned status ${proxyResponse.status}.`);
-          } catch (proxyError) {
-            console.error(proxyError);
-            Alert.error('Failed to contact Python proxy to open File Explorer.');
-          }
-        } else {
-          Alert.error(`No local file path was found in the modelfile for ${modelName}.`);
-        }
-      } else {
-        const error = await response.json();
-        Alert.error(`Failed to fetch modelfile: ${error.error}`);
+        Alert.error(detail);
       }
     } catch (error: unknown) {
       Alert.error(`Network error: ${this.getErrorMessage(error)}`);

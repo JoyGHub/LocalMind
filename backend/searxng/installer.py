@@ -8,9 +8,14 @@ import subprocess
 import sys
 from datetime import datetime, timezone
 
-if __package__:
+if __package__ and "." in __package__:
+    from ..archive_utils import load_checksums_manifest
+    from . import process_manager
+elif __package__:
+    from archive_utils import load_checksums_manifest
     from . import process_manager
 else:
+    from archive_utils import load_checksums_manifest
     import process_manager
 
 
@@ -20,6 +25,7 @@ VENV_DIR = process_manager.VENV_DIR
 SETTINGS_PATH = process_manager.SETTINGS_PATH
 META_PATH = INSTALL_DIR / "install_meta.json"
 REPO_URL = "https://github.com/searxng/searxng.git"
+PINNED_SEARXNG_COMMIT = str(load_checksums_manifest()["searxng"]["commit"])
 PORT = 8888
 
 
@@ -45,14 +51,25 @@ def _configure_windows_checkout(initialize=False):
                     "git",
                     "-C",
                     str(REPO_DIR),
-                    "-c",
-                    "core.protectNTFS=false",
-                    "read-tree",
-                    "-mu",
-                    "HEAD",
+                    "checkout",
+                    "--detach",
+                    PINNED_SEARXNG_COMMIT,
                 ],
-                "Could not check out the SearXNG repository",
+                "Could not check out the pinned SearXNG commit",
             )
+
+
+def _verify_pinned_commit():
+    result = _run(
+        ["git", "-C", str(REPO_DIR), "rev-parse", "HEAD"],
+        "Could not verify the SearXNG repository commit",
+        timeout=30,
+    )
+    actual_commit = result.stdout.strip().lower()
+    if actual_commit != PINNED_SEARXNG_COMMIT.lower():
+        raise RuntimeError(
+            f"SearXNG commit verification failed: expected {PINNED_SEARXNG_COMMIT}, got {actual_commit}."
+        )
 
 
 def _progress(status, stage, percent, message, error=None):
@@ -166,16 +183,31 @@ def install_searxng():
         process_manager.stop()
         existing_repo = REPO_DIR.exists()
         if existing_repo:
-            _configure_windows_checkout(initialize=not (REPO_DIR / "setup.py").is_file())
+            _run(
+                ["git", "-C", str(REPO_DIR), "fetch", "--depth", "1", "origin", PINNED_SEARXNG_COMMIT],
+                "Could not fetch the pinned SearXNG commit",
+            )
+            _configure_windows_checkout(initialize=False)
+            _run(
+                ["git", "-C", str(REPO_DIR), "checkout", "--detach", PINNED_SEARXNG_COMMIT],
+                "Could not check out the pinned SearXNG commit",
+            )
         else:
-            clone_command = ["git", "clone", "--depth", "1"]
-            if sys.platform == "win32":
-                clone_command.append("--no-checkout")
+            clone_command = ["git", "clone", "--no-checkout", "--filter=blob:none"]
             _run(clone_command + [REPO_URL, str(REPO_DIR)], "Could not clone SearXNG")
-            _configure_windows_checkout(initialize=True)
-        if existing_repo:
-            _run(["git", "-C", str(REPO_DIR), "pull", "--ff-only"], "Could not update the SearXNG repository")
-        yield _progress("installing", "cloning", 30, "SearXNG repository is ready.")
+            _run(
+                ["git", "-C", str(REPO_DIR), "fetch", "--depth", "1", "origin", PINNED_SEARXNG_COMMIT],
+                "Could not fetch the pinned SearXNG commit",
+            )
+            if sys.platform == "win32":
+                _configure_windows_checkout(initialize=True)
+            else:
+                _run(
+                    ["git", "-C", str(REPO_DIR), "checkout", "--detach", PINNED_SEARXNG_COMMIT],
+                    "Could not check out the pinned SearXNG commit",
+                )
+        _verify_pinned_commit()
+        yield _progress("installing", "cloning", 30, "SearXNG repository verified at pinned commit.")
 
         yield _progress("installing", "creating_venv", 30, "Creating an isolated Python environment...")
         _run([sys.executable, "-m", "venv", str(VENV_DIR)], "Could not create the SearXNG virtual environment")

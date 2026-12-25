@@ -6,8 +6,17 @@ from pathlib import Path
 from urllib.parse import urlsplit
 from flask import Blueprint, Response, jsonify, request, send_from_directory
 
-if __package__:
+if __package__ and "." in __package__:
+    from ..http_security import enforce_flask_local_request
     from . import generator as image_generator
+elif __package__:
+    from http_security import enforce_flask_local_request
+    from . import generator as image_generator
+else:
+    from http_security import enforce_flask_local_request
+    import generator as image_generator
+
+if __package__:
     from . import installer
     from .catalog import CATALOG_MODELS, catalog_with_disk_status, ensure_model_dirs
     from .model_manager import delete_all_models, delete_model, download_model
@@ -45,6 +54,7 @@ else:
 
 
 image_gen_blueprint = Blueprint("image_gen", __name__, url_prefix="/api/image-gen")
+image_gen_blueprint.before_request(enforce_flask_local_request)
 ALLOWED_IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".webp"}
 LOCAL_ORIGIN_HOSTS = {"localhost", "127.0.0.1", "::1"}
 
@@ -107,17 +117,6 @@ def cancel_generate():
     if request_id is not None:
         response["request_id"] = request_id
     return jsonify(response), 200
-
-
-def _is_allowed_local_origin() -> bool:
-    origin = request.headers.get("Origin")
-    if not origin:
-        return True
-    try:
-        origin_host = (urlsplit(origin).hostname or "").lower()
-    except ValueError:
-        return False
-    return origin_host in LOCAL_ORIGIN_HOSTS
 
 
 def _extract_safe_image_filename(raw_ref: str) -> str:
@@ -183,9 +182,6 @@ def generated_image(filename):
 
 @image_gen_blueprint.route("/images/<path:filename>", methods=["DELETE"])
 def delete_generated_image_route(filename):
-    if not _is_allowed_local_origin():
-        return jsonify({"error": "Image deletion is available only to the local application."}), 403
-
     try:
         safe_name = _extract_safe_image_filename(filename)
     except ValueError as error:
@@ -198,9 +194,6 @@ def delete_generated_image_route(filename):
 
 @image_gen_blueprint.route("/images/delete", methods=["POST"])
 def delete_generated_images_batch_route():
-    if not _is_allowed_local_origin():
-        return jsonify({"error": "Image deletion is available only to the local application."}), 403
-
     data = request.get_json(silent=True)
     if not isinstance(data, dict):
         return jsonify({"error": "Invalid JSON request"}), 400

@@ -112,6 +112,7 @@ export class LocalMindSettings {
     ];
 
     const moduleTabs = [
+      { id: 'code-execution', title: 'Code Execution', subtitle: 'Sandbox mode & playground packages', icon: 'terminal' },
       { id: 'image-gen', title: 'Image Generation', subtitle: 'Local diffusion engine & models', icon: 'image' },
       { id: 'upscaler', title: 'Image Upscaler', subtitle: 'Local AI upscaling & models', icon: 'arrows-angle-expand' },
       { id: 'web-search', title: 'Web Search', subtitle: 'Search provider and API keys', icon: 'globe' },
@@ -177,6 +178,8 @@ export class LocalMindSettings {
             <localmind-settings-memories></localmind-settings-memories>
           ) : this.activeTab === 'tts' ? (
             <localmind-settings-tts></localmind-settings-tts>
+          ) : this.activeTab === 'code-execution' ? (
+            <localmind-settings-code-execution></localmind-settings-code-execution>
           ) : this.activeTab === 'image-gen' ? (
             <localmind-settings-image-gen></localmind-settings-image-gen>
           ) : this.activeTab === 'upscaler' ? (

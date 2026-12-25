@@ -5,7 +5,7 @@ from typing import Dict, List, Optional, Tuple
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_MODEL_DIR = PROJECT_ROOT / "backend" / "default_voice_model"
 MODELS_DIR = PROJECT_ROOT / "models" / "tts"
-HUGGINGFACE_BASE_URL = "https://huggingface.co/rhasspy/piper-voices/resolve/main/"
+HUGGINGFACE_BASE_URL = "https://huggingface.co/rhasspy/piper-voices/resolve/6992629d6fdfcf57cbf19cae34e747a532a390f6/"
 FALLBACK_BUILT_IN_VOICE_ID = "en_US-hfc_female-medium"
 
 

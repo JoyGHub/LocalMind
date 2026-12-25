@@ -360,6 +360,9 @@ export interface LocalMindSettings {
   upscalerGpuId: string;
   upscalerOutputFormat: UpscalerOutputFormat;
   autoInstallUpscaler: boolean;
+  codeExecutionEnabled: boolean;
+  codeExecutionSandboxMode: CodeExecutionSandboxMode;
+  allowPackageInstall: boolean;
   transcriptionModel: string;
   transcriptionLanguage: string;
   transcriptionDevice: TranscriptionDeviceType;
@@ -390,6 +393,8 @@ export interface LocalMindSettings {
 }
 
 export type UnitSystem = 'metric' | 'imperial';
+
+export type CodeExecutionSandboxMode = 'wasm' | 'auto' | 'container' | 'local';
 
 export type SendMessageShortcut = 'enter' | 'ctrl_enter';
 

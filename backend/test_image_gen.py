@@ -249,9 +249,9 @@ class ImageGenTests(unittest.TestCase):
     self.assertEqual(
       klein_files,
       {
-        "flux-2-klein-4b-Q4_0.gguf": "https://huggingface.co/leejet/FLUX.2-klein-4B-GGUF/resolve/main/flux-2-klein-4b-Q4_0.gguf",
-        "flux2-vae.safetensors": "https://huggingface.co/Comfy-Org/Flux-2-Klein-4B/resolve/main/split_files/vae/flux2-vae.safetensors",
-        "qwen_3_4b.safetensors": "https://huggingface.co/Comfy-Org/Flux-2-Klein-4B/resolve/main/split_files/text_encoders/qwen_3_4b.safetensors",
+        "flux-2-klein-4b-Q4_0.gguf": "https://huggingface.co/leejet/FLUX.2-klein-4B-GGUF/resolve/3b1f5a9dc3abb32238b053aeb3d823c30afdacbd/flux-2-klein-4b-Q4_0.gguf",
+        "flux2-vae.safetensors": "https://huggingface.co/Comfy-Org/Flux-2-Klein-4B/resolve/5b3abca5c0dc1ecd4eaf3340868d09063fc1c965/split_files/vae/flux2-vae.safetensors",
+        "qwen_3_4b.safetensors": "https://huggingface.co/Comfy-Org/Flux-2-Klein-4B/resolve/5b3abca5c0dc1ecd4eaf3340868d09063fc1c965/split_files/text_encoders/qwen_3_4b.safetensors",
       },
     )
 
@@ -259,9 +259,9 @@ class ImageGenTests(unittest.TestCase):
     self.assertEqual(
       z_image_files,
       {
-        "z_image_turbo-Q4_K.gguf": "https://huggingface.co/leejet/Z-Image-Turbo-GGUF/resolve/main/z_image_turbo-Q4_K.gguf",
-        "ae.safetensors": "https://huggingface.co/Comfy-Org/z_image_turbo/resolve/main/split_files/vae/ae.safetensors",
-        "qwen_3_4b.safetensors": "https://huggingface.co/Comfy-Org/z_image_turbo/resolve/main/split_files/text_encoders/qwen_3_4b.safetensors",
+        "z_image_turbo-Q4_K.gguf": "https://huggingface.co/leejet/Z-Image-Turbo-GGUF/resolve/c61c0e422dc8b541b7548cf33a4ef8302b0f8085/z_image_turbo-Q4_K.gguf",
+        "ae.safetensors": "https://huggingface.co/Comfy-Org/z_image_turbo/resolve/6fc90a3b1b653e935a0d175e260736de25b84df5/split_files/vae/ae.safetensors",
+        "qwen_3_4b.safetensors": "https://huggingface.co/Comfy-Org/z_image_turbo/resolve/6fc90a3b1b653e935a0d175e260736de25b84df5/split_files/text_encoders/qwen_3_4b.safetensors",
       },
     )
 
@@ -282,7 +282,7 @@ class ImageGenTests(unittest.TestCase):
 
     requested_urls = []
 
-    def fake_urlopen(req, timeout=60):
+    def fake_urlopen(req, headers=None, timeout=60):
       url = req.full_url if hasattr(req, "full_url") else str(req)
       requested_urls.append(url)
       return FakeDownloadResponse(f"weights:{url}".encode("utf-8"))
@@ -291,7 +291,7 @@ class ImageGenTests(unittest.TestCase):
       models_dir = Path(tmp) / "models"
       with (
         patch.object(catalog, "MODELS_DIR", models_dir),
-        patch.object(model_manager, "urlopen", side_effect=fake_urlopen),
+        patch.object(model_manager, "open_safe_url", side_effect=fake_urlopen),
       ):
         events = list(model_manager.download_model("flux2-klein-4b"))
         self.assertEqual(events[-1]["stage"], "completed")
@@ -469,7 +469,7 @@ class ImageGenEndpointTests(unittest.TestCase):
     mock_popen.assert_not_called()
 
   def test_download_model_endpoint_reports_http_404_with_filename(self):
-    def fake_urlopen(req, timeout=60):
+    def fake_urlopen(req, headers=None, timeout=60):
       url = req.full_url if hasattr(req, "full_url") else str(req)
       err = urllib.error.HTTPError(url, 404, "Not Found", {}, io.BytesIO(b""))
       self.addCleanup(err.close)
@@ -479,7 +479,7 @@ class ImageGenEndpointTests(unittest.TestCase):
       models_dir = Path(tmp) / "models"
       with (
         patch.object(catalog, "MODELS_DIR", models_dir),
-        patch.object(model_manager, "urlopen", side_effect=fake_urlopen),
+        patch.object(model_manager, "open_safe_url", side_effect=fake_urlopen),
       ):
         resp = self.client.post("/api/image-gen/models/z-image-turbo/download")
 
@@ -728,7 +728,7 @@ class ImageGenStorageTests(unittest.TestCase):
           {
             "name": "sd-master-bin-win-cpu-x64.zip",
             "size": len(zip_bytes),
-            "browser_download_url": "https://example.invalid/sd-cpu.zip",
+            "browser_download_url": "https://github.com/leejet/stable-diffusion.cpp/releases/download/master-test/sd-cpu.zip",
           }
         ],
       }
@@ -736,6 +736,7 @@ class ImageGenStorageTests(unittest.TestCase):
       class FakeResp:
         def __init__(self, payload: bytes):
           self._bio = io.BytesIO(payload)
+          self.headers = {"Content-Length": str(len(payload))}
         def read(self, n=-1):
           return self._bio.read(n)
         def __enter__(self):
@@ -743,12 +744,16 @@ class ImageGenStorageTests(unittest.TestCase):
         def __exit__(self, *args):
           return False
 
-      def fake_urlopen(req, timeout=60):
+      import hashlib
+      zip_sha256 = hashlib.sha256(zip_bytes).hexdigest()
+
+      def fake_urlopen(req, headers=None, timeout=60):
         url = req.full_url if hasattr(req, "full_url") else str(req)
         if "api.github.com" in url:
           return FakeResp(json.dumps(release_json).encode("utf-8"))
         return FakeResp(zip_bytes)
 
+      import backend.archive_utils as archive_utils
       with (
         patch.object(storage, "PROJECT_ROOT", env["project_root"]),
         patch.object(storage, "CONFIG_FILE", env["config_file"]),
@@ -763,7 +768,9 @@ class ImageGenStorageTests(unittest.TestCase):
         patch.object(storage, "_check_drive_writable", return_value=None),
         patch.object(installer, "PROJECT_ROOT", env["project_root"]),
         patch.object(installer, "detect_hardware", return_value={"detectedBackend": "cpu", "availableBackends": ["auto", "cpu"], "platform": "windows"}),
-        patch.object(installer, "urlopen", side_effect=fake_urlopen),
+        patch.object(installer, "get_expected_asset_sha256", return_value=zip_sha256),
+        patch.object(installer, "open_safe_url", side_effect=fake_urlopen),
+        patch.object(archive_utils, "open_safe_url", side_effect=fake_urlopen),
       ):
         events = []
         status = installer.install("cpu", events.append, target_drive="E:\\")

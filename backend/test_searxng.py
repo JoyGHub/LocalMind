@@ -78,11 +78,14 @@ class SearxngInstallerTests(unittest.TestCase):
 
             def fake_run(command, message, timeout=1800):
                 commands.append(command)
-                if command[:3] == ["git", "clone", "--depth"]:
+                if command[:2] == ["git", "clone"]:
                     repo_dir.mkdir(parents=True)
                 elif command[1:3] == ["-m", "venv"]:
                     venv_python.parent.mkdir(parents=True)
                     venv_python.touch()
+                elif "rev-parse" in command:
+                    return subprocess.CompletedProcess(command, 0, stdout=f"{installer.PINNED_SEARXNG_COMMIT}\n", stderr="")
+                return subprocess.CompletedProcess(command, 0, stdout="", stderr="")
 
             with (
                 patch.object(installer, "INSTALL_DIR", root),
@@ -109,10 +112,11 @@ class SearxngInstallerTests(unittest.TestCase):
                 [event["stage"] for event in events if event["percent"] in {10, 30, 45, 85, 92, 100}],
                 ["cloning", "cloning", "creating_venv", "creating_venv", "installing_deps", "installing_deps", "configuring", "configuring", "starting", "completed"],
             )
-            self.assertEqual(len(commands), 7)
             self.assertIn("--no-checkout", commands[0])
-            self.assertEqual(
-                commands[1],
+            # core.protectNTFS=false must never be passed
+            for cmd in commands:
+                self.assertNotIn("core.protectNTFS=false", cmd)
+            self.assertIn(
                 [
                     "git",
                     "-C",
@@ -124,22 +128,30 @@ class SearxngInstallerTests(unittest.TestCase):
                     "/*/**",
                     "!**/*:*",
                 ],
+                commands,
             )
-            self.assertEqual(
-                commands[2],
+            self.assertIn(
                 [
                     "git",
                     "-C",
                     str(repo_dir),
-                    "-c",
-                    "core.protectNTFS=false",
-                    "read-tree",
-                    "-mu",
+                    "checkout",
+                    "--detach",
+                    installer.PINNED_SEARXNG_COMMIT,
+                ],
+                commands,
+            )
+            self.assertIn(
+                [
+                    "git",
+                    "-C",
+                    str(repo_dir),
+                    "rev-parse",
                     "HEAD",
                 ],
+                commands,
             )
-            self.assertEqual(
-                commands[5],
+            self.assertIn(
                 [
                     str(venv_python),
                     "-m",
@@ -151,6 +163,7 @@ class SearxngInstallerTests(unittest.TestCase):
                     "typing-extensions",
                     "pybind11",
                 ],
+                commands,
             )
             stop_server.assert_called_once()
             start_server.assert_called_once()

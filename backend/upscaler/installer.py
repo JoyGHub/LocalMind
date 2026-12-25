@@ -5,14 +5,41 @@ import re
 import shutil
 import subprocess
 import threading
-import zipfile
 from datetime import datetime, timezone
 from fnmatch import fnmatch
 from pathlib import Path
 from typing import Callable, Dict, List, Optional
-from urllib.request import Request, urlopen
 
-if __package__:
+if __package__ and "." in __package__:
+    from ..archive_utils import (
+        download_verified_file,
+        get_expected_asset_sha256,
+        load_checksums_manifest,
+        open_safe_url,
+        safe_extract_zip,
+        validate_asset_filename,
+        validate_download_url,
+    )
+    from . import catalog
+    from .catalog import (
+        CATALOG_MODELS,
+        DEFAULT_INSTALL_DIR,
+        PROJECT_ROOT,
+        _active_bundled_models_dir,
+        _active_install_dir,
+        download_model,
+        scan_installed_pairs,
+    )
+elif __package__:
+    from archive_utils import (
+        download_verified_file,
+        get_expected_asset_sha256,
+        load_checksums_manifest,
+        open_safe_url,
+        safe_extract_zip,
+        validate_asset_filename,
+        validate_download_url,
+    )
     from . import catalog
     from .catalog import (
         CATALOG_MODELS,
@@ -24,6 +51,15 @@ if __package__:
         scan_installed_pairs,
     )
 else:
+    from archive_utils import (
+        download_verified_file,
+        get_expected_asset_sha256,
+        load_checksums_manifest,
+        open_safe_url,
+        safe_extract_zip,
+        validate_asset_filename,
+        validate_download_url,
+    )
     import catalog
     from catalog import (
         CATALOG_MODELS,
@@ -36,7 +72,8 @@ else:
     )
 
 
-RELEASES_URL = "https://api.github.com/repos/upscayl/upscayl-ncnn/releases/latest"
+PINNED_RELEASE_TAG = str(load_checksums_manifest()["upscayl_ncnn"]["tag"])
+RELEASES_URL = f"https://api.github.com/repos/upscayl/upscayl-ncnn/releases/tags/{PINNED_RELEASE_TAG}"
 REPO_URL = "https://github.com/upscayl/upscayl-ncnn"
 
 _INSTALL_LOCK = threading.Lock()
@@ -222,14 +259,11 @@ def progress(
 
 
 def fetch_latest_release() -> Dict:
-    request = Request(
+    with open_safe_url(
         RELEASES_URL,
-        headers={
-            "Accept": "application/vnd.github+json",
-            "User-Agent": "LocalMind",
-        },
-    )
-    with urlopen(request, timeout=60) as response:
+        headers={"Accept": "application/vnd.github+json"},
+        timeout=60,
+    ) as response:
         return json.load(response)
 
 
@@ -251,14 +285,7 @@ def select_release_asset(release: Dict) -> Dict:
 
 
 def safe_extract(zip_path: Path, destination: Path) -> None:
-    destination.mkdir(parents=True, exist_ok=True)
-    with zipfile.ZipFile(zip_path) as archive:
-        destination_resolved = destination.resolve()
-        for member in archive.infolist():
-            target = (destination / member.filename).resolve()
-            if destination_resolved != target and destination_resolved not in target.parents:
-                raise RuntimeError("Release archive contains an unsafe file path.")
-        archive.extractall(destination)
+    safe_extract_zip(zip_path, destination)
 
 
 def _download_archive(
@@ -268,45 +295,39 @@ def _download_archive(
     base_percent: int,
     span: int,
 ) -> Path:
-    asset_name = str(asset.get("name") or "upscayl-ncnn.zip")
-    download_url = asset.get("browser_download_url")
-    if not download_url:
-        raise RuntimeError(f"Release asset has no download URL: {asset_name}")
+    asset_name = validate_asset_filename(asset.get("name"))
+    download_url = validate_download_url(asset.get("browser_download_url"))
+    expected_sha256 = get_expected_asset_sha256("upscayl_ncnn", asset_name)
+    if not expected_sha256:
+        raise RuntimeError(f"No pinned SHA-256 checksum found for release asset: {asset_name}")
 
     total_bytes = int(asset.get("size") or 0)
     temp_dir.mkdir(parents=True, exist_ok=True)
     archive_path = temp_dir / asset_name
-    downloaded = 0
-    request = Request(download_url, headers={"User-Agent": "LocalMind"})
 
-    with urlopen(request, timeout=60) as response, archive_path.open("wb") as handle:
-        if total_bytes <= 0:
-            header_len = response.headers.get("Content-Length")
-            if header_len:
-                try:
-                    total_bytes = int(header_len)
-                except ValueError:
-                    total_bytes = 0
+    def on_chunk(downloaded: int, header_total: int) -> None:
+        effective_total = total_bytes or header_total
+        percent = base_percent + (int((downloaded / effective_total) * span) if effective_total else 0)
+        state = progress(
+            "installing",
+            "downloading",
+            min(base_percent + span, percent),
+            f"Downloading {asset_name}",
+            downloaded,
+            effective_total,
+        )
+        if callback:
+            callback(state)
 
-        while True:
-            chunk = response.read(1024 * 256)
-            if not chunk:
-                break
-            handle.write(chunk)
-            downloaded += len(chunk)
-            percent = base_percent + (int((downloaded / total_bytes) * span) if total_bytes else 0)
-            state = progress(
-                "installing",
-                "downloading",
-                min(base_percent + span, percent),
-                f"Downloading {asset_name}",
-                downloaded,
-                total_bytes,
-            )
-            if callback:
-                callback(state)
-
-    return archive_path
+    return download_verified_file(
+        download_url,
+        archive_path,
+        expected_sha256=expected_sha256,
+        require_sha256=True,
+        chunk_size=1024 * 256,
+        timeout=60,
+        on_chunk=on_chunk,
+    )
 
 
 def ensure_bundled_models(callback: Optional[Callable[[Dict], None]] = None) -> None:
@@ -352,22 +373,22 @@ def _install_unlocked(callback: Optional[Callable[[Dict], None]] = None) -> Dict
             callback(state)
 
     try:
-        emit(progress("installing", "fetching_release", 5, "Fetching latest upscayl-ncnn release"))
+        emit(progress("installing", "fetching_release", 5, f"Fetching upscayl-ncnn {PINNED_RELEASE_TAG}"))
         release = fetch_latest_release()
         asset = select_release_asset(release)
-        asset_name = str(asset.get("name") or "upscayl-ncnn.zip")
+        asset_name = validate_asset_filename(asset.get("name"))
 
-        if install_dir.exists():
-            shutil.rmtree(install_dir)
         if temp_dir.exists():
             shutil.rmtree(temp_dir, ignore_errors=True)
-        install_dir.mkdir(parents=True, exist_ok=True)
 
         archive_path: Optional[Path] = None
         try:
             emit(progress("installing", "downloading", 10, f"Downloading {asset_name}", 0, int(asset.get("size") or 0)))
             archive_path = _download_archive(asset, temp_dir, callback, 10, 45)
             emit(progress("installing", "extracting", 60, "Extracting upscayl-ncnn"))
+            if install_dir.exists():
+                shutil.rmtree(install_dir)
+            install_dir.mkdir(parents=True, exist_ok=True)
             safe_extract(archive_path, install_dir)
         finally:
             if archive_path:

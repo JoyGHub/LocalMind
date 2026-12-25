@@ -5,6 +5,9 @@ from datetime import datetime, timezone
 import importlib.metadata
 import json
 import os
+from pathlib import Path
+import platform
+import re
 import shutil
 import subprocess
 import time
@@ -15,12 +18,22 @@ if __package__:
   from .cloud_account import CloudAccountError, get_cloud_balance, get_cloud_usage, resolve_ollama_api_key
   from .cloud_pricing import get_cloud_pricing
   from .code_execution import (
+    clear_installed_code_packages,
+    get_code_execution_status,
     install_code_module,
+    is_sensitive_filename,
     normalize_code_execution_request,
     normalize_module_install_request,
+    normalize_sandbox_mode,
     stream_code_execution,
   )
   from .geo_tools import DEFAULT_SEARCH_RADIUS_METERS, search_nearby_places, search_place_by_query, stream_tool_result
+  from .http_security import (
+    CORS_ALLOWED_HEADERS,
+    CORS_ALLOWED_METHODS,
+    LOCAL_ORIGIN_PATTERN,
+    enforce_flask_local_request,
+  )
   from .ollama_catalog import (
     CatalogCooldownError,
     CatalogError,
@@ -39,12 +52,22 @@ else:
   from cloud_account import CloudAccountError, get_cloud_balance, get_cloud_usage, resolve_ollama_api_key
   from cloud_pricing import get_cloud_pricing
   from code_execution import (
+    clear_installed_code_packages,
+    get_code_execution_status,
     install_code_module,
+    is_sensitive_filename,
     normalize_code_execution_request,
     normalize_module_install_request,
+    normalize_sandbox_mode,
     stream_code_execution,
   )
   from geo_tools import DEFAULT_SEARCH_RADIUS_METERS, search_nearby_places, search_place_by_query, stream_tool_result
+  from http_security import (
+    CORS_ALLOWED_HEADERS,
+    CORS_ALLOWED_METHODS,
+    LOCAL_ORIGIN_PATTERN,
+    enforce_flask_local_request,
+  )
   from ollama_catalog import (
     CatalogCooldownError,
     CatalogError,
@@ -84,11 +107,36 @@ else:
 # TODO: Decide between Fask and FastAPI, or maybe another one.
 
 app = Flask(__name__)
-CORS(app)
+CORS(
+  app,
+  resources={r"/api/*": {"origins": LOCAL_ORIGIN_PATTERN}},
+  supports_credentials=False,
+  methods=CORS_ALLOWED_METHODS,
+  allow_headers=CORS_ALLOWED_HEADERS,
+)
+app.before_request(enforce_flask_local_request)
 register_files_routes(app)
 register_image_gen_routes(app)
 register_searxng_routes(app)
 register_upscaler_routes(app)
+
+@app.route("/api/tools/code_execution/status", methods=["GET"])
+def code_execution_status_route():
+  try:
+    return jsonify(get_code_execution_status())
+  except Exception as error:
+    app.logger.exception("Code execution status check failed")
+    return jsonify({"error": f"Code execution status check failed: {error}"}), 500
+
+
+@app.route("/api/tools/code_packages", methods=["DELETE"])
+def clear_code_packages_route():
+  try:
+    return jsonify(clear_installed_code_packages())
+  except Exception as error:
+    app.logger.exception("Failed to clear code packages")
+    return jsonify({"error": f"Failed to clear installed packages: {error}"}), 500
+
 
 @app.route("/api/tools/install_code_module", methods=["POST"])
 def install_code_module_route():
@@ -96,18 +144,14 @@ def install_code_module_route():
   if not isinstance(data, dict):
     return jsonify({"error": "A JSON request body is required"}), 400
 
-  origin = request.headers.get("Origin")
-  if origin:
-    try:
-      origin_host = urlsplit(origin).hostname
-    except ValueError:
-      origin_host = None
-    if origin_host not in {"localhost", "127.0.0.1", "::1"}:
-      return jsonify({"error": "Code module installation is available only to the local application."}), 403
+  if data.get("approved") is not True:
+    return jsonify({"error": "Package installation requires explicit user approval."}), 403
 
   try:
     language, package = normalize_module_install_request(data.get("language"), data.get("package"))
-    result = install_code_module(language, package)
+    result = install_code_module(language, package, approved=True)
+  except PermissionError as error:
+    return jsonify({"error": str(error)}), 403
   except ValueError as error:
     return jsonify({"error": str(error)}), 400
   except Exception as error:
@@ -122,25 +166,18 @@ def execute_code_route():
   if not isinstance(data, dict):
     return jsonify({"error": "A JSON request body is required"}), 400
 
-  origin = request.headers.get("Origin")
-  if origin:
-    try:
-      origin_host = urlsplit(origin).hostname
-    except ValueError:
-      origin_host = None
-    if origin_host not in {"localhost", "127.0.0.1", "::1"}:
-      return jsonify({"error": "Code execution is available only to the local application."}), 403
-
   try:
     language, code, timeout = normalize_code_execution_request(
       data.get("language"), data.get("code"), data.get("timeout_seconds")
     )
+    sandbox_mode = normalize_sandbox_mode(data.get("sandbox_mode"))
   except ValueError as error:
     return jsonify({"error": str(error)}), 400
   except Exception as error:
     app.logger.exception("Code execution request failed")
     return jsonify({"error": f"Code execution failed: {error}"}), 500
 
+  allow_sensitive_files = data.get("allow_sensitive_files") is True
   raw_files = data.get("files")
   if raw_files is not None and not isinstance(raw_files, list):
     return jsonify({"error": "files must be a list."}), 400
@@ -153,8 +190,11 @@ def execute_code_route():
       from files import storage as file_storage
     for item in raw_files:
       file_ref = item if isinstance(item, str) else (item.get("file_id") if isinstance(item, dict) else None)
+      orig_name = "" if isinstance(item, str) else str(item.get("original_name") or "")
       if not isinstance(file_ref, str) or not file_ref.strip():
         return jsonify({"error": "Each entry in files must be a file_id string or object with file_id."}), 400
+      if not allow_sensitive_files and (is_sensitive_filename(orig_name) or is_sensitive_filename(file_ref)):
+        return jsonify({"error": f"Mounting sensitive file '{orig_name or file_ref}' is blocked by default."}), 400
       try:
         file_storage.resolve_staged_file_path(file_ref)
       except FileNotFoundError as error:
@@ -163,7 +203,17 @@ def execute_code_route():
         return jsonify({"error": str(error)}), 400
 
   return Response(
-    (f"data: {json.dumps(event)}\n\n" for event in stream_code_execution(language, code, timeout, files=raw_files)),
+    (
+      f"data: {json.dumps(event)}\n\n"
+      for event in stream_code_execution(
+        language,
+        code,
+        timeout,
+        files=raw_files,
+        sandbox_mode=sandbox_mode,
+        allow_sensitive_files=allow_sensitive_files,
+      )
+    ),
     mimetype="text/event-stream",
     headers={"Cache-Control": "no-cache, no-transform"},
   )
@@ -173,15 +223,6 @@ def extract_image_text_route():
   data = request.get_json(silent=True)
   if not isinstance(data, dict):
     return jsonify({"error": "A JSON request body is required"}), 400
-
-  origin = request.headers.get("Origin")
-  if origin:
-    try:
-      origin_host = urlsplit(origin).hostname
-    except ValueError:
-      origin_host = None
-    if origin_host not in {"localhost", "127.0.0.1", "::1"}:
-      return jsonify({"error": "OCR is available only to the local application."}), 403
 
   try:
     result = extract_image_text(data)
@@ -199,15 +240,6 @@ def inspect_file_route():
   if not isinstance(data, dict):
     return jsonify({"error": "A JSON request body is required"}), 400
 
-  origin = request.headers.get("Origin")
-  if origin:
-    try:
-      origin_host = urlsplit(origin).hostname
-    except ValueError:
-      origin_host = None
-    if origin_host not in {"localhost", "127.0.0.1", "::1"}:
-      return jsonify({"error": "File inspection is available only to the local application."}), 403
-
   try:
     return jsonify(inspect_file(data))
   except FileNotFoundError as error:
@@ -223,9 +255,6 @@ def read_document_route():
   data = request.get_json(silent=True)
   if not isinstance(data, dict):
     return jsonify({"error": "A JSON request body is required"}), 400
-
-  if not _is_local_request_origin():
-    return jsonify({"error": "Document reading is available only to the local application."}), 403
 
   try:
     return jsonify(read_document(data))
@@ -243,9 +272,6 @@ def search_document_route():
   if not isinstance(data, dict):
     return jsonify({"error": "A JSON request body is required"}), 400
 
-  if not _is_local_request_origin():
-    return jsonify({"error": "Document search is available only to the local application."}), 403
-
   try:
     return jsonify(search_documents(data))
   except ValueError as error:
@@ -259,9 +285,6 @@ def query_tabular_data_route():
   data = request.get_json(silent=True)
   if not isinstance(data, dict):
     return jsonify({"error": "A JSON request body is required"}), 400
-
-  if not _is_local_request_origin():
-    return jsonify({"error": "Tabular querying is available only to the local application."}), 403
 
   try:
     return jsonify(query_tabular_data(data))
@@ -278,9 +301,6 @@ def transcribe_media_route():
   data = request.get_json(silent=True)
   if not isinstance(data, dict):
     return jsonify({"error": "A JSON request body is required"}), 400
-
-  if not _is_local_request_origin():
-    return jsonify({"error": "Media transcription is available only to the local application."}), 403
 
   try:
     return jsonify(transcribe_media(data))
@@ -300,9 +320,6 @@ def extract_video_frames_route():
   if not isinstance(data, dict):
     return jsonify({"error": "A JSON request body is required"}), 400
 
-  if not _is_local_request_origin():
-    return jsonify({"error": "Video frame extraction is available only to the local application."}), 403
-
   try:
     return jsonify(extract_video_frames(data))
   except FileNotFoundError as error:
@@ -318,15 +335,6 @@ def reverse_image_search_route():
   data = request.get_json(silent=True)
   if not isinstance(data, dict):
     return jsonify({"error": "A JSON request body is required"}), 400
-
-  origin = request.headers.get("Origin")
-  if origin:
-    try:
-      origin_host = urlsplit(origin).hostname
-    except ValueError:
-      origin_host = None
-    if origin_host not in {"localhost", "127.0.0.1", "::1"}:
-      return jsonify({"error": "Reverse image search is available only to the local application."}), 403
 
   try:
     return jsonify(search_image_with_serpapi(data))
@@ -344,15 +352,6 @@ def serpapi_account_route():
   if not isinstance(data, dict):
     return jsonify({"error": "A JSON request body is required"}), 400
 
-  origin = request.headers.get("Origin")
-  if origin:
-    try:
-      origin_host = urlsplit(origin).hostname
-    except ValueError:
-      origin_host = None
-    if origin_host not in {"localhost", "127.0.0.1", "::1"}:
-      return jsonify({"error": "SerpApi account checks are available only to the local application."}), 403
-
   try:
     return jsonify(get_serpapi_account(data.get("api_key")))
   except ValueError as error:
@@ -368,15 +367,6 @@ def get_system_info_route():
   data = request.get_json(silent=True)
   if not isinstance(data, dict):
     return jsonify({"error": "A JSON request body is required"}), 400
-
-  origin = request.headers.get("Origin")
-  if origin:
-    try:
-      origin_host = urlsplit(origin).hostname
-    except ValueError:
-      origin_host = None
-    if origin_host not in {"localhost", "127.0.0.1", "::1"}:
-      return jsonify({"error": "System info inspection is available only to the local application."}), 403
 
   try:
     categories, include_software_versions = normalize_system_info_request(
@@ -403,15 +393,6 @@ def fetch_web_page_route():
   if not isinstance(data, dict):
     return jsonify({"error": "A JSON request body is required"}), 400
 
-  origin = request.headers.get("Origin")
-  if origin:
-    try:
-      origin_host = urlsplit(origin).hostname
-    except ValueError:
-      origin_host = None
-    if origin_host not in {"localhost", "127.0.0.1", "::1"}:
-      return jsonify({"error": "Web page fetching is available only to the local application."}), 403
-
   url = data.get("url")
   if not isinstance(url, str):
     return jsonify({"error": "url must be a string"}), 400
@@ -429,15 +410,6 @@ def search_web_route():
   data = request.get_json(silent=True)
   if not isinstance(data, dict):
     return jsonify({"error": "A JSON request body is required"}), 400
-
-  origin = request.headers.get("Origin")
-  if origin:
-    try:
-      origin_host = urlsplit(origin).hostname
-    except ValueError:
-      origin_host = None
-    if origin_host not in {"localhost", "127.0.0.1", "::1"}:
-      return jsonify({"error": "Web search is available only to the local application."}), 403
 
   try:
     return jsonify(search_web(data))
@@ -807,8 +779,6 @@ def _collect_ollama_status() -> dict:
 
 @app.route("/api/ollama/status", methods=["GET"])
 def get_ollama_status_route():
-  if not _is_local_request_origin():
-    return jsonify({"error": "Ollama status is available only to the local application."}), 403
   return jsonify(_collect_ollama_status())
 
 @app.route("/api/models", methods=["GET"])
@@ -915,9 +885,6 @@ def _is_synthesized_fallback_tags(tags: list[dict], known_cloud_tags: list[str])
 
 @app.route("/api/models/catalog", methods=["GET"])
 def get_model_catalog_route():
-  if not _is_local_request_origin():
-    return jsonify({"error": "Model catalog is available only to the local application."}), 403
-
   try:
     result = load_catalog()
     return jsonify({
@@ -932,9 +899,6 @@ def get_model_catalog_route():
 
 @app.route("/api/models/catalog/refresh", methods=["POST"])
 def refresh_model_catalog_route():
-  if not _is_local_request_origin():
-    return jsonify({"error": "Model catalog refresh is available only to the local application."}), 403
-
   try:
     result = refresh_catalog()
     return jsonify({
@@ -956,9 +920,6 @@ def refresh_model_catalog_route():
 
 @app.route("/api/models/catalog/<path:slug>/tags", methods=["GET"])
 def get_catalog_model_tags_route(slug: str):
-  if not _is_local_request_origin():
-    return jsonify({"error": "Model catalog tags are available only to the local application."}), 403
-
   cleaned_slug = (slug or "").strip()
   if not is_valid_slug(cleaned_slug):
     return jsonify({"error": f"Invalid model slug: {slug!r}"}), 400
@@ -1010,21 +971,8 @@ def get_catalog_model_tags_route(slug: str):
     "source": "live",
   })
 
-def _is_local_request_origin() -> bool:
-  origin = request.headers.get("Origin")
-  if not origin:
-    return True
-  try:
-    origin_host = urlsplit(origin).hostname
-  except ValueError:
-    return False
-  return origin_host in {"localhost", "127.0.0.1", "::1"}
-
 @app.route("/api/cloud/pricing", methods=["GET"])
 def cloud_pricing_route():
-  if not _is_local_request_origin():
-    return jsonify({"error": "Cloud pricing lookup is available only to the local application."}), 403
-
   refresh = request.args.get("refresh", "0").strip().lower() in {"1", "true", "yes"}
   models_param = request.args.get("models", "")
   requested_models = [item.strip() for item in models_param.split(",") if item.strip()] if models_param else None
@@ -1036,9 +984,6 @@ def cloud_pricing_route():
 
 @app.route("/api/cloud/balance", methods=["GET"])
 def cloud_balance_route():
-  if not _is_local_request_origin():
-    return jsonify({"error": "Cloud balance lookup is available only to the local application."}), 403
-
   refresh = request.args.get("refresh", "0").strip().lower() in {"1", "true", "yes"}
   api_key = resolve_ollama_api_key(request.headers.get("X-Ollama-Api-Key"))
   try:
@@ -1048,9 +993,6 @@ def cloud_balance_route():
 
 @app.route("/api/cloud/usage", methods=["GET"])
 def cloud_usage_route():
-  if not _is_local_request_origin():
-    return jsonify({"error": "Cloud usage lookup is available only to the local application."}), 403
-
   range_value = request.args.get("range", "24h").strip().lower()
   scope = request.args.get("scope", "self").strip().lower()
   refresh = request.args.get("refresh", "0").strip().lower() in {"1", "true", "yes"}
@@ -1060,20 +1002,173 @@ def cloud_usage_route():
   except CloudAccountError as error:
     return jsonify({"error": str(error)}), error.status_code
 
+_EXPLORER_FORBIDDEN_CHARS = frozenset('"\r\n\x00&|;`$')
+_EXPLORER_GENERIC_ERROR = "Path is not allowed or unavailable"
+_PROJECT_ROOT = Path(__file__).resolve().parent.parent
+
+
+def _get_ollama_models_roots() -> list[Path]:
+  roots: list[Path] = []
+  env_dir = (os.environ.get("OLLAMA_MODELS") or "").strip()
+  if env_dir:
+    try:
+      roots.append(Path(env_dir).expanduser().resolve())
+    except OSError:
+      pass
+  try:
+    roots.append((Path.home() / ".ollama" / "models").resolve())
+  except OSError:
+    pass
+  return roots
+
+
+def _get_allowed_explorer_roots() -> list[Path]:
+  candidates: list[Path] = [
+    *_get_ollama_models_roots(),
+    _PROJECT_ROOT / "data",
+    _PROJECT_ROOT / "models",
+    _PROJECT_ROOT / "generated_images",
+    _PROJECT_ROOT / "uploads",
+  ]
+  try:
+    if __package__:
+      from .image_gen.storage import get_all_generated_images_dirs, get_models_dir as get_image_gen_models_dir
+    else:
+      from image_gen.storage import get_all_generated_images_dirs, get_models_dir as get_image_gen_models_dir
+    candidates.extend(get_all_generated_images_dirs())
+    candidates.append(get_image_gen_models_dir())
+  except Exception:
+    pass
+
+  resolved: list[Path] = []
+  seen: set[str] = set()
+  for root in candidates:
+    try:
+      norm = root.resolve()
+    except OSError:
+      continue
+    key = str(norm).lower() if os.name == "nt" else str(norm)
+    if key not in seen:
+      seen.add(key)
+      resolved.append(norm)
+  return resolved
+
+
+def _is_unc_or_device_path(raw_path: str) -> bool:
+  stripped = raw_path.lstrip()
+  return stripped.startswith(("\\\\", "//", "\\\\?\\", "\\\\.\\"))
+
+
+def _validate_explorer_target(raw_path: object, allowed_roots: list[Path]) -> Path | None:
+  if not isinstance(raw_path, str):
+    return None
+  candidate = raw_path.strip()
+  if not candidate or len(candidate) > 4096:
+    return None
+  if any(ch in _EXPLORER_FORBIDDEN_CHARS for ch in candidate):
+    return None
+  if any(ord(ch) < 32 for ch in candidate):
+    return None
+  if _is_unc_or_device_path(candidate):
+    return None
+  if os.name == "nt" and "," in candidate:
+    return None
+
+  try:
+    target = Path(candidate).resolve(strict=True)
+  except (OSError, RuntimeError, ValueError):
+    return None
+
+  target_str = str(target)
+  if _is_unc_or_device_path(target_str) or any(ch in _EXPLORER_FORBIDDEN_CHARS for ch in target_str):
+    return None
+  if os.name == "nt" and "," in target_str:
+    return None
+
+  for root in allowed_roots:
+    try:
+      if target.is_relative_to(root):
+        return target
+    except ValueError:
+      continue
+  return None
+
+
+def _reveal_path_in_explorer(target: Path) -> None:
+  system = platform.system().lower()
+  if system == "windows":
+    subprocess.Popen(["explorer.exe", f"/select,{target}"], shell=False)
+  elif system == "darwin":
+    subprocess.Popen(["open", "-R", str(target)], shell=False)
+  else:
+    folder = target if target.is_dir() else target.parent
+    subprocess.Popen(["xdg-open", str(folder)], shell=False)
+
+
+def _extract_modelfile_blob_path(modelfile: str) -> str | None:
+  for line in (modelfile or "").splitlines():
+    match = re.match(r"^\s*FROM\s+(.+?)\s*$", line, re.IGNORECASE)
+    if not match:
+      continue
+    value = match.group(1).strip()
+    if len(value) >= 2 and value[0] == value[-1] and value[0] in {'"', "'"}:
+      value = value[1:-1].strip()
+    if re.match(r"^[A-Za-z]:\\", value) or value.startswith("/"):
+      return value
+  return None
+
+
+@app.route("/api/models/reveal", methods=["POST"])
+def reveal_model_file():
+  data = request.get_json(silent=True)
+  if not isinstance(data, dict):
+    return jsonify({"error": _EXPLORER_GENERIC_ERROR}), 400
+
+  model = data.get("model")
+  if not isinstance(model, str) or not model.strip() or len(model) > 256:
+    return jsonify({"error": _EXPLORER_GENERIC_ERROR}), 400
+  if any(ord(ch) < 32 for ch in model):
+    return jsonify({"error": _EXPLORER_GENERIC_ERROR}), 400
+
+  try:
+    res = ollama.show(model=model.strip())
+    info = res.model_dump() if hasattr(res, "model_dump") else dict(res)
+  except Exception:
+    return jsonify({"error": _EXPLORER_GENERIC_ERROR}), 400
+
+  modelfile = info.get("modelfile") if isinstance(info, dict) else None
+  if not isinstance(modelfile, str):
+    return jsonify({"error": _EXPLORER_GENERIC_ERROR}), 400
+
+  blob_path = _extract_modelfile_blob_path(modelfile)
+  target = _validate_explorer_target(blob_path, _get_ollama_models_roots())
+  if target is None:
+    return jsonify({"error": _EXPLORER_GENERIC_ERROR}), 400
+
+  try:
+    _reveal_path_in_explorer(target)
+    return jsonify({"status": "success"}), 200
+  except Exception:
+    app.logger.exception("Failed to reveal model file")
+    return jsonify({"error": "Failed to open file explorer."}), 500
+
+
 @app.route('/api/open-explorer', methods=['POST'])
 def open_explorer():
-    data = request.json
-    file_path = data.get('path')
+  data = request.get_json(silent=True)
+  if not isinstance(data, dict):
+    return jsonify({"error": _EXPLORER_GENERIC_ERROR}), 400
 
-    if file_path and os.path.exists(file_path):
-        try:
-            # This opens the Windows File Explorer and selects the specific file
-            subprocess.Popen(f'explorer /select,"{file_path}"')
-            return jsonify({"status": "success"}), 200
-        except Exception as e:
-            return jsonify({"error": str(e)}), 500
-            
-    return jsonify({"error": "Invalid path or file does not exist"}), 400
+  target = _validate_explorer_target(data.get("path"), _get_allowed_explorer_roots())
+  if target is None:
+    return jsonify({"error": _EXPLORER_GENERIC_ERROR}), 400
+
+  try:
+    _reveal_path_in_explorer(target)
+    return jsonify({"status": "success"}), 200
+  except Exception:
+    app.logger.exception("Failed to open file explorer")
+    return jsonify({"error": "Failed to open file explorer."}), 500
   
 if __name__ == "__main__":
-  app.run(port=5000)
+  app.run(host="127.0.0.1", port=5000)

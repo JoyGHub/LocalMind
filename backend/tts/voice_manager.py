@@ -1,14 +1,20 @@
+import hashlib
+import hmac
 import os
 import threading
 from pathlib import Path
 from typing import Dict, Iterable
-from urllib.request import Request, urlopen
 
 from piper import PiperVoice
 
-if __package__:
+if __package__ and "." in __package__:
+    from ..archive_utils import get_catalog_file_sha256, normalize_sha256, open_safe_url, validate_download_url
+    from .catalog import CATALOG_VOICES, MODELS_DIR, ensure_models_dir, get_built_in_voice_id
+elif __package__:
+    from archive_utils import get_catalog_file_sha256, normalize_sha256, open_safe_url, validate_download_url
     from .catalog import CATALOG_VOICES, MODELS_DIR, ensure_models_dir, get_built_in_voice_id
 else:
+    from archive_utils import get_catalog_file_sha256, normalize_sha256, open_safe_url, validate_download_url
     from catalog import CATALOG_VOICES, MODELS_DIR, ensure_models_dir, get_built_in_voice_id
 
 
@@ -102,9 +108,12 @@ def download_voice(voice_id: str) -> Iterable[Dict]:
         downloaded = 0
         total_bytes = 0
         try:
+            safe_url = validate_download_url(url)
+            raw_expected = artifact.get("sha256") or get_catalog_file_sha256(safe_url, filename)
+            expected_sha256 = normalize_sha256(raw_expected) if raw_expected else None
+            hasher = hashlib.sha256()
             part.unlink(missing_ok=True)
-            request = Request(url, headers={"User-Agent": "LocalMind"})
-            with urlopen(request, timeout=60) as response, part.open("wb") as handle:
+            with open_safe_url(safe_url, timeout=60) as response, part.open("wb") as handle:
                 content_length = response.headers.get("Content-Length")
                 if content_length:
                     try:
@@ -129,6 +138,7 @@ def download_voice(voice_id: str) -> Iterable[Dict]:
                     if not chunk:
                         break
                     handle.write(chunk)
+                    hasher.update(chunk)
                     downloaded += len(chunk)
                     percent = int((downloaded / total_bytes) * 100) if total_bytes else 0
                     yield download_progress(
@@ -145,6 +155,8 @@ def download_voice(voice_id: str) -> Iterable[Dict]:
 
             if downloaded <= 0:
                 raise RuntimeError(f"Downloaded file is empty: {filename}")
+            if expected_sha256 and not hmac.compare_digest(hasher.hexdigest().lower(), expected_sha256):
+                raise RuntimeError(f"SHA-256 verification failed for {filename}.")
             os.replace(part, target)
         except Exception as error:
             try:

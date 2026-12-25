@@ -1,9 +1,15 @@
+import hashlib
+import hmac
 import os
 import re
 import shutil
 from pathlib import Path
 from typing import Dict, Iterable, List, Optional
-from urllib.request import Request, urlopen
+
+if __package__ and "." in __package__:
+    from ..archive_utils import get_catalog_file_sha256, normalize_sha256, open_safe_url, validate_download_url
+else:
+    from archive_utils import get_catalog_file_sha256, normalize_sha256, open_safe_url, validate_download_url
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
@@ -19,8 +25,8 @@ MODELS_DIR = DEFAULT_MODELS_DIR
 UPLOADS_DIR = DEFAULT_UPLOADS_DIR
 GENERATED_IMAGES_DIR = DEFAULT_GENERATED_IMAGES_DIR
 
-UPSCAYL_MODELS_BASE_URL = "https://raw.githubusercontent.com/upscayl/upscayl/main/resources/models"
-UPSCAYL_CUSTOM_MODELS_BASE_URL = "https://raw.githubusercontent.com/upscayl/custom-models/main/models"
+UPSCAYL_MODELS_BASE_URL = "https://raw.githubusercontent.com/upscayl/upscayl/a00d55fee90e0f9435d5eaa86e76700df8199af8/resources/models"
+UPSCAYL_CUSTOM_MODELS_BASE_URL = "https://raw.githubusercontent.com/upscayl/custom-models/4b6d2cfa59c7442af115dfc6e50fd8d7d40b96ef/models"
 
 CATALOG_MODELS: List[Dict] = [
     {
@@ -367,9 +373,12 @@ def download_model(model_id: str, target_dir: Optional[Path] = None) -> Iterable
         downloaded = 0
         total_bytes = 0
         try:
+            safe_url = validate_download_url(url)
+            raw_expected = artifact.get("sha256") or get_catalog_file_sha256(safe_url, filename)
+            expected_sha256 = normalize_sha256(raw_expected) if raw_expected else None
+            hasher = hashlib.sha256()
             part.unlink(missing_ok=True)
-            request = Request(url, headers={"User-Agent": "LocalMind"})
-            with urlopen(request, timeout=60) as response, part.open("wb") as handle:
+            with open_safe_url(safe_url, timeout=60) as response, part.open("wb") as handle:
                 content_length = response.headers.get("Content-Length")
                 if content_length:
                     try:
@@ -404,6 +413,7 @@ def download_model(model_id: str, target_dir: Optional[Path] = None) -> Iterable
                     if not chunk:
                         break
                     handle.write(chunk)
+                    hasher.update(chunk)
                     downloaded += len(chunk)
                     percent = int((downloaded / total_bytes) * 100) if total_bytes else 0
                     yield download_progress(
@@ -420,6 +430,8 @@ def download_model(model_id: str, target_dir: Optional[Path] = None) -> Iterable
 
             if downloaded <= 0:
                 raise RuntimeError(f"Downloaded file is empty: {filename}")
+            if expected_sha256 and not hmac.compare_digest(hasher.hexdigest().lower(), expected_sha256):
+                raise RuntimeError(f"SHA-256 verification failed for {filename}.")
             os.replace(part, target)
         except Exception as error:
             try:

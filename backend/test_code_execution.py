@@ -232,7 +232,11 @@ class CodeExecutionTests(unittest.TestCase):
     self.assertEqual(args[-1], "pytest")
 
   def test_javascript_module_install_disables_lifecycle_scripts(self):
-    with patch("backend.code_execution.shutil.which", return_value="npm"), patch(
+    fake_npm_cli = Path(self.package_root.name) / "npm-cli.js"
+    fake_npm_cli.write_text("// fake", encoding="utf-8")
+    with patch("backend.code_execution.shutil.which", side_effect=lambda name: f"/usr/bin/{name}"), patch(
+      "backend.code_execution._resolve_npm_cli_js", return_value=fake_npm_cli
+    ), patch(
       "backend.code_execution.subprocess.run"
     ) as run:
       run.return_value = SimpleNamespace(stdout="installed", stderr="", returncode=0)
@@ -242,7 +246,150 @@ class CodeExecutionTests(unittest.TestCase):
     self.assertTrue(result["success"])
     command = run.call_args.args[0]
     self.assertIn("--ignore-scripts", " ".join(command))
+    self.assertIn("--no-audit", " ".join(command))
+    self.assertIn("--no-fund", " ".join(command))
     self.assertIn("lodash", " ".join(command))
+    self.assertNotIn("cmd.exe", " ".join(command).lower())
+
+  def test_javascript_module_install_never_falls_back_to_cmd_exe_on_windows(self):
+    with patch.object(code_execution.os, "name", "nt"), patch(
+      "backend.code_execution.shutil.which", side_effect=lambda name: r"C:\nodejs\npm.cmd" if name == "npm" else r"C:\nodejs\node.exe"
+    ), patch(
+      "backend.code_execution._resolve_npm_cli_js", return_value=None
+    ), patch(
+      "backend.code_execution.subprocess.run"
+    ) as run:
+      result = install_code_module("javascript", "lodash")
+
+    self.assertFalse(result["success"])
+    self.assertIn("npm-cli.js", result["error"])
+    run.assert_not_called()
+
+  def test_host_secrets_are_not_leaked_into_python_or_javascript_env(self):
+    secrets_env = {
+      "OLLAMA_API_KEY": "super-secret-ollama-key",
+      "AWS_SECRET_ACCESS_KEY": "super-secret-aws-key",
+      "LOCALMIND_API_TOKEN": "super-secret-session-token",
+    }
+    with patch.dict(os.environ, secrets_env):
+      py_result = execute_code(
+        "python",
+        "import json, os\n"
+        "print(json.dumps({\n"
+        "  'ollama': os.environ.get('OLLAMA_API_KEY'),\n"
+        "  'aws': os.environ.get('AWS_SECRET_ACCESS_KEY'),\n"
+        "  'token': os.environ.get('LOCALMIND_API_TOKEN'),\n"
+        "  'home': os.environ.get('HOME'),\n"
+        "  'temp': os.environ.get('TEMP'),\n"
+        "  'tmp': os.environ.get('TMP'),\n"
+        "  'cwd': os.getcwd(),\n"
+        "}))\n",
+      )
+      js_result = execute_code(
+        "javascript",
+        "console.log(JSON.stringify({\n"
+        "  ollama: process.env.OLLAMA_API_KEY ?? null,\n"
+        "  aws: process.env.AWS_SECRET_ACCESS_KEY ?? null,\n"
+        "  token: process.env.LOCALMIND_API_TOKEN ?? null,\n"
+        "  home: process.env.HOME ?? null,\n"
+        "  temp: process.env.TEMP ?? null,\n"
+        "  cwd: process.cwd(),\n"
+        "}));\n",
+      )
+
+    self.assertTrue(py_result["success"], py_result)
+    py_data = json.loads(py_result["stdout"])
+    self.assertIsNone(py_data["ollama"])
+    self.assertIsNone(py_data["aws"])
+    self.assertIsNone(py_data["token"])
+    self.assertEqual(Path(py_data["home"]).resolve(), Path(py_data["cwd"]).resolve())
+    self.assertEqual(Path(py_data["temp"]).resolve(), Path(py_data["cwd"]).resolve())
+    self.assertEqual(Path(py_data["tmp"]).resolve(), Path(py_data["cwd"]).resolve())
+
+    self.assertTrue(js_result["success"], js_result)
+    js_data = json.loads(js_result["stdout"])
+    self.assertIsNone(js_data["ollama"])
+    self.assertIsNone(js_data["aws"])
+    self.assertIsNone(js_data["token"])
+    self.assertEqual(Path(js_data["home"]).resolve(), Path(js_data["cwd"]).resolve())
+    self.assertEqual(Path(js_data["temp"]).resolve(), Path(js_data["cwd"]).resolve())
+
+  def test_installed_python_package_cannot_shadow_stdlib(self):
+    python_packages = Path(self.package_root.name) / "python"
+    python_packages.mkdir(parents=True)
+    (python_packages / "json.py").write_text("POISONED = True\n", encoding="utf-8")
+
+    result = execute_code("python", "import json\nprint(hasattr(json, 'POISONED'), hasattr(json, 'dumps'))")
+    self.assertTrue(result["success"], result)
+    self.assertEqual(result["stdout"].strip(), "False True")
+
+  def test_install_rejects_unapproved_and_enforces_quota_and_isolated_env(self):
+    with self.assertRaises(PermissionError):
+      install_code_module("python", "pytest", approved=False)
+
+    with patch.object(code_execution, "get_code_packages_usage_bytes", return_value=code_execution.MAX_CODE_PACKAGES_BYTES):
+      with self.assertRaisesRegex(ValueError, "storage quota"):
+        install_code_module("python", "pytest", approved=True)
+
+    with patch.dict(os.environ, {"OLLAMA_API_KEY": "secret-123"}), patch(
+      "backend.code_execution.subprocess.run"
+    ) as run:
+      run.return_value = SimpleNamespace(stdout="ok", stderr="", returncode=0)
+      install_code_module("python", "pytest", approved=True)
+      passed_env = run.call_args.kwargs["env"]
+      self.assertNotIn("OLLAMA_API_KEY", passed_env)
+      self.assertEqual(passed_env["PIP_CONFIG_FILE"], os.devnull)
+      self.assertEqual(passed_env["NPM_CONFIG_USERCONFIG"], os.devnull)
+      self.assertEqual(passed_env["NPM_CONFIG_GLOBALCONFIG"], os.devnull)
+
+  def test_runaway_memory_allocation_fails_cleanly_under_os_limits(self):
+    # Attempt to allocate 1.2 GB (exceeds 512 MB job/rlimit cap)
+    result = execute_code("python", "buf = bytearray(1200 * 1024 * 1024)\nprint(len(buf))", 5)
+    self.assertFalse(result["success"])
+
+  def test_sensitive_filenames_are_blocked_by_default(self):
+    self.assertTrue(code_execution.is_sensitive_filename(".env"))
+    self.assertTrue(code_execution.is_sensitive_filename(".env.local"))
+    self.assertTrue(code_execution.is_sensitive_filename("private.pem"))
+    self.assertFalse(code_execution.is_sensitive_filename("sales.csv"))
+
+  def test_python_execution_is_isolated_from_host_venv_and_blocks_pip_and_caps_blas_threads(self):
+    result = execute_code(
+      "python",
+      "import json, os, sys\n"
+      "try:\n"
+      "    import flask\n"
+      "    has_flask = True\n"
+      "except ModuleNotFoundError:\n"
+      "    has_flask = False\n"
+      "print(json.dumps({\n"
+      "    'has_flask': has_flask,\n"
+      "    'pip_no_index': os.environ.get('PIP_NO_INDEX'),\n"
+      "    'npm_offline': os.environ.get('NPM_CONFIG_OFFLINE'),\n"
+      "    'openblas_threads': os.environ.get('OPENBLAS_NUM_THREADS'),\n"
+      "    'omp_threads': os.environ.get('OMP_NUM_THREADS'),\n"
+      "    'mkl_threads': os.environ.get('MKL_NUM_THREADS'),\n"
+      "}))\n",
+    )
+    self.assertTrue(result["success"], result)
+    data = json.loads(result["stdout"])
+    self.assertFalse(data["has_flask"])
+    self.assertEqual(data["pip_no_index"], "1")
+    self.assertEqual(data["npm_offline"], "true")
+    self.assertEqual(data["openblas_threads"], "1")
+    self.assertEqual(data["omp_threads"], "1")
+    self.assertEqual(data["mkl_threads"], "1")
+
+  def test_pip_install_via_subprocess_inside_execute_code_fails(self):
+    result = execute_code(
+      "python",
+      "import subprocess, sys\n"
+      "proc = subprocess.run([sys.executable, '-m', 'pip', 'install', 'requests'], capture_output=True, text=True)\n"
+      "print('rc:', proc.returncode)\n",
+      5,
+    )
+    self.assertTrue(result["success"], result)
+    self.assertNotIn("rc: 0", result["stdout"])
 
   def test_output_is_streamed_before_execution_finishes(self):
     started_at = time.monotonic()
@@ -297,10 +444,18 @@ class CodeExecutionEndpointTests(unittest.TestCase):
 
     self.assertEqual(response.status_code, 403)
 
+  def test_install_endpoint_rejects_unapproved_requests(self):
+    response = self.client.post(
+      "/api/tools/install_code_module",
+      json={"language": "python", "package": "pytest"},
+    )
+    self.assertEqual(response.status_code, 403)
+    self.assertIn("approval", response.get_json()["error"].lower())
+
   def test_install_endpoint_rejects_invalid_package_spec(self):
     response = self.client.post(
       "/api/tools/install_code_module",
-      json={"language": "python", "package": "--index-url=https://example.com"},
+      json={"language": "python", "package": "--index-url=https://example.com", "approved": True},
     )
 
     self.assertEqual(response.status_code, 400)
@@ -321,12 +476,12 @@ class CodeExecutionEndpointTests(unittest.TestCase):
     ) as install:
       response = self.client.post(
         "/api/tools/install_code_module",
-        json={"language": "python", "package": "pytest"},
+        json={"language": "python", "package": "pytest", "approved": True},
       )
 
     self.assertEqual(response.status_code, 200)
     self.assertTrue(response.get_json()["success"])
-    install.assert_called_once_with("python", "pytest")
+    install.assert_called_once_with("python", "pytest", approved=True)
 
   def test_endpoint_returns_structured_execution_result(self):
     response = self.client.post(

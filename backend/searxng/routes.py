@@ -1,31 +1,24 @@
 import json
 import threading
-from urllib.parse import urlsplit
+from flask import Blueprint, Response, jsonify
 
-from flask import Blueprint, Response, jsonify, request
-
-if __package__:
+if __package__ and "." in __package__:
+    from ..http_security import enforce_flask_local_request
+    from . import installer, process_manager
+elif __package__:
+    from http_security import enforce_flask_local_request
     from . import installer, process_manager
 else:
+    from http_security import enforce_flask_local_request
     import installer
     import process_manager
 
 
 searxng_blueprint = Blueprint("searxng", __name__, url_prefix="/api/searxng")
+searxng_blueprint.before_request(enforce_flask_local_request)
 _operation_lock = threading.Lock()
 _state_lock = threading.Lock()
 _install_state = {"status": "idle", "stage": "idle", "percent": 0, "message": "", "error": None}
-_LOCAL_ORIGINS = {"localhost", "127.0.0.1", "::1"}
-
-
-def _is_allowed_local_origin():
-    origin = request.headers.get("Origin")
-    if not origin:
-        return True
-    try:
-        return (urlsplit(origin).hostname or "").lower() in _LOCAL_ORIGINS
-    except ValueError:
-        return False
 
 
 def _set_install_state(progress):
@@ -71,9 +64,6 @@ def status():
 
 @searxng_blueprint.route("/install", methods=["POST"])
 def install():
-    if not _is_allowed_local_origin():
-        return jsonify({"error": "SearXNG management is available only to the local application."}), 403
-
     def events():
         if not _operation_lock.acquire(blocking=False):
             payload = {"status": "error", "stage": "error", "percent": 100, "message": "Another SearXNG operation is already in progress.", "error": "Another SearXNG operation is already in progress."}
@@ -100,8 +90,6 @@ def install():
 
 @searxng_blueprint.route("/install", methods=["DELETE"])
 def uninstall():
-    if not _is_allowed_local_origin():
-        return jsonify({"error": "SearXNG management is available only to the local application."}), 403
     if not _operation_lock.acquire(blocking=False):
         return jsonify({"error": "Another SearXNG operation is already in progress."}), 409
     try:
@@ -115,8 +103,6 @@ def uninstall():
 
 
 def _manage_process(action):
-    if not _is_allowed_local_origin():
-        return jsonify({"error": "SearXNG management is available only to the local application."}), 403
     if not _operation_lock.acquire(blocking=False):
         return jsonify({"error": "Another SearXNG operation is already in progress."}), 409
     try:

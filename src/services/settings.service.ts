@@ -1,5 +1,6 @@
 import { createStore } from '@stencil/store';
 import {
+  CodeExecutionSandboxMode,
   ImageGenBackendType,
   LocalMindSettings,
   SendMessageShortcut,
@@ -50,7 +51,10 @@ const defaultSettings: LocalMindSettings = {
   upscalerTileSize: 128,
   upscalerGpuId: 'auto',
   upscalerOutputFormat: 'png',
-  autoInstallUpscaler: true,
+  autoInstallUpscaler: false,
+  codeExecutionEnabled: true,
+  codeExecutionSandboxMode: 'wasm',
+  allowPackageInstall: false,
   transcriptionModel: 'small',
   transcriptionLanguage: 'auto',
   transcriptionDevice: 'auto',
@@ -199,6 +203,14 @@ class SettingsService {
       : defaultSettings.upscalerOutputFormat;
     settingsState.autoInstallUpscaler =
       typeof settingsState.autoInstallUpscaler === 'boolean' ? settingsState.autoInstallUpscaler : defaultSettings.autoInstallUpscaler;
+    settingsState.codeExecutionEnabled =
+      typeof settingsState.codeExecutionEnabled === 'boolean' ? settingsState.codeExecutionEnabled : defaultSettings.codeExecutionEnabled;
+    const validSandboxModes: CodeExecutionSandboxMode[] = ['wasm', 'auto', 'container', 'local'];
+    settingsState.codeExecutionSandboxMode = validSandboxModes.includes(settingsState.codeExecutionSandboxMode)
+      ? settingsState.codeExecutionSandboxMode
+      : defaultSettings.codeExecutionSandboxMode;
+    settingsState.allowPackageInstall =
+      typeof settingsState.allowPackageInstall === 'boolean' ? settingsState.allowPackageInstall : defaultSettings.allowPackageInstall;
 
     settingsState.transcriptionModel =
       typeof settingsState.transcriptionModel === 'string' && settingsState.transcriptionModel.trim()
@@ -282,7 +294,10 @@ class SettingsService {
       webSearchApiKeys: { ...defaultSettings.webSearchApiKeys },
       customCloudPricing: {},
     });
-    const stored = localStorage.getItem(this.storageKey);
+    const stored =
+      typeof localStorage !== 'undefined' && typeof localStorage.getItem === 'function'
+        ? localStorage.getItem(this.storageKey)
+        : null;
     if (stored) {
       try {
         const parsed: unknown = JSON.parse(stored);
@@ -326,7 +341,9 @@ class SettingsService {
       .map(instruction => instruction.trim())
       .filter(instruction => instruction.length > 0);
     const dataToSave = JSON.stringify(settingsState);
-    localStorage.setItem(this.storageKey, dataToSave);
+    if (typeof localStorage !== 'undefined' && typeof localStorage.setItem === 'function') {
+      localStorage.setItem(this.storageKey, dataToSave);
+    }
   }
 
   updateSetting<K extends keyof LocalMindSettings>(key: K, value: LocalMindSettings[K]) {

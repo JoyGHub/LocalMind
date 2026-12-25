@@ -5,11 +5,11 @@
  * It contains typing information for all components that exist in this project.
  */
 import { HTMLStencilElement, JSXBase } from "@stencil/core/internal";
-import { LocalMindSettings, Message, OllamaModel, ProjectSource, SendMessageShortcut, SnowfallMode, ThinkingLevel, ToolCall, TranscriptionComputeType, TranscriptionDeviceType, UnitSystem } from "./types/interfaces";
+import { CodeExecutionSandboxMode, LocalMindSettings, Message, OllamaModel, ProjectSource, SendMessageShortcut, SnowfallMode, ThinkingLevel, ToolCall, TranscriptionComputeType, TranscriptionDeviceType, UnitSystem } from "./types/interfaces";
 import { MapWidgetData } from "./utils/utility";
 import { OllamaModel as OllamaModel1 } from "./components";
 import { SearchConversationSelection } from "./services/conversation-search.service";
-export { LocalMindSettings, Message, OllamaModel, ProjectSource, SendMessageShortcut, SnowfallMode, ThinkingLevel, ToolCall, TranscriptionComputeType, TranscriptionDeviceType, UnitSystem } from "./types/interfaces";
+export { CodeExecutionSandboxMode, LocalMindSettings, Message, OllamaModel, ProjectSource, SendMessageShortcut, SnowfallMode, ThinkingLevel, ToolCall, TranscriptionComputeType, TranscriptionDeviceType, UnitSystem } from "./types/interfaces";
 export { MapWidgetData } from "./utils/utility";
 export { OllamaModel as OllamaModel1 } from "./components";
 export { SearchConversationSelection } from "./services/conversation-search.service";
@@ -41,9 +41,14 @@ export namespace Components {
         "extension": string;
     }
     interface LocalmindCodeExecution {
+        "assistantMessage"?: Message;
         "call": ToolCall;
+        "callIndex": number;
         "executionMessage"?: Message;
+        "pendingApproval": boolean;
         "result": CodeExecutionResult | null;
+        "sandboxMode": CodeExecutionSandboxMode;
+        "untrustedReasons": string[];
     }
     interface LocalmindCompactionDivider {
         "disabled": boolean;
@@ -120,6 +125,7 @@ export namespace Components {
         "mapData": MapWidgetData;
     }
     interface LocalmindMessage {
+        "codeExecutionSandboxMode": CodeExecutionSandboxMode;
         "executionMessages": Message[];
         "highlighted": boolean;
         "history": Message[];
@@ -127,6 +133,7 @@ export namespace Components {
         "isTemporary": boolean;
         "isWritingAnswer": boolean;
         "message": Message;
+        "projectSourcesCount": number;
     }
     interface LocalmindMessageActions {
         "isLastMessage": boolean;
@@ -177,6 +184,14 @@ export namespace Components {
         "ollamaRunning": boolean;
         "open": boolean;
         "show": () => Promise<void>;
+    }
+    interface LocalmindPackageInstallApproval {
+        "assistantMessage"?: Message;
+        "call": ToolCall;
+        "callIndex": number;
+        "pendingApproval": boolean;
+        "resultMessage"?: Message;
+        "untrustedReasons": string[];
     }
     interface LocalmindProjectSourceEntryModal {
         "hide": () => Promise<void>;
@@ -240,6 +255,8 @@ export namespace Components {
         "commitCurrentValues": () => Promise<void>;
         "models": OllamaModel[];
     }
+    interface LocalmindSettingsCodeExecution {
+    }
     interface LocalmindSettingsGeneral {
         "commitCurrentValues": () => Promise<Partial<LocalMindSettings>>;
     }
@@ -301,6 +318,10 @@ export namespace Components {
 export interface LocalmindAttachedFilesCustomEvent<T> extends CustomEvent<T> {
     detail: T;
     target: HTMLLocalmindAttachedFilesElement;
+}
+export interface LocalmindCodeExecutionCustomEvent<T> extends CustomEvent<T> {
+    detail: T;
+    target: HTMLLocalmindCodeExecutionElement;
 }
 export interface LocalmindCompactionDividerCustomEvent<T> extends CustomEvent<T> {
     detail: T;
@@ -390,6 +411,10 @@ export interface LocalmindOllamaStatusModalCustomEvent<T> extends CustomEvent<T>
     detail: T;
     target: HTMLLocalmindOllamaStatusModalElement;
 }
+export interface LocalmindPackageInstallApprovalCustomEvent<T> extends CustomEvent<T> {
+    detail: T;
+    target: HTMLLocalmindPackageInstallApprovalElement;
+}
 export interface LocalmindProjectViewCustomEvent<T> extends CustomEvent<T> {
     detail: T;
     target: HTMLLocalmindProjectViewElement;
@@ -462,7 +487,23 @@ declare global {
         prototype: HTMLLocalmindCodeDownloadElement;
         new (): HTMLLocalmindCodeDownloadElement;
     };
+    interface HTMLLocalmindCodeExecutionElementEventMap {
+        "toolApprovalDecided": {
+    assistantMessageId: string;
+    callIndex: number;
+    toolName: string;
+    approved: boolean;
+  };
+    }
     interface HTMLLocalmindCodeExecutionElement extends Components.LocalmindCodeExecution, HTMLStencilElement {
+        addEventListener<K extends keyof HTMLLocalmindCodeExecutionElementEventMap>(type: K, listener: (this: HTMLLocalmindCodeExecutionElement, ev: LocalmindCodeExecutionCustomEvent<HTMLLocalmindCodeExecutionElementEventMap[K]>) => any, options?: boolean | AddEventListenerOptions): void;
+        addEventListener<K extends keyof DocumentEventMap>(type: K, listener: (this: Document, ev: DocumentEventMap[K]) => any, options?: boolean | AddEventListenerOptions): void;
+        addEventListener<K extends keyof HTMLElementEventMap>(type: K, listener: (this: HTMLElement, ev: HTMLElementEventMap[K]) => any, options?: boolean | AddEventListenerOptions): void;
+        addEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | AddEventListenerOptions): void;
+        removeEventListener<K extends keyof HTMLLocalmindCodeExecutionElementEventMap>(type: K, listener: (this: HTMLLocalmindCodeExecutionElement, ev: LocalmindCodeExecutionCustomEvent<HTMLLocalmindCodeExecutionElementEventMap[K]>) => any, options?: boolean | EventListenerOptions): void;
+        removeEventListener<K extends keyof DocumentEventMap>(type: K, listener: (this: Document, ev: DocumentEventMap[K]) => any, options?: boolean | EventListenerOptions): void;
+        removeEventListener<K extends keyof HTMLElementEventMap>(type: K, listener: (this: HTMLElement, ev: HTMLElementEventMap[K]) => any, options?: boolean | EventListenerOptions): void;
+        removeEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | EventListenerOptions): void;
     }
     var HTMLLocalmindCodeExecutionElement: {
         prototype: HTMLLocalmindCodeExecutionElement;
@@ -878,6 +919,28 @@ declare global {
         prototype: HTMLLocalmindOllamaStatusModalElement;
         new (): HTMLLocalmindOllamaStatusModalElement;
     };
+    interface HTMLLocalmindPackageInstallApprovalElementEventMap {
+        "toolApprovalDecided": {
+    assistantMessageId: string;
+    callIndex: number;
+    toolName: string;
+    approved: boolean;
+  };
+    }
+    interface HTMLLocalmindPackageInstallApprovalElement extends Components.LocalmindPackageInstallApproval, HTMLStencilElement {
+        addEventListener<K extends keyof HTMLLocalmindPackageInstallApprovalElementEventMap>(type: K, listener: (this: HTMLLocalmindPackageInstallApprovalElement, ev: LocalmindPackageInstallApprovalCustomEvent<HTMLLocalmindPackageInstallApprovalElementEventMap[K]>) => any, options?: boolean | AddEventListenerOptions): void;
+        addEventListener<K extends keyof DocumentEventMap>(type: K, listener: (this: Document, ev: DocumentEventMap[K]) => any, options?: boolean | AddEventListenerOptions): void;
+        addEventListener<K extends keyof HTMLElementEventMap>(type: K, listener: (this: HTMLElement, ev: HTMLElementEventMap[K]) => any, options?: boolean | AddEventListenerOptions): void;
+        addEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | AddEventListenerOptions): void;
+        removeEventListener<K extends keyof HTMLLocalmindPackageInstallApprovalElementEventMap>(type: K, listener: (this: HTMLLocalmindPackageInstallApprovalElement, ev: LocalmindPackageInstallApprovalCustomEvent<HTMLLocalmindPackageInstallApprovalElementEventMap[K]>) => any, options?: boolean | EventListenerOptions): void;
+        removeEventListener<K extends keyof DocumentEventMap>(type: K, listener: (this: Document, ev: DocumentEventMap[K]) => any, options?: boolean | EventListenerOptions): void;
+        removeEventListener<K extends keyof HTMLElementEventMap>(type: K, listener: (this: HTMLElement, ev: HTMLElementEventMap[K]) => any, options?: boolean | EventListenerOptions): void;
+        removeEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | EventListenerOptions): void;
+    }
+    var HTMLLocalmindPackageInstallApprovalElement: {
+        prototype: HTMLLocalmindPackageInstallApprovalElement;
+        new (): HTMLLocalmindPackageInstallApprovalElement;
+    };
     interface HTMLLocalmindProjectSourceEntryModalElement extends Components.LocalmindProjectSourceEntryModal, HTMLStencilElement {
     }
     var HTMLLocalmindProjectSourceEntryModalElement: {
@@ -988,6 +1051,12 @@ declare global {
     var HTMLLocalmindSettingsCloudElement: {
         prototype: HTMLLocalmindSettingsCloudElement;
         new (): HTMLLocalmindSettingsCloudElement;
+    };
+    interface HTMLLocalmindSettingsCodeExecutionElement extends Components.LocalmindSettingsCodeExecution, HTMLStencilElement {
+    }
+    var HTMLLocalmindSettingsCodeExecutionElement: {
+        prototype: HTMLLocalmindSettingsCodeExecutionElement;
+        new (): HTMLLocalmindSettingsCodeExecutionElement;
     };
     interface HTMLLocalmindSettingsGeneralElement extends Components.LocalmindSettingsGeneral, HTMLStencilElement {
     }
@@ -1156,6 +1225,7 @@ declare global {
         "localmind-models": HTMLLocalmindModelsElement;
         "localmind-ollama-status": HTMLLocalmindOllamaStatusElement;
         "localmind-ollama-status-modal": HTMLLocalmindOllamaStatusModalElement;
+        "localmind-package-install-approval": HTMLLocalmindPackageInstallApprovalElement;
         "localmind-project-source-entry-modal": HTMLLocalmindProjectSourceEntryModalElement;
         "localmind-project-sources-modal": HTMLLocalmindProjectSourcesModalElement;
         "localmind-project-view": HTMLLocalmindProjectViewElement;
@@ -1167,6 +1237,7 @@ declare global {
         "localmind-settings": HTMLLocalmindSettingsElement;
         "localmind-settings-appearance": HTMLLocalmindSettingsAppearanceElement;
         "localmind-settings-cloud": HTMLLocalmindSettingsCloudElement;
+        "localmind-settings-code-execution": HTMLLocalmindSettingsCodeExecutionElement;
         "localmind-settings-general": HTMLLocalmindSettingsGeneralElement;
         "localmind-settings-image-gen": HTMLLocalmindSettingsImageGenElement;
         "localmind-settings-instructions": HTMLLocalmindSettingsInstructionsElement;
@@ -1214,9 +1285,20 @@ declare namespace LocalJSX {
         "extension"?: string;
     }
     interface LocalmindCodeExecution {
+        "assistantMessage"?: Message;
         "call": ToolCall;
+        "callIndex"?: number;
         "executionMessage"?: Message;
+        "onToolApprovalDecided"?: (event: LocalmindCodeExecutionCustomEvent<{
+    assistantMessageId: string;
+    callIndex: number;
+    toolName: string;
+    approved: boolean;
+  }>) => void;
+        "pendingApproval"?: boolean;
         "result"?: CodeExecutionResult | null;
+        "sandboxMode"?: CodeExecutionSandboxMode;
+        "untrustedReasons"?: string[];
     }
     interface LocalmindCompactionDivider {
         "disabled"?: boolean;
@@ -1305,6 +1387,7 @@ declare namespace LocalJSX {
         "mapData": MapWidgetData;
     }
     interface LocalmindMessage {
+        "codeExecutionSandboxMode"?: CodeExecutionSandboxMode;
         "executionMessages"?: Message[];
         "highlighted"?: boolean;
         "history"?: Message[];
@@ -1314,6 +1397,7 @@ declare namespace LocalJSX {
         "message": Message;
         "onEditUserMessageEvent"?: (event: LocalmindMessageCustomEvent<{ messageId: string; content: string }>) => void;
         "onFullscreenImageRequested"?: (event: LocalmindMessageCustomEvent<{ src: string; alt: string; fileName?: string }>) => void;
+        "projectSourcesCount"?: number;
     }
     interface LocalmindMessageActions {
         "isLastMessage"?: boolean;
@@ -1379,6 +1463,20 @@ declare namespace LocalJSX {
         "onOllamaStatusChangeEvent"?: (event: LocalmindOllamaStatusModalCustomEvent<{ running: boolean }>) => void;
         "open"?: boolean;
     }
+    interface LocalmindPackageInstallApproval {
+        "assistantMessage"?: Message;
+        "call": ToolCall;
+        "callIndex"?: number;
+        "onToolApprovalDecided"?: (event: LocalmindPackageInstallApprovalCustomEvent<{
+    assistantMessageId: string;
+    callIndex: number;
+    toolName: string;
+    approved: boolean;
+  }>) => void;
+        "pendingApproval"?: boolean;
+        "resultMessage"?: Message;
+        "untrustedReasons"?: string[];
+    }
     interface LocalmindProjectSourceEntryModal {
         "mode"?: SourceEntryMode;
         "open"?: boolean;
@@ -1433,6 +1531,8 @@ declare namespace LocalJSX {
     }
     interface LocalmindSettingsCloud {
         "models"?: OllamaModel[];
+    }
+    interface LocalmindSettingsCodeExecution {
     }
     interface LocalmindSettingsGeneral {
     }
@@ -1522,6 +1622,7 @@ declare namespace LocalJSX {
         "localmind-models": LocalmindModels;
         "localmind-ollama-status": LocalmindOllamaStatus;
         "localmind-ollama-status-modal": LocalmindOllamaStatusModal;
+        "localmind-package-install-approval": LocalmindPackageInstallApproval;
         "localmind-project-source-entry-modal": LocalmindProjectSourceEntryModal;
         "localmind-project-sources-modal": LocalmindProjectSourcesModal;
         "localmind-project-view": LocalmindProjectView;
@@ -1533,6 +1634,7 @@ declare namespace LocalJSX {
         "localmind-settings": LocalmindSettings;
         "localmind-settings-appearance": LocalmindSettingsAppearance;
         "localmind-settings-cloud": LocalmindSettingsCloud;
+        "localmind-settings-code-execution": LocalmindSettingsCodeExecution;
         "localmind-settings-general": LocalmindSettingsGeneral;
         "localmind-settings-image-gen": LocalmindSettingsImageGen;
         "localmind-settings-instructions": LocalmindSettingsInstructions;
@@ -1589,6 +1691,7 @@ declare module "@stencil/core" {
             "localmind-models": LocalJSX.LocalmindModels & JSXBase.HTMLAttributes<HTMLLocalmindModelsElement>;
             "localmind-ollama-status": LocalJSX.LocalmindOllamaStatus & JSXBase.HTMLAttributes<HTMLLocalmindOllamaStatusElement>;
             "localmind-ollama-status-modal": LocalJSX.LocalmindOllamaStatusModal & JSXBase.HTMLAttributes<HTMLLocalmindOllamaStatusModalElement>;
+            "localmind-package-install-approval": LocalJSX.LocalmindPackageInstallApproval & JSXBase.HTMLAttributes<HTMLLocalmindPackageInstallApprovalElement>;
             "localmind-project-source-entry-modal": LocalJSX.LocalmindProjectSourceEntryModal & JSXBase.HTMLAttributes<HTMLLocalmindProjectSourceEntryModalElement>;
             "localmind-project-sources-modal": LocalJSX.LocalmindProjectSourcesModal & JSXBase.HTMLAttributes<HTMLLocalmindProjectSourcesModalElement>;
             "localmind-project-view": LocalJSX.LocalmindProjectView & JSXBase.HTMLAttributes<HTMLLocalmindProjectViewElement>;
@@ -1600,6 +1703,7 @@ declare module "@stencil/core" {
             "localmind-settings": LocalJSX.LocalmindSettings & JSXBase.HTMLAttributes<HTMLLocalmindSettingsElement>;
             "localmind-settings-appearance": LocalJSX.LocalmindSettingsAppearance & JSXBase.HTMLAttributes<HTMLLocalmindSettingsAppearanceElement>;
             "localmind-settings-cloud": LocalJSX.LocalmindSettingsCloud & JSXBase.HTMLAttributes<HTMLLocalmindSettingsCloudElement>;
+            "localmind-settings-code-execution": LocalJSX.LocalmindSettingsCodeExecution & JSXBase.HTMLAttributes<HTMLLocalmindSettingsCodeExecutionElement>;
             "localmind-settings-general": LocalJSX.LocalmindSettingsGeneral & JSXBase.HTMLAttributes<HTMLLocalmindSettingsGeneralElement>;
             "localmind-settings-image-gen": LocalJSX.LocalmindSettingsImageGen & JSXBase.HTMLAttributes<HTMLLocalmindSettingsImageGenElement>;
             "localmind-settings-instructions": LocalJSX.LocalmindSettingsInstructions & JSXBase.HTMLAttributes<HTMLLocalmindSettingsInstructionsElement>;

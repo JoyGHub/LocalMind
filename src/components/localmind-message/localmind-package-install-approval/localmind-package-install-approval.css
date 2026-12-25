@@ -1,0 +1,150 @@
+:host {
+  display: block;
+}
+
+.pkg-approval-card {
+  margin-bottom: 14px;
+  padding: 12px 16px;
+  border-radius: 0 8px 8px 0;
+  background: var(--lm-bg-surface);
+  border: 1px solid var(--lm-border-subtle);
+  border-left: 3px solid var(--lm-accent-text);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.pkg-approval-card.is-pending {
+  border-left-color: var(--lm-status-warning-text, #d97706);
+}
+
+.pkg-approval-card.is-denied {
+  border-left-color: var(--lm-text-muted);
+}
+
+.pkg-approval-card.is-failed {
+  border-left-color: var(--lm-status-danger);
+}
+
+.pkg-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.pkg-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 700;
+  font-size: 0.92em;
+  color: var(--lm-text-primary);
+}
+
+.pkg-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 0.78em;
+  font-weight: 600;
+}
+
+.pkg-badge.is-pending {
+  background: var(--lm-status-warning-bg, rgba(245, 158, 11, 0.16));
+  color: var(--lm-status-warning-text, #b45309);
+}
+
+.pkg-badge.is-running {
+  background: var(--lm-accent-soft-bg);
+  color: var(--lm-accent-text);
+}
+
+.pkg-badge.is-success {
+  background: var(--lm-status-success-bg);
+  color: var(--lm-status-success-text);
+}
+
+.pkg-badge.is-failed {
+  background: var(--lm-status-danger-bg);
+  color: var(--lm-status-danger-text);
+}
+
+.pkg-badge.is-denied {
+  background: var(--lm-bg-elevated);
+  color: var(--lm-text-secondary);
+}
+
+.pkg-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.88em;
+}
+
+.pkg-row {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.pkg-label {
+  color: var(--lm-text-secondary);
+  font-weight: 600;
+}
+
+.pkg-value {
+  color: var(--lm-text-primary);
+}
+
+.pkg-code {
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--lm-bg-recessed);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+.pkg-link {
+  color: var(--lm-accent-text);
+  word-break: break-all;
+}
+
+.pkg-warning {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 6px;
+  border: 1px solid var(--lm-status-warning-border, rgba(245, 158, 11, 0.4));
+  background: var(--lm-status-warning-bg, rgba(245, 158, 11, 0.12));
+  color: var(--lm-status-warning-text, #b45309);
+  font-size: 0.85em;
+  line-height: 1.4;
+}
+
+.pkg-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.pkg-error {
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 6px;
+  background: var(--lm-status-danger-bg);
+  color: var(--lm-status-danger-text);
+  font-size: 0.86em;
+}
+
+.pkg-denied-note {
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 6px;
+  background: var(--lm-bg-elevated);
+  color: var(--lm-text-secondary);
+  font-size: 0.86em;
+}

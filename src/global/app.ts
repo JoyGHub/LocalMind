@@ -27,11 +27,13 @@ import '@shoelace-style/shoelace/dist/components/switch/switch.js';
 import '@shoelace-style/shoelace/dist/components/tag/tag.js';
 import '@shoelace-style/shoelace/dist/components/card/card.js';
 import '@shoelace-style/shoelace/dist/components/checkbox/checkbox.js';
+import { installLocalApiFetchAuth } from '../services/api-auth';
 import { settingsService } from '../services/settings.service';
 import { initPlatformDetection } from '../utils/platform';
 setBasePath('https://cdn.jsdelivr.net/npm/@shoelace-style/shoelace@2.15.0/cdn/');
 
 export default () => {
+  installLocalApiFetchAuth();
   initPlatformDetection();
   settingsService.init();
 };
