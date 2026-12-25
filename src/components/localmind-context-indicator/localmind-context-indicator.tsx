@@ -1,6 +1,7 @@
 import { Component, Event, EventEmitter, h, Prop } from '@stencil/core';
 import { settingsState } from '../../services/settings.service';
 import type { Message, OllamaModel, ProjectSource } from '../../types/interfaces';
+import { planCompactionSplit } from '../../utils/compaction';
 import { calculateContextUsage, formatCompactTokens } from '../../utils/context-window';
 
 const BASE_ENABLED_TOOL_COUNT = 19;
@@ -20,9 +21,12 @@ export class LocalMindContextIndicator {
   @Prop() draftText: string = '';
   @Prop() attachedFiles: File[] = [];
   @Prop() projectSources: ProjectSource[] = [];
+  @Prop() isBusy: boolean = false;
+  @Prop() isCompacting: boolean = false;
 
   @Event({ bubbles: true, composed: true }) newChatRequested!: EventEmitter<void>;
   @Event({ bubbles: true, composed: true }) openModelSettingsRequested!: EventEmitter<void>;
+  @Event({ bubbles: true, composed: true }) compactConversationRequested!: EventEmitter<void>;
 
   private dropdownEl?: HTMLElement & { hide?: () => void };
 
@@ -34,6 +38,12 @@ export class LocalMindContextIndicator {
   private handleOpenSettingsClick = () => {
     this.dropdownEl?.hide?.();
     this.openModelSettingsRequested.emit();
+  };
+
+  private handleCompactClick = () => {
+    if (this.isBusy || this.isCompacting) return;
+    this.dropdownEl?.hide?.();
+    this.compactConversationRequested.emit();
   };
 
   private getEnabledToolCount(): number {
@@ -65,6 +75,9 @@ export class LocalMindContextIndicator {
     const configuredFormatted = formatCompactTokens(summary.configuredLimit);
     const remainingFormatted = formatCompactTokens(summary.remainingTokens);
     const showWarningBanner = summary.severity === 'high' || summary.severity === 'danger';
+    const compactionPlan = planCompactionSplit(this.messages, summary.limitTokens, { trigger: 'manual' });
+    const compactDisabled = this.isBusy || this.isCompacting || !compactionPlan.canCompact;
+    const compactLabel = this.isCompacting ? 'Compacting...' : 'Compact conversation';
 
     const ariaLabel = `Context window usage: ${summary.percent} percent (${usedFormatted} of ${limitFormatted} tokens)`;
 
@@ -163,6 +176,14 @@ export class LocalMindContextIndicator {
               <span>Source</span>
               <span class="detail-value">{summary.sourceLabel}</span>
             </div>
+            {summary.isCompacted && (
+              <div class="detail-row">
+                <span>Compacted</span>
+                <span class="detail-value">
+                  {summary.compactedMessageCount} msg{summary.compactedMessageCount === 1 ? '' : 's'} summarized
+                </span>
+              </div>
+            )}
           </div>
 
           <div class="popover-divider"></div>
@@ -203,7 +224,18 @@ export class LocalMindContextIndicator {
                   : 'Older messages will soon be trimmed so new messages can fit.'}
               </p>
               <div class="warning-actions">
-                <sl-button size="small" variant="primary" onClick={this.handleNewChatClick}>
+                <sl-button
+                  class="compact-action-btn"
+                  size="small"
+                  variant="primary"
+                  disabled={compactDisabled}
+                  loading={this.isCompacting}
+                  onClick={this.handleCompactClick}
+                >
+                  <sl-icon slot="prefix" name="arrows-collapse"></sl-icon>
+                  {compactLabel}
+                </sl-button>
+                <sl-button size="small" variant="default" onClick={this.handleNewChatClick}>
                   <sl-icon slot="prefix" name="plus-lg"></sl-icon>
                   New chat
                 </sl-button>
@@ -211,6 +243,23 @@ export class LocalMindContextIndicator {
                   Adjust in Settings
                 </sl-button>
               </div>
+            </div>
+          )}
+
+          {!showWarningBanner && (
+            <div class="compact-action-row">
+              <sl-button
+                class="compact-action-btn"
+                size="small"
+                variant="default"
+                disabled={compactDisabled}
+                loading={this.isCompacting}
+                title={compactionPlan.canCompact ? 'Summarize older messages to free context space' : compactionPlan.reason}
+                onClick={this.handleCompactClick}
+              >
+                <sl-icon slot="prefix" name="arrows-collapse"></sl-icon>
+                {compactLabel}
+              </sl-button>
             </div>
           )}
 

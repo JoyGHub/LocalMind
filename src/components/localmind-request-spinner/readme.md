@@ -9,6 +9,7 @@
 
 | Property           | Attribute            | Description | Type      | Default     |
 | ------------------ | -------------------- | ----------- | --------- | ----------- |
+| `label`            | `label`              |             | `string`  | `undefined` |
 | `requestIsPending` | `request-is-pending` |             | `boolean` | `undefined` |
 
 

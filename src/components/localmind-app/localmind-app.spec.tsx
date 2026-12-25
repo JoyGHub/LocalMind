@@ -160,7 +160,7 @@ describe('LocalMindApp tool-enabled prompts', () => {
     );
 
     expect(execSpy).toHaveBeenCalledTimes(1);
-    expect(execSpy).toHaveBeenCalledWith(app.selectedModel, app.thinkingLevel, expect.any(Function));
+    expect(execSpy).toHaveBeenCalledWith(app.selectedModel, app.thinkingLevel, expect.any(Function), app.models);
     expect(generateSpy).not.toHaveBeenCalled();
     expect(app.isWritingAnswer).toBe(false);
     expect(app.requestIsPending).toBe(false);

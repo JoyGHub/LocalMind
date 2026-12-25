@@ -12,6 +12,8 @@
 | `attachedFiles`  | --               |             | `File[]`          | `[]`        |
 | `contextWindow`  | `context-window` |             | `number`          | `8192`      |
 | `draftText`      | `draft-text`     |             | `string`          | `''`        |
+| `isBusy`         | `is-busy`        |             | `boolean`         | `false`     |
+| `isCompacting`   | `is-compacting`  |             | `boolean`         | `false`     |
 | `messages`       | --               |             | `Message[]`       | `[]`        |
 | `projectSources` | --               |             | `ProjectSource[]` | `[]`        |
 | `selectedModel`  | --               |             | `OllamaModel`     | `undefined` |
@@ -19,10 +21,11 @@
 
 ## Events
 
-| Event                        | Description | Type                |
-| ---------------------------- | ----------- | ------------------- |
-| `newChatRequested`           |             | `CustomEvent<void>` |
-| `openModelSettingsRequested` |             | `CustomEvent<void>` |
+| Event                          | Description | Type                |
+| ------------------------------ | ----------- | ------------------- |
+| `compactConversationRequested` |             | `CustomEvent<void>` |
+| `newChatRequested`             |             | `CustomEvent<void>` |
+| `openModelSettingsRequested`   |             | `CustomEvent<void>` |
 
 
 ## Dependencies

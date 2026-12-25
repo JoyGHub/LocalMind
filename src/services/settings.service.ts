@@ -27,6 +27,10 @@ const defaultSettings: LocalMindSettings = {
   top_k: 40,
   contextWindow: 8192,
   maxTokens: -1,
+  autoCompactEnabled: true,
+  autoCompactCloudEnabled: false,
+  autoCompactThreshold: 80,
+  compactionModel: '',
   instructions: [],
   accentColor: '#4f46e5',
   saveMemories: true,
@@ -117,6 +121,19 @@ class SettingsService {
       typeof settingsState.maxTokens === 'number' && Number.isInteger(settingsState.maxTokens) && (settingsState.maxTokens === -1 || settingsState.maxTokens >= 1)
         ? settingsState.maxTokens
         : defaultSettings.maxTokens;
+    settingsState.autoCompactEnabled =
+      typeof settingsState.autoCompactEnabled === 'boolean' ? settingsState.autoCompactEnabled : defaultSettings.autoCompactEnabled;
+    settingsState.autoCompactCloudEnabled =
+      typeof settingsState.autoCompactCloudEnabled === 'boolean' ? settingsState.autoCompactCloudEnabled : defaultSettings.autoCompactCloudEnabled;
+    settingsState.autoCompactThreshold =
+      typeof settingsState.autoCompactThreshold === 'number' &&
+      Number.isFinite(settingsState.autoCompactThreshold) &&
+      settingsState.autoCompactThreshold >= 50 &&
+      settingsState.autoCompactThreshold <= 95
+        ? Math.round(settingsState.autoCompactThreshold)
+        : defaultSettings.autoCompactThreshold;
+    settingsState.compactionModel =
+      typeof settingsState.compactionModel === 'string' ? settingsState.compactionModel.trim() : defaultSettings.compactionModel;
     const validUnitSystems: UnitSystem[] = ['metric', 'imperial'];
     settingsState.defaultUnitSystem = validUnitSystems.includes(settingsState.defaultUnitSystem)
       ? settingsState.defaultUnitSystem

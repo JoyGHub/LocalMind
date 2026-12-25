@@ -45,9 +45,14 @@ export namespace Components {
         "executionMessage"?: Message;
         "result": CodeExecutionResult | null;
     }
+    interface LocalmindCompactionDivider {
+        "disabled": boolean;
+        "message": Message;
+    }
     interface LocalmindComposer {
         "chatHistory": Message[];
         "inline": boolean;
+        "isCompacting": boolean;
         "isWritingAnswer": boolean;
         "models": OllamaModel[];
         "ollamaRunning": boolean;
@@ -60,6 +65,8 @@ export namespace Components {
         "attachedFiles": File[];
         "contextWindow"?: number | null;
         "draftText": string;
+        "isBusy": boolean;
+        "isCompacting": boolean;
         "messages": Message[];
         "projectSources": ProjectSource[];
         "selectedModel"?: OllamaModel;
@@ -202,6 +209,7 @@ export namespace Components {
         "show": (id: string, currentName: string) => Promise<void>;
     }
     interface LocalmindRequestSpinner {
+        "label"?: string;
         "requestIsPending": boolean;
     }
     interface LocalmindSearchConversationsModal {
@@ -287,6 +295,10 @@ export namespace Components {
 export interface LocalmindAttachedFilesCustomEvent<T> extends CustomEvent<T> {
     detail: T;
     target: HTMLLocalmindAttachedFilesElement;
+}
+export interface LocalmindCompactionDividerCustomEvent<T> extends CustomEvent<T> {
+    detail: T;
+    target: HTMLLocalmindCompactionDividerElement;
 }
 export interface LocalmindComposerCustomEvent<T> extends CustomEvent<T> {
     detail: T;
@@ -450,6 +462,23 @@ declare global {
         prototype: HTMLLocalmindCodeExecutionElement;
         new (): HTMLLocalmindCodeExecutionElement;
     };
+    interface HTMLLocalmindCompactionDividerElementEventMap {
+        "undoCompactionRequested": string;
+    }
+    interface HTMLLocalmindCompactionDividerElement extends Components.LocalmindCompactionDivider, HTMLStencilElement {
+        addEventListener<K extends keyof HTMLLocalmindCompactionDividerElementEventMap>(type: K, listener: (this: HTMLLocalmindCompactionDividerElement, ev: LocalmindCompactionDividerCustomEvent<HTMLLocalmindCompactionDividerElementEventMap[K]>) => any, options?: boolean | AddEventListenerOptions): void;
+        addEventListener<K extends keyof DocumentEventMap>(type: K, listener: (this: Document, ev: DocumentEventMap[K]) => any, options?: boolean | AddEventListenerOptions): void;
+        addEventListener<K extends keyof HTMLElementEventMap>(type: K, listener: (this: HTMLElement, ev: HTMLElementEventMap[K]) => any, options?: boolean | AddEventListenerOptions): void;
+        addEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | AddEventListenerOptions): void;
+        removeEventListener<K extends keyof HTMLLocalmindCompactionDividerElementEventMap>(type: K, listener: (this: HTMLLocalmindCompactionDividerElement, ev: LocalmindCompactionDividerCustomEvent<HTMLLocalmindCompactionDividerElementEventMap[K]>) => any, options?: boolean | EventListenerOptions): void;
+        removeEventListener<K extends keyof DocumentEventMap>(type: K, listener: (this: Document, ev: DocumentEventMap[K]) => any, options?: boolean | EventListenerOptions): void;
+        removeEventListener<K extends keyof HTMLElementEventMap>(type: K, listener: (this: HTMLElement, ev: HTMLElementEventMap[K]) => any, options?: boolean | EventListenerOptions): void;
+        removeEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | EventListenerOptions): void;
+    }
+    var HTMLLocalmindCompactionDividerElement: {
+        prototype: HTMLLocalmindCompactionDividerElement;
+        new (): HTMLLocalmindCompactionDividerElement;
+    };
     interface HTMLLocalmindComposerElementEventMap {
         "promptEvent": { text: string; files: File[] };
         "cancelGenerationEvent": void;
@@ -473,6 +502,7 @@ declare global {
     interface HTMLLocalmindContextIndicatorElementEventMap {
         "newChatRequested": void;
         "openModelSettingsRequested": void;
+        "compactConversationRequested": void;
     }
     interface HTMLLocalmindContextIndicatorElement extends Components.LocalmindContextIndicator, HTMLStencilElement {
         addEventListener<K extends keyof HTMLLocalmindContextIndicatorElementEventMap>(type: K, listener: (this: HTMLLocalmindContextIndicatorElement, ev: LocalmindContextIndicatorCustomEvent<HTMLLocalmindContextIndicatorElementEventMap[K]>) => any, options?: boolean | AddEventListenerOptions): void;
@@ -1088,6 +1118,7 @@ declare global {
         "localmind-audio-visualizer": HTMLLocalmindAudioVisualizerElement;
         "localmind-code-download": HTMLLocalmindCodeDownloadElement;
         "localmind-code-execution": HTMLLocalmindCodeExecutionElement;
+        "localmind-compaction-divider": HTMLLocalmindCompactionDividerElement;
         "localmind-composer": HTMLLocalmindComposerElement;
         "localmind-context-indicator": HTMLLocalmindContextIndicatorElement;
         "localmind-cost-indicator": HTMLLocalmindCostIndicatorElement;
@@ -1173,9 +1204,15 @@ declare namespace LocalJSX {
         "executionMessage"?: Message;
         "result"?: CodeExecutionResult | null;
     }
+    interface LocalmindCompactionDivider {
+        "disabled"?: boolean;
+        "message": Message;
+        "onUndoCompactionRequested"?: (event: LocalmindCompactionDividerCustomEvent<string>) => void;
+    }
     interface LocalmindComposer {
         "chatHistory": Message[];
         "inline"?: boolean;
+        "isCompacting"?: boolean;
         "isWritingAnswer": boolean;
         "models": OllamaModel[];
         "ollamaRunning"?: boolean;
@@ -1192,7 +1229,10 @@ declare namespace LocalJSX {
         "attachedFiles"?: File[];
         "contextWindow"?: number | null;
         "draftText"?: string;
+        "isBusy"?: boolean;
+        "isCompacting"?: boolean;
         "messages"?: Message[];
+        "onCompactConversationRequested"?: (event: LocalmindContextIndicatorCustomEvent<void>) => void;
         "onNewChatRequested"?: (event: LocalmindContextIndicatorCustomEvent<void>) => void;
         "onOpenModelSettingsRequested"?: (event: LocalmindContextIndicatorCustomEvent<void>) => void;
         "projectSources"?: ProjectSource[];
@@ -1353,6 +1393,7 @@ declare namespace LocalJSX {
         "open"?: boolean;
     }
     interface LocalmindRequestSpinner {
+        "label"?: string;
         "requestIsPending"?: boolean;
     }
     interface LocalmindSearchConversationsModal {
@@ -1436,6 +1477,7 @@ declare namespace LocalJSX {
         "localmind-audio-visualizer": LocalmindAudioVisualizer;
         "localmind-code-download": LocalmindCodeDownload;
         "localmind-code-execution": LocalmindCodeExecution;
+        "localmind-compaction-divider": LocalmindCompactionDivider;
         "localmind-composer": LocalmindComposer;
         "localmind-context-indicator": LocalmindContextIndicator;
         "localmind-cost-indicator": LocalmindCostIndicator;
@@ -1501,6 +1543,7 @@ declare module "@stencil/core" {
             "localmind-audio-visualizer": LocalJSX.LocalmindAudioVisualizer & JSXBase.HTMLAttributes<HTMLLocalmindAudioVisualizerElement>;
             "localmind-code-download": LocalJSX.LocalmindCodeDownload & JSXBase.HTMLAttributes<HTMLLocalmindCodeDownloadElement>;
             "localmind-code-execution": LocalJSX.LocalmindCodeExecution & JSXBase.HTMLAttributes<HTMLLocalmindCodeExecutionElement>;
+            "localmind-compaction-divider": LocalJSX.LocalmindCompactionDivider & JSXBase.HTMLAttributes<HTMLLocalmindCompactionDividerElement>;
             "localmind-composer": LocalJSX.LocalmindComposer & JSXBase.HTMLAttributes<HTMLLocalmindComposerElement>;
             "localmind-context-indicator": LocalJSX.LocalmindContextIndicator & JSXBase.HTMLAttributes<HTMLLocalmindContextIndicatorElement>;
             "localmind-cost-indicator": LocalJSX.LocalmindCostIndicator & JSXBase.HTMLAttributes<HTMLLocalmindCostIndicatorElement>;

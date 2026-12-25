@@ -15,6 +15,7 @@ const { state } = createStore<LocalMindState>({
   activeConversationId: null,
   activeMessages: [],
   isGenerating: false,
+  isCompacting: false,
   isTemporaryChat: false,
 });
 

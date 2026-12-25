@@ -1,5 +1,19 @@
 import type { MapWidgetData } from '../utils/utility';
 
+export interface CompactionMetadata {
+  upToMessageId: string;
+  compactedMessageCount: number;
+  keptRecentMessageCount: number;
+  originalTokens: number;
+  summaryTokens: number;
+  model: string;
+  isCloudModel?: boolean;
+  cost?: MessageCostBreakdown;
+  createdAt: number;
+  trigger: 'manual' | 'auto';
+  previousCompactionId?: string;
+}
+
 export interface Message {
   id: string;
   conversationId?: string;
@@ -24,6 +38,8 @@ export interface Message {
   mapWidgets?: MapWidgetData[];
   hiddenContext?: string;
   workflowId?: string;
+  isCompactionSummary?: boolean;
+  compaction?: CompactionMetadata;
 }
 
 export type MessageAttachment =
@@ -305,6 +321,7 @@ export interface LocalMindState {
   activeConversationId: string | null;
   activeMessages: Message[];
   isGenerating: boolean;
+  isCompacting: boolean;
   isTemporaryChat: boolean;
 }
 
@@ -321,6 +338,10 @@ export interface LocalMindSettings {
   top_k: number;
   contextWindow: number | null;
   maxTokens: number;
+  autoCompactEnabled: boolean;
+  autoCompactCloudEnabled: boolean;
+  autoCompactThreshold: number;
+  compactionModel: string;
   instructions: string[];
   accentColor: string;
   saveMemories: boolean;

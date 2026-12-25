@@ -669,7 +669,7 @@ describe('ChatService.editAndRegenerate', () => {
       content: 'Edited prompt',
     });
     expect(mockState.activeMessages).toEqual([{ ...editedUser, content: 'Edited prompt' }]);
-    expect(workflowSpy).toHaveBeenCalledWith(model, 'off', onComplete);
+    expect(workflowSpy).toHaveBeenCalledWith(model, 'off', onComplete, []);
   });
 
   it('rejects editing a non-user message or missing message', async () => {
@@ -750,5 +750,161 @@ describe('ChatService.executeWorkflow generation options payload', () => {
       expect('num_predict' in sentOptions!).toBe(false);
       chatSpy.mockRestore();
     }
+  });
+});
+
+describe('ChatService compaction integration', () => {
+  const localModel = {
+    model: 'qwen3:8b',
+    label: 'qwen3:8b | 5 GB',
+    size: 5_000_000_000,
+    formattedSize: '5 GB',
+    digest: 'sha256:local',
+    modified_at: '',
+    details: {},
+    capabilities: ['tools'],
+    contextLength: 8192,
+  };
+
+  const makeReplyStream = (content: string) => {
+    const encoder = new TextEncoder();
+    return new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(encoder.encode(`data: ${JSON.stringify({ message: { content }, done: true })}\n\n`));
+        controller.close();
+      },
+    });
+  };
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+    mockState.activeMessages = [];
+    (settingsState as any).autoCompactEnabled = false;
+    (settingsState as any).autoCompactCloudEnabled = false;
+    (settingsState as any).autoCompactThreshold = 80;
+    (settingsState as any).compactionModel = '';
+    settingsState.contextWindow = 4096;
+  });
+
+  it('sends the compaction summary and post-compaction messages while preserving image IDs', async () => {
+    mockState.activeMessages = [
+      {
+        id: 'u1',
+        conversationId: 'conv-1',
+        role: 'user',
+        content: 'Old upload message',
+        timestamp: 1,
+        images: ['base64-img-1'],
+        attachedFiles: [{ name: 'old.png', size: 100, type: 'image/png' }],
+      },
+      { id: 'a1', conversationId: 'conv-1', role: 'assistant', content: 'Old answer', timestamp: 2 },
+      {
+        id: 'u2',
+        conversationId: 'conv-1',
+        role: 'user',
+        content: 'New upload message',
+        timestamp: 3,
+        images: ['base64-img-2'],
+        attachedFiles: [{ name: 'new.png', size: 100, type: 'image/png' }],
+      },
+      {
+        id: 'c1',
+        conversationId: 'conv-1',
+        role: 'system',
+        content: 'Summary of old turn.',
+        timestamp: 4,
+        isCompactionSummary: true,
+        compaction: {
+          upToMessageId: 'a1',
+          compactedMessageCount: 2,
+          keptRecentMessageCount: 1,
+          originalTokens: 500,
+          summaryTokens: 60,
+          model: 'qwen3:8b',
+          createdAt: 4,
+          trigger: 'manual',
+        },
+      },
+    ];
+
+    const chatSpy = jest.spyOn(ollamaService, 'chat').mockResolvedValue(makeReplyStream('Done!'));
+    const chatService = new ChatService();
+    jest.spyOn(chatService, 'scrollToBottom').mockImplementation(() => {});
+
+    await chatService.executeWorkflow(localModel, 'off', () => {}, [localModel]);
+
+    expect(chatSpy).toHaveBeenCalledTimes(1);
+    const sentMessages = chatSpy.mock.calls[0][1];
+    expect(sentMessages.some(m => m.role === 'system' && m.content.includes('Summary of old turn.'))).toBe(true);
+    expect(sentMessages.some(m => m.content.includes('Old upload message'))).toBe(false);
+    expect(sentMessages.some(m => m.content.includes('Old answer'))).toBe(false);
+    // img_1 stays reserved for the compacted upload; the post-compaction upload remains img_2.
+    expect(sentMessages.some(m => m.content.includes('img_2'))).toBe(true);
+  });
+
+  it('auto-compacts before sending when projected context crosses the threshold for local models', async () => {
+    (settingsState as any).autoCompactEnabled = true;
+    (settingsState as any).autoCompactThreshold = 75;
+    settingsState.contextWindow = 4096;
+
+    mockState.activeMessages = [
+      { id: 'u1', conversationId: 'conv-1', role: 'user', content: 'x'.repeat(7000), timestamp: 1 },
+      { id: 'a1', conversationId: 'conv-1', role: 'assistant', content: 'y'.repeat(7000), timestamp: 2 },
+      { id: 'u2', conversationId: 'conv-1', role: 'user', content: 'Latest follow-up', timestamp: 3 },
+    ];
+
+    const chatSpy = jest
+      .spyOn(ollamaService, 'chat')
+      .mockResolvedValueOnce(makeReplyStream('Partial summary chunk 1.'))
+      .mockResolvedValueOnce(makeReplyStream('Compacted summary text.'))
+      .mockResolvedValueOnce(makeReplyStream('Final assistant answer.'));
+
+    const chatService = new ChatService();
+    jest.spyOn(chatService, 'scrollToBottom').mockImplementation(() => {});
+
+    await chatService.executeWorkflow(localModel, 'off', () => {}, [localModel]);
+
+    // 2 chunked summarization calls (exceeds safe 55% single-chunk budget) + 1 final reply call.
+    expect(chatSpy).toHaveBeenCalledTimes(3);
+    const replyMessages = chatSpy.mock.calls[2][1];
+    expect(replyMessages.some(m => m.role === 'system' && m.content.includes('Compacted summary text.'))).toBe(true);
+    expect(replyMessages.some(m => m.content.includes('x'.repeat(200)))).toBe(false);
+    expect(replyMessages.some(m => m.content.includes('Latest follow-up'))).toBe(true);
+  });
+
+  it('preserves compaction marker when editing a user message after the boundary', async () => {
+    mockState.activeMessages = [
+      { id: 'u1', conversationId: 'conv-1', role: 'user', content: 'Old', timestamp: 1 },
+      { id: 'a1', conversationId: 'conv-1', role: 'assistant', content: 'Old reply', timestamp: 2 },
+      { id: 'u2', conversationId: 'conv-1', role: 'user', content: 'After', timestamp: 3 },
+      { id: 'a2', conversationId: 'conv-1', role: 'assistant', content: 'After reply', timestamp: 4 },
+      {
+        id: 'c1',
+        conversationId: 'conv-1',
+        role: 'system',
+        content: 'Old summary',
+        timestamp: 5,
+        isCompactionSummary: true,
+        compaction: {
+          upToMessageId: 'a1',
+          compactedMessageCount: 2,
+          keptRecentMessageCount: 2,
+          originalTokens: 300,
+          summaryTokens: 40,
+          model: 'qwen3:8b',
+          createdAt: 5,
+          trigger: 'manual',
+        },
+      },
+    ];
+
+    jest.spyOn(ollamaService, 'chat').mockResolvedValue(makeReplyStream('Edited reply'));
+    const chatService = new ChatService();
+    jest.spyOn(chatService, 'scrollToBottom').mockImplementation(() => {});
+
+    await chatService.editAndRegenerate('u2', 'Edited after', localModel, 'off', () => {}, [localModel]);
+
+    expect(mockState.activeMessages.some((m: any) => m.id === 'c1')).toBe(true);
+    expect(mockState.activeMessages.some((m: any) => m.id === 'a2')).toBe(false);
   });
 });

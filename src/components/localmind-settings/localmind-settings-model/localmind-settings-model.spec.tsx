@@ -104,6 +104,10 @@ describe('localmind-settings-model', () => {
     mockSettingsState.top_p = 0.9;
     mockSettingsState.top_k = 40;
     mockSettingsState.maxTokens = 4096;
+    mockSettingsState.autoCompactEnabled = true;
+    mockSettingsState.autoCompactCloudEnabled = false;
+    mockSettingsState.autoCompactThreshold = 80;
+    mockSettingsState.compactionModel = '';
     mockUpdateSetting.mockClear();
     mockGetModelInfo.mockReset();
     mockGetModelInfo.mockResolvedValue(null);
@@ -113,10 +117,10 @@ describe('localmind-settings-model', () => {
     const page = await createPage();
     const shadow = page.root!.shadowRoot!;
 
-    expect(shadow.querySelectorAll('.setting-card')).toHaveLength(6);
+    expect(shadow.querySelectorAll('.setting-card')).toHaveLength(10);
     expect(shadow.querySelectorAll('sl-range')).toHaveLength(3);
-    expect(shadow.querySelectorAll('sl-switch')).toHaveLength(1);
-    expect(shadow.querySelectorAll('sl-icon-button.reset-default-btn')).toHaveLength(5);
+    expect(shadow.querySelectorAll('sl-switch')).toHaveLength(3);
+    expect(shadow.querySelectorAll('sl-icon-button.reset-default-btn')).toHaveLength(9);
     const rows = shadow.querySelectorAll('.setting-row');
     expect(rows[0].querySelector('sl-icon-button.reset-default-btn')).toBeNull();
     expect(shadow.querySelector('.setting-param')?.textContent).toBe('num_ctx');
@@ -374,6 +378,10 @@ describe('localmind-settings-model', () => {
     mockSettingsState.top_p = 0.25;
     mockSettingsState.top_k = 200;
     mockSettingsState.maxTokens = 512;
+    mockSettingsState.autoCompactEnabled = false;
+    mockSettingsState.autoCompactCloudEnabled = true;
+    mockSettingsState.autoCompactThreshold = 90;
+    mockSettingsState.compactionModel = 'gemma3:12b';
 
     const page = await newSpecPage({
       components: [LocalMindSettingsModel],
@@ -381,7 +389,7 @@ describe('localmind-settings-model', () => {
     });
 
     const resetButtons = Array.from(page.root!.shadowRoot!.querySelectorAll('sl-icon-button.reset-default-btn')) as HTMLElement[];
-    expect(resetButtons).toHaveLength(5);
+    expect(resetButtons).toHaveLength(9);
     resetButtons.forEach(btn => btn.click());
     await page.waitForChanges();
 
@@ -390,5 +398,46 @@ describe('localmind-settings-model', () => {
     expect(mockSettingsState.top_p).toBe(0.9);
     expect(mockSettingsState.top_k).toBe(40);
     expect(mockSettingsState.maxTokens).toBe(-1);
+    expect(mockSettingsState.autoCompactEnabled).toBe(true);
+    expect(mockSettingsState.autoCompactCloudEnabled).toBe(false);
+    expect(mockSettingsState.autoCompactThreshold).toBe(80);
+    expect(mockSettingsState.compactionModel).toBe('');
+  });
+
+  it('updates compaction settings and warns when a saved compaction model is missing', async () => {
+    mockSettingsState.compactionModel = 'missing-model:7b';
+    const page = await createPage();
+    const shadow = page.root!.shadowRoot!;
+
+    expect(shadow.textContent).toContain('Saved model "missing-model:7b" is not installed');
+
+    const localSwitch = shadow.querySelector('sl-switch.auto-compact-switch') as any;
+    localSwitch.checked = false;
+    localSwitch.dispatchEvent(new CustomEvent('sl-change', { bubbles: true }));
+
+    const cloudSwitch = shadow.querySelector('sl-switch.auto-compact-cloud-switch') as any;
+    cloudSwitch.checked = true;
+    cloudSwitch.dispatchEvent(new CustomEvent('sl-change', { bubbles: true }));
+
+    const thresholdSelect = shadow.querySelector('sl-select.threshold-select') as any;
+    thresholdSelect.value = '85';
+    thresholdSelect.dispatchEvent(new CustomEvent('sl-change', { bubbles: true }));
+
+    const compactionModelSelect = shadow.querySelector('sl-select.compaction-model-select') as any;
+    compactionModelSelect.value = 'gemma3:12b';
+    compactionModelSelect.dispatchEvent(new CustomEvent('sl-change', { bubbles: true }));
+
+    await page.waitForChanges();
+
+    expect(mockSettingsState.autoCompactEnabled).toBe(false);
+    expect(mockSettingsState.autoCompactCloudEnabled).toBe(true);
+    expect(mockSettingsState.autoCompactThreshold).toBe(85);
+    expect(mockSettingsState.compactionModel).toBe('gemma3:12b');
+    expect(shadow.textContent).not.toContain('Saved model "missing-model:7b" is not installed');
+
+    compactionModelSelect.value = '__active__';
+    compactionModelSelect.dispatchEvent(new CustomEvent('sl-change', { bubbles: true }));
+    await page.waitForChanges();
+    expect(mockSettingsState.compactionModel).toBe('');
   });
 });

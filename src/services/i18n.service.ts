@@ -76,7 +76,16 @@ type LocaleKey =
   | 'settingTitleAccentColor'
   | 'settingDescriptionAccentColor'
   | 'settingTitleMaxTokens'
-  | 'settingDescriptionMaxTokens';
+  | 'settingDescriptionMaxTokens'
+  | 'sectionCompaction'
+  | 'settingTitleAutoCompact'
+  | 'settingDescriptionAutoCompact'
+  | 'settingTitleAutoCompactCloud'
+  | 'settingDescriptionAutoCompactCloud'
+  | 'settingTitleAutoCompactThreshold'
+  | 'settingDescriptionAutoCompactThreshold'
+  | 'settingTitleCompactionModel'
+  | 'settingDescriptionCompactionModel';
 
 interface LocaleStrings {
   [key: string]: Record<LocaleKey, string>;
@@ -162,6 +171,15 @@ const translations: LocaleStrings = {
     settingDescriptionAccentColor: 'Pick a highlight color for the interface',
     settingTitleMaxTokens: 'Output Length',
     settingDescriptionMaxTokens: 'Maximum tokens to generate per response.',
+    sectionCompaction: 'Conversation Compacting',
+    settingTitleAutoCompact: 'Auto-compact (local models)',
+    settingDescriptionAutoCompact: 'Automatically summarize older turns before sending when context reaches the threshold.',
+    settingTitleAutoCompactCloud: 'Auto-compact (cloud models)',
+    settingDescriptionAutoCompactCloud: 'Allow automatic compaction when the compaction model runs on Ollama Cloud.',
+    settingTitleAutoCompactThreshold: 'Auto-compact threshold',
+    settingDescriptionAutoCompactThreshold: 'Percentage of the context window that triggers automatic compaction.',
+    settingTitleCompactionModel: 'Compaction model',
+    settingDescriptionCompactionModel: 'Model used to generate conversation summaries.',
   },
   Romanian: {
     settingsTitle: 'Setări',
@@ -242,6 +260,15 @@ const translations: LocaleStrings = {
     settingDescriptionAccentColor: 'Alege o culoare de evidențiere',
     settingTitleMaxTokens: 'Lungime răspuns',
     settingDescriptionMaxTokens: 'Numărul maxim de tokeni per răspuns',
+    sectionCompaction: 'Compactarea conversației',
+    settingTitleAutoCompact: 'Compactare automată (modele locale)',
+    settingDescriptionAutoCompact: 'Rezumă automat mesajele mai vechi înainte de trimitere când contextul atinge pragul.',
+    settingTitleAutoCompactCloud: 'Compactare automată (modele cloud)',
+    settingDescriptionAutoCompactCloud: 'Permite compactarea automată când modelul de compactare rulează pe Ollama Cloud.',
+    settingTitleAutoCompactThreshold: 'Prag de compactare automată',
+    settingDescriptionAutoCompactThreshold: 'Procentul din fereastra de context care declanșează compactarea automată.',
+    settingTitleCompactionModel: 'Model pentru compactare',
+    settingDescriptionCompactionModel: 'Modelul folosit pentru generarea rezumatelor conversației.',
   },
 };
 

@@ -322,6 +322,16 @@ sl-button[variant='primary']:not([outline])::part(base) {
   flex-wrap: wrap;
 }
 
+.compact-action-row {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--lm-border-subtle);
+}
+
+.compact-action-row .compact-action-btn {
+  width: 100%;
+}
+
 .popover-explanation {
   margin: 10px 0 0 0;
   padding-top: 8px;

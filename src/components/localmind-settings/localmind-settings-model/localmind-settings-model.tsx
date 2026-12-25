@@ -4,6 +4,7 @@ import { ollamaService } from '../../../services/ollama.service';
 import { t } from '../../../services/i18n.service';
 import { LocalMindSettings } from '../../../types/interfaces';
 import { extractModelInfoMaxContext, formatCompactTokens, parseModelParameters, ParsedModelParameters } from '../../../utils/context-window';
+import { AUTO_COMPACT_THRESHOLD_OPTIONS, DEFAULT_AUTO_COMPACT_THRESHOLD } from '../../../utils/compaction';
 import { cloudPricingService, cloudPricingState } from '../../../services/cloud-pricing.service';
 import { formatRateCompact, isCloudModelName } from '../../../utils/cloud-cost';
 
@@ -28,6 +29,10 @@ const DEFAULT_FINITE_MAX_TOKENS = 4096;
 const TOP_K_SLIDER_MAX = 100;
 const LARGE_CONTEXT_THRESHOLD = 16384;
 const AUTO_CONTEXT_OPTION_VALUE = 'auto';
+const ACTIVE_MODEL_OPTION_VALUE = '__active__';
+const DEFAULT_AUTO_COMPACT_ENABLED = true;
+const DEFAULT_AUTO_COMPACT_CLOUD_ENABLED = false;
+const DEFAULT_COMPACTION_MODEL = '';
 
 const CONTEXT_WINDOW_PRESETS: ReadonlyArray<{ value: number; label: string }> = [
   { value: 512, label: '512' },
@@ -108,6 +113,10 @@ export class LocalMindSettingsModel {
   topKInputEl?: HTMLElement & { value?: string };
   maxTokensSwitchEl?: HTMLElement & { checked?: boolean };
   maxTokensInputEl?: HTMLElement & { value?: string };
+  autoCompactSwitchEl?: HTMLElement & { checked?: boolean };
+  autoCompactCloudSwitchEl?: HTMLElement & { checked?: boolean };
+  autoCompactThresholdSelectEl?: HTMLElement & { value?: string };
+  compactionModelSelectEl?: HTMLElement & { value?: string };
 
   private boundHandleModelChange = (event: any) => {
     const nextModel = event.target?.value ?? '';
@@ -178,6 +187,26 @@ export class LocalMindSettingsModel {
     this.handleMaxTokensRawValue(raw);
   };
 
+  private boundHandleAutoCompactChange = (event: any) => {
+    this.handleSettingChange('autoCompactEnabled', Boolean(event.target?.checked));
+  };
+
+  private boundHandleAutoCompactCloudChange = (event: any) => {
+    this.handleSettingChange('autoCompactCloudEnabled', Boolean(event.target?.checked));
+  };
+
+  private boundHandleAutoCompactThresholdChange = (event: any) => {
+    const parsed = parsePositiveInt(String(event.target?.value ?? ''));
+    if (parsed !== null && parsed >= 50 && parsed <= 95) {
+      this.handleSettingChange('autoCompactThreshold', parsed);
+    }
+  };
+
+  private boundHandleCompactionModelChange = (event: any) => {
+    const raw = String(event.target?.value ?? ACTIVE_MODEL_OPTION_VALUE);
+    this.handleSettingChange('compactionModel', raw === ACTIVE_MODEL_OPTION_VALUE ? '' : raw);
+  };
+
   private bindElementEvents(current: HTMLElement | undefined, next: HTMLElement | undefined, bindings: ReadonlyArray<[string, EventListener]>): HTMLElement | undefined {
     if (current === next) return current;
     for (const [eventName, handler] of bindings) {
@@ -224,6 +253,10 @@ export class LocalMindSettingsModel {
       ['sl-input', this.boundHandleMaxTokensInput],
       ['sl-change', this.boundHandleMaxTokensInput],
     ]);
+    this.bindElementEvents(this.autoCompactSwitchEl, undefined, [['sl-change', this.boundHandleAutoCompactChange]]);
+    this.bindElementEvents(this.autoCompactCloudSwitchEl, undefined, [['sl-change', this.boundHandleAutoCompactCloudChange]]);
+    this.bindElementEvents(this.autoCompactThresholdSelectEl, undefined, [['sl-change', this.boundHandleAutoCompactThresholdChange]]);
+    this.bindElementEvents(this.compactionModelSelectEl, undefined, [['sl-change', this.boundHandleCompactionModelChange]]);
   }
 
   @Watch('ollamaRunning')
@@ -291,6 +324,16 @@ export class LocalMindSettingsModel {
       top_p: initialTopP,
       top_k: initialTopK,
       maxTokens: initialMaxTokens,
+      autoCompactEnabled: typeof settingsState.autoCompactEnabled === 'boolean' ? settingsState.autoCompactEnabled : DEFAULT_AUTO_COMPACT_ENABLED,
+      autoCompactCloudEnabled: typeof settingsState.autoCompactCloudEnabled === 'boolean' ? settingsState.autoCompactCloudEnabled : DEFAULT_AUTO_COMPACT_CLOUD_ENABLED,
+      autoCompactThreshold:
+        typeof settingsState.autoCompactThreshold === 'number' &&
+        Number.isFinite(settingsState.autoCompactThreshold) &&
+        settingsState.autoCompactThreshold >= 50 &&
+        settingsState.autoCompactThreshold <= 95
+          ? Math.round(settingsState.autoCompactThreshold)
+          : DEFAULT_AUTO_COMPACT_THRESHOLD,
+      compactionModel: typeof settingsState.compactionModel === 'string' ? settingsState.compactionModel.trim() : DEFAULT_COMPACTION_MODEL,
     };
 
     void this.loadModelInfo(this.formValues.defaultModel || '');
@@ -446,6 +489,27 @@ export class LocalMindSettingsModel {
     this.topPInput = String(top_p);
     this.topKInput = String(top_k);
 
+    const autoCompactEnabled =
+      this.autoCompactSwitchEl?.checked ?? this.formValues.autoCompactEnabled ?? settingsState.autoCompactEnabled ?? DEFAULT_AUTO_COMPACT_ENABLED;
+    const autoCompactCloudEnabled =
+      this.autoCompactCloudSwitchEl?.checked ??
+      this.formValues.autoCompactCloudEnabled ??
+      settingsState.autoCompactCloudEnabled ??
+      DEFAULT_AUTO_COMPACT_CLOUD_ENABLED;
+    const rawThreshold = this.autoCompactThresholdSelectEl?.value;
+    const parsedThreshold = typeof rawThreshold === 'string' && rawThreshold.trim() ? parsePositiveInt(rawThreshold) : null;
+    const autoCompactThreshold =
+      parsedThreshold !== null && parsedThreshold >= 50 && parsedThreshold <= 95
+        ? parsedThreshold
+        : (this.formValues.autoCompactThreshold ?? settingsState.autoCompactThreshold ?? DEFAULT_AUTO_COMPACT_THRESHOLD);
+    const rawCompactionModel = this.compactionModelSelectEl?.value;
+    const compactionModel =
+      typeof rawCompactionModel === 'string'
+        ? rawCompactionModel === ACTIVE_MODEL_OPTION_VALUE
+          ? ''
+          : rawCompactionModel.trim()
+        : (this.formValues.compactionModel ?? settingsState.compactionModel ?? DEFAULT_COMPACTION_MODEL);
+
     const values: Partial<LocalMindSettings> = {
       defaultModel: this.modelsSelectEl?.value ?? this.formValues.defaultModel ?? settingsState.defaultModel ?? '',
       contextWindow,
@@ -453,6 +517,10 @@ export class LocalMindSettingsModel {
       top_p,
       top_k,
       maxTokens,
+      autoCompactEnabled,
+      autoCompactCloudEnabled,
+      autoCompactThreshold,
+      compactionModel,
     };
     this.formValues = values;
     Object.entries(values).forEach(([key, value]) => {
@@ -461,7 +529,18 @@ export class LocalMindSettingsModel {
     return values;
   }
 
-  private handleResetParameter(key: 'contextWindow' | 'temperature' | 'top_p' | 'top_k' | 'maxTokens') {
+  private handleResetParameter(
+    key:
+      | 'contextWindow'
+      | 'temperature'
+      | 'top_p'
+      | 'top_k'
+      | 'maxTokens'
+      | 'autoCompactEnabled'
+      | 'autoCompactCloudEnabled'
+      | 'autoCompactThreshold'
+      | 'compactionModel',
+  ) {
     switch (key) {
       case 'contextWindow':
         this.handleSettingChange('contextWindow', DEFAULT_CONTEXT_WINDOW);
@@ -483,10 +562,33 @@ export class LocalMindSettingsModel {
         this.maxTokensError = null;
         this.handleSettingChange('maxTokens', DEFAULT_MAX_TOKENS);
         break;
+      case 'autoCompactEnabled':
+        this.handleSettingChange('autoCompactEnabled', DEFAULT_AUTO_COMPACT_ENABLED);
+        break;
+      case 'autoCompactCloudEnabled':
+        this.handleSettingChange('autoCompactCloudEnabled', DEFAULT_AUTO_COMPACT_CLOUD_ENABLED);
+        break;
+      case 'autoCompactThreshold':
+        this.handleSettingChange('autoCompactThreshold', DEFAULT_AUTO_COMPACT_THRESHOLD);
+        break;
+      case 'compactionModel':
+        this.handleSettingChange('compactionModel', DEFAULT_COMPACTION_MODEL);
+        break;
     }
   }
 
-  private renderResetButton(key: 'contextWindow' | 'temperature' | 'top_p' | 'top_k' | 'maxTokens') {
+  private renderResetButton(
+    key:
+      | 'contextWindow'
+      | 'temperature'
+      | 'top_p'
+      | 'top_k'
+      | 'maxTokens'
+      | 'autoCompactEnabled'
+      | 'autoCompactCloudEnabled'
+      | 'autoCompactThreshold'
+      | 'compactionModel',
+  ) {
     return (
       <div class="reset-btn-slot">
         <sl-tooltip content="Reset to Default" placement="bottom">
@@ -531,6 +633,15 @@ export class LocalMindSettingsModel {
     const currentTopP = typeof this.formValues.top_p === 'number' && Number.isFinite(this.formValues.top_p) ? this.formValues.top_p : DEFAULT_TOP_P;
     const currentTopK = typeof this.formValues.top_k === 'number' && Number.isInteger(this.formValues.top_k) && this.formValues.top_k >= 0 ? this.formValues.top_k : DEFAULT_TOP_K;
     const topKSliderValue = Math.min(TOP_K_SLIDER_MAX, currentTopK);
+
+    const autoCompactEnabled = this.formValues.autoCompactEnabled ?? settingsState.autoCompactEnabled ?? DEFAULT_AUTO_COMPACT_ENABLED;
+    const autoCompactCloudEnabled = this.formValues.autoCompactCloudEnabled ?? settingsState.autoCompactCloudEnabled ?? DEFAULT_AUTO_COMPACT_CLOUD_ENABLED;
+    const autoCompactThreshold = this.formValues.autoCompactThreshold ?? settingsState.autoCompactThreshold ?? DEFAULT_AUTO_COMPACT_THRESHOLD;
+    const thresholdOptions = Array.from(new Set([...AUTO_COMPACT_THRESHOLD_OPTIONS, autoCompactThreshold])).sort((a, b) => a - b);
+    const compactionModel = (this.formValues.compactionModel ?? settingsState.compactionModel ?? DEFAULT_COMPACTION_MODEL).trim();
+    const compactionModelObj = compactionModel ? this.models?.find((model: any) => model.model === compactionModel) : undefined;
+    const compactionModelMissing = Boolean(compactionModel && this.ollamaRunning && this.models?.length && !compactionModelObj);
+    const compactionSelectValue = compactionModel || ACTIVE_MODEL_OPTION_VALUE;
 
     const contextDefaultParts: string[] = [];
     if (modelDefaults.num_ctx !== undefined) {
@@ -881,6 +992,135 @@ export class LocalMindSettingsModel {
             </div>
           </div>
           {this.renderResetButton('maxTokens')}
+          </div>
+        </div>
+
+        <div class="settings-subsection-header">{t('sectionCompaction', locale)}</div>
+        <div class="settings-grid">
+          <div class="setting-row">
+            <div class="setting-card">
+              <div class="setting-info">
+                <div class="setting-title">{t('settingTitleAutoCompact', locale)}</div>
+                <div class="setting-description">{t('settingDescriptionAutoCompact', locale)}</div>
+                <div class="setting-hint">Older turns are summarized into a system note without deleting visible chat history.</div>
+              </div>
+              <div class="setting-control switch-control">
+                <sl-switch
+                  class="auto-compact-switch"
+                  checked={autoCompactEnabled}
+                  aria-label="Auto-compact for local models"
+                  ref={(el: any) =>
+                    (this.autoCompactSwitchEl = this.bindElementEvents(this.autoCompactSwitchEl, el as HTMLElement | undefined, [['sl-change', this.boundHandleAutoCompactChange]]))
+                  }
+                >
+                  {autoCompactEnabled ? 'Enabled' : 'Disabled'}
+                </sl-switch>
+              </div>
+            </div>
+            {this.renderResetButton('autoCompactEnabled')}
+          </div>
+
+          <div class="setting-row">
+            <div class="setting-card">
+              <div class="setting-info">
+                <div class="setting-title">{t('settingTitleAutoCompactCloud', locale)}</div>
+                <div class="setting-description">{t('settingDescriptionAutoCompactCloud', locale)}</div>
+                <div class="setting-hint">Off by default to avoid surprise billing — compacting makes an extra model call.</div>
+              </div>
+              <div class="setting-control switch-control">
+                <sl-switch
+                  class="auto-compact-cloud-switch"
+                  checked={autoCompactCloudEnabled}
+                  aria-label="Auto-compact for cloud models"
+                  ref={(el: any) =>
+                    (this.autoCompactCloudSwitchEl = this.bindElementEvents(this.autoCompactCloudSwitchEl, el as HTMLElement | undefined, [
+                      ['sl-change', this.boundHandleAutoCompactCloudChange],
+                    ]))
+                  }
+                >
+                  {autoCompactCloudEnabled ? 'Enabled' : 'Disabled'}
+                </sl-switch>
+              </div>
+            </div>
+            {this.renderResetButton('autoCompactCloudEnabled')}
+          </div>
+
+          <div class="setting-row">
+            <div class="setting-card">
+              <div class="setting-info">
+                <div class="setting-title">{t('settingTitleAutoCompactThreshold', locale)}</div>
+                <div class="setting-description">{t('settingDescriptionAutoCompactThreshold', locale)}</div>
+                <div class="setting-hint">The last 2 exchanges (up to ~20% of the context window) are kept verbatim.</div>
+              </div>
+              <div class="setting-control">
+                <sl-select
+                  class="threshold-select"
+                  value={String(autoCompactThreshold)}
+                  placement="bottom"
+                  aria-label="Auto-compact threshold"
+                  ref={(el: any) =>
+                    (this.autoCompactThresholdSelectEl = this.bindElementEvents(this.autoCompactThresholdSelectEl, el as HTMLElement | undefined, [
+                      ['sl-change', this.boundHandleAutoCompactThresholdChange],
+                    ]))
+                  }
+                >
+                  {thresholdOptions.map(threshold => (
+                    <sl-option key={String(threshold)} value={String(threshold)}>
+                      {threshold}%{threshold === DEFAULT_AUTO_COMPACT_THRESHOLD ? ' (Recommended)' : ''}
+                    </sl-option>
+                  ))}
+                </sl-select>
+              </div>
+            </div>
+            {this.renderResetButton('autoCompactThreshold')}
+          </div>
+
+          <div class="setting-row">
+            <div class="setting-card">
+              <div class="setting-info">
+                <div class="setting-title">{t('settingTitleCompactionModel', locale)}</div>
+                <div class="setting-description">{t('settingDescriptionCompactionModel', locale)}</div>
+                <div class="setting-hint">Choosing a different local model may briefly load or swap it in VRAM.</div>
+              </div>
+              <div class="setting-control">
+                <sl-select
+                  class="compaction-model-select"
+                  value={compactionSelectValue}
+                  placement="bottom"
+                  aria-label="Compaction model"
+                  ref={(el: any) =>
+                    (this.compactionModelSelectEl = this.bindElementEvents(this.compactionModelSelectEl, el as HTMLElement | undefined, [
+                      ['sl-change', this.boundHandleCompactionModelChange],
+                    ]))
+                  }
+                >
+                  <sl-option value={ACTIVE_MODEL_OPTION_VALUE}>Use active chat model (default)</sl-option>
+                  {this.models?.map((model: any) => (
+                    <sl-option key={model.model} value={model.model}>
+                      <div class="dropdown-option">
+                        <span class="dropdown-option-label">{model.model}</span>
+                        <span class="dropdown-option-size">{this.getModelMeta(model)}</span>
+                      </div>
+                    </sl-option>
+                  ))}
+                  {compactionModelMissing && (
+                    <sl-option key={compactionModel} value={compactionModel} disabled>
+                      {compactionModel}
+                      <span slot="suffix" class="option-badge option-badge-warning">
+                        Not installed
+                      </span>
+                    </sl-option>
+                  )}
+                </sl-select>
+                {compactionModelMissing && (
+                  <div class="setting-feedback warning">
+                    <sl-icon name="info-circle" aria-hidden="true"></sl-icon>
+                    <span>Saved model "{compactionModel}" is not installed; compaction will fall back to the active chat model.</span>
+                  </div>
+                )}
+              </div>
+            </div>
+            {this.renderResetButton('compactionModel')}
           </div>
         </div>
       </div>

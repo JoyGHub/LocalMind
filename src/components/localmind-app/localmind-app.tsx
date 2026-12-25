@@ -14,9 +14,16 @@ import { imageCleanupService } from '../../services/image-cleanup.service';
 import { upscalerService } from '../../services/upscaler.service';
 import { audioRecorderService } from '../../services/speech-recognition.service';
 import { getPendingAskUserMessage } from '../../utils/ask-user';
-import { extractModelContextLength } from '../../utils/context-window';
+import {
+  getActiveCompactionMessage,
+  getDisplayAnchorMessageIdForCompaction,
+  getTrailingMessageIdsForTruncation,
+  isCompactionSummaryMessage,
+} from '../../utils/compaction';
+import { extractModelContextLength, formatCompactTokens } from '../../utils/context-window';
 import { isCloudModelName, mergeCostBreakdowns } from '../../utils/cloud-cost';
 import { cloudPricingService } from '../../services/cloud-pricing.service';
+import { compactionService } from '../../services/compaction.service';
 import type { SearchConversationSelection } from '../../services/conversation-search.service';
 
 @Component({
@@ -133,11 +140,16 @@ export class LocalMindApp {
 
       this.isWritingAnswer = true;
 
-      await chatService.executeWorkflow(this.selectedModel, this.thinkingLevel, () => {
-        if (requestId !== this.requestId) return;
-        this.requestIsPending = false;
-        this.isWritingAnswer = false;
-      });
+      await chatService.executeWorkflow(
+        this.selectedModel,
+        this.thinkingLevel,
+        () => {
+          if (requestId !== this.requestId) return;
+          this.requestIsPending = false;
+          this.isWritingAnswer = false;
+        },
+        this.models,
+      );
     } catch (error) {
       if (requestId === this.requestId) {
         Alert.error(error instanceof Error ? error.message : String(error));
@@ -161,11 +173,18 @@ export class LocalMindApp {
     this.requestIsPending = true;
     this.isWritingAnswer = true;
     try {
-      await chatService.submitUserAnswer(event.detail.answer, this.selectedModel, this.thinkingLevel, () => {
-        if (requestId !== this.requestId) return;
-        this.requestIsPending = false;
-        this.isWritingAnswer = false;
-      }, event.detail.assistantMessageId);
+      await chatService.submitUserAnswer(
+        event.detail.answer,
+        this.selectedModel,
+        this.thinkingLevel,
+        () => {
+          if (requestId !== this.requestId) return;
+          this.requestIsPending = false;
+          this.isWritingAnswer = false;
+        },
+        event.detail.assistantMessageId,
+        this.models,
+      );
     } catch (error) {
       if (requestId === this.requestId) {
         Alert.error(error instanceof Error ? error.message : String(error));
@@ -192,8 +211,67 @@ export class LocalMindApp {
     }
   }
 
+  @Listen('compactConversationRequested')
+  async handleCompactConversationRequested() {
+    await this.compactActiveConversation();
+  }
+
+  @Listen('undoCompactionRequested')
+  async handleUndoCompactionRequested(event: CustomEvent<string>) {
+    await this.undoCompaction(event.detail);
+  }
+
+  async compactActiveConversation() {
+    if (!this.selectedModel) {
+      Alert.error('Please select a model first.');
+      return;
+    }
+    if (this.requestIsPending || this.isWritingAnswer || state.isCompacting) {
+      return;
+    }
+
+    const requestId = ++this.requestId;
+    this.requestIsPending = true;
+    try {
+      const result = await compactionService.compactConversation({
+        trigger: 'manual',
+        activeModel: this.selectedModel,
+        availableModels: this.models,
+      });
+      if (!result || requestId !== this.requestId) return;
+
+      const meta = result.compactionMessage.compaction!;
+      const summary = `Compacted ${meta.compactedMessageCount} message${meta.compactedMessageCount === 1 ? '' : 's'} (~${formatCompactTokens(meta.originalTokens)} → ~${formatCompactTokens(meta.summaryTokens)} tokens).`;
+      const fallbackNote = result.fellBackToActiveModel && result.configuredModelName
+        ? ` Configured model "${result.configuredModelName}" was unavailable, so ${result.modelUsed.model} was used.`
+        : '';
+      Alert.success(`${summary}${fallbackNote}`);
+    } catch (error) {
+      if (requestId === this.requestId) {
+        Alert.error(error instanceof Error ? error.message : String(error));
+      }
+    } finally {
+      if (requestId === this.requestId) {
+        this.requestIsPending = false;
+      }
+    }
+  }
+
+  async undoCompaction(compactionMessageId: string) {
+    if (!compactionMessageId || this.requestIsPending || this.isWritingAnswer || state.isCompacting) {
+      return;
+    }
+    try {
+      await compactionService.undoCompaction(compactionMessageId);
+      Alert.success('Compaction removed. Full conversation history will be used again.');
+    } catch (error) {
+      Alert.error(`Could not undo compaction: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  }
+
   cancelActiveRequest() {
     this.requestId++;
+    compactionService.cancel();
     chatService.cancelWorkflow();
     this.requestIsPending = false;
     this.isWritingAnswer = false;
@@ -470,6 +548,7 @@ export class LocalMindApp {
           this.requestIsPending = false;
           this.isWritingAnswer = false;
         },
+        this.models,
       );
     } catch (error) {
       if (requestId === this.requestId) {
@@ -515,7 +594,7 @@ export class LocalMindApp {
       ? state.activeMessages.findIndex(message => message.workflowId === targetMessage.workflowId)
       : targetIndex;
     const removalStartIndex = startIndex >= 0 ? startIndex : targetIndex;
-    const messageIdsToRemove = state.activeMessages.slice(removalStartIndex).map(message => message.id);
+    const messageIdsToRemove = getTrailingMessageIdsForTruncation(state.activeMessages, removalStartIndex, { includeTarget: true });
 
     await storeService.removeMessagesFrom(messageIdsToRemove);
     if (requestId !== this.requestId) return;
@@ -533,6 +612,7 @@ export class LocalMindApp {
           this.requestIsPending = false;
           this.isWritingAnswer = false;
         },
+        this.models,
       );
     } catch (error) {
       if (requestId === this.requestId) {
@@ -644,7 +724,7 @@ export class LocalMindApp {
     const displayMessages: Message[] = [];
 
     for (const message of state.activeMessages) {
-      if (message.role === 'tool') {
+      if (message.role === 'tool' || isCompactionSummaryMessage(message)) {
         continue;
       }
 
@@ -716,6 +796,12 @@ export class LocalMindApp {
 
   render() {
     const displayableMessages = this.getDisplayMessages();
+    const activeCompaction = getActiveCompactionMessage(state.activeMessages);
+    const compactionAnchorId = activeCompaction
+      ? getDisplayAnchorMessageIdForCompaction(state.activeMessages, displayableMessages, activeCompaction)
+      : null;
+    const isCompacting = Boolean(state.isCompacting);
+    const controlsDisabled = this.requestIsPending || this.isWritingAnswer || isCompacting;
 
     return (
       <div class="wrapper">
@@ -750,7 +836,14 @@ export class LocalMindApp {
               <div class="current-chat">
                 <div class="messages">
                   <div class="messages-content">
-                    {displayableMessages.map((message, index) => (
+                    {activeCompaction && !compactionAnchorId && (
+                      <localmind-compaction-divider
+                        key={`compaction-${activeCompaction.id}`}
+                        message={activeCompaction}
+                        disabled={controlsDisabled}
+                      ></localmind-compaction-divider>
+                    )}
+                    {displayableMessages.map((message, index) => [
                       <localmind-message
                         key={message.id}
                         data-message-id={message.id}
@@ -769,9 +862,19 @@ export class LocalMindApp {
                         isWritingAnswer={this.isWritingAnswer && index === displayableMessages.length - 1 && message.role === 'assistant'}
                         isLastMessage={index === displayableMessages.length - 1}
                         highlighted={this.highlightedMessageId === message.id}
-                      />
-                    ))}
-                    <localmind-request-spinner requestIsPending={this.requestIsPending}></localmind-request-spinner>
+                      />,
+                      activeCompaction && compactionAnchorId === message.id ? (
+                        <localmind-compaction-divider
+                          key={`compaction-${activeCompaction.id}`}
+                          message={activeCompaction}
+                          disabled={controlsDisabled}
+                        ></localmind-compaction-divider>
+                      ) : null,
+                    ])}
+                    <localmind-request-spinner
+                      requestIsPending={this.requestIsPending || isCompacting}
+                      label={isCompacting ? 'Compacting context...' : undefined}
+                    ></localmind-request-spinner>
                   </div>
                   <div class="bottom-fade"></div>
                 </div>
@@ -782,6 +885,7 @@ export class LocalMindApp {
                 chatHistory={state.activeMessages}
                 requestIsPending={this.requestIsPending}
                 isWritingAnswer={this.isWritingAnswer}
+                isCompacting={isCompacting}
                 ollamaRunning={this.ollamaRunning}
                 thinkingLevel={this.thinkingLevel}
                 projectSources={state.activeProjectId ? state.activeProjectSources : []}

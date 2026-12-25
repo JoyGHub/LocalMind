@@ -1,4 +1,15 @@
+.spinner-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
 .requestIsPendingSpinner {
   width: 50px;
   fill: var(--lm-text-secondary);
+}
+
+.spinner-label {
+  font-size: 13px;
+  color: var(--lm-text-secondary);
 }

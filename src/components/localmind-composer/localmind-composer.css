@@ -19,7 +19,7 @@
   height: auto;
   padding-bottom: 20px;
   padding-top: 10px;
-  background: var(--lm-bg-canvas);
+  background: transparent;
 }
 
 .wrapper.inline,

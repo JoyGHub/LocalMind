@@ -10,8 +10,18 @@ import { settingsState } from './settings.service';
 import { appendMessagePart, getMessageAttachments, getMessageParts } from '../utils/message-parts';
 import { collectConversationImages, formatConversationImagesContext } from '../utils/conversation-images';
 import { getPendingAskUserMessage } from '../utils/ask-user';
+import {
+  buildCompactionSummarySystemMessage,
+  getActiveCompactionMessage,
+  getNonCompactionMessages,
+  getPostCompactionMessages,
+  getTrailingMessageIdsForTruncation,
+  shouldAutoCompact,
+} from '../utils/compaction';
+import { calculateContextUsage } from '../utils/context-window';
 import { calculateMessageCost, isCloudModelName } from '../utils/cloud-cost';
 import { cloudPricingService } from './cloud-pricing.service';
+import { compactionService } from './compaction.service';
 
 interface ChatStreamResult {
   toolCalls: ToolCall[];
@@ -32,6 +42,7 @@ export class ChatService {
   chatController!: AbortController | null;
 
   cancelWorkflow() {
+    compactionService.cancel();
     const controller = this.chatController;
     this.chatController = null;
     controller?.abort();
@@ -42,13 +53,14 @@ export class ChatService {
     model: OllamaModel,
     thinkingLevel: ThinkingLevel,
     onComplete: () => void,
+    availableModels: OllamaModel[] = [],
   ): Promise<void> {
     if (this.chatController) {
       this.chatController.abort();
       this.chatController = null;
     }
 
-    await this.executeWorkflow(model, thinkingLevel, onComplete);
+    await this.executeWorkflow(model, thinkingLevel, onComplete, availableModels);
   }
 
   async editAndRegenerate(
@@ -57,6 +69,7 @@ export class ChatService {
     model: OllamaModel,
     thinkingLevel: ThinkingLevel,
     onComplete: () => void,
+    availableModels: OllamaModel[] = [],
   ): Promise<void> {
     const targetIndex = state.activeMessages.findIndex(msg => msg.id === messageId);
     if (targetIndex === -1) {
@@ -73,7 +86,7 @@ export class ChatService {
       this.chatController = null;
     }
 
-    const trailingIds = state.activeMessages.slice(targetIndex + 1).map(msg => msg.id);
+    const trailingIds = getTrailingMessageIdsForTruncation(state.activeMessages, targetIndex, { includeTarget: false });
     if (trailingIds.length > 0) {
       await storeService.removeMessagesFrom(trailingIds);
     }
@@ -86,7 +99,7 @@ export class ChatService {
     await storeService.commitMessageToDB(updatedMessage);
 
     this.autoScrollEnabled = true;
-    await this.executeWorkflow(model, thinkingLevel, onComplete);
+    await this.executeWorkflow(model, thinkingLevel, onComplete, availableModels);
   }
 
   async recordAskUserAnswer(answer: string, bypassedCard = false, assistantMessageId?: string): Promise<Message> {
@@ -116,15 +129,21 @@ export class ChatService {
     thinkingLevel: ThinkingLevel,
     onComplete: () => void,
     assistantMessageId?: string,
+    availableModels: OllamaModel[] = [],
   ): Promise<void> {
     if (!answer.trim()) {
       throw new Error('Please provide an answer to the clarifying question.');
     }
     await this.recordAskUserAnswer(answer.trim(), false, assistantMessageId);
-    await this.executeWorkflow(model, thinkingLevel, onComplete);
+    await this.executeWorkflow(model, thinkingLevel, onComplete, availableModels);
   }
 
-  async executeWorkflow(model: OllamaModel, thinkingLevel: ThinkingLevel, onComplete: () => void): Promise<void> {
+  async executeWorkflow(
+    model: OllamaModel,
+    thinkingLevel: ThinkingLevel,
+    onComplete: () => void,
+    availableModels: OllamaModel[] = [],
+  ): Promise<void> {
     const workflowStartedAt = performance.now();
     const hasThinking = model.capabilities?.includes('thinking');
     const hasTools = model.capabilities?.includes('tools');
@@ -180,12 +199,13 @@ export class ChatService {
         timestamp: Date.now(),
       }
       : undefined;
+    const initialNonCompactionMessages = getNonCompactionMessages(state.activeMessages);
     const projectSourceMessage: Message | undefined =
       !state.isTemporaryChat &&
       state.activeProjectId &&
       state.activeProjectSources.length > 0 &&
-      state.activeMessages.some(message => message.role === 'user') &&
-      !state.activeMessages.some(message => message.role === 'assistant')
+      initialNonCompactionMessages.some(message => message.role === 'user') &&
+      !initialNonCompactionMessages.some(message => message.role === 'assistant')
         ? {
             id: nanoid(),
             role: 'system',
@@ -213,10 +233,61 @@ export class ChatService {
     const maxEmptyResponseAttempts = 1;
 
     try {
+      const ctxBeforeTurn = calculateContextUsage({
+        messages: state.activeMessages,
+        selectedModel: model,
+        contextWindow: settingsState.contextWindow,
+        projectSources: state.activeProjectId ? state.activeProjectSources : [],
+        customInstructions: settingsState.instructions,
+        toolSchemas: activeToolsSchema,
+      });
+
+      if (
+        shouldAutoCompact({
+          messages: state.activeMessages,
+          activeModel: model,
+          availableModels,
+          configuredCompactionModel: settingsState.compactionModel ?? '',
+          autoCompactEnabled: settingsState.autoCompactEnabled ?? false,
+          autoCompactCloudEnabled: settingsState.autoCompactCloudEnabled ?? false,
+          thresholdPercent: settingsState.autoCompactThreshold ?? 80,
+          usedTokens: ctxBeforeTurn.usedTokens,
+          draftTokens: 0,
+          limitTokens: ctxBeforeTurn.limitTokens,
+        })
+      ) {
+        try {
+          const compactResult = await compactionService.compactConversation({
+            trigger: 'auto',
+            activeModel: model,
+            availableModels,
+            signal: controller.signal,
+            preserveTrailingUserTurn: true,
+          });
+          if (controller.signal.aborted || !isActiveConversation()) return;
+          if (compactResult?.fellBackToActiveModel && compactResult.configuredModelName) {
+            console.warn(
+              `Configured compaction model "${compactResult.configuredModelName}" was not found; used "${compactResult.modelUsed.model}" instead.`,
+            );
+          }
+        } catch (compactError) {
+          if (controller.signal.aborted || (compactError as any)?.name === 'AbortError' || !isActiveConversation()) {
+            return;
+          }
+          const detail = compactError instanceof Error ? compactError.message : String(compactError);
+          Alert.error(`Auto-compaction failed: ${detail}. Continuing without compacting.`);
+        }
+      }
+
       while (true) {
         if (controller.signal.aborted || !isActiveConversation()) return;
 
-        const { entries: conversationImages, byMessageId: imagesByMessageId } = collectConversationImages(state.activeMessages);
+        const nonCompactionMessages = getNonCompactionMessages(state.activeMessages);
+        const activeCompaction = getActiveCompactionMessage(state.activeMessages);
+        const contextMessages = activeCompaction ? getPostCompactionMessages(state.activeMessages) : nonCompactionMessages;
+        const compactionSummaryMessage = activeCompaction ? buildCompactionSummarySystemMessage(activeCompaction) : undefined;
+
+        const { entries: conversationImages, byMessageId: imagesByMessageId } = collectConversationImages(nonCompactionMessages);
         const visionNote = hasVision
           ? ''
           : imageGenActive
@@ -238,8 +309,9 @@ export class ChatService {
         const mappedMessages: Message[] = [
           ...(instructionMessage ? [instructionMessage] : []),
           ...(projectSourceMessage ? [projectSourceMessage] : []),
+          ...(compactionSummaryMessage ? [compactionSummaryMessage] : []),
           ...(imageContextMessage ? [imageContextMessage] : []),
-          ...state.activeMessages.map(msg => {
+          ...contextMessages.map(msg => {
             let payloadContent = msg.content;
 
             if (msg.hiddenContext) {

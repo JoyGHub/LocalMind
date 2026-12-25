@@ -1,4 +1,10 @@
 import type { Message, OllamaModel, OllamaModelInfoResponse, ProjectSource } from '../types/interfaces';
+import {
+  COMPACTION_SUMMARY_FRAMING_TOKENS,
+  getActiveCompactionMessage,
+  getNonCompactionMessages,
+  getPostCompactionMessages,
+} from './compaction';
 
 export type ContextSeverity = 'normal' | 'warning' | 'high' | 'danger';
 
@@ -22,6 +28,9 @@ export interface ContextUsageSummary {
   baselineEstimateTokens: number;
   chatEstimateTokens: number;
   projectSourcesEstimateTokens: number;
+  isCompacted: boolean;
+  compactedMessageCount: number;
+  compactionSummaryTokens: number;
 }
 
 export interface ContextUsageInput {
@@ -244,6 +253,15 @@ export function getContextSeverity(percent: number): ContextSeverity {
 
 export function calculateContextUsage(input: ContextUsageInput): ContextUsageSummary {
   const messages = input.messages ?? [];
+  const nonCompactionMessages = getNonCompactionMessages(messages);
+  const activeCompaction = getActiveCompactionMessage(messages);
+  const postCompactionMessages = activeCompaction ? getPostCompactionMessages(messages) : nonCompactionMessages;
+  const isCompacted = Boolean(activeCompaction);
+  const compactedMessageCount = activeCompaction?.compaction?.compactedMessageCount ?? 0;
+  const compactionSummaryTokens = activeCompaction
+    ? estimateTextTokens(activeCompaction.content) + COMPACTION_SUMMARY_FRAMING_TOKENS
+    : 0;
+
   const selectedModel = input.selectedModel ?? undefined;
   const rawConfigured = input.contextWindow ?? DEFAULT_CONTEXT_WINDOW;
   const configuredLimit = Number.isFinite(rawConfigured) && rawConfigured > 0 ? Math.floor(rawConfigured) : DEFAULT_CONTEXT_WINDOW;
@@ -261,7 +279,7 @@ export function calculateContextUsage(input: ContextUsageInput): ContextUsageSum
     input.toolSchemas,
     input.enabledToolCount,
   );
-  const hasAssistantMessage = messages.some(msg => msg.role === 'assistant');
+  const hasAssistantMessage = nonCompactionMessages.some(msg => msg.role === 'assistant');
   const projectSourcesEstimateTokens = !hasAssistantMessage ? estimateProjectSourcesTokens(input.projectSources) : 0;
   const hasVision = Boolean(selectedModel?.capabilities?.includes('vision'));
   const draftEstimateTokens = estimateDraftTokens(input.draftText, input.attachedFiles, hasVision);
@@ -269,12 +287,12 @@ export function calculateContextUsage(input: ContextUsageInput): ContextUsageSum
   let usedTokens = 0;
   let isEstimated = true;
   let sourceLabel = 'Ready';
-  const isEmpty = messages.length === 0;
+  const isEmpty = nonCompactionMessages.length === 0;
 
   if (!isEmpty) {
     let lastStatsIndex = -1;
-    for (let i = messages.length - 1; i >= 0; i--) {
-      const msg = messages[i];
+    for (let i = postCompactionMessages.length - 1; i >= 0; i--) {
+      const msg = postCompactionMessages[i];
       if (msg.role === 'assistant' && typeof msg.generationStats?.totalTokens === 'number' && Number.isFinite(msg.generationStats.totalTokens)) {
         lastStatsIndex = i;
         break;
@@ -282,9 +300,9 @@ export function calculateContextUsage(input: ContextUsageInput): ContextUsageSum
     }
 
     if (lastStatsIndex >= 0) {
-      const lastStatsMessage = messages[lastStatsIndex];
+      const lastStatsMessage = postCompactionMessages[lastStatsIndex];
       const baseTokens = Math.max(0, Math.round(lastStatsMessage.generationStats!.totalTokens!));
-      const newerMessages = messages.slice(lastStatsIndex + 1);
+      const newerMessages = postCompactionMessages.slice(lastStatsIndex + 1);
       const newerTokens = estimateMessagesTokens(newerMessages);
       const statsModel = lastStatsMessage.generationStats?.model;
       const modelSwitched = Boolean(selectedModel?.model && statsModel && statsModel !== selectedModel.model);
@@ -301,8 +319,12 @@ export function calculateContextUsage(input: ContextUsageInput): ContextUsageSum
         isEstimated = true;
         sourceLabel = 'Estimated (pending turn)';
       }
+    } else if (activeCompaction) {
+      usedTokens = baselineEstimateTokens + compactionSummaryTokens + estimateMessagesTokens(postCompactionMessages);
+      isEstimated = true;
+      sourceLabel = 'Estimated (after compaction)';
     } else {
-      usedTokens = baselineEstimateTokens + projectSourcesEstimateTokens + estimateMessagesTokens(messages);
+      usedTokens = baselineEstimateTokens + projectSourcesEstimateTokens + estimateMessagesTokens(nonCompactionMessages);
       isEstimated = true;
       sourceLabel = 'Estimated (no Ollama stats)';
     }
@@ -338,5 +360,8 @@ export function calculateContextUsage(input: ContextUsageInput): ContextUsageSum
     baselineEstimateTokens,
     chatEstimateTokens,
     projectSourcesEstimateTokens,
+    isCompacted,
+    compactedMessageCount,
+    compactionSummaryTokens,
   };
 }

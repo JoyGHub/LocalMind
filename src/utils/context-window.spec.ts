@@ -203,4 +203,80 @@ describe('context-window utilities', () => {
     expect(summary.draftEstimateTokens).toBe(1612);
     expect(summary.draftPercent).toBeGreaterThan(0);
   });
+
+  it('measures context from summary + post-compaction messages and ignores pre-compaction stats', () => {
+    const messages: Message[] = [
+      { id: 'u1', role: 'user', content: 'Huge earlier message', timestamp: 1 },
+      {
+        id: 'a1',
+        role: 'assistant',
+        content: 'Huge earlier reply',
+        timestamp: 2,
+        generationStats: {
+          model: 'gemma3:latest',
+          totalTokens: 28000,
+          toolSchemaCount: 10,
+          agentRounds: 1,
+          toolCalls: 0,
+        },
+      },
+      { id: 'u2', role: 'user', content: 'Short follow-up', timestamp: 3 },
+      {
+        id: 'c1',
+        role: 'system',
+        content: 'Compact summary of turn 1.',
+        timestamp: 4,
+        isCompactionSummary: true,
+        compaction: {
+          upToMessageId: 'a1',
+          compactedMessageCount: 2,
+          keptRecentMessageCount: 1,
+          originalTokens: 28000,
+          summaryTokens: 55,
+          model: 'gemma3:latest',
+          createdAt: 4,
+          trigger: 'manual',
+        },
+      },
+    ];
+
+    const compactedSummary = calculateContextUsage({
+      messages,
+      selectedModel: makeModel({ model: 'gemma3:latest', contextLength: 131072, capabilities: [] }),
+      contextWindow: 32000,
+      toolSchemas: [],
+    });
+
+    expect(compactedSummary.isCompacted).toBe(true);
+    expect(compactedSummary.compactedMessageCount).toBe(2);
+    expect(compactedSummary.sourceLabel).toBe('Estimated (after compaction)');
+    expect(compactedSummary.usedTokens).toBeLessThan(200);
+
+    // Once a post-compaction assistant message has exact stats, anchor on that instead.
+    const afterReply: Message[] = [
+      ...messages,
+      {
+        id: 'a2',
+        role: 'assistant',
+        content: 'Fresh reply',
+        timestamp: 5,
+        generationStats: {
+          model: 'gemma3:latest',
+          totalTokens: 420,
+          toolSchemaCount: 0,
+          agentRounds: 1,
+          toolCalls: 0,
+        },
+      },
+    ];
+    const postReplySummary = calculateContextUsage({
+      messages: afterReply,
+      selectedModel: makeModel({ model: 'gemma3:latest', contextLength: 131072, capabilities: [] }),
+      contextWindow: 32000,
+      toolSchemas: [],
+    });
+    expect(postReplySummary.usedTokens).toBe(420);
+    expect(postReplySummary.isEstimated).toBe(false);
+    expect(postReplySummary.sourceLabel).toBe('Exact (last Ollama turn)');
+  });
 });

@@ -87,7 +87,7 @@ describe('localmind-context-indicator', () => {
     expect(page.root!.shadowRoot!.querySelector('.warning-banner')).toBeNull();
   });
 
-  it('shows warning banner at >= 85% and emits newChatRequested and openModelSettingsRequested', async () => {
+  it('shows warning banner at >= 85% and emits compactConversationRequested, newChatRequested, and openModelSettingsRequested', async () => {
     const messages: Message[] = [
       { id: 'u1', role: 'user', content: 'Long conversation', timestamp: 1 },
       {
@@ -109,8 +109,10 @@ describe('localmind-context-indicator', () => {
       components: [LocalMindContextIndicator],
       html: '<localmind-context-indicator></localmind-context-indicator>',
     });
+    const compactSpy = jest.fn();
     const newChatSpy = jest.fn();
     const settingsSpy = jest.fn();
+    page.root!.addEventListener('compactConversationRequested', compactSpy);
     page.root!.addEventListener('newChatRequested', newChatSpy);
     page.root!.addEventListener('openModelSettingsRequested', settingsSpy);
 
@@ -128,12 +130,53 @@ describe('localmind-context-indicator', () => {
     expect(warningBanner!.textContent).toContain('Approaching context limit (91%)');
 
     const buttons = warningBanner!.querySelectorAll<HTMLElement>('sl-button');
-    expect(buttons).toHaveLength(2);
+    expect(buttons).toHaveLength(3);
     buttons[0].click();
     buttons[1].click();
+    buttons[2].click();
 
+    expect(compactSpy).toHaveBeenCalledTimes(1);
     expect(newChatSpy).toHaveBeenCalledTimes(1);
     expect(settingsSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows compacted status row and disables compact button when busy or empty', async () => {
+    const messages: Message[] = [
+      { id: 'u1', role: 'user', content: 'Earlier', timestamp: 1 },
+      { id: 'a1', role: 'assistant', content: 'Earlier reply', timestamp: 2 },
+      {
+        id: 'c1',
+        role: 'system',
+        content: 'Summary',
+        timestamp: 3,
+        isCompactionSummary: true,
+        compaction: {
+          upToMessageId: 'a1',
+          compactedMessageCount: 2,
+          keptRecentMessageCount: 0,
+          originalTokens: 4000,
+          summaryTokens: 120,
+          model: 'gemma4:26b',
+          createdAt: 3,
+          trigger: 'manual',
+        },
+      },
+    ];
+
+    const page = await newSpecPage({
+      components: [LocalMindContextIndicator],
+      html: '<localmind-context-indicator></localmind-context-indicator>',
+    });
+    page.rootInstance.messages = messages;
+    page.rootInstance.selectedModel = sampleModel;
+    page.rootInstance.contextWindow = 32000;
+    page.rootInstance.isBusy = true;
+    await page.waitForChanges();
+
+    const popoverText = page.root!.shadowRoot!.querySelector('.context-popover')!.textContent!;
+    expect(popoverText).toContain('2 msgs summarized');
+    const compactBtn = page.root!.shadowRoot!.querySelector<HTMLElement>('sl-button.compact-action-btn')!;
+    expect(compactBtn.hasAttribute('disabled')).toBe(true);
   });
 
   it('notes when configured limit is capped by the selected model native max', async () => {

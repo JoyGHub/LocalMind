@@ -19,6 +19,7 @@ export class LocalMindComposer {
   @Prop() chatHistory!: Message[];
   @Prop() requestIsPending!: boolean;
   @Prop() isWritingAnswer!: boolean;
+  @Prop() isCompacting: boolean = false;
   @Prop() ollamaRunning: boolean;
   @Prop() thinkingLevel: ThinkingLevel = 'off';
   @Prop() inline: boolean = false;
@@ -110,7 +111,7 @@ export class LocalMindComposer {
   }
 
   submitPrompt() {
-    if (this.requestIsPending || this.isWritingAnswer || this.isTranscribing) return;
+    if (this.requestIsPending || this.isWritingAnswer || this.isCompacting || this.isTranscribing) return;
 
     // If currently recording, stop + transcribe + auto-send
     if (this.isListening) {
@@ -530,6 +531,8 @@ export class LocalMindComposer {
                   draftText={this.promptText}
                   attachedFiles={this.attachedFiles || []}
                   projectSources={this.projectSources || []}
+                  isBusy={this.requestIsPending || this.isWritingAnswer}
+                  isCompacting={this.isCompacting}
                 ></localmind-context-indicator>,
                 <sl-select filled class="models-dropdown" disabled={!this.ollamaRunning} value={this.selectedModel?.model} ref={(el: any) => this.setModelsSelectElement(el as HTMLSelectElement | undefined)} placement="top" hoist>
                   <div slot="prefix" class="selected-value-display">
@@ -587,7 +590,7 @@ export class LocalMindComposer {
                 <sl-tooltip content="Use Microphone" placement="top">
                   <div class="search-toggle-wrapper">
                     <sl-icon-button
-                      disabled={this.requestIsPending || this.isWritingAnswer || this.isTranscribing}
+                      disabled={this.requestIsPending || this.isWritingAnswer || this.isCompacting || this.isTranscribing}
                       name="mic"
                       label="Use Microphone"
                       onClick={() => this.toggleMicrophone()}
@@ -597,13 +600,13 @@ export class LocalMindComposer {
               )}
 
               {/* Send button */}
-              <sl-tooltip content={this.isWritingAnswer ? 'Cancel response' : this.isListening ? 'Send recording' : 'Send'} placement="top">
+              <sl-tooltip content={this.isWritingAnswer || this.isCompacting ? 'Cancel' : this.isListening ? 'Send recording' : 'Send'} placement="top">
                 <sl-icon-button
                   class="send-button"
-                  disabled={this.isTranscribing || (this.isWritingAnswer ? false : this.requestIsPending || !this.ollamaRunning)}
-                  name={this.isWritingAnswer ? 'stop-fill' : 'send'}
-                  label={this.isWritingAnswer ? 'Cancel response' : 'Send'}
-                  onClick={() => (this.isWritingAnswer ? this.cancelGeneration() : this.sendPromptViaButton())}
+                  disabled={this.isTranscribing || (this.isWritingAnswer || this.isCompacting ? false : this.requestIsPending || !this.ollamaRunning)}
+                  name={this.isWritingAnswer || this.isCompacting ? 'stop-fill' : 'send'}
+                  label={this.isWritingAnswer || this.isCompacting ? 'Cancel' : 'Send'}
+                  onClick={() => (this.isWritingAnswer || this.isCompacting ? this.cancelGeneration() : this.sendPromptViaButton())}
                 ></sl-icon-button>
               </sl-tooltip>
             </div>

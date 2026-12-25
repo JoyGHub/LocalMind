@@ -14,6 +14,7 @@
 - [localmind-sidebar](../localmind-sidebar)
 - [localmind-project-view](../localmind-project-view)
 - [localmind-temp-conv-card](../localmind-temp-conv-card)
+- [localmind-compaction-divider](../localmind-message/localmind-compaction-divider)
 - [localmind-message](../localmind-message)
 - [localmind-request-spinner](../localmind-request-spinner)
 - [localmind-composer](../localmind-composer)
@@ -28,6 +29,7 @@ graph TD;
   localmind-app --> localmind-sidebar
   localmind-app --> localmind-project-view
   localmind-app --> localmind-temp-conv-card
+  localmind-app --> localmind-compaction-divider
   localmind-app --> localmind-message
   localmind-app --> localmind-request-spinner
   localmind-app --> localmind-composer
