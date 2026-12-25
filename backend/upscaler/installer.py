@@ -1,13 +1,15 @@
 import json
 import os
 import platform
+import re
 import shutil
+import subprocess
 import threading
 import zipfile
 from datetime import datetime, timezone
 from fnmatch import fnmatch
 from pathlib import Path
-from typing import Callable, Dict, Optional
+from typing import Callable, Dict, List, Optional
 from urllib.request import Request, urlopen
 
 if __package__:
@@ -100,6 +102,85 @@ def _format_rel_path(path: Path) -> str:
         return str(path.as_posix())
 
 
+_VULKAN_DEVICE_TYPES = {
+    "PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU": "integrated",
+    "PHYSICAL_DEVICE_TYPE_DISCRETE_GPU": "discrete",
+    "PHYSICAL_DEVICE_TYPE_VIRTUAL_GPU": "virtual",
+    "PHYSICAL_DEVICE_TYPE_CPU": "cpu",
+    "PHYSICAL_DEVICE_TYPE_OTHER": "other",
+}
+
+
+def parse_vulkan_gpus(output: str) -> List[Dict]:
+    """Parse GPU indices, names, and types from `vulkaninfo --summary` output."""
+    gpus: List[Dict] = []
+    in_devices = False
+    current: Optional[Dict] = None
+
+    def flush() -> None:
+        if current is not None and current.get("id") is not None:
+            gpus.append({
+                "id": str(current["id"]),
+                "name": current.get("name") or f"GPU {current['id']}",
+                "type": current.get("type") or "other",
+            })
+
+    for raw_line in (output or "").splitlines():
+        line = raw_line.strip()
+        if not in_devices:
+            if line == "Devices:":
+                in_devices = True
+            continue
+
+        header_match = re.fullmatch(r"GPU(\d+):", line)
+        if header_match:
+            flush()
+            current = {"id": header_match.group(1), "name": "", "type": "other"}
+            continue
+
+        if current is None:
+            continue
+
+        if not raw_line.startswith((" ", "\t")) and line and not set(line) <= {"="}:
+            flush()
+            current = None
+            break
+
+        name_match = re.match(r"deviceName\s*=\s*(.+)", line)
+        if name_match:
+            current["name"] = name_match.group(1).strip()
+            continue
+
+        type_match = re.match(r"deviceType\s*=\s*(\S+)", line)
+        if type_match:
+            current["type"] = _VULKAN_DEVICE_TYPES.get(type_match.group(1).strip(), "other")
+
+    flush()
+    return gpus
+
+
+def detect_vulkan_gpus() -> List[Dict]:
+    """Return Vulkan physical devices reported by `vulkaninfo --summary`."""
+    vulkaninfo = shutil.which("vulkaninfo")
+    if not vulkaninfo:
+        return []
+    try:
+        creationflags = subprocess.CREATE_NO_WINDOW if detect_platform() == "windows" else 0
+        proc = subprocess.run(
+            [vulkaninfo, "--summary"],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=5.0,
+            check=False,
+            creationflags=creationflags,
+        )
+        return parse_vulkan_gpus(proc.stdout or "")
+    except Exception:
+        return []
+
+
 def get_status() -> Dict:
     install_dir = _active_install_dir()
     binary = find_binary()
@@ -116,6 +197,7 @@ def get_status() -> Dict:
         "repoUrl": REPO_URL,
         "platform": detect_platform(),
         "modelsDir": str(catalog._active_models_dir()),
+        "gpus": detect_vulkan_gpus(),
         "installState": dict(_INSTALL_STATE),
     }
 

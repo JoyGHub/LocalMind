@@ -459,6 +459,50 @@ class UpscalerTests(unittest.TestCase):
                 self.assertFalse(upscaled_file.exists())
                 self.assertFalse(staged_file.exists())
 
+    def test_parse_and_detect_vulkan_gpus(self):
+        sample = """ERROR: [Loader Message] Code 0 : failed to open EOSOverlayVkLayer-Win64.json
+==========
+VULKANINFO
+==========
+
+Devices:
+========
+GPU0:
+\tdeviceType         = PHYSICAL_DEVICE_TYPE_DISCRETE_GPU
+\tdeviceName         = NVIDIA GeForce RTX 3060
+GPU1:
+\tdeviceType         = PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU
+\tdeviceName         = AMD Radeon(TM) Graphics
+"""
+        self.assertEqual(
+            installer.parse_vulkan_gpus(sample),
+            [
+                {"id": "0", "name": "NVIDIA GeForce RTX 3060", "type": "discrete"},
+                {"id": "1", "name": "AMD Radeon(TM) Graphics", "type": "integrated"},
+            ],
+        )
+
+        # Stops cleanly before any unexpected trailing section
+        trailing = sample + "\nOtherSection:\n\tdeviceName = Ignored\n"
+        self.assertEqual(len(installer.parse_vulkan_gpus(trailing)), 2)
+
+        with patch.object(installer.shutil, "which", return_value=None):
+            self.assertEqual(installer.detect_vulkan_gpus(), [])
+
+        with (
+            patch.object(installer.shutil, "which", return_value="vulkaninfo"),
+            patch.object(
+                installer.subprocess,
+                "run",
+                return_value=subprocess.CompletedProcess(["vulkaninfo", "--summary"], 0, stdout=sample, stderr=""),
+            ),
+        ):
+            gpus = installer.detect_vulkan_gpus()
+            self.assertEqual(gpus[0]["name"], "NVIDIA GeForce RTX 3060")
+            resp = self.client.get("/api/upscale/status")
+            self.assertEqual(resp.status_code, 200)
+            self.assertEqual(resp.get_json()["gpus"], gpus)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -719,6 +719,12 @@ export interface UpscalerInstallProgress {
   error?: string | null;
 }
 
+export interface UpscalerGpuDevice {
+  id: string;
+  name: string;
+  type: 'integrated' | 'discrete' | 'virtual' | 'cpu' | 'other';
+}
+
 export interface UpscalerStatus {
   backendOnline: boolean;
   installed: boolean;
@@ -728,6 +734,7 @@ export interface UpscalerStatus {
   repoUrl: string;
   platform?: string;
   modelsDir?: string;
+  gpus?: UpscalerGpuDevice[];
   installState: UpscalerInstallProgress;
 }
 
