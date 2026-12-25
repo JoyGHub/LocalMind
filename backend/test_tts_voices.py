@@ -102,6 +102,14 @@ class TestTtsVoices(unittest.TestCase):
             _run_coro_sync(routes.delete_tts_voice("en_US-hfc_female-medium"))
         self.assertEqual(ctx.exception.status_code, 400)
 
+    def test_catalog_excludes_missing_ro_irina_and_includes_real_irina(self) -> None:
+        ids = {voice["id"] for voice in catalog.CATALOG_VOICES}
+        self.assertNotIn("ro_RO-irina-medium", ids)
+        self.assertIn("ru_RU-irina-medium", ids)
+        self.assertIn("ro_RO-mihai-medium", ids)
+        self.assertGreaterEqual(len(catalog.CATALOG_VOICES), 40)
+        self.assertEqual(len(ids), len(catalog.CATALOG_VOICES))
+
 
 if __name__ == "__main__":
     unittest.main()

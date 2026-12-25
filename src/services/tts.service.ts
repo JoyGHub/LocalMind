@@ -14,6 +14,7 @@ export class TtsService {
   static cachedText = '';
   static cachedCacheKey = '';
   static cachedUrl: string | null = null;
+  static requestGeneration = 0;
 
   static onStateChange: (state: { isGenerating: boolean; isPlaying: boolean; currentTime: number; duration: number }) => void = () => { };
 
@@ -62,6 +63,7 @@ export class TtsService {
     }
 
     this.stop();
+    const generation = ++this.requestGeneration;
     this.updateUI(true);
 
     const activeVoice = settingsState.defaultTtsVoice || '';
@@ -73,11 +75,12 @@ export class TtsService {
     }
 
     if (await this.isPiperAvailable()) {
-      this.cachedText = formattedText;
-      this.cachedCacheKey = cacheKey;
-      await this.generateAndPlayPiperAudio(formattedText, activeVoice);
+      if (generation !== this.requestGeneration) return;
+      await this.generateAndPlayPiperAudio(formattedText, activeVoice, cacheKey, generation);
       return;
     }
+
+    if (generation !== this.requestGeneration) return;
 
     if ('speechSynthesis' in window) {
       this.playNative(formattedText);
@@ -88,13 +91,14 @@ export class TtsService {
     Alert.error('No TTS options available.');
   }
 
-  static async previewVoice(voiceId: string, sampleText = 'The quick brown fox jumps over the lazy dog.') {
+  static async previewVoice(voiceId: string, sampleText = 'Hello! This is a short voice preview in English.') {
     const formattedText = this.formatText(sampleText);
     if (!formattedText) {
       return;
     }
 
     this.stop();
+    const generation = ++this.requestGeneration;
     this.updateUI(true);
 
     const cacheKey = `${voiceId}:${formattedText}`;
@@ -104,12 +108,12 @@ export class TtsService {
     }
 
     if (await this.isPiperAvailable()) {
-      this.cachedText = formattedText;
-      this.cachedCacheKey = cacheKey;
-      await this.generateAndPlayPiperAudio(formattedText, voiceId);
+      if (generation !== this.requestGeneration) return;
+      await this.generateAndPlayPiperAudio(formattedText, voiceId, cacheKey, generation);
       return;
     }
 
+    if (generation !== this.requestGeneration) return;
     this.updateUI(false);
     Alert.error('TTS backend is unavailable.');
   }
@@ -123,7 +127,7 @@ export class TtsService {
     }
   }
 
-  static async getVoices(): Promise<{ voices: TtsVoice[]; builtInVoiceId: string }> {
+  static async getVoices(): Promise<{ voices: TtsVoice[]; builtInVoiceId: string; voicesDir: string }> {
     const response = await fetch(`${this.apiUrl}/voices`);
     if (!response.ok) {
       const body = await response.text();
@@ -133,7 +137,19 @@ export class TtsService {
     return {
       voices: Array.isArray(data.voices) ? data.voices : [],
       builtInVoiceId: data.builtInVoiceId || 'en_US-hfc_female-medium',
+      voicesDir: data.voicesDir || 'models/tts',
     };
+  }
+
+  static invalidateCacheForVoice(voiceId: string) {
+    if (voiceId && this.cachedCacheKey.startsWith(`${voiceId}:`)) {
+      if (this.cachedUrl) {
+        URL.revokeObjectURL(this.cachedUrl);
+        this.cachedUrl = null;
+      }
+      this.cachedCacheKey = '';
+      this.cachedText = '';
+    }
   }
 
   static async downloadVoice(voiceId: string, onProgress?: (progress: TtsVoiceDownloadProgress) => void): Promise<void> {
@@ -197,7 +213,7 @@ export class TtsService {
     }
   }
 
-  static async generateAndPlayPiperAudio(text: string, voice?: string) {
+  static async generateAndPlayPiperAudio(text: string, voice?: string, cacheKey?: string, generation = this.requestGeneration) {
     try {
       this.abortController = new AbortController();
       const activeVoice = voice ?? settingsState.defaultTtsVoice ?? '';
@@ -210,23 +226,36 @@ export class TtsService {
       });
 
       if (!response.ok) {
-        const error = await response.json();
-        Alert.error('TTS Error: ' + error.detail);
-        this.updateUI(false);
+        let detail = `HTTP ${response.status}`;
+        try {
+          const payload = await response.json();
+          detail = payload?.detail || detail;
+        } catch {
+          const textBody = await response.text().catch(() => '');
+          if (textBody) detail = textBody;
+        }
+        if (generation === this.requestGeneration) {
+          Alert.error('TTS Error: ' + detail);
+          this.updateUI(false);
+        }
         return;
       }
 
       const blob = await response.blob();
+      if (generation !== this.requestGeneration) return;
+
       const url = URL.createObjectURL(blob);
 
       if (this.cachedUrl) {
         URL.revokeObjectURL(this.cachedUrl);
       }
 
+      this.cachedText = text;
+      this.cachedCacheKey = cacheKey ?? `${activeVoice || 'default'}:${text}`;
       this.cachedUrl = url;
       this.playAudioUrl(url);
     } catch (error: any) {
-      if (error.name !== 'AbortError') {
+      if (error.name !== 'AbortError' && generation === this.requestGeneration) {
         Alert.error('Network or playback error.');
         this.updateUI(false);
       }
@@ -329,6 +358,7 @@ export class TtsService {
   }
 
   static stop() {
+    this.requestGeneration++;
     if (this.abortController) {
       this.abortController.abort();
       this.abortController = null;

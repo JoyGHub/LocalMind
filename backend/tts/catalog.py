@@ -43,116 +43,69 @@ def _voice_entry(
 
 
 CATALOG_VOICES: List[Dict] = [
-    _voice_entry(
-        "en_US-hfc_female-medium",
-        "HFC Female",
-        "English (US)",
-        "en_US",
-        "Female",
-        "Medium",
-        "~63.2 MB",
-        "en/en_US/hfc_female/medium",
-    ),
-    _voice_entry(
-        "en_US-amy-medium",
-        "Amy",
-        "English (US)",
-        "en_US",
-        "Female",
-        "Medium",
-        "~63.2 MB",
-        "en/en_US/amy/medium",
-    ),
-    _voice_entry(
-        "en_US-lessac-medium",
-        "Lessac",
-        "English (US)",
-        "en_US",
-        "Female",
-        "Medium",
-        "~63.2 MB",
-        "en/en_US/lessac/medium",
-    ),
-    _voice_entry(
-        "en_US-ryan-medium",
-        "Ryan",
-        "English (US)",
-        "en_US",
-        "Male",
-        "Medium",
-        "~63.2 MB",
-        "en/en_US/ryan/medium",
-    ),
-    _voice_entry(
-        "en_GB-alba-medium",
-        "Alba",
-        "English (GB)",
-        "en_GB",
-        "Female",
-        "Medium",
-        "~63.2 MB",
-        "en/en_GB/alba/medium",
-    ),
-    _voice_entry(
-        "en_GB-alan-medium",
-        "Alan",
-        "English (GB)",
-        "en_GB",
-        "Male",
-        "Medium",
-        "~63.2 MB",
-        "en/en_GB/alan/medium",
-    ),
-    _voice_entry(
-        "ro_RO-irina-medium",
-        "Irina",
-        "Romanian",
-        "ro_RO",
-        "Female",
-        "Medium",
-        "~63.2 MB",
-        "ro/ro_RO/irina/medium",
-    ),
-    _voice_entry(
-        "ro_RO-mihai-medium",
-        "Mihai",
-        "Romanian",
-        "ro_RO",
-        "Male",
-        "Medium",
-        "~63.2 MB",
-        "ro/ro_RO/mihai/medium",
-    ),
-    _voice_entry(
-        "es_ES-davefx-medium",
-        "Davefx",
-        "Spanish (ES)",
-        "es_ES",
-        "Male",
-        "Medium",
-        "~63.2 MB",
-        "es/es_ES/davefx/medium",
-    ),
-    _voice_entry(
-        "fr_FR-siwis-medium",
-        "Siwis",
-        "French",
-        "fr_FR",
-        "Female",
-        "Medium",
-        "~63.2 MB",
-        "fr/fr_FR/siwis/medium",
-    ),
-    _voice_entry(
-        "de_DE-thorsten-medium",
-        "Thorsten",
-        "German",
-        "de_DE",
-        "Male",
-        "Medium",
-        "~63.2 MB",
-        "de/de_DE/thorsten/medium",
-    ),
+    # English (US)
+    _voice_entry("en_US-hfc_female-medium", "HFC Female", "English (US)", "en_US", "Female", "Medium", "~60.3 MB", "en/en_US/hfc_female/medium"),
+    _voice_entry("en_US-hfc_male-medium", "HFC Male", "English (US)", "en_US", "Male", "Medium", "~60.3 MB", "en/en_US/hfc_male/medium"),
+    _voice_entry("en_US-amy-medium", "Amy", "English (US)", "en_US", "Female", "Medium", "~60.3 MB", "en/en_US/amy/medium"),
+    _voice_entry("en_US-lessac-medium", "Lessac", "English (US)", "en_US", "Female", "Medium", "~60.3 MB", "en/en_US/lessac/medium"),
+    _voice_entry("en_US-lessac-high", "Lessac High", "English (US)", "en_US", "Female", "High", "~108.6 MB", "en/en_US/lessac/high"),
+    _voice_entry("en_US-ryan-medium", "Ryan", "English (US)", "en_US", "Male", "Medium", "~60.3 MB", "en/en_US/ryan/medium"),
+    _voice_entry("en_US-ryan-high", "Ryan High", "English (US)", "en_US", "Male", "High", "~115.2 MB", "en/en_US/ryan/high"),
+    _voice_entry("en_US-joe-medium", "Joe", "English (US)", "en_US", "Male", "Medium", "~60.3 MB", "en/en_US/joe/medium"),
+    _voice_entry("en_US-kristin-medium", "Kristin", "English (US)", "en_US", "Female", "Medium", "~60.6 MB", "en/en_US/kristin/medium"),
+    # English (GB)
+    _voice_entry("en_GB-alba-medium", "Alba", "English (GB)", "en_GB", "Female", "Medium", "~60.3 MB", "en/en_GB/alba/medium"),
+    _voice_entry("en_GB-alan-medium", "Alan", "English (GB)", "en_GB", "Male", "Medium", "~60.3 MB", "en/en_GB/alan/medium"),
+    _voice_entry("en_GB-cori-medium", "Cori", "English (GB)", "en_GB", "Female", "Medium", "~60.3 MB", "en/en_GB/cori/medium"),
+    _voice_entry("en_GB-cori-high", "Cori High", "English (GB)", "en_GB", "Female", "High", "~108.9 MB", "en/en_GB/cori/high"),
+    _voice_entry("en_GB-jenny_dioco-medium", "Jenny", "English (GB)", "en_GB", "Female", "Medium", "~60.3 MB", "en/en_GB/jenny_dioco/medium"),
+    _voice_entry("en_GB-northern_english_male-medium", "Northern Male", "English (GB)", "en_GB", "Male", "Medium", "~60.3 MB", "en/en_GB/northern_english_male/medium"),
+    # Romanian
+    _voice_entry("ro_RO-mihai-medium", "Mihai", "Romanian", "ro_RO", "Male", "Medium", "~60.3 MB", "ro/ro_RO/mihai/medium"),
+    # Spanish
+    _voice_entry("es_ES-davefx-medium", "Davefx", "Spanish (ES)", "es_ES", "Male", "Medium", "~60.3 MB", "es/es_ES/davefx/medium"),
+    _voice_entry("es_MX-ald-medium", "Ald", "Spanish (MX)", "es_MX", "Male", "Medium", "~60.3 MB", "es/es_MX/ald/medium"),
+    _voice_entry("es_MX-claude-high", "Claude High", "Spanish (MX)", "es_MX", "Male", "High", "~60.2 MB", "es/es_MX/claude/high"),
+    # French
+    _voice_entry("fr_FR-siwis-medium", "Siwis", "French", "fr_FR", "Female", "Medium", "~60.3 MB", "fr/fr_FR/siwis/medium"),
+    _voice_entry("fr_FR-tom-medium", "Tom", "French", "fr_FR", "Male", "Medium", "~60.6 MB", "fr/fr_FR/tom/medium"),
+    # German
+    _voice_entry("de_DE-thorsten-medium", "Thorsten", "German", "de_DE", "Male", "Medium", "~60.3 MB", "de/de_DE/thorsten/medium"),
+    _voice_entry("de_DE-thorsten-high", "Thorsten High", "German", "de_DE", "Male", "High", "~108.6 MB", "de/de_DE/thorsten/high"),
+    _voice_entry("de_DE-kerstin-medium", "Kerstin", "German", "de_DE", "Female", "Medium", "~60.3 MB", "de/de_DE/kerstin/medium"),
+    # Italian
+    _voice_entry("it_IT-paola-medium", "Paola", "Italian", "it_IT", "Female", "Medium", "~60.3 MB", "it/it_IT/paola/medium"),
+    _voice_entry("it_IT-serena-medium", "Serena", "Italian", "it_IT", "Female", "Medium", "~60.6 MB", "it/it_IT/serena/medium"),
+    _voice_entry("it_IT-serena-high", "Serena High", "Italian", "it_IT", "Female", "High", "~108.9 MB", "it/it_IT/serena/high"),
+    # Portuguese (BR)
+    _voice_entry("pt_BR-faber-medium", "Faber", "Portuguese (BR)", "pt_BR", "Male", "Medium", "~60.3 MB", "pt/pt_BR/faber/medium"),
+    _voice_entry("pt_BR-cadu-medium", "Cadu", "Portuguese (BR)", "pt_BR", "Male", "Medium", "~60.3 MB", "pt/pt_BR/cadu/medium"),
+    # Dutch
+    _voice_entry("nl_NL-pim-medium", "Pim", "Dutch", "nl_NL", "Male", "Medium", "~60.3 MB", "nl/nl_NL/pim/medium"),
+    # Polish
+    _voice_entry("pl_PL-gosia-medium", "Gosia", "Polish", "pl_PL", "Female", "Medium", "~60.3 MB", "pl/pl_PL/gosia/medium"),
+    _voice_entry("pl_PL-darkman-medium", "Darkman", "Polish", "pl_PL", "Male", "Medium", "~60.3 MB", "pl/pl_PL/darkman/medium"),
+    # Russian
+    _voice_entry("ru_RU-irina-medium", "Irina", "Russian", "ru_RU", "Female", "Medium", "~60.3 MB", "ru/ru_RU/irina/medium"),
+    _voice_entry("ru_RU-dmitri-medium", "Dmitri", "Russian", "ru_RU", "Male", "Medium", "~60.3 MB", "ru/ru_RU/dmitri/medium"),
+    # Ukrainian
+    _voice_entry("uk_UA-lada-medium", "Lada", "Ukrainian", "uk_UA", "Female", "Medium", "~60.3 MB", "uk/uk_UA/lada/medium"),
+    _voice_entry("uk_UA-tetiana-high", "Tetiana High", "Ukrainian", "uk_UA", "Female", "High", "~108.9 MB", "uk/uk_UA/tetiana/high"),
+    # Turkish
+    _voice_entry("tr_TR-dfki-medium", "DFKI", "Turkish", "tr_TR", "Male", "Medium", "~60.3 MB", "tr/tr_TR/dfki/medium"),
+    # Swedish
+    _voice_entry("sv_SE-alma-medium", "Alma", "Swedish", "sv_SE", "Female", "Medium", "~60.5 MB", "sv/sv_SE/alma/medium"),
+    # Greek
+    _voice_entry("el_GR-rapunzelina-medium", "Rapunzelina", "Greek", "el_GR", "Female", "Medium", "~60.3 MB", "el/el_GR/rapunzelina/medium"),
+    # Hungarian
+    _voice_entry("hu_HU-anna-medium", "Anna", "Hungarian", "hu_HU", "Female", "Medium", "~60.3 MB", "hu/hu_HU/anna/medium"),
+    _voice_entry("hu_HU-imre-medium", "Imre", "Hungarian", "hu_HU", "Male", "Medium", "~60.3 MB", "hu/hu_HU/imre/medium"),
+    # Czech
+    _voice_entry("cs_CZ-jirka-medium", "Jirka", "Czech", "cs_CZ", "Male", "Medium", "~60.3 MB", "cs/cs_CZ/jirka/medium"),
+    # Bulgarian
+    _voice_entry("bg_BG-dimitar-medium", "Dimitar", "Bulgarian", "bg_BG", "Male", "Medium", "~60.3 MB", "bg/bg_BG/dimitar/medium"),
+    # Chinese
+    _voice_entry("zh_CN-huayan-medium", "Huayan", "Chinese (CN)", "zh_CN", "Female", "Medium", "~60.3 MB", "zh/zh_CN/huayan/medium"),
 ]
 
 

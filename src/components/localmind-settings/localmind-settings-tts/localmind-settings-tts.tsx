@@ -5,6 +5,34 @@ import { TtsService } from '../../../services/tts.service';
 import { LocalMindSettings, TtsVoice, TtsVoiceDownloadProgress } from '../../../types/interfaces';
 
 const FALLBACK_BUILT_IN_VOICE = 'en_US-hfc_female-medium';
+const DEFAULT_PREVIEW_TEXT = 'Hello! This is a short voice preview in English.';
+
+const PREVIEW_TEXT_BY_LANGUAGE: Record<string, string> = {
+  en: DEFAULT_PREVIEW_TEXT,
+  ro: 'Salut! Aceasta este o probă de voce în limba română.',
+  es: '¡Hola! Esta es una prueba de voz en español.',
+  fr: 'Bonjour ! Ceci est un aperçu vocal en français.',
+  de: 'Hallo! Dies ist eine kurze Stimmprobe auf Deutsch.',
+  it: 'Ciao! Questa è una breve prova vocale in italiano.',
+  pt: 'Olá! Esta é uma breve amostra de voz em português.',
+  nl: 'Hallo! Dit is een korte stemtest in het Nederlands.',
+  pl: 'Cześć! To jest krótka próbka głosu po polsku.',
+  ru: 'Привет! Это короткий образец голоса на русском языке.',
+  uk: 'Привіт! Це короткий зразок голосу українською мовою.',
+  tr: 'Merhaba! Bu, Türkçe kısa bir ses örneğidir.',
+  sv: 'Hej! Det här är ett kort röstprov på svenska.',
+  el: 'Γεια σου! Αυτό είναι ένα σύντομο δείγμα φωνής στα ελληνικά.',
+  hu: 'Szia! Ez egy rövid hangminta magyar nyelven.',
+  cs: 'Ahoj! Toto je krátká ukázka hlasu v češtině.',
+  bg: 'Здравей! Това е кратък гласов пример на български език.',
+  zh: '你好！这是一段中文语音试听。',
+};
+
+function getPreviewTextForVoice(voice: TtsVoice): string {
+  const rawLocale = (voice.locale || voice.id.match(/^([a-z]{2})_[A-Z]{2}\b/)?.[0] || '').toLowerCase();
+  const lang = rawLocale.split(/[-_]/)[0];
+  return PREVIEW_TEXT_BY_LANGUAGE[lang] || DEFAULT_PREVIEW_TEXT;
+}
 
 @Component({
   tag: 'localmind-settings-tts',
@@ -15,7 +43,8 @@ export class LocalMindSettingsTts {
   @State() formValues: Partial<LocalMindSettings> = {};
   @State() voices: TtsVoice[] = [];
   @State() builtInVoiceId: string = FALLBACK_BUILT_IN_VOICE;
-  @State() activeTab: 'installed' | 'available' = 'installed';
+  @State() voicesDir = 'models/tts';
+  @State() selectedLanguage = 'all';
   @State() loading = false;
   @State() backendError = '';
   @State() downloadingVoices: Record<string, TtsVoiceDownloadProgress> = {};
@@ -24,38 +53,72 @@ export class LocalMindSettingsTts {
   @State() previewGenerating = false;
   @State() previewPlaying = false;
 
-  ttsSelectEl!: HTMLSelectElement;
+  private ttsSelectEl?: HTMLElement & { value?: string };
+  private languageFilterEl?: HTMLElement & { value?: string };
   private previousTtsStateChange?: typeof TtsService.onStateChange;
+  private boundTtsStateHandler?: typeof TtsService.onStateChange;
+  private isDisconnected = false;
+  private isStartingPreview = false;
+  private loadRequestId = 0;
+
+  private boundHandleVoiceChange: EventListener = event => {
+    const selectedVoiceId = (event.target as HTMLSelectElement | null)?.value || this.builtInVoiceId;
+    this.setDefaultVoice(selectedVoiceId);
+  };
+
+  private boundHandleLanguageFilterChange: EventListener = event => {
+    this.selectedLanguage = (event.target as HTMLSelectElement | null)?.value || 'all';
+  };
+
+  private bindElementEvents(
+    current: HTMLElement | undefined,
+    next: HTMLElement | undefined,
+    bindings: ReadonlyArray<[string, EventListener]>,
+  ): HTMLElement | undefined {
+    if (current === next) return current;
+    for (const [eventName, handler] of bindings) {
+      current?.removeEventListener(eventName, handler);
+      next?.addEventListener(eventName, handler);
+    }
+    return next;
+  }
 
   componentWillLoad() {
+    this.isDisconnected = false;
     this.previousTtsStateChange = TtsService.onStateChange;
-    TtsService.onStateChange = ttsState => {
+    this.boundTtsStateHandler = ttsState => {
       this.previousTtsStateChange?.(ttsState);
+      if (this.isDisconnected) return;
       this.previewGenerating = ttsState.isGenerating;
       this.previewPlaying = ttsState.isPlaying;
-      if (!ttsState.isGenerating && !ttsState.isPlaying) {
+      if (ttsState.isGenerating || ttsState.isPlaying) {
+        this.isStartingPreview = false;
+      } else if (!this.isStartingPreview) {
         this.previewingVoiceId = null;
       }
     };
+    TtsService.onStateChange = this.boundTtsStateHandler;
     this.syncFormValues();
-    this.loadVoices();
+    void this.loadVoices();
   }
 
   disconnectedCallback() {
+    this.isDisconnected = true;
+    this.loadRequestId++;
+    this.bindElementEvents(this.ttsSelectEl, undefined, [['sl-change', this.boundHandleVoiceChange]]);
+    this.bindElementEvents(this.languageFilterEl, undefined, [['sl-change', this.boundHandleLanguageFilterChange]]);
     if (this.previewingVoiceId) {
       TtsService.stop();
     }
-    if (this.previousTtsStateChange) {
+    if (this.boundTtsStateHandler && TtsService.onStateChange === this.boundTtsStateHandler && this.previousTtsStateChange) {
       TtsService.onStateChange = this.previousTtsStateChange;
     }
   }
 
   get installedVoices(): TtsVoice[] {
-    return this.voices.filter(voice => voice.installed);
-  }
-
-  get availableVoices(): TtsVoice[] {
-    return this.voices.filter(voice => !voice.installed);
+    return this.voices
+      .filter(voice => voice.installed)
+      .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
   }
 
   get activeDefaultVoice(): string {
@@ -66,26 +129,73 @@ export class LocalMindSettingsTts {
     return this.builtInVoiceId;
   }
 
+  private getVoiceLanguageKey(voice: TtsVoice): string {
+    return voice.locale || (voice.language || 'Other').toLowerCase().replace(/[^a-z0-9]+/g, '_');
+  }
+
+  private getLanguageOptions(): Array<{ key: string; language: string; count: number }> {
+    const groups = new Map<string, { language: string; count: number }>();
+    for (const voice of this.voices) {
+      const key = this.getVoiceLanguageKey(voice);
+      const language = voice.language || 'Other';
+      const existing = groups.get(key);
+      if (existing) {
+        existing.count += 1;
+      } else {
+        groups.set(key, { language, count: 1 });
+      }
+    }
+    return Array.from(groups.entries())
+      .map(([key, info]) => ({ key, ...info }))
+      .sort((a, b) => a.language.localeCompare(b.language, undefined, { sensitivity: 'base' }));
+  }
+
+  private sortedVoices(): TtsVoice[] {
+    const defaultId = this.activeDefaultVoice;
+    const filtered =
+      this.selectedLanguage === 'all' ? this.voices : this.voices.filter(voice => this.getVoiceLanguageKey(voice) === this.selectedLanguage);
+    return [...filtered].sort((a, b) => {
+      const aDefault = a.id === defaultId ? 0 : 1;
+      const bDefault = b.id === defaultId ? 0 : 1;
+      if (aDefault !== bDefault) return aDefault - bDefault;
+
+      const aInstalled = a.installed ? 0 : 1;
+      const bInstalled = b.installed ? 0 : 1;
+      if (aInstalled !== bInstalled) return aInstalled - bInstalled;
+
+      return a.name.localeCompare(b.name, undefined, { sensitivity: 'base' });
+    });
+  }
+
   async loadVoices() {
+    const requestId = ++this.loadRequestId;
     this.loading = true;
     this.backendError = '';
     try {
       const response = await TtsService.getVoices();
+      if (this.isDisconnected || requestId !== this.loadRequestId) return;
       this.voices = response.voices;
       this.builtInVoiceId = response.builtInVoiceId || FALLBACK_BUILT_IN_VOICE;
+      this.voicesDir = response.voicesDir || 'models/tts';
+      if (this.selectedLanguage !== 'all' && !this.voices.some(voice => this.getVoiceLanguageKey(voice) === this.selectedLanguage)) {
+        this.selectedLanguage = 'all';
+      }
       this.ensureDefaultVoice();
       this.syncFormValues();
     } catch (error) {
+      if (this.isDisconnected || requestId !== this.loadRequestId) return;
       this.backendError = error instanceof Error ? error.message : 'Unable to reach TTS backend.';
     } finally {
-      this.loading = false;
+      if (!this.isDisconnected && requestId === this.loadRequestId) {
+        this.loading = false;
+      }
     }
   }
 
   ensureDefaultVoice() {
+    if (this.installedVoices.length === 0) return;
     const savedVoice = settingsState.defaultTtsVoice;
     const hasSavedVoice = this.installedVoices.some(voice => voice.id === savedVoice);
-
     if (!hasSavedVoice) {
       settingsService.updateSetting('defaultTtsVoice', this.builtInVoiceId);
     }
@@ -98,29 +208,35 @@ export class LocalMindSettingsTts {
     };
   }
 
-  handleVoiceChange(event: Event) {
-    const target = event.target as HTMLSelectElement;
-    const selectedVoiceId = target.value || this.builtInVoiceId;
-    this.setDefaultVoice(selectedVoiceId);
-  }
-
   setDefaultVoice(voiceId: string) {
     this.formValues = {
       ...this.formValues,
       defaultTtsVoice: voiceId,
     };
+    if (this.ttsSelectEl) {
+      this.ttsSelectEl.value = voiceId;
+    }
     settingsService.updateSetting('defaultTtsVoice', voiceId);
   }
 
   async previewVoice(voice: TtsVoice) {
     if (this.previewingVoiceId === voice.id && (this.previewGenerating || this.previewPlaying)) {
+      this.isStartingPreview = false;
       TtsService.stop();
       this.previewingVoiceId = null;
       return;
     }
 
+    this.isStartingPreview = true;
     this.previewingVoiceId = voice.id;
-    await TtsService.previewVoice(voice.id);
+    try {
+      await TtsService.previewVoice(voice.id, getPreviewTextForVoice(voice));
+    } finally {
+      this.isStartingPreview = false;
+      if (!this.isDisconnected && !this.previewGenerating && !this.previewPlaying && this.previewingVoiceId === voice.id) {
+        this.previewingVoiceId = null;
+      }
+    }
   }
 
   async deleteVoice(voice: TtsVoice) {
@@ -128,20 +244,31 @@ export class LocalMindSettingsTts {
       return;
     }
 
+    if (this.previewingVoiceId === voice.id) {
+      this.isStartingPreview = false;
+      TtsService.stop();
+      this.previewingVoiceId = null;
+    }
+
     this.deletingVoiceId = voice.id;
     try {
       await TtsService.deleteVoice(voice.id);
+      TtsService.invalidateCacheForVoice(voice.id);
+      if (this.isDisconnected) return;
       const wasDefault = this.activeDefaultVoice === voice.id;
-      await this.loadVoices();
       if (wasDefault) {
         this.setDefaultVoice(this.builtInVoiceId);
       }
+      await this.loadVoices();
       Alert.success(`${voice.name} deleted.`);
     } catch (error) {
+      if (this.isDisconnected) return;
       const message = error instanceof Error ? error.message : `Failed to delete ${voice.name}.`;
       Alert.error(message);
     } finally {
-      this.deletingVoiceId = null;
+      if (!this.isDisconnected) {
+        this.deletingVoiceId = null;
+      }
     }
   }
 
@@ -161,18 +288,20 @@ export class LocalMindSettingsTts {
         percent: 0,
         downloadedBytes: 0,
         totalBytes: 0,
-        message: `Starting download for ${voice.name}...`,
+        message: `Starting download for ${voice.name}…`,
       },
     };
 
     try {
       await TtsService.downloadVoice(voice.id, progress => {
+        if (this.isDisconnected) return;
         this.downloadingVoices = {
           ...this.downloadingVoices,
           [voice.id]: progress,
         };
       });
 
+      if (this.isDisconnected) return;
       const finalProgress = this.downloadingVoices[voice.id];
       if (finalProgress?.stage === 'error') {
         Alert.error(finalProgress.error || finalProgress.message || `Failed to install ${voice.name}.`);
@@ -182,12 +311,15 @@ export class LocalMindSettingsTts {
       await this.loadVoices();
       Alert.success(`${voice.name} installed successfully.`);
     } catch (error) {
+      if (this.isDisconnected) return;
       const message = error instanceof Error ? error.message : `Failed to install ${voice.name}.`;
       Alert.error(message);
     } finally {
-      const next = { ...this.downloadingVoices };
-      delete next[voice.id];
-      this.downloadingVoices = next;
+      if (!this.isDisconnected) {
+        const next = { ...this.downloadingVoices };
+        delete next[voice.id];
+        this.downloadingVoices = next;
+      }
     }
   }
 
@@ -207,140 +339,128 @@ export class LocalMindSettingsTts {
     return nextValues;
   }
 
-  renderVoiceMeta(voice: TtsVoice) {
-    const meta = [voice.language, voice.gender, voice.quality];
-
-    if (voice.sizeLabel) {
-      meta.push(voice.sizeLabel);
-    }
-
-    return meta.filter(Boolean).join(' • ');
-  }
-
-  renderInstalledTable() {
-    const defaultVoice = this.activeDefaultVoice;
-    const installed = this.installedVoices;
-
-    if (this.loading && installed.length === 0) {
-      return <div class="voice-empty-state">Loading voices...</div>;
-    }
-
-    if (installed.length === 0) {
-      return <div class="voice-empty-state">No installed voices found.</div>;
-    }
-
+  private renderResetDefaultVoiceButton() {
     return (
-      <div class="voice-table">
-        <div class="voice-table-header">
-          <span>Voice model</span>
-          <span>Details</span>
-          <span class="actions-column">Actions</span>
-        </div>
-
-        {installed.map(voice => {
-          const isDefault = defaultVoice === voice.id;
-          const isDeleting = this.deletingVoiceId === voice.id;
-          const isPreviewing = this.previewingVoiceId === voice.id && (this.previewGenerating || this.previewPlaying);
-
-          return (
-            <div class="voice-row" key={voice.id}>
-              <div class="voice-name-cell">
-                <div class="voice-name-line">
-                  <span class="voice-name">{voice.name}</span>
-                  {voice.builtIn && <span class="voice-badge voice-badge--built-in">Built-in</span>}
-                </div>
-                <span class="voice-id-subtext">{voice.id}</span>
-                <span class="voice-meta">{this.renderVoiceMeta(voice)}</span>
-              </div>
-
-              <div class="voice-status">
-                {isDefault && <span class="voice-badge voice-badge--default">Default</span>}
-                {voice.builtIn && <span class="voice-built-in-note">Built-in voice, cannot be removed</span>}
-              </div>
-
-              <div class="voice-row-actions voice-row-actions--visible">
-                <sl-button
-                  size="small"
-                  loading={this.previewingVoiceId === voice.id && this.previewGenerating}
-                  disabled={isDeleting}
-                  onClick={() => this.previewVoice(voice)}
-                >
-                  <sl-icon slot="prefix" name={isPreviewing ? 'stop-fill' : 'volume-up'}></sl-icon>
-                  {isPreviewing ? 'Stop' : 'Preview'}
-                </sl-button>
-                {!isDefault && (
-                  <sl-button size="small" disabled={isDeleting} onClick={() => this.setDefaultVoice(voice.id)}>
-                    Set as Default
-                  </sl-button>
-                )}
-                {!voice.builtIn && (
-                  <sl-icon-button
-                    name="trash"
-                    label={`Delete ${voice.name}`}
-                    class="delete-button"
-                    disabled={isDeleting}
-                    onClick={() => this.deleteVoice(voice)}
-                  ></sl-icon-button>
-                )}
-              </div>
-            </div>
-          );
-        })}
+      <div class="reset-btn-slot">
+        <sl-tooltip content="Reset to Default" placement="bottom">
+          <sl-icon-button
+            name="arrow-counterclockwise"
+            label="Reset to Default"
+            class="reset-default-btn"
+            onClick={(event: MouseEvent) => {
+              this.setDefaultVoice(this.builtInVoiceId);
+              (event.currentTarget as HTMLElement | null)?.blur?.();
+            }}
+          ></sl-icon-button>
+        </sl-tooltip>
       </div>
     );
   }
 
-  renderAvailableTable() {
-    const available = this.availableVoices;
-
-    if (this.loading && this.voices.length === 0) {
-      return <div class="voice-empty-state">Loading available voices...</div>;
-    }
-
-    if (available.length === 0) {
-      return <div class="voice-empty-state">All catalog voices are installed.</div>;
-    }
+  private renderVoiceRow(voice: TtsVoice) {
+    const isDefault = this.activeDefaultVoice === voice.id;
+    const isDeleting = this.deletingVoiceId === voice.id;
+    const isPreviewActive = this.previewingVoiceId === voice.id && (this.previewGenerating || this.previewPlaying);
+    const progress = this.downloadingVoices[voice.id];
+    const isDownloading = Boolean(progress);
+    const subtitle = [voice.gender, voice.quality].filter(Boolean).join(' · ');
 
     return (
-      <div class="voice-table">
-        <div class="voice-table-header">
-          <span>Voice model</span>
-          <span>Details</span>
-          <span class="actions-column">Actions</span>
-        </div>
+      <div class={{ 'voice-row': true, 'is-default': isDefault, 'is-previewing': isPreviewActive }} key={voice.id}>
+        <div class="voice-row-main">
+          <div class="voice-cell-info">
+            <div class="voice-name-row">
+              <span class="voice-name">{voice.name}</span>
+              {isDefault && <span class="voice-pill voice-pill-accent">Default</span>}
+              {voice.builtIn && <span class="voice-pill">Built-in</span>}
+            </div>
+            {subtitle && <div class="voice-subtitle">{subtitle}</div>}
+          </div>
 
-        {available.map(voice => {
-          const progress = this.downloadingVoices[voice.id];
-          const isDownloading = Boolean(progress);
+          <div class="voice-cell-meta language-col numeric-col">
+            <span class="voice-primary-meta">{voice.language}</span>
+            {voice.locale && <span class="voice-secondary-meta">{voice.locale}</span>}
+          </div>
 
-          return (
-            <div class={{ 'voice-row': true, 'voice-row--downloading': isDownloading }} key={voice.id}>
-              <div class="voice-name-cell">
-                <span class="voice-name">{voice.name}</span>
-                <span class="voice-id-subtext">{voice.id}</span>
-                <span class="voice-meta">{this.renderVoiceMeta(voice)}</span>
-              </div>
+          <div class="voice-cell-meta size-col numeric-col">
+            <span class="voice-primary-meta">{voice.sizeLabel || '—'}</span>
+          </div>
 
-              <div class="voice-progress-cell">
-                {isDownloading && (
-                  <div class="voice-download-progress">
-                    <sl-progress-bar value={progress.percent || 0}></sl-progress-bar>
-                    <span class="voice-progress-text">
-                      {progress.percent}% · {progress.fileName || progress.message}
-                    </span>
-                  </div>
+          <div class="voice-cell-status">
+            {isDownloading && progress ? (
+              <span class="row-status status-downloading">{progress.percent}%</span>
+            ) : voice.installed ? (
+              <span class="row-status status-downloaded">
+                <span class="status-dot"></span>
+                <span>Installed</span>
+              </span>
+            ) : null}
+          </div>
+
+          <div class="voice-cell-actions">
+            {voice.installed ? (
+              <div class="voice-action-group">
+                <sl-tooltip content={isPreviewActive ? 'Stop preview' : 'Preview'} placement="bottom">
+                  <sl-icon-button
+                    class={{ 'voice-action-btn': true, 'preview-voice-btn': true, 'is-active': isPreviewActive }}
+                    name={isPreviewActive ? 'stop-fill' : 'volume-up'}
+                    label={isPreviewActive ? `Stop preview for ${voice.name}` : `Preview ${voice.name}`}
+                    disabled={isDeleting}
+                    onClick={(event: MouseEvent) => {
+                      void this.previewVoice(voice);
+                      (event.currentTarget as HTMLElement | null)?.blur?.();
+                    }}
+                  ></sl-icon-button>
+                </sl-tooltip>
+                {!isDefault && (
+                  <sl-tooltip content="Set as default" placement="bottom">
+                    <sl-icon-button
+                      class="voice-action-btn default-voice-btn"
+                      name="star"
+                      label={`Set ${voice.name} as default`}
+                      disabled={isDeleting}
+                      onClick={(event: MouseEvent) => {
+                        this.setDefaultVoice(voice.id);
+                        (event.currentTarget as HTMLElement | null)?.blur?.();
+                      }}
+                    ></sl-icon-button>
+                  </sl-tooltip>
+                )}
+                {!voice.builtIn && (
+                  <sl-tooltip content="Delete" placement="bottom">
+                    <sl-icon-button
+                      class="voice-action-btn delete-voice-btn"
+                      name="trash"
+                      label={`Delete ${voice.name}`}
+                      disabled={isDeleting}
+                      onClick={() => void this.deleteVoice(voice)}
+                    ></sl-icon-button>
+                  </sl-tooltip>
                 )}
               </div>
+            ) : (
+              <sl-tooltip content={isDownloading ? 'Installing…' : 'Install'} placement="bottom">
+                <sl-icon-button
+                  class="voice-action-btn download-voice-btn"
+                  name="download"
+                  label={`Install ${voice.name}`}
+                  disabled={isDownloading}
+                  onClick={() => void this.installVoice(voice)}
+                ></sl-icon-button>
+              </sl-tooltip>
+            )}
+          </div>
+        </div>
 
-              <div class="voice-row-actions voice-row-actions--visible">
-                <sl-button size="small" variant="primary" outline disabled={isDownloading} onClick={() => this.installVoice(voice)}>
-                  <sl-icon slot="prefix" name="download"></sl-icon>
-                  {isDownloading ? 'Installing...' : 'Install'}
-                </sl-button>
-              </div>
+        {isDownloading && progress && (
+          <div class="voice-download-progress">
+            <sl-progress-bar value={progress.percent || 0}></sl-progress-bar>
+            <div class="voice-progress-message">
+              File {progress.fileIndex}/{progress.totalFiles}
+              {progress.fileName ? ` · ${progress.fileName}` : ''} ({progress.percent}%)
             </div>
-          );
-        })}
+          </div>
+        )}
       </div>
     );
   }
@@ -348,104 +468,163 @@ export class LocalMindSettingsTts {
   render() {
     const defaultVoice = this.activeDefaultVoice;
     const installed = this.installedVoices;
-    const available = this.availableVoices;
+    const selectedVoice = installed.find(voice => voice.id === defaultVoice);
+    const languageOptions = this.getLanguageOptions();
+    const selectedLanguageOption = languageOptions.find(option => option.key === this.selectedLanguage);
+    const voices = this.sortedVoices();
 
     return (
       <div class="settings-section">
         <div class="settings-header">Text to Speech</div>
 
-        <div class="settings-description">
-          Manage and select the Piper TTS voice model used for speech synthesis.
-        </div>
-
-        {this.backendError && (
-          <div class="backend-error-banner">
-            <span>TTS backend unavailable ({this.backendError}). Make sure the TTS server is running on port 8000.</span>
-            <sl-button size="small" onClick={() => this.loadVoices()}>
-              Retry
-            </sl-button>
-          </div>
-        )}
-
-        <div class="setting-card">
-          <div class="setting-info">
-            <div class="setting-title">Default Voice</div>
-            <div class="setting-description">
-              This voice will be used for all Text to Speech responses.
+        <div class="settings-grid">
+          {this.backendError && (
+            <div class="setting-row">
+              <div class="status-notice danger" role="alert">
+                <div class="status-notice-content">
+                  <sl-icon name="exclamation-octagon" aria-hidden="true"></sl-icon>
+                  <span>TTS backend unavailable ({this.backendError}). Start the server on port 8000.</span>
+                </div>
+                <sl-button size="small" variant="default" onClick={() => void this.loadVoices()}>
+                  Retry
+                </sl-button>
+              </div>
+              <div class="reset-btn-slot reset-btn-spacer" aria-hidden="true"></div>
             </div>
-          </div>
+          )}
 
-          <div class="setting-control">
-            <sl-select
-              filled
-              class="voice-dropdown"
-              value={defaultVoice}
-              disabled={installed.length === 0}
-              ref={(el: any) => (this.ttsSelectEl = el as any)}
-              placement="bottom"
-              onSlChange={(event: any) => this.handleVoiceChange(event)}
-            >
-              {installed.map(voice => (
-                <sl-option key={voice.id} value={voice.id}>
-                  <div class="dropdown-option">
-                    <span class="dropdown-option-label">
-                      {voice.name} ({voice.language})
-                      {defaultVoice === voice.id && <sl-icon name="star-fill" class="default-star"></sl-icon>}
+          <div class="setting-row">
+            <div class="setting-card">
+              <div class="setting-info">
+                <div class="setting-title">Default voice</div>
+                <div class="setting-description">Piper voice used for speech synthesis.</div>
+              </div>
+
+              <div class="setting-control">
+                <sl-select
+                  class="param-select voice-dropdown"
+                  placement="bottom"
+                  aria-label="Default voice"
+                  value={defaultVoice}
+                  disabled={installed.length === 0}
+                  ref={(el: any) =>
+                    (this.ttsSelectEl = this.bindElementEvents(this.ttsSelectEl, el as HTMLElement | undefined, [['sl-change', this.boundHandleVoiceChange]]) as
+                      | (HTMLElement & { value?: string })
+                      | undefined)
+                  }
+                >
+                  <div slot="prefix" class="selected-value-display">
+                    <span class={{ 'selected-name': true, 'selected-placeholder': !selectedVoice }}>
+                      {selectedVoice ? selectedVoice.name : this.loading ? 'Loading voices…' : 'No installed voices'}
                     </span>
-                    {voice.sizeLabel && <span class="dropdown-option-size">{voice.sizeLabel}</span>}
+                    {selectedVoice && <span class="selected-divider">|</span>}
+                    {selectedVoice && <span class="selected-size">{selectedVoice.language}</span>}
                   </div>
-                </sl-option>
-              ))}
-            </sl-select>
-          </div>
-        </div>
-
-        <div class="voice-tabs">
-          <button
-            type="button"
-            class={{
-              'voice-tab': true,
-              'voice-tab--active': this.activeTab === 'installed',
-            }}
-            onClick={() => (this.activeTab = 'installed')}
-          >
-            Installed Voices ({installed.length})
-          </button>
-
-          <button
-            type="button"
-            class={{
-              'voice-tab': true,
-              'voice-tab--active': this.activeTab === 'available',
-            }}
-            onClick={() => (this.activeTab = 'available')}
-          >
-            Available Voices ({available.length})
-          </button>
-        </div>
-
-        <div class="voice-list-card">
-          <div class="voice-list-header">
-            <div>
-              <div class="voice-list-title">
-                {this.activeTab === 'installed' ? 'Installed Voices' : 'Available Voices'}
-              </div>
-              <div class="voice-list-description">
-                {this.activeTab === 'installed'
-                  ? 'Manage voice models currently installed in LocalMind.'
-                  : 'Browse and download additional Piper TTS voice models.'}
+                  {installed.map(voice => (
+                    <sl-option key={voice.id} value={voice.id}>
+                      <div class="dropdown-option">
+                        <span class="dropdown-option-label">{voice.name}</span>
+                        <span class="dropdown-option-size">{voice.language}</span>
+                      </div>
+                    </sl-option>
+                  ))}
+                </sl-select>
               </div>
             </div>
+            {this.renderResetDefaultVoiceButton()}
+          </div>
+        </div>
 
-            {this.activeTab === 'available' && (
-              <sl-button size="small" disabled={this.loading} onClick={() => this.loadVoices()}>
-                <sl-icon slot="prefix" name="arrow-clockwise"></sl-icon>
-                Refresh
-              </sl-button>
-            )}
+        <div class="voices-section">
+          <div class="setting-row subsection-header-row">
+            <div class="subsection-header-content">
+              <div class="subsection-title-group">
+                <span class="subsection-title">Voices</span>
+                {this.voices.length > 0 && (
+                  <code class="setting-param">
+                    {installed.length} / {this.voices.length} installed
+                  </code>
+                )}
+              </div>
+              <div class="subsection-actions">
+                {languageOptions.length > 1 && (
+                  <sl-select
+                    size="small"
+                    class="language-filter-select"
+                    placement="bottom"
+                    aria-label="Filter voices by language"
+                    value={this.selectedLanguage}
+                    ref={(el: any) =>
+                      (this.languageFilterEl = this.bindElementEvents(this.languageFilterEl, el as HTMLElement | undefined, [
+                        ['sl-change', this.boundHandleLanguageFilterChange],
+                      ]) as (HTMLElement & { value?: string }) | undefined)
+                    }
+                  >
+                    <div slot="prefix" class="selected-value-display filter-selected-display">
+                      <span class="selected-name">{selectedLanguageOption ? selectedLanguageOption.language : 'All languages'}</span>
+                      <span class="selected-size">{selectedLanguageOption ? selectedLanguageOption.count : this.voices.length}</span>
+                    </div>
+                    <sl-option value="all">
+                      <div class="dropdown-option">
+                        <span class="dropdown-option-label">All languages</span>
+                        <span class="dropdown-option-size">{this.voices.length}</span>
+                      </div>
+                    </sl-option>
+                    {languageOptions.map(option => (
+                      <sl-option key={option.key} value={option.key}>
+                        <div class="dropdown-option">
+                          <span class="dropdown-option-label">{option.language}</span>
+                          <span class="dropdown-option-size">{option.count}</span>
+                        </div>
+                      </sl-option>
+                    ))}
+                  </sl-select>
+                )}
+                <sl-icon-button
+                  class="refresh-btn"
+                  name="arrow-clockwise"
+                  label="Refresh voices"
+                  disabled={this.loading}
+                  onClick={() => void this.loadVoices()}
+                ></sl-icon-button>
+              </div>
+            </div>
+            <div class="reset-btn-slot reset-btn-spacer" aria-hidden="true"></div>
           </div>
 
-          {this.activeTab === 'installed' ? this.renderInstalledTable() : this.renderAvailableTable()}
+          <div class="setting-row">
+            <div class="voices-table-card">
+              {this.loading && voices.length === 0 ? (
+                <div class="voices-loading">
+                  <sl-spinner></sl-spinner>
+                  <span>Loading voices…</span>
+                </div>
+              ) : voices.length > 0 ? (
+                <div class="voices-table">
+                  <div class="voices-table-header">
+                    <span>Voice</span>
+                    <span class="numeric-col language-col">Language</span>
+                    <span class="numeric-col size-col">Size</span>
+                    <span class="status-col">Status</span>
+                    <span class="actions-col">Actions</span>
+                  </div>
+                  {voices.map(voice => this.renderVoiceRow(voice))}
+                </div>
+              ) : (
+                <div class="empty-state">No TTS voices available.</div>
+              )}
+            </div>
+            <div class="reset-btn-slot reset-btn-spacer" aria-hidden="true"></div>
+          </div>
+
+          {this.voicesDir && (
+            <div class="setting-row">
+              <div class="voices-dir-note">
+                <span>Custom voices folder:</span> <span class="install-path">{this.voicesDir}</span>
+              </div>
+              <div class="reset-btn-slot reset-btn-spacer" aria-hidden="true"></div>
+            </div>
+          )}
         </div>
       </div>
     );
