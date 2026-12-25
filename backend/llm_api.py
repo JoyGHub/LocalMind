@@ -351,6 +351,13 @@ def stream_ollama_response(
   remote_model=None,
 ):
   try:
+    use_cloud = bool(is_cloud or remote_host or remote_model or _is_cloud_model_name(model))
+    request_options = options
+    if use_cloud and isinstance(options, dict) and "num_predict" in options:
+      num_predict = options.get("num_predict")
+      if isinstance(num_predict, (int, float)) and not isinstance(num_predict, bool) and num_predict < 1:
+        request_options = {k: v for k, v in options.items() if k != "num_predict"}
+
     client, target_model = _resolve_chat_client_and_model(
       model,
       api_key=api_key,
@@ -363,7 +370,7 @@ def stream_ollama_response(
       messages=messages,
       think=think,
       tools=tools,
-      options=options,
+      options=request_options,
       stream=True,
     )
     for chunk in stream:

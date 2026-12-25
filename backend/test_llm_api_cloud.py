@@ -107,6 +107,108 @@ class LlmApiCloudChatTests(unittest.TestCase):
     fake_client.chat.assert_called_once()
     self.assertEqual(fake_client.chat.call_args.kwargs["model"], "gemma4:31b")
 
+  def test_chat_route_omits_non_positive_num_predict_for_cloud_models(self):
+    fake_client = MagicMock()
+    fake_chunk = MagicMock()
+    fake_chunk.message = {"role": "assistant", "content": "hi"}
+    fake_chunk.model_extra = None
+    fake_chunk.done = True
+    fake_chunk.done_reason = "stop"
+    fake_chunk.model = "gemma4:31b"
+    fake_chunk.total_duration = None
+    fake_chunk.prompt_eval_count = None
+    fake_chunk.prompt_eval_cached_count = None
+    fake_chunk.prompt_eval_duration = None
+    fake_chunk.eval_count = None
+    fake_chunk.eval_duration = None
+    fake_client.chat.return_value = iter([fake_chunk])
+
+    test_client = llm_api.app.test_client()
+    with patch("backend.llm_api.ollama.Client", return_value=fake_client):
+      response = test_client.post(
+        "/api/chat",
+        headers={"X-Ollama-Api-Key": "sk-header-key"},
+        json={
+          "model": "gemma4:31b:cloud",
+          "messages": [{"role": "user", "content": "hello"}],
+          "think": False,
+          "isCloud": True,
+          "options": {"temperature": 0.7, "num_predict": -1},
+        },
+      )
+      _ = response.get_data(as_text=True)
+
+    self.assertEqual(response.status_code, 200)
+    sent_options = fake_client.chat.call_args.kwargs["options"]
+    self.assertEqual(sent_options, {"temperature": 0.7})
+
+  def test_chat_route_keeps_negative_num_predict_for_local_models(self):
+    fake_chunk = MagicMock()
+    fake_chunk.message = {"role": "assistant", "content": "hi"}
+    fake_chunk.model_extra = None
+    fake_chunk.done = True
+    fake_chunk.done_reason = "stop"
+    fake_chunk.model = "gemma3:12b"
+    fake_chunk.total_duration = None
+    fake_chunk.prompt_eval_count = None
+    fake_chunk.prompt_eval_cached_count = None
+    fake_chunk.prompt_eval_duration = None
+    fake_chunk.eval_count = None
+    fake_chunk.eval_duration = None
+
+    test_client = llm_api.app.test_client()
+    with patch("backend.llm_api.ollama.chat", return_value=iter([fake_chunk])) as mock_chat:
+      response = test_client.post(
+        "/api/chat",
+        json={
+          "model": "gemma3:12b",
+          "messages": [{"role": "user", "content": "hello"}],
+          "think": False,
+          "isCloud": False,
+          "options": {"temperature": 0.7, "num_predict": -1},
+        },
+      )
+      _ = response.get_data(as_text=True)
+
+    self.assertEqual(response.status_code, 200)
+    sent_options = mock_chat.call_args.kwargs["options"]
+    self.assertEqual(sent_options, {"temperature": 0.7, "num_predict": -1})
+
+  def test_chat_route_keeps_positive_num_predict_for_cloud_models(self):
+    fake_client = MagicMock()
+    fake_chunk = MagicMock()
+    fake_chunk.message = {"role": "assistant", "content": "hi"}
+    fake_chunk.model_extra = None
+    fake_chunk.done = True
+    fake_chunk.done_reason = "stop"
+    fake_chunk.model = "gemma4:31b"
+    fake_chunk.total_duration = None
+    fake_chunk.prompt_eval_count = None
+    fake_chunk.prompt_eval_cached_count = None
+    fake_chunk.prompt_eval_duration = None
+    fake_chunk.eval_count = None
+    fake_chunk.eval_duration = None
+    fake_client.chat.return_value = iter([fake_chunk])
+
+    test_client = llm_api.app.test_client()
+    with patch("backend.llm_api.ollama.Client", return_value=fake_client):
+      response = test_client.post(
+        "/api/chat",
+        headers={"X-Ollama-Api-Key": "sk-header-key"},
+        json={
+          "model": "gemma4:31b:cloud",
+          "messages": [{"role": "user", "content": "hello"}],
+          "think": False,
+          "isCloud": True,
+          "options": {"temperature": 0.7, "num_predict": 2048},
+        },
+      )
+      _ = response.get_data(as_text=True)
+
+    self.assertEqual(response.status_code, 200)
+    sent_options = fake_client.chat.call_args.kwargs["options"]
+    self.assertEqual(sent_options, {"temperature": 0.7, "num_predict": 2048})
+
 
 if __name__ == "__main__":
   unittest.main()

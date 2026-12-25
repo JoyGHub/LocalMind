@@ -732,6 +732,40 @@ describe('ChatService.executeWorkflow generation options payload', () => {
     expect(sentOptions?.num_predict).toBe(-1);
   });
 
+  it('omits num_predict when Unlimited (-1) for cloud models while keeping positive values', async () => {
+    const cloudModel = {
+      ...model,
+      model: 'gpt-oss:120b-cloud',
+      label: 'gpt-oss:120b-cloud',
+      isCloud: true,
+    };
+
+    mockState.activeMessages = [{ id: 'u1', conversationId: 'conv-1', role: 'user', content: 'Hi', timestamp: 1 }];
+    settingsState.contextWindow = null;
+    settingsState.maxTokens = -1;
+
+    let chatSpy = jest.spyOn(ollamaService, 'chat').mockResolvedValue(makeDoneStream());
+    const chatService = new ChatService();
+    jest.spyOn(chatService, 'scrollToBottom').mockImplementation(() => {});
+
+    await chatService.executeWorkflow(cloudModel, 'off', () => {});
+
+    expect(chatSpy).toHaveBeenCalledTimes(1);
+    let sentOptions = chatSpy.mock.calls[0][5];
+    expect(sentOptions).toBeDefined();
+    expect('num_predict' in sentOptions!).toBe(false);
+    chatSpy.mockRestore();
+
+    mockState.activeMessages = [{ id: 'u2', conversationId: 'conv-1', role: 'user', content: 'Hi again', timestamp: 2 }];
+    settingsState.maxTokens = 2048;
+    chatSpy = jest.spyOn(ollamaService, 'chat').mockResolvedValue(makeDoneStream());
+
+    await chatService.executeWorkflow(cloudModel, 'off', () => {});
+
+    sentOptions = chatSpy.mock.calls[0][5];
+    expect(sentOptions?.num_predict).toBe(2048);
+  });
+
   it('omits invalid num_predict values instead of sending 0, decimals, or NaN', async () => {
     for (const badValue of [0, -5, 12.5, Number.NaN]) {
       mockState.activeMessages = [{ id: 'u1', conversationId: 'conv-1', role: 'user', content: 'Hi', timestamp: 1 }];

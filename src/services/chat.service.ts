@@ -384,9 +384,12 @@ export class ChatService {
           typeof settingsState.contextWindow === 'number' && Number.isFinite(settingsState.contextWindow) && settingsState.contextWindow > 0
             ? Math.floor(settingsState.contextWindow)
             : undefined;
+        const isCloud = isCloudModelName(model.model, model);
         const numPredictOption =
           typeof settingsState.maxTokens === 'number' && Number.isInteger(settingsState.maxTokens) && (settingsState.maxTokens === -1 || settingsState.maxTokens >= 1)
-            ? settingsState.maxTokens
+            ? isCloud && settingsState.maxTokens === -1
+              ? undefined
+              : settingsState.maxTokens
             : undefined;
 
         const chatStream = await ollamaService.chat(
@@ -403,7 +406,7 @@ export class ChatService {
             ...(numPredictOption !== undefined ? { num_predict: numPredictOption } : {}),
           },
           {
-            isCloud: isCloudModelName(model.model, model),
+            isCloud,
             remoteHost: model.remote_host,
             remoteModel: model.remote_model,
           },
