@@ -285,19 +285,24 @@ export class ChatService {
         const compactionSummaryMessage = activeCompaction ? buildCompactionSummarySystemMessage(activeCompaction) : undefined;
 
         const { entries: conversationImages, byMessageId: imagesByMessageId } = collectConversationImages(nonCompactionMessages);
-        const visionNote = hasVision
-          ? ''
-          : imageGenActive
-            ? '\nNote: This chat model cannot inspect image pixels directly; rely on the user request and pass the image ID (e.g. "img_1") to `generate_image` when editing or transforming an image.'
-            : '\nNote: This chat model cannot inspect image pixels directly; rely on the user request and call `upscale_image` when asked to upscale or enhance an image.';
+        const ocrActive = Boolean(hasTools);
+        const visionHintActions: string[] = [];
+        if (imageGenActive) visionHintActions.push('pass the image ID (e.g. "img_1") to `generate_image` when editing or transforming an image');
+        if (upscalerActive) visionHintActions.push('call `upscale_image` when asked to upscale or enhance an image');
+        if (ocrActive) visionHintActions.push('call `extract_image_text` when asked to read or extract text from an image');
+        const visionNote =
+          hasVision || visionHintActions.length === 0
+            ? ''
+            : `\nNote: This chat model cannot inspect image pixels directly; rely on the user request and ${visionHintActions.join(', or ')}.`;
         const imageContextMessage: Message | undefined =
-          (imageGenActive || upscalerActive) && conversationImages.length > 0
+          (imageGenActive || upscalerActive || ocrActive) && conversationImages.length > 0
             ? {
                 id: nanoid(),
                 role: 'system',
                 content: `${formatConversationImagesContext(conversationImages, {
                   includeImageGen: imageGenActive,
                   includeUpscaler: upscalerActive,
+                  includeOcr: ocrActive,
                 })}${visionNote}`,
                 timestamp: Date.now(),
               }

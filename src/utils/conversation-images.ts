@@ -247,12 +247,17 @@ export function resolveConversationImage(reference: string, entries: Conversatio
  */
 export function formatConversationImagesContext(
   entries: ConversationImageEntry[],
-  options: { includeImageGen?: boolean; includeUpscaler?: boolean } = { includeImageGen: true, includeUpscaler: false },
+  options: { includeImageGen?: boolean; includeUpscaler?: boolean; includeOcr?: boolean } = {
+    includeImageGen: true,
+    includeUpscaler: false,
+    includeOcr: false,
+  },
 ): string {
   if (entries.length === 0) return '';
 
   const includeImageGen = options.includeImageGen ?? true;
   const includeUpscaler = options.includeUpscaler ?? false;
+  const includeOcr = options.includeOcr ?? false;
 
   const lines = entries.map((entry, idx) => {
     const isLatest = idx === entries.length - 1;
@@ -278,6 +283,9 @@ export function formatConversationImagesContext(
     const activeLabel = active.stagedImageId || active.id;
     const dimsLabel = active.width && active.height ? ` (${active.width}x${active.height})` : '';
     capabilities.push(`AI upscaling via \`upscale_image\` (active image id: "${activeLabel}"${dimsLabel})`);
+  }
+  if (includeOcr) {
+    capabilities.push('text extraction (OCR) via `extract_image_text` (`image_id`)');
   }
 
   const header =

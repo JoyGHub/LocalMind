@@ -10,4 +10,5 @@ ollama
 Pillow
 piper-tts
 python-multipart
+rapidocr
 uvicorn

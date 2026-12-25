@@ -30,6 +30,7 @@ if __package__:
     load_catalog,
     refresh_catalog,
   )
+  from .ocr import extract_image_text
   from .system_info import normalize_system_info_request, stream_system_info
   from .web_fetch import fetch_web_page
   from .web_search import SearchProviderError, search_web
@@ -52,6 +53,7 @@ else:
     load_catalog,
     refresh_catalog,
   )
+  from ocr import extract_image_text
   from system_info import normalize_system_info_request, stream_system_info
   from web_fetch import fetch_web_page
   from web_search import SearchProviderError, search_web
@@ -129,6 +131,31 @@ def execute_code_route():
     mimetype="text/event-stream",
     headers={"Cache-Control": "no-cache, no-transform"},
   )
+
+@app.route("/api/tools/extract_image_text", methods=["POST"])
+def extract_image_text_route():
+  data = request.get_json(silent=True)
+  if not isinstance(data, dict):
+    return jsonify({"error": "A JSON request body is required"}), 400
+
+  origin = request.headers.get("Origin")
+  if origin:
+    try:
+      origin_host = urlsplit(origin).hostname
+    except ValueError:
+      origin_host = None
+    if origin_host not in {"localhost", "127.0.0.1", "::1"}:
+      return jsonify({"error": "OCR is available only to the local application."}), 403
+
+  try:
+    result = extract_image_text(data)
+  except ValueError as error:
+    return jsonify({"error": str(error)}), 400
+  except Exception as error:
+    app.logger.exception("OCR extraction failed")
+    return jsonify({"error": f"OCR extraction failed: {error}"}), 500
+
+  return jsonify(result)
 
 @app.route("/api/tools/get_system_info", methods=["POST"])
 def get_system_info_route():

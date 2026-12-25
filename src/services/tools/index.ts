@@ -23,6 +23,7 @@ import { getSystemInfoTool } from './system-info.tool';
 import { fetchWebPageTool } from './fetch-web-page.tool';
 import { askUserTool } from './ask-user.tool';
 import { renderDiagramTool } from './render-diagram.tool';
+import { extractImageTextTool } from './extract-image-text.tool';
 
 export const AVAILABLE_TOOLS: ToolDefinition[] = [
   askUserTool,
@@ -49,10 +50,10 @@ export const AVAILABLE_TOOLS: ToolDefinition[] = [
   getSystemInfoTool,
   fetchWebPageTool,
   renderDiagramTool,
+  extractImageTextTool,
   // Planned / suggested tools:
   // searchConversationsTool, // Search past conversations & messages in IndexedDB
   // searchProjectSourcesTool,// Search/read attached project sources in IndexedDB
-  // ocrImageTool,            // Extract text from an image (useful for non-vision models)
   // readLocalFileTool,       // Read files from a user-allowed local directory via backend
 ];
 
