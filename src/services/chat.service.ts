@@ -34,8 +34,6 @@ interface ChatStreamResult {
   >;
 }
 
-const MAX_TOOL_EXECUTION_ITERATIONS = 5;
-
 export class ChatService {
   private autoScrollEnabled = true;
   private trackedScrollContainers = new WeakSet<HTMLElement>();
@@ -173,7 +171,6 @@ export class ChatService {
     let emptyResponseAttempts = 0;
     let agentRounds = 0;
     let workflowToolCalls = 0;
-    let toolExecutionIterations = 0;
     let continuationPrompt: string | undefined;
     const instructionText = settingsState.instructions.filter(instruction => instruction.trim().length > 0).join('\n\n');
     const memoryGuidance = [
@@ -369,15 +366,6 @@ export class ChatService {
           continuationPrompt = undefined;
         }
 
-        if (toolExecutionIterations >= MAX_TOOL_EXECUTION_ITERATIONS) {
-          mappedMessages.push({
-            id: nanoid(),
-            role: 'system',
-            content: 'The tool execution limit for this prompt has been reached. Do not request more tools; provide the best final answer using the results already available.',
-            timestamp: Date.now(),
-          });
-        }
-
         agentRounds++;
         const generationStartedAt = performance.now();
         const numCtxOption =
@@ -396,7 +384,7 @@ export class ChatService {
           model.model,
           mappedMessages,
           activeThinkSetting && continuationAttempts === 0 && emptyResponseAttempts === 0 ? activeThinkSetting : false,
-          toolExecutionIterations < MAX_TOOL_EXECUTION_ITERATIONS ? activeToolsSchema : undefined,
+          activeToolsSchema,
           controller.signal,
           {
             temperature: settingsState.temperature,
@@ -501,7 +489,6 @@ export class ChatService {
           if (askUserCalls.length > 0) {
             const otherToolCalls = toolCallsDetected.filter(call => call.function.name !== 'ask_user');
             if (otherToolCalls.length > 0) {
-              toolExecutionIterations++;
               const roundAttachments = await toolService.executeToolCalls(otherToolCalls, conversationId!, workflowId, controller.signal, model.model);
               if (controller.signal.aborted) return;
               await persistRoundAttachments(roundAttachments);
@@ -509,29 +496,6 @@ export class ChatService {
             break;
           }
 
-          if (toolExecutionIterations >= MAX_TOOL_EXECUTION_ITERATIONS) {
-            const prefix = finalizedMessage?.content.trim() ?? '';
-            const suffix = `${prefix ? '\n\n' : ''}I reached the five-step tool execution limit, so I could not run additional tools.`;
-            const limitUpdates: Partial<Message> = {
-              content: `${prefix}${suffix}`,
-              parts: appendMessagePart(finalizedMessage ? getMessageParts(finalizedMessage) : [], { type: 'text', content: suffix }),
-              tool_calls: undefined,
-            };
-            if (isActiveConversation()) {
-              storeService.updateMessageInUI(assistantMessageId, limitUpdates);
-            }
-            const limitedMessage = isActiveConversation()
-              ? state.activeMessages.find(message => message.id === assistantMessageId)
-              : finalizedMessage
-                ? { ...finalizedMessage, ...limitUpdates }
-                : undefined;
-            if (limitedMessage) {
-              lastAssistantMessage = limitedMessage;
-              await storeService.commitMessageToDB(limitedMessage);
-            }
-            break;
-          }
-          toolExecutionIterations++;
           const roundAttachments = await toolService.executeToolCalls(toolCallsDetected, conversationId!, workflowId, controller.signal, model.model);
           if (controller.signal.aborted) return;
           await persistRoundAttachments(roundAttachments);

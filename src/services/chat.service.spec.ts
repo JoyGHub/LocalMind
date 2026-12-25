@@ -619,6 +619,42 @@ describe('ChatService BUG-06 and BUG-07 fixes', () => {
       .filter(list => list.length > 0);
     expect(allCommittedAttachments).toEqual([[img1, diag1], [img2]]);
   });
+
+  it('executes more than five consecutive tool-call rounds without hitting a limit', async () => {
+    mockState.activeMessages = [{ id: 'u1', conversationId: 'conv-1', role: 'user', content: 'Run many tools', timestamp: 1 }];
+    const makeStream = (payload: any) =>
+      new ReadableStream<Uint8Array>({
+        start(controller) {
+          controller.enqueue(new TextEncoder().encode(`data: ${JSON.stringify(payload)}\n\n`));
+          controller.close();
+        },
+      });
+
+    const toolRounds = 7;
+    const chatSpy = jest.spyOn(ollamaService, 'chat');
+    for (let i = 0; i < toolRounds; i++) {
+      chatSpy.mockResolvedValueOnce(
+        makeStream({ message: { tool_calls: [{ function: { name: 'search_web', arguments: { query: `step-${i + 1}` } } }] }, done: true }),
+      );
+    }
+    chatSpy.mockResolvedValueOnce(makeStream({ message: { content: 'Completed all 7 tool rounds.' }, done: true }));
+
+    const toolSpy = jest.spyOn(toolService, 'executeToolCalls').mockResolvedValue([]);
+    const chatService = new ChatService();
+    jest.spyOn(chatService, 'scrollToBottom').mockImplementation(() => {});
+
+    await chatService.executeWorkflow(model, 'off', () => {});
+
+    expect(toolSpy).toHaveBeenCalledTimes(toolRounds);
+    expect(chatSpy).toHaveBeenCalledTimes(toolRounds + 1);
+    for (const call of chatSpy.mock.calls) {
+      expect(call[3]).toBeDefined();
+      expect(call[3]!.length).toBeGreaterThan(0);
+    }
+    const lastAssistant = [...mockState.activeMessages].reverse().find((m: any) => m.role === 'assistant');
+    expect(lastAssistant?.content).toBe('Completed all 7 tool rounds.');
+    expect(lastAssistant?.content).not.toContain('five-step tool execution limit');
+  });
 });
 
 describe('ChatService.editAndRegenerate', () => {

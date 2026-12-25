@@ -64,7 +64,7 @@ src/
 
 Important frontend services:
 
-- `chat.service.ts`: Ollama SSE workflow, streaming, abort handling, ordered message parts, and up to five tool-execution iterations.
+- `chat.service.ts`: Ollama SSE workflow, streaming, abort handling, ordered message parts, and unlimited tool-execution iterations.
 - `tool.service.ts`: Resolves tool calls, publishes tool progress/results, and processes generated attachments.
 - `ollama.service.ts`: Calls the Flask API at `http://localhost:5000/api/*`.
 - `database.service.ts`: Dexie `LocalMindDB` with conversations, messages, settings, memories, projects, and project sources.
@@ -121,7 +121,7 @@ Feature gates:
 - `generate_image` requires the image-generation setting enabled.
 - `upscale_image` requires the upscaler setting enabled.
 
-Only expose tools for models that report the Ollama `tools` capability. The chat loop sends a tool schema to Ollama, detects `message.tool_calls`, executes the registered tools, adds each tool result to the workflow, and continues. It allows at most five tool rounds and handles ask-user questions specially. The ask-user tool is not for arbitrary plain-text clarifying questions.
+Only expose tools for models that report the Ollama `tools` capability. The chat loop sends a tool schema to Ollama, detects `message.tool_calls`, executes the registered tools, adds each tool result to the workflow, and continues without a fixed tool-round cap, handling ask-user questions specially. The ask-user tool is not for arbitrary plain-text clarifying questions.
 
 To add a tool:
 
