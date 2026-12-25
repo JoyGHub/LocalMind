@@ -17,6 +17,7 @@ export class LocalMindMessage {
   @Prop() executionMessages: Message[] = [];
   @Prop() isWritingAnswer!: boolean;
   @Prop() isLastMessage!: boolean;
+  @Prop() highlighted: boolean = false;
 
   @State() isHovered = false;
   @State() fullscreenImage: { src: string; alt: string; fileName?: string } | null = null;
@@ -194,6 +195,7 @@ export class LocalMindMessage {
               'message': true,
               'user-message': true,
               'editing': this.isEditing,
+              'highlighted': this.highlighted,
             }}
           >
             {this.isEditing ? (
@@ -259,6 +261,7 @@ export class LocalMindMessage {
         class={{
           'message': true,
           'assistant-message': true,
+          'highlighted': this.highlighted,
         }}
         onMouseEnter={() => (this.isHovered = true)}
         onMouseLeave={() => (this.isHovered = false)}

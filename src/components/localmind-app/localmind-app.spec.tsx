@@ -24,6 +24,11 @@ jest.mock('../../store/store', () => ({
     initApp: jest.fn(async () => {}),
     createNewConversation: jest.fn(async () => {}),
     appendMapWidgetToMessage: jest.fn(async () => {}),
+    switchConversation: jest.fn(async (id: string, projectId: string | null) => {
+      mockState.activeConversationId = id;
+      mockState.activeProjectId = projectId;
+      mockState.isTemporaryChat = false;
+    }),
     startTempChat: jest.fn(),
     removeMessageFromUI: jest.fn(),
     removeMessageFromDB: jest.fn(async () => {}),
@@ -106,6 +111,8 @@ describe('LocalMindApp tool-enabled prompts', () => {
     jest.restoreAllMocks();
     settingsState.keepWhisperLoaded = false;
     mockState.activeMessages = [];
+    mockState.activeConversationId = 'conv-1';
+    mockState.activeProjectId = null;
   });
 
   it('does not download a Whisper model on startup when none is installed', async () => {
@@ -287,5 +294,40 @@ describe('LocalMindApp tool-enabled prompts', () => {
     expect(displayed).toHaveLength(1);
     expect(displayed[0].attachments).toEqual([img1, img2]);
     expect(displayed[0].attachment).toEqual(img2);
+  });
+
+  it('switches conversation, scrolls to, and briefly highlights the matched message on searchConversationSelected', async () => {
+    const page = await newSpecPage({
+      components: [LocalMindApp],
+      html: '<localmind-app></localmind-app>',
+    });
+    const app = page.rootInstance as LocalMindApp;
+    mockState.activeConversationId = 'conv-old';
+    mockState.activeMessages = [
+      { id: 'm-target', conversationId: 'conv-new', role: 'assistant', content: 'Found match', timestamp: 1 },
+    ];
+    const switchMock = storeService.switchConversation as jest.Mock;
+    switchMock.mockClear();
+
+    await app.handleSearchConversationSelected(
+      new CustomEvent('searchConversationSelected', {
+        detail: {
+          conversationId: 'conv-new',
+          projectId: 'proj-1',
+          messageId: 'm-target-round-2',
+          displayMessageId: 'm-target',
+          query: 'match',
+        },
+      }),
+    );
+    await page.waitForChanges();
+    await page.waitForChanges();
+
+    expect(switchMock).toHaveBeenCalledWith('conv-new', 'proj-1');
+    expect(app.highlightedMessageId).toBe('m-target');
+    const msgEl = page.root!.shadowRoot!.querySelector('localmind-message[data-message-id="m-target"]');
+    expect(msgEl).not.toBeNull();
+    expect(msgEl!.hasAttribute('highlighted')).toBe(true);
+    app.disconnectedCallback();
   });
 });

@@ -421,4 +421,29 @@ describe('localmind-message', () => {
     const modeBadge = imageCard!.shadowRoot!.querySelector('.generated-image-mode-badge');
     expect(modeBadge?.textContent).toBe('Image-to-Image');
   });
+
+  it('applies the highlighted class for matched search jump targets', async () => {
+    const page = await newSpecPage({
+      components: [LocalMindMessage],
+      html: '<localmind-message></localmind-message>',
+    });
+    page.rootInstance.message = {
+      id: 'user-msg',
+      role: 'user',
+      content: 'Cooking pasta tips',
+      timestamp: 0,
+    };
+    page.rootInstance.highlighted = true;
+    await page.waitForChanges();
+    expect(page.root!.shadowRoot!.querySelector('.user-message')?.classList.contains('highlighted')).toBe(true);
+
+    page.rootInstance.message = {
+      id: 'assistant-msg',
+      role: 'assistant',
+      content: 'Boil salted water first.',
+      timestamp: 1,
+    };
+    await page.waitForChanges();
+    expect(page.root!.shadowRoot!.querySelector('.assistant-message')?.classList.contains('highlighted')).toBe(true);
+  });
 });

@@ -66,6 +66,72 @@
   margin: 3px;
 }
 
+.user-message.highlighted {
+  animation: user-message-highlight 2.4s ease-out both;
+}
+
+.assistant-message {
+  position: relative;
+}
+
+.assistant-message.highlighted::before {
+  content: '';
+  position: absolute;
+  inset: 4px -14px;
+  border-radius: 14px;
+  background: var(--lm-accent-soft-bg);
+  border: 1px solid var(--lm-border-accent);
+  pointer-events: none;
+  z-index: 0;
+  animation: assistant-message-highlight 2.4s ease-out both;
+}
+
+.assistant-message.highlighted > * {
+  position: relative;
+  z-index: 1;
+}
+
+@keyframes user-message-highlight {
+  0% {
+    box-shadow: 0 0 0 3px var(--lm-focus-ring);
+    border-color: var(--lm-accent-text);
+  }
+
+  70% {
+    box-shadow: 0 0 0 3px var(--lm-focus-ring);
+    border-color: var(--lm-border-accent);
+  }
+
+  100% {
+    box-shadow: 0 0 0 0 transparent;
+    border-color: var(--lm-user-bubble-border);
+  }
+}
+
+@keyframes assistant-message-highlight {
+  0% {
+    opacity: 1;
+    border-color: var(--lm-accent-text);
+  }
+
+  70% {
+    opacity: 0.9;
+    border-color: var(--lm-border-accent);
+  }
+
+  100% {
+    opacity: 0;
+    border-color: transparent;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .user-message.highlighted,
+  .assistant-message.highlighted::before {
+    animation-duration: 1.2s;
+  }
+}
+
 .user-message.editing {
   width: 100%;
   max-width: 720px;

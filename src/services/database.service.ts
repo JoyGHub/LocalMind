@@ -51,6 +51,16 @@ export class LocalMindDB extends Dexie {
 export const db = new LocalMindDB();
 
 export class DatabaseService {
+  private dataVersion = 0;
+
+  getDataVersion(): number {
+    return this.dataVersion;
+  }
+
+  private bumpDataVersion(): void {
+    this.dataVersion++;
+  }
+
   async getSavedConversations(): Promise<Conversation[]> {
     return await db.conversations
       .orderBy('updatedAt')
@@ -64,6 +74,24 @@ export class DatabaseService {
     return conversations.sort((a, b) => b.updatedAt - a.updatedAt);
   }
 
+  async getSearchCorpus(): Promise<{
+    conversations: Conversation[];
+    projects: Project[];
+    messages: Message[];
+  }> {
+    const [conversations, projects, messages] = await Promise.all([
+      db.conversations.filter(c => c.isTemporary !== true).toArray(),
+      db.projects.toArray(),
+      db.messages.filter(m => m.role === 'user' || m.role === 'assistant').toArray(),
+    ]);
+    const savedConversationIds = new Set(conversations.map(c => c.id));
+    return {
+      conversations,
+      projects,
+      messages: messages.filter(m => Boolean(m.conversationId && savedConversationIds.has(m.conversationId))),
+    };
+  }
+
   async createConversation(id: string, name: string, isTemporary: boolean = false, projectId?: string | null): Promise<void> {
     const now = Date.now();
     await db.conversations.add({
@@ -74,6 +102,7 @@ export class DatabaseService {
       isTemporary,
       projectId,
     });
+    this.bumpDataVersion();
   }
 
   async getProjects(): Promise<Project[]> {
@@ -84,18 +113,19 @@ export class DatabaseService {
     const now = Date.now();
     const project: Project = { id: crypto.randomUUID(), name: name.trim(), createdAt: now, updatedAt: now };
     await db.projects.add(project);
+    this.bumpDataVersion();
     return project;
   }
 
   async deleteProject(id: string, deleteConversations: boolean = false): Promise<Message[]> {
-    return db.transaction('rw', db.projects, db.conversations, db.messages, db.projectSources, async () => {
+    const deletedMessages = await db.transaction('rw', db.projects, db.conversations, db.messages, db.projectSources, async () => {
       const conversations = await db.conversations.where('projectId').equals(id).toArray();
       await db.projects.delete(id);
-      let deletedMessages: Message[] = [];
+      let removedMessages: Message[] = [];
       if (deleteConversations) {
         const conversationIds = conversations.map(conversation => conversation.id);
         if (conversationIds.length > 0) {
-          deletedMessages = await db.messages.where('conversationId').anyOf(conversationIds).toArray();
+          removedMessages = await db.messages.where('conversationId').anyOf(conversationIds).toArray();
           await db.messages.where('conversationId').anyOf(conversationIds).delete();
           await db.conversations.bulkDelete(conversationIds);
         }
@@ -103,8 +133,10 @@ export class DatabaseService {
         await db.conversations.where('projectId').equals(id).modify({ projectId: null });
       }
       await db.projectSources.where('projectId').equals(id).delete();
-      return deletedMessages;
+      return removedMessages;
     });
+    this.bumpDataVersion();
+    return deletedMessages;
   }
 
   async getProjectSources(projectId: string): Promise<ProjectSource[]> {
@@ -125,10 +157,12 @@ export class DatabaseService {
 
   async renameProject(id: string, newName: string): Promise<void> {
     await db.projects.update(id, { name: newName.trim(), updatedAt: Date.now() });
+    this.bumpDataVersion();
   }
 
   async assignConversationToProject(conversationId: string, projectId: string | null): Promise<void> {
     await db.conversations.update(conversationId, { projectId, updatedAt: Date.now() });
+    this.bumpDataVersion();
   }
 
   async updateConversationName(id: string, newName: string): Promise<void> {
@@ -136,15 +170,18 @@ export class DatabaseService {
       name: newName,
       updatedAt: Date.now(),
     });
+    this.bumpDataVersion();
   }
 
   async deleteConversation(id: string): Promise<Message[]> {
-    return db.transaction('rw', db.conversations, db.messages, async () => {
-      const messages = await db.messages.where('conversationId').equals(id).toArray();
+    const messages = await db.transaction('rw', db.conversations, db.messages, async () => {
+      const existingMessages = await db.messages.where('conversationId').equals(id).toArray();
       await db.conversations.delete(id);
       await db.messages.where('conversationId').equals(id).delete();
-      return messages;
+      return existingMessages;
     });
+    this.bumpDataVersion();
+    return messages;
   }
 
   async getMessagesForConversation(conversationId: string): Promise<Message[]> {
@@ -176,27 +213,36 @@ export class DatabaseService {
         });
       }
     });
+    this.bumpDataVersion();
   }
 
   async deleteMessage(id: string): Promise<Message | undefined> {
-    return db.transaction('rw', db.messages, async () => {
-      const message = await db.messages.get(id);
-      if (message) {
+    const message = await db.transaction('rw', db.messages, async () => {
+      const existing = await db.messages.get(id);
+      if (existing) {
         await db.messages.delete(id);
       }
-      return message;
+      return existing;
     });
+    if (message) {
+      this.bumpDataVersion();
+    }
+    return message;
   }
 
   async deleteMessages(ids: string[]): Promise<Message[]> {
     if (ids.length === 0) return [];
-    return db.transaction('rw', db.messages, async () => {
-      const messages = (await db.messages.bulkGet(ids)).filter((message): message is Message => Boolean(message));
-      if (messages.length > 0) {
-        await db.messages.bulkDelete(messages.map(message => message.id));
+    const messages = await db.transaction('rw', db.messages, async () => {
+      const existing = (await db.messages.bulkGet(ids)).filter((message): message is Message => Boolean(message));
+      if (existing.length > 0) {
+        await db.messages.bulkDelete(existing.map(message => message.id));
       }
-      return messages;
+      return existing;
     });
+    if (messages.length > 0) {
+      this.bumpDataVersion();
+    }
+    return messages;
   }
 
   async getSetting<T>(key: string, defaultValue: T): Promise<T> {

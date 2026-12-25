@@ -10,6 +10,7 @@
 | Property                       | Attribute           | Description | Type        | Default     |
 | ------------------------------ | ------------------- | ----------- | ----------- | ----------- |
 | `executionMessages`            | --                  |             | `Message[]` | `[]`        |
+| `highlighted`                  | `highlighted`       |             | `boolean`   | `false`     |
 | `history`                      | --                  |             | `Message[]` | `[]`        |
 | `isLastMessage` _(required)_   | `is-last-message`   |             | `boolean`   | `undefined` |
 | `isWritingAnswer` _(required)_ | `is-writing-answer` |             | `boolean`   | `undefined` |

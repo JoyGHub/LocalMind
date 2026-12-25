@@ -18,6 +18,23 @@ jest.mock('../../store/store', () => ({
   },
 }));
 
+jest.mock('../../services/conversation-search.service', () => {
+  const actual = jest.requireActual<typeof import('../../services/conversation-search.service')>('../../services/conversation-search.service');
+  return {
+    ...actual,
+    conversationSearchService: {
+      ensureIndex: jest.fn(async () => {}),
+      isIndexFresh: jest.fn(() => true),
+      searchSync: jest.fn(() => ({
+        results: [],
+        totalMatches: 0,
+        totalConversations: 0,
+        isRecentList: true,
+      })),
+    },
+  };
+});
+
 import { LocalMindSidebar } from './localmind-sidebar';
 import { LocalMindSearchConversationsModal } from '../localmind-search-conversations-modal/localmind-search-conversations-modal';
 import { initPlatformDetection, resetPlatformDetectionForTests } from '../../utils/platform';

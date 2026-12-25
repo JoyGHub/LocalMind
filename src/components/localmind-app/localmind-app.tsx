@@ -17,6 +17,7 @@ import { getPendingAskUserMessage } from '../../utils/ask-user';
 import { extractModelContextLength } from '../../utils/context-window';
 import { isCloudModelName, mergeCostBreakdowns } from '../../utils/cloud-cost';
 import { cloudPricingService } from '../../services/cloud-pricing.service';
+import type { SearchConversationSelection } from '../../services/conversation-search.service';
 
 @Component({
   tag: 'localmind-app',
@@ -36,6 +37,7 @@ export class LocalMindApp {
   @State() isAppReady: boolean = false;
   @State() showSplash: boolean = true;
   @State() sidebarCollapsed: boolean = false;
+  @State() highlightedMessageId: string | null = null;
 
   requestId = 0;
   ollamaRunning!: boolean;
@@ -43,6 +45,10 @@ export class LocalMindApp {
   listenCardEl: any;
   modelsCardEl: any;
   sidebarEl: any;
+  private scrollToken = 0;
+  private highlightTimer: ReturnType<typeof setTimeout> | null = null;
+  private scrollFrameId: number | null = null;
+  private pendingMessageScroll: { conversationId: string; targetMessageId: string; token: number; attempts: number } | null = null;
 
   @Listen('promptEvent')
   async handlePromptEvent(event: CustomEvent<{ text: string; files: File[] }>) {
@@ -267,6 +273,7 @@ export class LocalMindApp {
 
   @Listen('newChatEvent')
   handleNewChatEvent() {
+    this.clearPendingScrollAndHighlight();
     this.cancelActiveRequest();
     this.applyDefaultModel();
   }
@@ -289,6 +296,7 @@ export class LocalMindApp {
 
   @Listen('projectChangeEvent')
   handleProjectChangeEvent() {
+    this.clearPendingScrollAndHighlight();
     this.cancelActiveRequest();
   }
 
@@ -298,6 +306,7 @@ export class LocalMindApp {
   }
 
   startTemporaryChat() {
+    this.clearPendingScrollAndHighlight();
     storeService.startTempChat();
     this.cancelActiveRequest();
     this.applyDefaultModel();
@@ -305,7 +314,122 @@ export class LocalMindApp {
 
   @Listen('conversationChangeEvent')
   handleConversationChangeEvent() {
+    this.clearPendingScrollAndHighlight();
     this.cancelActiveRequest();
+  }
+
+  @Listen('searchConversationSelected')
+  async handleSearchConversationSelected(event: CustomEvent<SearchConversationSelection>) {
+    const detail = event.detail;
+    if (!detail?.conversationId) return;
+
+    const targetMessageId = detail.displayMessageId || detail.messageId || null;
+    this.clearPendingScrollAndHighlight();
+    const token = this.scrollToken;
+
+    const needsSwitch = state.activeConversationId !== detail.conversationId || state.isTemporaryChat;
+    if (needsSwitch) {
+      this.cancelActiveRequest();
+      try {
+        await storeService.switchConversation(detail.conversationId, detail.projectId ?? null);
+      } catch (error) {
+        if (token === this.scrollToken) {
+          Alert.error(`Error loading conversation: ${error instanceof Error ? error.message : String(error)}`);
+        }
+        return;
+      }
+      if (token !== this.scrollToken) return;
+    }
+
+    if (!targetMessageId) return;
+
+    this.pendingMessageScroll = {
+      conversationId: detail.conversationId,
+      targetMessageId,
+      token,
+      attempts: 0,
+    };
+    this.attemptPendingMessageScroll();
+  }
+
+  private clearPendingScrollAndHighlight() {
+    this.scrollToken++;
+    this.pendingMessageScroll = null;
+    this.highlightedMessageId = null;
+    if (this.highlightTimer !== null) {
+      clearTimeout(this.highlightTimer);
+      this.highlightTimer = null;
+    }
+    if (this.scrollFrameId !== null) {
+      cancelAnimationFrame(this.scrollFrameId);
+      this.scrollFrameId = null;
+    }
+  }
+
+  private attemptPendingMessageScroll() {
+    const pending = this.pendingMessageScroll;
+    if (!pending || pending.token !== this.scrollToken) {
+      return;
+    }
+
+    if (state.activeConversationId !== pending.conversationId || state.isTemporaryChat) {
+      this.pendingMessageScroll = null;
+      return;
+    }
+
+    const messageElements = Array.from(this.el.shadowRoot?.querySelectorAll<HTMLElement>('localmind-message') ?? []);
+    const targetEl = messageElements.find(el => el.getAttribute('data-message-id') === pending.targetMessageId);
+    const container = this.el.shadowRoot?.querySelector<HTMLElement>('.messages');
+
+    if (targetEl && container) {
+      this.pendingMessageScroll = null;
+      if (this.scrollFrameId !== null) {
+        cancelAnimationFrame(this.scrollFrameId);
+        this.scrollFrameId = null;
+      }
+      const containerRect = container.getBoundingClientRect();
+      const targetRect = targetEl.getBoundingClientRect();
+      if (containerRect.height > 0 && targetRect.height > 0) {
+        const desiredOffset = Math.max(76, Math.min(180, (container.clientHeight - Math.min(targetRect.height, container.clientHeight * 0.5)) / 2));
+        const nextTop = Math.max(0, container.scrollTop + (targetRect.top - containerRect.top) - desiredOffset);
+        if (typeof container.scrollTo === 'function') {
+          container.scrollTo({ top: nextTop, behavior: 'smooth' });
+        } else {
+          container.scrollTop = nextTop;
+        }
+      } else {
+        targetEl.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
+      }
+
+      this.highlightedMessageId = pending.targetMessageId;
+      this.highlightTimer = setTimeout(() => {
+        if (pending.token === this.scrollToken) {
+          this.highlightedMessageId = null;
+        }
+        this.highlightTimer = null;
+      }, 2400);
+      return;
+    }
+
+    if (pending.attempts >= 20) {
+      this.pendingMessageScroll = null;
+      return;
+    }
+
+    pending.attempts++;
+    if (this.scrollFrameId !== null) {
+      cancelAnimationFrame(this.scrollFrameId);
+    }
+    this.scrollFrameId = requestAnimationFrame(() => {
+      this.scrollFrameId = null;
+      this.attemptPendingMessageScroll();
+    });
+  }
+
+  componentDidRender() {
+    if (this.pendingMessageScroll) {
+      this.attemptPendingMessageScroll();
+    }
   }
 
   @Listen('pagehide', { target: 'window' })
@@ -453,6 +577,7 @@ export class LocalMindApp {
     if (this.pollInterval) {
       clearInterval(this.pollInterval);
     }
+    this.clearPendingScrollAndHighlight();
   }
 
   private async preloadInstalledWhisperModel() {
@@ -628,6 +753,7 @@ export class LocalMindApp {
                     {displayableMessages.map((message, index) => (
                       <localmind-message
                         key={message.id}
+                        data-message-id={message.id}
                         message={message}
                         history={state.activeMessages}
                         executionMessages={
@@ -642,6 +768,7 @@ export class LocalMindApp {
                         }
                         isWritingAnswer={this.isWritingAnswer && index === displayableMessages.length - 1 && message.role === 'assistant'}
                         isLastMessage={index === displayableMessages.length - 1}
+                        highlighted={this.highlightedMessageId === message.id}
                       />
                     ))}
                     <localmind-request-spinner requestIsPending={this.requestIsPending}></localmind-request-spinner>

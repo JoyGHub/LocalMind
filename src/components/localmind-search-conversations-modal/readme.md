@@ -12,6 +12,13 @@
 | `open`   | `open`    |             | `boolean` | `false` |
 
 
+## Events
+
+| Event                        | Description | Type                                       |
+| ---------------------------- | ----------- | ------------------------------------------ |
+| `searchConversationSelected` |             | `CustomEvent<SearchConversationSelection>` |
+
+
 ## Methods
 
 ### `hide() => Promise<void>`

@@ -8,9 +8,11 @@ import { HTMLStencilElement, JSXBase } from "@stencil/core/internal";
 import { LocalMindSettings, Message, OllamaModel, ProjectSource, SendMessageShortcut, ThinkingLevel, ToolCall, UnitSystem } from "./types/interfaces";
 import { MapWidgetData } from "./utils/utility";
 import { OllamaModel as OllamaModel1 } from "./components";
+import { SearchConversationSelection } from "./services/conversation-search.service";
 export { LocalMindSettings, Message, OllamaModel, ProjectSource, SendMessageShortcut, ThinkingLevel, ToolCall, UnitSystem } from "./types/interfaces";
 export { MapWidgetData } from "./utils/utility";
 export { OllamaModel as OllamaModel1 } from "./components";
+export { SearchConversationSelection } from "./services/conversation-search.service";
 export namespace Components {
     interface LocalmindAboutModal {
         "hide": () => Promise<void>;
@@ -111,6 +113,7 @@ export namespace Components {
     }
     interface LocalmindMessage {
         "executionMessages": Message[];
+        "highlighted": boolean;
         "history": Message[];
         "isLastMessage": boolean;
         "isWritingAnswer": boolean;
@@ -380,6 +383,10 @@ export interface LocalmindQuestionCardCustomEvent<T> extends CustomEvent<T> {
 export interface LocalmindRenameModalCustomEvent<T> extends CustomEvent<T> {
     detail: T;
     target: HTMLLocalmindRenameModalElement;
+}
+export interface LocalmindSearchConversationsModalCustomEvent<T> extends CustomEvent<T> {
+    detail: T;
+    target: HTMLLocalmindSearchConversationsModalElement;
 }
 export interface LocalmindSidebarCustomEvent<T> extends CustomEvent<T> {
     detail: T;
@@ -904,7 +911,18 @@ declare global {
         prototype: HTMLLocalmindRequestSpinnerElement;
         new (): HTMLLocalmindRequestSpinnerElement;
     };
+    interface HTMLLocalmindSearchConversationsModalElementEventMap {
+        "searchConversationSelected": SearchConversationSelection;
+    }
     interface HTMLLocalmindSearchConversationsModalElement extends Components.LocalmindSearchConversationsModal, HTMLStencilElement {
+        addEventListener<K extends keyof HTMLLocalmindSearchConversationsModalElementEventMap>(type: K, listener: (this: HTMLLocalmindSearchConversationsModalElement, ev: LocalmindSearchConversationsModalCustomEvent<HTMLLocalmindSearchConversationsModalElementEventMap[K]>) => any, options?: boolean | AddEventListenerOptions): void;
+        addEventListener<K extends keyof DocumentEventMap>(type: K, listener: (this: Document, ev: DocumentEventMap[K]) => any, options?: boolean | AddEventListenerOptions): void;
+        addEventListener<K extends keyof HTMLElementEventMap>(type: K, listener: (this: HTMLElement, ev: HTMLElementEventMap[K]) => any, options?: boolean | AddEventListenerOptions): void;
+        addEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | AddEventListenerOptions): void;
+        removeEventListener<K extends keyof HTMLLocalmindSearchConversationsModalElementEventMap>(type: K, listener: (this: HTMLLocalmindSearchConversationsModalElement, ev: LocalmindSearchConversationsModalCustomEvent<HTMLLocalmindSearchConversationsModalElementEventMap[K]>) => any, options?: boolean | EventListenerOptions): void;
+        removeEventListener<K extends keyof DocumentEventMap>(type: K, listener: (this: Document, ev: DocumentEventMap[K]) => any, options?: boolean | EventListenerOptions): void;
+        removeEventListener<K extends keyof HTMLElementEventMap>(type: K, listener: (this: HTMLElement, ev: HTMLElementEventMap[K]) => any, options?: boolean | EventListenerOptions): void;
+        removeEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | EventListenerOptions): void;
     }
     var HTMLLocalmindSearchConversationsModalElement: {
         prototype: HTMLLocalmindSearchConversationsModalElement;
@@ -1233,6 +1251,7 @@ declare namespace LocalJSX {
     }
     interface LocalmindMessage {
         "executionMessages"?: Message[];
+        "highlighted"?: boolean;
         "history"?: Message[];
         "isLastMessage": boolean;
         "isWritingAnswer": boolean;
@@ -1337,6 +1356,7 @@ declare namespace LocalJSX {
         "requestIsPending"?: boolean;
     }
     interface LocalmindSearchConversationsModal {
+        "onSearchConversationSelected"?: (event: LocalmindSearchConversationsModalCustomEvent<SearchConversationSelection>) => void;
         "open"?: boolean;
     }
     interface LocalmindSettingTab {
