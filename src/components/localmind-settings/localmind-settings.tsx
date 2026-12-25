@@ -115,7 +115,7 @@ export class LocalMindSettings {
       { id: 'image-gen', title: 'Image Generation', subtitle: 'Local diffusion engine & models', icon: 'image' },
       { id: 'upscaler', title: 'Image Upscaler', subtitle: 'Local AI upscaling & models', icon: 'arrows-angle-expand' },
       { id: 'web-search', title: 'Web Search', subtitle: 'Search provider and API keys', icon: 'globe' },
-      { id: 'serpapi', title: 'SerpApi', subtitle: 'Reverse image search & Lens', icon: 'camera' },
+      { id: 'serpapi', title: 'Reverse Image Search', subtitle: 'Google Lens via SerpApi', icon: 'camera' },
       { id: 'tts', title: 'Text to Speech', subtitle: 'Voice models settings', icon: 'volume-up' },
       { id: 'voice', title: 'Voice & Dictation', subtitle: 'Whisper models & speech speed', icon: 'mic' },
     ];

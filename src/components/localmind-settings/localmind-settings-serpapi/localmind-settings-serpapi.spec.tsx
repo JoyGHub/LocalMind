@@ -29,7 +29,7 @@ jest.mock('../../../services/serpapi.service', () => ({
 }));
 
 import { serpApiService } from '../../../services/serpapi.service';
-import { settingsState } from '../../../services/settings.service';
+import { settingsService, settingsState } from '../../../services/settings.service';
 import { LocalMindSettingsSerpApi } from './localmind-settings-serpapi';
 
 describe('localmind-settings-serpapi', () => {
@@ -54,6 +54,8 @@ describe('localmind-settings-serpapi', () => {
     });
 
     const shadow = page.root!.shadowRoot!;
+    expect(shadow.querySelector('.settings-header')?.textContent).toBe('Reverse Image Search');
+
     const enabledSwitch = shadow.querySelector('#serpapi-enabled') as HTMLElement & { checked: boolean };
     enabledSwitch.checked = true;
     enabledSwitch.dispatchEvent(new CustomEvent('sl-change', { bubbles: true }));
@@ -115,9 +117,8 @@ describe('localmind-settings-serpapi', () => {
     });
 
     const shadow = page.root!.shadowRoot!;
-    const buttons = Array.from(shadow.querySelectorAll('sl-button'));
-    const testBtn = buttons.find(btn => btn.textContent?.includes('Test & Check Quota')) as HTMLElement;
-    expect(testBtn).toBeTruthy();
+    const testBtn = shadow.querySelector('.api-key-control sl-button') as HTMLElement;
+    expect(testBtn?.textContent?.trim()).toBe('Test');
 
     testBtn.click();
     await page.waitForChanges();
@@ -125,8 +126,28 @@ describe('localmind-settings-serpapi', () => {
     await page.waitForChanges();
 
     expect(serpApiService.getAccountInfo).toHaveBeenCalledWith('valid-key');
+    expect(shadow.querySelector('.quota-card')).not.toBeNull();
     expect(shadow.textContent).toContain('Free Plan');
     expect(shadow.textContent).toContain('240');
     expect(shadow.textContent).toContain('50/hr');
+  });
+
+  it('resets toggle and default controls to their defaults', async () => {
+    const page = await newSpecPage({
+      components: [LocalMindSettingsSerpApi],
+      html: '<localmind-settings-serpapi></localmind-settings-serpapi>',
+    });
+
+    const resetButtons = Array.from(page.root!.shadowRoot!.querySelectorAll<HTMLElement>('sl-icon-button.reset-default-btn'));
+    expect(resetButtons).toHaveLength(7);
+    resetButtons.forEach(btn => btn.click());
+
+    expect(settingsService.updateSetting).toHaveBeenCalledWith('serpapiEnabled', false);
+    expect(settingsService.updateSetting).toHaveBeenCalledWith('serpapiLensType', 'all');
+    expect(settingsService.updateSetting).toHaveBeenCalledWith('serpapiMaxResults', 8);
+    expect(settingsService.updateSetting).toHaveBeenCalledWith('serpapiSafeSearch', 'active');
+    expect(settingsService.updateSetting).toHaveBeenCalledWith('serpapiLanguage', 'en');
+    expect(settingsService.updateSetting).toHaveBeenCalledWith('serpapiCountry', '');
+    expect(settingsService.updateSetting).toHaveBeenCalledWith('serpapiNoCache', false);
   });
 });
