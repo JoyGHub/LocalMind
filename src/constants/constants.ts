@@ -1,6 +1,8 @@
 export const MAX_FILES_LIMIT = 5;
 export const MAX_FILE_SIZE_MB = 25;
 export const MAX_FILE_SIZE_BYTES = MAX_FILE_SIZE_MB * 1024 * 1024;
+export const MAX_DATA_FILE_SIZE_MB = 50;
+export const MAX_DATA_FILE_SIZE_BYTES = MAX_DATA_FILE_SIZE_MB * 1024 * 1024;
 export const INLINE_TEXT_MAX_BYTES = 8 * 1024;
 export const WELCOME_MESSAGES = [
   'What can I help you with?',
@@ -32,12 +34,22 @@ export const TEXT_FILE_EXTENSIONS = [
   'csv',
   'tsv',
   'json',
+  'jsonl',
+  'ndjson',
   'xml',
   'yaml',
   'yml',
+  'toml',
   'ini',
   'log',
   'env',
+  'srt',
+  'vtt',
+  'ics',
+  'vcf',
+  'eml',
+  'mbox',
+  'ipynb',
 ] as const;
 
 export const CODE_FILE_EXTENSIONS = [
@@ -71,24 +83,52 @@ export const CODE_FILE_EXTENSIONS = [
 ] as const;
 
 export const PDF_FILE_EXTENSIONS = ['pdf'] as const;
+export const DOCUMENT_FILE_EXTENSIONS = ['pdf', 'docx', 'odt', 'rtf'] as const;
+export const SPREADSHEET_FILE_EXTENSIONS = ['xlsx', 'xlsm', 'xls', 'xlsb', 'ods', 'parquet', 'sqlite', 'sqlite3', 'db'] as const;
+export const PRESENTATION_FILE_EXTENSIONS = ['pptx', 'odp'] as const;
+export const EBOOK_FILE_EXTENSIONS = ['epub'] as const;
+export const ARCHIVE_FILE_EXTENSIONS = ['zip', 'tar', 'gz', 'tgz'] as const;
 
 export const IMAGE_FILE_EXTENSIONS = ['png', 'jpg', 'jpeg', 'webp', 'bmp', 'gif'] as const;
 
-// Keep this list strictly aligned with formats that LocalMind can actually parse right now.
-// Planned groups to enable alongside backend parsers:
-// - Office docs: docx, doc, rtf, odt
-// - Spreadsheets: xlsx, xls, ods
-// - Presentations: pptx, ppt, odp
-// - E-books & archives: epub, zip, tar, gz
-// - Audio/Video: mp3, wav, ogg, m4a, flac, mp4, webm, mov, mkv
-export const ACCEPTED_FILE_EXTENSIONS: string[] = [
-  ...TEXT_FILE_EXTENSIONS,
+// Project sources are currently extracted client-side into IndexedDB text.
+export const PROJECT_SOURCE_FILE_EXTENSIONS: string[] = [
+  'txt',
+  'md',
+  'mdx',
+  'csv',
+  'tsv',
+  'json',
+  'xml',
+  'yaml',
+  'yml',
+  'ini',
+  'log',
+  'env',
   ...CODE_FILE_EXTENSIONS,
   ...PDF_FILE_EXTENSIONS,
 ];
 
-export function getMaxFileSizeBytes(_fileName: string): number {
-  return MAX_FILE_SIZE_BYTES;
+// Keep this list strictly aligned with formats that LocalMind can actually parse right now.
+// Planned groups to enable alongside backend media parsers (Step 4):
+// - Legacy binary Office (requires LibreOffice): doc, ppt
+// - Audio/Video: mp3, wav, ogg, m4a, flac, mp4, webm, mov, mkv
+export const ACCEPTED_FILE_EXTENSIONS: string[] = [
+  ...TEXT_FILE_EXTENSIONS,
+  ...CODE_FILE_EXTENSIONS,
+  ...DOCUMENT_FILE_EXTENSIONS,
+  ...SPREADSHEET_FILE_EXTENSIONS,
+  ...PRESENTATION_FILE_EXTENSIONS,
+  ...EBOOK_FILE_EXTENSIONS,
+  ...ARCHIVE_FILE_EXTENSIONS,
+];
+
+const DATA_EXT_SET = new Set<string>([...SPREADSHEET_FILE_EXTENSIONS, ...ARCHIVE_FILE_EXTENSIONS]);
+
+export function getMaxFileSizeBytes(fileName: string): number {
+  const lastDot = String(fileName || '').lastIndexOf('.');
+  const ext = lastDot >= 0 && lastDot < fileName.length - 1 ? fileName.slice(lastDot + 1).toLowerCase() : '';
+  return DATA_EXT_SET.has(ext) ? MAX_DATA_FILE_SIZE_BYTES : MAX_FILE_SIZE_BYTES;
 }
 export const FILE_EXTENSIONS_MAP: Record<string, string> = {
   python: 'py',

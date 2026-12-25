@@ -381,7 +381,7 @@ export class LocalMindComposer {
         } else {
           const ext = attachmentService.getFileExtension(file.name);
           const label = ext ? `".${ext}"` : 'This';
-          Alert.error(`${label} file format is not supported yet. Currently supported: PDF, plain text, CSV/TSV, JSON/XML/YAML, and source code.`);
+          Alert.error(`${label} file format is not supported yet. Supported: PDF, DOCX/ODT/RTF, CSV/TSV/Excel/ODS/Parquet/SQLite, PPTX/ODP, EPUB, EML/MBOX, ZIP/TAR/GZ, notebooks, plain text, JSON/YAML/XML/TOML, and source code.`);
         }
         continue;
       }

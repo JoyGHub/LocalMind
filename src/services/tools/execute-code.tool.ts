@@ -1,4 +1,5 @@
 import { ollamaService } from '../ollama.service';
+import { resolveConversationFile } from '../../utils/conversation-files';
 import { ToolDefinition, ToolExecutionContext } from './tool.interface';
 
 interface CodeExecutionResult {
@@ -9,15 +10,39 @@ interface CodeExecutionResult {
   success: boolean;
   error: string | null;
   duration_ms: number;
+  mounted_files?: Array<{ fileName: string; originalName: string; path: string; sizeBytes: number }>;
   running?: boolean;
 }
 
 const executeCode = async (args: Record<string, unknown>, context?: ToolExecutionContext): Promise<CodeExecutionResult> => {
+  const payload: Record<string, unknown> = {
+    language: args.language,
+    code: args.code,
+    ...(args.timeout_seconds !== undefined ? { timeout_seconds: args.timeout_seconds } : {}),
+  };
+
+  if (Array.isArray(args.files) && args.files.length > 0) {
+    const conversationFiles = context?.conversationFiles ?? [];
+    const resolvedFiles: Array<{ file_id: string; original_name: string }> = [];
+    for (const rawRef of args.files) {
+      const ref = String(rawRef || '').trim();
+      if (!ref) continue;
+      const entry = resolveConversationFile(ref, conversationFiles);
+      if (!entry) {
+        throw new Error(`Attached file "${ref}" was not found in this conversation.`);
+      }
+      resolvedFiles.push({ file_id: entry.fileName, original_name: entry.originalName });
+    }
+    if (resolvedFiles.length > 0) {
+      payload.files = resolvedFiles;
+    }
+  }
+
   const response = await fetch(`${ollamaService.proxyUrl}/tools/execute_code`, {
     method: 'POST',
     signal: context?.signal,
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(args),
+    body: JSON.stringify(payload),
   });
   if (!response.ok) {
     const result = await response.json();
@@ -81,7 +106,7 @@ const executeCode = async (args: Record<string, unknown>, context?: ToolExecutio
 export const executeCodeTool: ToolDefinition = {
   name: 'execute_code',
   description:
-    'Run a short Python or JavaScript code snippet and inspect its stdout, stderr, exit code, and errors. Use this to calculate, test, verify, or debug code. Set language exactly to "python" or "javascript". Use install_code_module first when a package is missing. Each run starts in a fresh temporary working directory.',
+    'Run a short Python or JavaScript code snippet and inspect its stdout, stderr, exit code, and errors. Use this to calculate, test, verify, debug code, or analyze attached files with custom scripts (pass files: ["file_1", ...] to mount read-only copies under ./inputs/<filename>). Set language exactly to "python" or "javascript". Use install_code_module first when a package is missing. Each run starts in a fresh temporary working directory.',
   parameters: {
     type: 'object',
     properties: {
@@ -94,6 +119,11 @@ export const executeCodeTool: ToolDefinition = {
       timeout_seconds: {
         type: 'number',
         description: 'Optional execution timeout in seconds (defaults to 10; maximum 30).',
+      },
+      files: {
+        type: 'array',
+        description: 'Optional list of attached file IDs or names (e.g., ["file_1", "sales.csv"], max 5) copied read-only into ./inputs/ for the script to analyze.',
+        items: { type: 'string' },
       },
     },
     required: ['language', 'code'],

@@ -1,5 +1,5 @@
 import { Component, h, Method, Prop, State } from '@stencil/core';
-import { ACCEPTED_FILE_EXTENSIONS } from '../../constants/constants';
+import { PROJECT_SOURCE_FILE_EXTENSIONS } from '../../constants/constants';
 import { attachmentService } from '../../services/attachment.service';
 import { Alert } from '../../services/alert.service';
 import { storeService } from '../../store/store';
@@ -186,7 +186,7 @@ export class LocalMindProjectSourcesModal {
                 class="file-input"
                 type="file"
                 multiple
-                accept={ACCEPTED_FILE_EXTENSIONS.map(extension => `.${extension}`).join(',')}
+                accept={PROJECT_SOURCE_FILE_EXTENSIONS.map(extension => `.${extension}`).join(',')}
                 ref={element => (this.fileInput = element as HTMLInputElement)}
                 onChange={event => this.handleFilesSelected(event)}
               />

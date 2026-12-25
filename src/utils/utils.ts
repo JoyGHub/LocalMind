@@ -85,7 +85,9 @@ export function getIconForFile(file: Pick<File, 'name'>): string {
     case 'csv':
     case 'tsv':
     case 'xlsx':
+    case 'xlsm':
     case 'xls':
+    case 'xlsb':
     case 'ods':
       return 'file-earmark-excel';
     case 'doc':
@@ -93,6 +95,27 @@ export function getIconForFile(file: Pick<File, 'name'>): string {
     case 'rtf':
     case 'odt':
       return 'file-earmark-word';
+    case 'pptx':
+    case 'ppt':
+    case 'odp':
+      return 'file-earmark-slides';
+    case 'epub':
+      return 'book';
+    case 'zip':
+    case 'tar':
+    case 'gz':
+    case 'tgz':
+      return 'file-earmark-zip';
+    case 'parquet':
+    case 'sqlite':
+    case 'sqlite3':
+    case 'db':
+      return 'database';
+    case 'eml':
+    case 'mbox':
+      return 'envelope';
+    case 'ipynb':
+      return 'journal-code';
     case 'js':
     case 'jsx':
     case 'ts':

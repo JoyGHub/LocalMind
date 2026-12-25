@@ -100,6 +100,10 @@ export class ToolService {
       const conversationFiles = isActiveConversation() ? collectConversationFiles(state.activeMessages).entries : [];
       const latestFile = conversationFiles[conversationFiles.length - 1];
       const activeFileId = latestFile?.fileId;
+      const projectSources =
+        isActiveConversation() && !state.isTemporaryChat && state.activeProjectId
+          ? state.activeProjectSources
+          : [];
 
       let toolResult: any;
       try {
@@ -112,6 +116,7 @@ export class ToolService {
           activeImageId,
           conversationFiles,
           activeFileId,
+          projectSources,
         });
       } catch (error) {
         if (signal?.aborted || (error instanceof Error && error.name === 'AbortError')) {

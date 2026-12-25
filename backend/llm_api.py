@@ -62,13 +62,19 @@ else:
 
 if __package__:
   from .files.inspector import inspect_file
+  from .files.readers import read_document
   from .files.routes import register_files_routes
+  from .files.search import search_documents
+  from .files.tabular import query_tabular_data
   from .image_gen.routes import register_image_gen_routes
   from .searxng.routes import register_searxng_routes
   from .upscaler.routes import register_upscaler_routes
 else:
   from files.inspector import inspect_file
+  from files.readers import read_document
   from files.routes import register_files_routes
+  from files.search import search_documents
+  from files.tabular import query_tabular_data
   from image_gen.routes import register_image_gen_routes
   from searxng.routes import register_searxng_routes
   from upscaler.routes import register_upscaler_routes
@@ -133,8 +139,29 @@ def execute_code_route():
     app.logger.exception("Code execution request failed")
     return jsonify({"error": f"Code execution failed: {error}"}), 500
 
+  raw_files = data.get("files")
+  if raw_files is not None and not isinstance(raw_files, list):
+    return jsonify({"error": "files must be a list."}), 400
+  if isinstance(raw_files, list) and len(raw_files) > 5:
+    return jsonify({"error": "At most 5 files can be mounted per execution."}), 400
+  if raw_files:
+    if __package__:
+      from .files import storage as file_storage
+    else:
+      from files import storage as file_storage
+    for item in raw_files:
+      file_ref = item if isinstance(item, str) else (item.get("file_id") if isinstance(item, dict) else None)
+      if not isinstance(file_ref, str) or not file_ref.strip():
+        return jsonify({"error": "Each entry in files must be a file_id string or object with file_id."}), 400
+      try:
+        file_storage.resolve_staged_file_path(file_ref)
+      except FileNotFoundError as error:
+        return jsonify({"error": str(error)}), 404
+      except ValueError as error:
+        return jsonify({"error": str(error)}), 400
+
   return Response(
-    (f"data: {json.dumps(event)}\n\n" for event in stream_code_execution(language, code, timeout)),
+    (f"data: {json.dumps(event)}\n\n" for event in stream_code_execution(language, code, timeout, files=raw_files)),
     mimetype="text/event-stream",
     headers={"Cache-Control": "no-cache, no-transform"},
   )
@@ -188,6 +215,61 @@ def inspect_file_route():
   except Exception as error:
     app.logger.exception("File inspection failed")
     return jsonify({"error": f"File inspection failed: {error}"}), 500
+
+@app.route("/api/tools/read_document", methods=["POST"])
+def read_document_route():
+  data = request.get_json(silent=True)
+  if not isinstance(data, dict):
+    return jsonify({"error": "A JSON request body is required"}), 400
+
+  if not _is_local_request_origin():
+    return jsonify({"error": "Document reading is available only to the local application."}), 403
+
+  try:
+    return jsonify(read_document(data))
+  except FileNotFoundError as error:
+    return jsonify({"error": str(error)}), 404
+  except ValueError as error:
+    return jsonify({"error": str(error)}), 400
+  except Exception as error:
+    app.logger.exception("Document reading failed")
+    return jsonify({"error": f"Document reading failed: {error}"}), 500
+
+@app.route("/api/tools/search_document", methods=["POST"])
+def search_document_route():
+  data = request.get_json(silent=True)
+  if not isinstance(data, dict):
+    return jsonify({"error": "A JSON request body is required"}), 400
+
+  if not _is_local_request_origin():
+    return jsonify({"error": "Document search is available only to the local application."}), 403
+
+  try:
+    return jsonify(search_documents(data))
+  except ValueError as error:
+    return jsonify({"error": str(error)}), 400
+  except Exception as error:
+    app.logger.exception("Document search failed")
+    return jsonify({"error": f"Document search failed: {error}"}), 500
+
+@app.route("/api/tools/query_tabular_data", methods=["POST"])
+def query_tabular_data_route():
+  data = request.get_json(silent=True)
+  if not isinstance(data, dict):
+    return jsonify({"error": "A JSON request body is required"}), 400
+
+  if not _is_local_request_origin():
+    return jsonify({"error": "Tabular querying is available only to the local application."}), 403
+
+  try:
+    return jsonify(query_tabular_data(data))
+  except FileNotFoundError as error:
+    return jsonify({"error": str(error)}), 404
+  except ValueError as error:
+    return jsonify({"error": str(error)}), 400
+  except Exception as error:
+    app.logger.exception("Tabular query failed")
+    return jsonify({"error": f"Tabular query failed: {error}"}), 500
 
 @app.route("/api/tools/reverse_image_search", methods=["POST"])
 def reverse_image_search_route():

@@ -17,7 +17,7 @@ export class AttachmentService {
   getFileExtension(fileName: string): string {
     const cleaned = String(fileName || '').trim();
     const lastDot = cleaned.lastIndexOf('.');
-    if (lastDot <= 0 || lastDot === cleaned.length - 1) return '';
+    if (lastDot < 0 || lastDot === cleaned.length - 1) return '';
     return cleaned.slice(lastDot + 1).toLowerCase();
   }
 
@@ -36,6 +36,7 @@ export class AttachmentService {
 
   isSmallInlineTextFile(file: Pick<File, 'name' | 'size'>): boolean {
     const ext = this.getFileExtension(file.name);
+    if (ext === 'env' || ext === 'ini') return false;
     return (TEXT_EXT_SET.has(ext) || CODE_EXT_SET.has(ext)) && file.size <= INLINE_TEXT_MAX_BYTES;
   }
 

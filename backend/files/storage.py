@@ -16,10 +16,12 @@ FILES_ROUTE_PREFIX = "/api/files/"
 LOCAL_ORIGIN_HOSTS = {"localhost", "127.0.0.1", "::1"}
 
 MAX_DOCUMENT_BYTES = 25 * 1024 * 1024
+MAX_DATA_BYTES = 50 * 1024 * 1024
 
 TEXT_EXTENSIONS = frozenset({
-    "txt", "md", "mdx", "csv", "tsv", "json", "xml",
-    "yaml", "yml", "ini", "log", "env",
+    "txt", "md", "mdx", "csv", "tsv", "json", "jsonl", "ndjson", "xml",
+    "yaml", "yml", "toml", "ini", "log", "env", "srt", "vtt",
+    "ics", "vcf", "eml", "mbox", "ipynb",
 })
 
 CODE_EXTENSIONS = frozenset({
@@ -29,9 +31,21 @@ CODE_EXTENSIONS = frozenset({
     "svg", "vue", "svelte",
 })
 
-DOCUMENT_EXTENSIONS = frozenset({"pdf"})
+DOCUMENT_EXTENSIONS = frozenset({"pdf", "docx", "odt", "rtf"})
+SPREADSHEET_EXTENSIONS = frozenset({"xlsx", "xlsm", "xls", "xlsb", "ods", "parquet", "sqlite", "sqlite3", "db"})
+PRESENTATION_EXTENSIONS = frozenset({"pptx", "odp"})
+EBOOK_EXTENSIONS = frozenset({"epub"})
+ARCHIVE_EXTENSIONS = frozenset({"zip", "tar", "gz", "tgz"})
 
-ALLOWED_EXTENSIONS = TEXT_EXTENSIONS | CODE_EXTENSIONS | DOCUMENT_EXTENSIONS
+ALLOWED_EXTENSIONS = (
+    TEXT_EXTENSIONS
+    | CODE_EXTENSIONS
+    | DOCUMENT_EXTENSIONS
+    | SPREADSHEET_EXTENSIONS
+    | PRESENTATION_EXTENSIONS
+    | EBOOK_EXTENSIONS
+    | ARCHIVE_EXTENSIONS
+)
 
 EXTENSION_MIME_FALLBACKS: Dict[str, str] = {
     "txt": "text/plain",
@@ -40,13 +54,42 @@ EXTENSION_MIME_FALLBACKS: Dict[str, str] = {
     "csv": "text/csv",
     "tsv": "text/tab-separated-values",
     "json": "application/json",
+    "jsonl": "application/x-ndjson",
+    "ndjson": "application/x-ndjson",
     "xml": "application/xml",
     "yaml": "application/yaml",
     "yml": "application/yaml",
+    "toml": "application/toml",
     "ini": "text/plain",
     "log": "text/plain",
     "env": "text/plain",
+    "srt": "application/x-subrip",
+    "vtt": "text/vtt",
+    "ics": "text/calendar",
+    "vcf": "text/vcard",
+    "eml": "message/rfc822",
+    "mbox": "application/mbox",
+    "ipynb": "application/x-ipynb+json",
     "pdf": "application/pdf",
+    "docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    "odt": "application/vnd.oasis.opendocument.text",
+    "rtf": "application/rtf",
+    "xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    "xlsm": "application/vnd.ms-excel.sheet.macroEnabled.12",
+    "xls": "application/vnd.ms-excel",
+    "xlsb": "application/vnd.ms-excel.sheet.binary.macroEnabled.12",
+    "ods": "application/vnd.oasis.opendocument.spreadsheet",
+    "parquet": "application/vnd.apache.parquet",
+    "sqlite": "application/vnd.sqlite3",
+    "sqlite3": "application/vnd.sqlite3",
+    "db": "application/vnd.sqlite3",
+    "pptx": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+    "odp": "application/vnd.oasis.opendocument.presentation",
+    "epub": "application/epub+zip",
+    "zip": "application/zip",
+    "tar": "application/x-tar",
+    "gz": "application/gzip",
+    "tgz": "application/gzip",
     "html": "text/html",
     "htm": "text/html",
     "css": "text/css",
@@ -87,13 +130,23 @@ def get_file_category(extension: str) -> str:
     ext = extension.lower()
     if ext in DOCUMENT_EXTENSIONS:
         return "document"
+    if ext in SPREADSHEET_EXTENSIONS:
+        return "spreadsheet"
+    if ext in PRESENTATION_EXTENSIONS:
+        return "presentation"
+    if ext in EBOOK_EXTENSIONS:
+        return "ebook"
+    if ext in ARCHIVE_EXTENSIONS:
+        return "archive"
     if ext in CODE_EXTENSIONS:
         return "code"
     return "text"
 
 
 def get_max_bytes_for_extension(extension: str) -> int:
-    _ = extension
+    ext = extension.lower()
+    if ext in SPREADSHEET_EXTENSIONS or ext in ARCHIVE_EXTENSIONS:
+        return MAX_DATA_BYTES
     return MAX_DOCUMENT_BYTES
 
 

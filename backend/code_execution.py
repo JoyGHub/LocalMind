@@ -20,6 +20,8 @@ MAX_TIMEOUT_SECONDS = 30
 INSTALL_TIMEOUT_SECONDS = 300
 MAX_CODE_LENGTH = 256 * 1024
 MAX_OUTPUT_BYTES_PER_STREAM = 1024 * 1024
+MAX_MOUNTED_FILES = 5
+MAX_MOUNTED_TOTAL_BYTES = 150 * 1024 * 1024
 TIMEOUT_DRAIN_GRACE_SECONDS = 0.5
 TRUNCATION_NOTICE = "\n... [output truncated: exceeded 1 MB limit]\n"
 CODE_PACKAGES_DIR = Path(__file__).resolve().parent / "data" / "code_packages"
@@ -366,13 +368,81 @@ def _terminate_process_tree(process: subprocess.Popen[bytes], job_handle: int | 
         pass
 
 
-def stream_code_execution(language: Any, code: Any, timeout_seconds: Any = None):
+def _stage_mounted_files(directory: Path, files: Any) -> list[dict[str, Any]]:
+  if files is None:
+    return []
+  if not isinstance(files, list):
+    raise ValueError("files must be a list.")
+  if len(files) > MAX_MOUNTED_FILES:
+    raise ValueError(f"At most {MAX_MOUNTED_FILES} files can be mounted per execution.")
+
+  if __package__:
+    from .files import storage as file_storage
+  else:
+    from files import storage as file_storage
+
+  inputs_dir = directory / "inputs"
+  mounted: list[dict[str, Any]] = []
+  used_names: set[str] = set()
+  total_bytes = 0
+
+  for item in files:
+    if isinstance(item, str):
+      file_ref = item
+      raw_name = ""
+    elif isinstance(item, dict) and isinstance(item.get("file_id"), str):
+      file_ref = item["file_id"]
+      raw_name = str(item.get("original_name") or "")
+    else:
+      raise ValueError("Each entry in files must be a file_id string or object with file_id.")
+
+    source_path = file_storage.resolve_staged_file_path(file_ref)
+    size_bytes = source_path.stat().st_size
+    total_bytes += size_bytes
+    if total_bytes > MAX_MOUNTED_TOTAL_BYTES:
+      raise ValueError("Mounted files exceed the 150 MB per-execution safety limit.")
+
+    inputs_dir.mkdir(parents=True, exist_ok=True)
+    fallback_ext = file_storage.get_file_extension(source_path.name)
+    safe_orig = file_storage.sanitize_original_name(raw_name or source_path.name, fallback_ext)
+    # Strip path separators and keep filesystem-safe characters for mounted copy name
+    safe_orig = re.sub(r"[^A-Za-z0-9._ -]+", "_", safe_orig).strip() or source_path.name
+    candidate = safe_orig
+    if candidate.lower() in used_names:
+      stem, dot, ext = safe_orig.rpartition(".")
+      if not dot:
+        stem, ext = safe_orig, ""
+      idx = 2
+      while True:
+        alt = f"{stem}_{idx}.{ext}" if ext else f"{stem}_{idx}"
+        if alt.lower() not in used_names:
+          candidate = alt
+          break
+        idx += 1
+    used_names.add(candidate.lower())
+
+    dest_path = (inputs_dir / candidate).resolve()
+    if dest_path.parent != inputs_dir.resolve():
+      raise ValueError("Invalid mounted filename.")
+    shutil.copy2(source_path, dest_path)
+    mounted.append({
+      "fileName": source_path.name,
+      "originalName": safe_orig,
+      "path": f"inputs/{candidate}",
+      "sizeBytes": size_bytes,
+    })
+
+  return mounted
+
+
+def stream_code_execution(language: Any, code: Any, timeout_seconds: Any = None, files: Any = None):
   language, code, timeout = normalize_code_execution_request(language, code, timeout_seconds)
   runner = RUNNERS[language]
   started_at = time.perf_counter()
   yield {"type": "started", "language": language, "timeout_seconds": timeout}
 
   with tempfile.TemporaryDirectory(prefix="localmind-code-", ignore_cleanup_errors=True) as directory:
+    mounted_files = _stage_mounted_files(Path(directory), files)
     source_path = Path(directory) / runner.filename
     source_path.write_text(code, encoding="utf-8")
     process = None
@@ -509,6 +579,7 @@ def stream_code_execution(language: Any, code: Any, timeout_seconds: Any = None)
           "success": not timed_out and exit_code == 0,
           "error": error,
           "duration_ms": round((time.perf_counter() - started_at) * 1000),
+          **({"mounted_files": mounted_files} if mounted_files else {}),
         }
       finally:
         if not wait_completed or job_handle is not None:
@@ -531,8 +602,8 @@ def stream_code_execution(language: Any, code: Any, timeout_seconds: Any = None)
   yield {"type": "complete", "result": result}
 
 
-def execute_code(language: Any, code: Any, timeout_seconds: Any = None) -> dict[str, Any]:
-  for event in stream_code_execution(language, code, timeout_seconds):
+def execute_code(language: Any, code: Any, timeout_seconds: Any = None, files: Any = None) -> dict[str, Any]:
+  for event in stream_code_execution(language, code, timeout_seconds, files=files):
     if event["type"] == "complete":
       return event["result"]
   raise RuntimeError("Code execution ended without a result.")

@@ -1,3 +1,4 @@
+import type { ProjectSource } from '../../types/interfaces';
 import type { ConversationFileEntry } from '../../utils/conversation-files';
 import type { ConversationImageEntry } from '../../utils/conversation-images';
 
@@ -32,4 +33,5 @@ export interface ToolExecutionContext {
   activeImageId?: string;
   conversationFiles?: ConversationFileEntry[];
   activeFileId?: string;
+  projectSources?: ProjectSource[];
 }

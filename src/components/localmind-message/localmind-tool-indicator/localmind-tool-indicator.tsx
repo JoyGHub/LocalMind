@@ -22,6 +22,12 @@ function getToolStatus(call: ToolCall): ToolStatus {
       return withDetail('globe', 'Reading ', getText('url'), 'the requested web page');
     case 'inspect_file':
       return withDetail('file-earmark-search', 'Inspecting ', getText('file_id'), 'the attached file');
+    case 'read_document':
+      return withDetail('file-earmark-text', 'Reading ', getText('file_id'), 'the attached document');
+    case 'search_document':
+      return withDetail('search', 'Searching files for ', getText('query'), 'matches');
+    case 'query_tabular_data':
+      return withDetail('table', 'Querying ', getText('file_id'), 'the attached dataset');
     case 'search_place_by_query':
       return withDetail('geo-alt', 'Finding places matching ', getText('query'), 'your search');
     case 'search_nearby_places':

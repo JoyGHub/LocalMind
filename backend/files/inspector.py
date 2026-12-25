@@ -1,13 +1,19 @@
 from __future__ import annotations
 
 import csv
+import gzip
 import io
 import json
 import math
 import re
+import sqlite3
+import tarfile
+import tomllib
+import zipfile
 from collections import Counter
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
+from urllib.parse import quote
 import xml.etree.ElementTree as ET
 
 from charset_normalizer import from_bytes
@@ -15,11 +21,11 @@ from PIL import ExifTags, Image, ImageOps
 import yaml
 
 if __package__ and "." in __package__:
-    from . import storage
+    from . import readers, storage
     from ..upscaler import runner as upscaler_runner
     from ..web_fetch import extract_html_content
 else:
-    from files import storage
+    from files import readers, storage
     from upscaler import runner as upscaler_runner
     from web_fetch import extract_html_content
 
@@ -1111,6 +1117,456 @@ def _inspect_text_like(raw_bytes: bytes, display_name: str, extension: str) -> D
     }
 
 
+def _inspect_docx(path: Path, display_name: str, size_bytes: int) -> Dict[str, Any]:
+    import docx
+
+    doc = docx.Document(str(path))
+    props = doc.core_properties
+    metadata = {
+        k: _truncate(str(v).strip(), 200)
+        for k, v in (
+            ("title", props.title),
+            ("author", props.author),
+            ("subject", props.subject),
+            ("created", props.created.isoformat() if props.created else None),
+            ("modified", props.modified.isoformat() if props.modified else None),
+        )
+        if v
+    }
+    blocks, comments = readers._extract_docx_blocks(path, include_tables=True)
+    headings = []
+    for b in blocks:
+        hm = _MD_HEADING_RE.match(b)
+        if hm and len(headings) < MAX_HEADINGS:
+            headings.append({"level": len(hm.group(1)), "title": _truncate(hm.group(2), 140)})
+    img_count = 0
+    try:
+        with zipfile.ZipFile(str(path), "r") as zf:
+            img_count = sum(1 for n in zf.namelist() if n.startswith("word/media/"))
+    except Exception:
+        pass
+    details: Dict[str, Any] = {
+        "metadata": metadata,
+        "paragraphCount": len(doc.paragraphs),
+        "tableCount": len(doc.tables),
+        "imageCount": img_count,
+        "commentCount": len(comments),
+        "headings": headings,
+        "preview": _truncate("\n\n".join(blocks[:4]), MAX_PREVIEW_CHARS),
+    }
+    return {
+        "status": "success",
+        "kind": "docx",
+        "fileName": display_name,
+        "extension": "docx",
+        "sizeBytes": size_bytes,
+        "summary": f"DOCX document with {len(doc.paragraphs)} paragraph(s), {len(doc.tables)} table(s), {len(comments)} comment(s).",
+        "details": details,
+        "note": UNTRUSTED_NOTE,
+    }
+
+
+def _inspect_odt(path: Path, display_name: str, size_bytes: int) -> Dict[str, Any]:
+    blocks = readers._extract_odf_xml_blocks(path)
+    headings = []
+    for b in blocks:
+        hm = _MD_HEADING_RE.match(b)
+        if hm and len(headings) < MAX_HEADINGS:
+            headings.append({"level": len(hm.group(1)), "title": _truncate(hm.group(2), 140)})
+    return {
+        "status": "success",
+        "kind": "odt",
+        "fileName": display_name,
+        "extension": "odt",
+        "sizeBytes": size_bytes,
+        "summary": f"ODT document with {len(blocks)} block(s) and {len(headings)} heading(s).",
+        "details": {
+            "blockCount": len(blocks),
+            "headings": headings,
+            "preview": _truncate("\n\n".join(blocks[:4]), MAX_PREVIEW_CHARS),
+        },
+        "note": UNTRUSTED_NOTE,
+    }
+
+
+def _inspect_rtf(raw_bytes: bytes, display_name: str, size_bytes: int) -> Dict[str, Any]:
+    from striprtf.striprtf import rtf_to_text
+
+    text, encoding = _detect_and_decode(raw_bytes)
+    plain = rtf_to_text(text, errors="ignore").strip()
+    lines = plain.splitlines()
+    return {
+        "status": "success",
+        "kind": "rtf",
+        "fileName": display_name,
+        "extension": "rtf",
+        "sizeBytes": size_bytes,
+        "summary": f"RTF document with {len(lines)} line(s) and {len(plain.split()) if plain else 0} word(s).",
+        "details": {
+            "encoding": encoding,
+            "lineCount": len(lines),
+            "wordCount": len(plain.split()) if plain else 0,
+            "preview": _truncate(plain, MAX_PREVIEW_CHARS),
+        },
+        "note": UNTRUSTED_NOTE,
+    }
+
+
+def _inspect_spreadsheet(path: Path, display_name: str, extension: str, size_bytes: int) -> Dict[str, Any]:
+    from python_calamine import CalamineWorkbook
+
+    wb = CalamineWorkbook.from_path(str(path))
+    sheets: List[Dict[str, Any]] = []
+    for name in wb.sheet_names:
+        rows = wb.get_sheet_by_name(name).to_python()
+        row_count = max(0, len(rows) - 1) if rows else 0
+        col_count = max((len(r) for r in rows[:200]), default=0) if rows else 0
+        headers = [_truncate(str(h if h is not None else f"column_{i + 1}"), 80) for i, h in enumerate(rows[0][:MAX_COLUMNS])] if rows else []
+        sample = [[_truncate(str(c if c is not None else ""), MAX_CELL_CHARS) for c in r[:MAX_COLUMNS]] for r in rows[1:4]] if len(rows) > 1 else []
+        sheets.append({
+            "name": name,
+            "rowCount": row_count,
+            "columnCount": col_count,
+            "headers": headers,
+            "sampleRows": sample,
+        })
+
+    has_formulas = False
+    if extension in {"xlsx", "xlsm"}:
+        try:
+            import openpyxl
+
+            owb = openpyxl.load_workbook(str(path), data_only=False, read_only=True)
+            try:
+                for ws in owb.worksheets:
+                    for row in ws.iter_rows(max_row=200, values_only=True):
+                        if any(isinstance(v, str) and v.startswith("=") for v in row):
+                            has_formulas = True
+                            break
+                    if has_formulas:
+                        break
+            finally:
+                owb.close()
+        except Exception:
+            pass
+
+    return {
+        "status": "success",
+        "kind": "spreadsheet",
+        "fileName": display_name,
+        "extension": extension,
+        "sizeBytes": size_bytes,
+        "summary": f"{extension.upper()} workbook with {len(sheets)} sheet(s): {', '.join(s['name'] for s in sheets[:5])}.",
+        "details": {
+            "sheetCount": len(sheets),
+            "hasFormulas": has_formulas,
+            "sheets": sheets[:20],
+        },
+        "note": UNTRUSTED_NOTE,
+    }
+
+
+def _inspect_parquet(path: Path, display_name: str, size_bytes: int) -> Dict[str, Any]:
+    import duckdb
+
+    posix_path = str(path.resolve()).replace("\\", "/")
+    con = duckdb.connect(":memory:")
+    try:
+        count = con.execute("SELECT COUNT(*) FROM read_parquet(?)", [posix_path]).fetchone()[0]
+        schema_rows = con.execute("DESCRIBE SELECT * FROM read_parquet(?)", [posix_path]).fetchall()
+        sample_rows = con.execute("SELECT * FROM read_parquet(?) LIMIT 5", [posix_path]).fetchall()
+        columns = [{"name": r[0], "type": r[1]} for r in schema_rows[:MAX_COLUMNS]]
+        sample = [[_truncate(str(c if c is not None else ""), MAX_CELL_CHARS) for c in row[:MAX_COLUMNS]] for row in sample_rows]
+    finally:
+        con.close()
+
+    return {
+        "status": "success",
+        "kind": "parquet",
+        "fileName": display_name,
+        "extension": "parquet",
+        "sizeBytes": size_bytes,
+        "summary": f"Parquet dataset with {count} row(s) and {len(schema_rows)} column(s).",
+        "details": {
+            "rowCount": count,
+            "columnCount": len(schema_rows),
+            "columns": columns,
+            "sampleRows": sample,
+        },
+        "note": UNTRUSTED_NOTE,
+    }
+
+
+def _inspect_sqlite(path: Path, display_name: str, extension: str, size_bytes: int) -> Dict[str, Any]:
+    encoded = quote(path.resolve().as_posix(), safe="/:")
+    con = sqlite3.connect(f"file:{encoded}?mode=ro", uri=True)
+    try:
+        rows = con.execute(
+            "SELECT name, type FROM sqlite_master WHERE type IN ('table', 'view') AND name NOT LIKE 'sqlite_%' ORDER BY name"
+        ).fetchall()
+        tables = []
+        for name, kind in rows[:50]:
+            quoted = '"' + name.replace('"', '""') + '"'
+            count = None
+            try:
+                count = con.execute(f"SELECT COUNT(*) FROM {quoted}").fetchone()[0]
+            except Exception:
+                pass
+            cols = [{"name": c[1], "type": c[2] or "ANY"} for c in con.execute(f"PRAGMA table_info({quoted})").fetchall()[:MAX_COLUMNS]]
+            tables.append({"name": name, "type": kind, "rowCount": count, "columns": cols})
+    finally:
+        con.close()
+
+    return {
+        "status": "success",
+        "kind": "sqlite",
+        "fileName": display_name,
+        "extension": extension,
+        "sizeBytes": size_bytes,
+        "summary": f"SQLite database with {len(rows)} table(s)/view(s).",
+        "details": {
+            "tableCount": len(rows),
+            "tables": tables,
+        },
+        "note": UNTRUSTED_NOTE,
+    }
+
+
+def _inspect_presentation(path: Path, display_name: str, extension: str, size_bytes: int) -> Dict[str, Any]:
+    slides = (
+        readers._extract_pptx_slides(path, include_tables=True, include_notes=True)
+        if extension == "pptx"
+        else readers._extract_odp_slides(path)
+    )
+    outline = [
+        {"slide": s["slide"], "title": _truncate(s["title"], 120), "hasNotes": bool(s["notes"])}
+        for s in slides[:MAX_HEADINGS]
+    ]
+    notes_count = sum(1 for s in slides if s["notes"])
+    return {
+        "status": "success",
+        "kind": extension,
+        "fileName": display_name,
+        "extension": extension,
+        "sizeBytes": size_bytes,
+        "summary": f"{extension.upper()} presentation with {len(slides)} slide(s), {notes_count} with speaker notes.",
+        "details": {
+            "slideCount": len(slides),
+            "notesCount": notes_count,
+            "outline": outline,
+        },
+        "note": UNTRUSTED_NOTE,
+    }
+
+
+def _inspect_epub(path: Path, display_name: str, size_bytes: int) -> Dict[str, Any]:
+    meta, chapters = readers.read_epub_chapters(path)
+    total_words = sum(c["wordCount"] for c in chapters)
+    title_val = meta.get("title")
+    title_label = f' "{title_val}"' if title_val else ""
+    return {
+        "status": "success",
+        "kind": "epub",
+        "fileName": display_name,
+        "extension": "epub",
+        "sizeBytes": size_bytes,
+        "summary": f"EPUB e-book{title_label} with {len(chapters)} chapter(s) (~{total_words} words).",
+        "details": {
+            "metadata": meta,
+            "chapterCount": len(chapters),
+            "totalWords": total_words,
+            "chapters": [
+                {"chapter": c["chapter"], "title": _truncate(c["title"], 120), "wordCount": c["wordCount"]}
+                for c in chapters[:MAX_HEADINGS]
+            ],
+        },
+        "note": UNTRUSTED_NOTE,
+    }
+
+
+def _inspect_email(path: Path, display_name: str, extension: str, size_bytes: int) -> Dict[str, Any]:
+    messages = readers.read_email_messages(path, extension, max_messages=100)
+    summaries = [
+        {
+            "index": m["index"],
+            "subject": _truncate(m["headers"].get("subject", ""), 140),
+            "from": _truncate(m["headers"].get("from", ""), 120),
+            "date": m["headers"].get("date", ""),
+            "attachmentCount": len(m["attachments"]),
+            "attachments": m["attachments"][:10],
+        }
+        for m in messages[:30]
+    ]
+    return {
+        "status": "success",
+        "kind": extension,
+        "fileName": display_name,
+        "extension": extension,
+        "sizeBytes": size_bytes,
+        "summary": f"{extension.upper()} file with {len(messages)} message(s).",
+        "details": {
+            "messageCount": len(messages),
+            "messages": summaries,
+            "preview": _truncate(messages[0]["body"], MAX_PREVIEW_CHARS) if messages else "",
+        },
+        "note": UNTRUSTED_NOTE,
+    }
+
+
+def _inspect_notebook(raw_bytes: bytes, display_name: str, size_bytes: int) -> Dict[str, Any]:
+    cells = readers._format_notebook_cells(raw_bytes)
+    counts = Counter(c["type"] for c in cells)
+    headings = []
+    for c in cells:
+        if c["type"] == "markdown":
+            for line in c["text"].splitlines():
+                hm = _MD_HEADING_RE.match(line)
+                if hm and len(headings) < MAX_HEADINGS:
+                    headings.append({"cell": c["cell"], "level": len(hm.group(1)), "title": _truncate(hm.group(2), 120)})
+    return {
+        "status": "success",
+        "kind": "ipynb",
+        "fileName": display_name,
+        "extension": "ipynb",
+        "sizeBytes": size_bytes,
+        "summary": f"Jupyter notebook with {len(cells)} cell(s) ({dict(counts)}).",
+        "details": {
+            "cellCount": len(cells),
+            "cellTypes": dict(counts),
+            "headings": headings,
+        },
+        "note": UNTRUSTED_NOTE,
+    }
+
+
+def _inspect_toml(raw_bytes: bytes, display_name: str, extension: str) -> Dict[str, Any]:
+    text, encoding = _detect_and_decode(raw_bytes)
+    try:
+        parsed = tomllib.loads(text)
+    except tomllib.TOMLDecodeError as exc:
+        return {
+            "status": "success",
+            "kind": "toml",
+            "fileName": display_name,
+            "extension": extension,
+            "sizeBytes": len(raw_bytes),
+            "summary": f"Invalid TOML ({exc}).",
+            "details": {"encoding": encoding, "valid": False, "error": str(exc)},
+            "note": UNTRUSTED_NOTE,
+        }
+    details = {"encoding": encoding, "valid": True, **_summarize_structured_data(parsed)}
+    return {
+        "status": "success",
+        "kind": "toml",
+        "fileName": display_name,
+        "extension": extension,
+        "sizeBytes": len(raw_bytes),
+        "summary": f"TOML config with {len(parsed)} top-level key(s).",
+        "details": details,
+        "note": UNTRUSTED_NOTE,
+    }
+
+
+def _inspect_jsonl(raw_bytes: bytes, display_name: str, extension: str) -> Dict[str, Any]:
+    text, encoding = _detect_and_decode(raw_bytes)
+    lines = [line for line in text.splitlines() if line.strip()]
+    parsed_sample: List[Any] = []
+    invalid_lines = 0
+    for line in lines[:200]:
+        try:
+            parsed_sample.append(json.loads(line))
+        except json.JSONDecodeError:
+            invalid_lines += 1
+    schema = _summarize_structured_data(parsed_sample) if parsed_sample else {}
+    return {
+        "status": "success",
+        "kind": "jsonl",
+        "fileName": display_name,
+        "extension": extension,
+        "sizeBytes": len(raw_bytes),
+        "summary": f"{extension.upper()} file with {len(lines)} non-empty record(s).",
+        "details": {
+            "encoding": encoding,
+            "recordCount": len(lines),
+            "invalidLinesInSample": invalid_lines,
+            **schema,
+        },
+        "note": UNTRUSTED_NOTE,
+    }
+
+
+def _inspect_archive(path: Path, display_name: str, extension: str, size_bytes: int) -> Dict[str, Any]:
+    entries: List[Dict[str, Any]] = []
+    total_uncompressed = 0
+    total_count = 0
+    suspicious = False
+
+    if extension == "zip":
+        with zipfile.ZipFile(str(path), "r") as zf:
+            infos = zf.infolist()
+            total_count = len(infos)
+            for info in infos[:100]:
+                total_uncompressed += info.file_size
+                ratio = info.file_size / max(1, info.compress_size)
+                if info.file_size > 1024 * 1024 and ratio > readers.MAX_ZIP_BOMB_RATIO:
+                    suspicious = True
+                entries.append({
+                    "path": info.filename,
+                    "sizeBytes": info.file_size,
+                    "isDir": info.is_dir(),
+                })
+            for info in infos[100:]:
+                total_uncompressed += info.file_size
+    elif extension in {"tar", "tgz"} or readers.is_tar_gzip(path, display_name):
+        with tarfile.open(str(path), "r:*") as tf:
+            members = tf.getmembers()
+            total_count = len(members)
+            for m in members[:100]:
+                total_uncompressed += m.size
+                entries.append({
+                    "path": m.name,
+                    "sizeBytes": m.size,
+                    "isDir": m.isdir(),
+                })
+            for m in members[100:]:
+                total_uncompressed += m.size
+    else:
+        with gzip.open(str(path), "rb") as gz:
+            data = gz.read(readers.MAX_ARCHIVE_MEMBER_BYTES + 1)
+        is_capped = len(data) > readers.MAX_ARCHIVE_MEMBER_BYTES
+        return {
+            "status": "success",
+            "kind": "archive",
+            "fileName": display_name,
+            "extension": extension,
+            "sizeBytes": size_bytes,
+            "summary": f"Gzip compressed file ({len(data)}{'+' if is_capped else ''} decompressed bytes).",
+            "details": {
+                "decompressedBytes": len(data),
+                "decompressedSizeCapped": is_capped,
+                "isText": b"\x00" not in data[:4096],
+            },
+            "note": UNTRUSTED_NOTE,
+        }
+
+    return {
+        "status": "success",
+        "kind": "archive",
+        "fileName": display_name,
+        "extension": extension,
+        "sizeBytes": size_bytes,
+        "summary": f"{extension.upper()} archive with {total_count} entry/entries ({total_uncompressed} uncompressed bytes).",
+        "details": {
+            "entryCount": total_count,
+            "totalUncompressedBytes": total_uncompressed,
+            "entriesTruncated": total_count > 100,
+            "suspiciousCompressionRatio": suspicious,
+            "entries": entries,
+        },
+        "note": UNTRUSTED_NOTE,
+    }
+
+
 def inspect_file(payload: Dict[str, Any]) -> Dict[str, Any]:
     if not isinstance(payload, dict):
         raise ValueError("A JSON request body is required.")
@@ -1140,8 +1596,34 @@ def inspect_file(payload: Dict[str, Any]) -> Dict[str, Any]:
 
     if ext == "pdf":
         return _inspect_pdf(path, resolved_name, size_bytes)
+    if ext == "docx":
+        return _inspect_docx(path, resolved_name, size_bytes)
+    if ext == "odt":
+        return _inspect_odt(path, resolved_name, size_bytes)
+    if ext in {"xlsx", "xlsm", "xls", "xlsb", "ods"}:
+        return _inspect_spreadsheet(path, resolved_name, ext, size_bytes)
+    if ext == "parquet":
+        return _inspect_parquet(path, resolved_name, size_bytes)
+    if ext in {"sqlite", "sqlite3", "db"}:
+        return _inspect_sqlite(path, resolved_name, ext, size_bytes)
+    if ext in {"pptx", "odp"}:
+        return _inspect_presentation(path, resolved_name, ext, size_bytes)
+    if ext == "epub":
+        return _inspect_epub(path, resolved_name, size_bytes)
+    if ext in {"eml", "mbox"}:
+        return _inspect_email(path, resolved_name, ext, size_bytes)
+    if ext in storage.ARCHIVE_EXTENSIONS:
+        return _inspect_archive(path, resolved_name, ext, size_bytes)
 
     raw_bytes = path.read_bytes()
+    if ext == "rtf":
+        return _inspect_rtf(raw_bytes, resolved_name, size_bytes)
+    if ext == "ipynb":
+        return _inspect_notebook(raw_bytes, resolved_name, size_bytes)
+    if ext == "toml":
+        return _inspect_toml(raw_bytes, resolved_name, ext)
+    if ext in {"jsonl", "ndjson"}:
+        return _inspect_jsonl(raw_bytes, resolved_name, ext)
     if ext in {"csv", "tsv"}:
         return _inspect_tabular_text(raw_bytes, resolved_name, ext)
     if ext == "json":
@@ -1152,4 +1634,28 @@ def inspect_file(payload: Dict[str, Any]) -> Dict[str, Any]:
         return _inspect_xml(raw_bytes, resolved_name, ext)
     if ext in {"html", "htm"}:
         return _inspect_html(raw_bytes, resolved_name, ext)
+    if ext == "ics":
+        items = readers._parse_ics_text(_detect_and_decode(raw_bytes)[0])
+        return {
+            "status": "success",
+            "kind": "ics",
+            "fileName": resolved_name,
+            "extension": ext,
+            "sizeBytes": size_bytes,
+            "summary": f"iCalendar file with {len(items)} event(s)/todo(s).",
+            "details": {"itemCount": len(items), "preview": _truncate("\n\n".join(items[:5]), MAX_PREVIEW_CHARS)},
+            "note": UNTRUSTED_NOTE,
+        }
+    if ext == "vcf":
+        contacts = readers._parse_vcf_text(_detect_and_decode(raw_bytes)[0])
+        return {
+            "status": "success",
+            "kind": "vcf",
+            "fileName": resolved_name,
+            "extension": ext,
+            "sizeBytes": size_bytes,
+            "summary": f"vCard file with {len(contacts)} contact(s).",
+            "details": {"contactCount": len(contacts), "preview": _truncate("\n\n".join(contacts[:5]), MAX_PREVIEW_CHARS)},
+            "note": UNTRUSTED_NOTE,
+        }
     return _inspect_text_like(raw_bytes, resolved_name, ext)
