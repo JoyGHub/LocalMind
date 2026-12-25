@@ -62,6 +62,7 @@ Type: `Promise<void>`
 - [localmind-settings-image-gen](localmind-settings-image-gen)
 - [localmind-settings-upscaler](localmind-settings-upscaler)
 - [localmind-settings-web-search](localmind-settings-web-search)
+- [localmind-settings-serpapi](localmind-settings-serpapi)
 - [localmind-settings-voice](localmind-settings-voice)
 
 ### Graph
@@ -78,6 +79,7 @@ graph TD;
   localmind-settings --> localmind-settings-image-gen
   localmind-settings --> localmind-settings-upscaler
   localmind-settings --> localmind-settings-web-search
+  localmind-settings --> localmind-settings-serpapi
   localmind-settings --> localmind-settings-voice
   localmind-settings-web-search --> localmind-settings-web-search-provider
   localmind-settings-web-search --> localmind-settings-web-search-defaults

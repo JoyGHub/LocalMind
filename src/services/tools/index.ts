@@ -24,6 +24,7 @@ import { fetchWebPageTool } from './fetch-web-page.tool';
 import { askUserTool } from './ask-user.tool';
 import { renderDiagramTool } from './render-diagram.tool';
 import { extractImageTextTool } from './extract-image-text.tool';
+import { reverseImageSearchTool } from './reverse-image-search.tool';
 
 export const AVAILABLE_TOOLS: ToolDefinition[] = [
   askUserTool,
@@ -51,6 +52,7 @@ export const AVAILABLE_TOOLS: ToolDefinition[] = [
   fetchWebPageTool,
   renderDiagramTool,
   extractImageTextTool,
+  reverseImageSearchTool,
   // Planned / suggested tools:
   // searchConversationsTool, // Search past conversations & messages in IndexedDB
   // searchProjectSourcesTool,// Search/read attached project sources in IndexedDB
@@ -74,6 +76,7 @@ export const getOllamaToolsSchema = () =>
     if (tool.name === 'search_memories' || tool.name === 'get_all_memories') return settingsState.readMemories;
     if (tool.name === 'generate_image') return settingsState.imageGenEnabled;
     if (tool.name === 'upscale_image') return settingsState.upscalerEnabled;
+    if (tool.name === 'reverse_image_search') return settingsState.serpapiEnabled && Boolean(settingsState.serpapiApiKey?.trim());
     if (tool.name === 'get_user_latitude_and_longitude') return settingsState.geolocationEnabled;
     return true;
   }).map(toOllamaToolSchema);

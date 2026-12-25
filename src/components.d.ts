@@ -255,6 +255,9 @@ export namespace Components {
         "models": any[];
         "ollamaRunning": boolean;
     }
+    interface LocalmindSettingsSerpapi {
+        "commitCurrentValues": () => Promise<void>;
+    }
     interface LocalmindSettingsTts {
         "commitCurrentValues": () => Promise<Partial<LocalMindSettings>>;
     }
@@ -1012,6 +1015,12 @@ declare global {
         prototype: HTMLLocalmindSettingsModelElement;
         new (): HTMLLocalmindSettingsModelElement;
     };
+    interface HTMLLocalmindSettingsSerpapiElement extends Components.LocalmindSettingsSerpapi, HTMLStencilElement {
+    }
+    var HTMLLocalmindSettingsSerpapiElement: {
+        prototype: HTMLLocalmindSettingsSerpapiElement;
+        new (): HTMLLocalmindSettingsSerpapiElement;
+    };
     interface HTMLLocalmindSettingsTtsElement extends Components.LocalmindSettingsTts, HTMLStencilElement {
     }
     var HTMLLocalmindSettingsTtsElement: {
@@ -1153,6 +1162,7 @@ declare global {
         "localmind-settings-instructions": HTMLLocalmindSettingsInstructionsElement;
         "localmind-settings-memories": HTMLLocalmindSettingsMemoriesElement;
         "localmind-settings-model": HTMLLocalmindSettingsModelElement;
+        "localmind-settings-serpapi": HTMLLocalmindSettingsSerpapiElement;
         "localmind-settings-tts": HTMLLocalmindSettingsTtsElement;
         "localmind-settings-upscaler": HTMLLocalmindSettingsUpscalerElement;
         "localmind-settings-voice": HTMLLocalmindSettingsVoiceElement;
@@ -1424,6 +1434,8 @@ declare namespace LocalJSX {
         "models": any[];
         "ollamaRunning": boolean;
     }
+    interface LocalmindSettingsSerpapi {
+    }
     interface LocalmindSettingsTts {
     }
     interface LocalmindSettingsUpscaler {
@@ -1511,6 +1523,7 @@ declare namespace LocalJSX {
         "localmind-settings-instructions": LocalmindSettingsInstructions;
         "localmind-settings-memories": LocalmindSettingsMemories;
         "localmind-settings-model": LocalmindSettingsModel;
+        "localmind-settings-serpapi": LocalmindSettingsSerpapi;
         "localmind-settings-tts": LocalmindSettingsTts;
         "localmind-settings-upscaler": LocalmindSettingsUpscaler;
         "localmind-settings-voice": LocalmindSettingsVoice;
@@ -1576,6 +1589,7 @@ declare module "@stencil/core" {
             "localmind-settings-instructions": LocalJSX.LocalmindSettingsInstructions & JSXBase.HTMLAttributes<HTMLLocalmindSettingsInstructionsElement>;
             "localmind-settings-memories": LocalJSX.LocalmindSettingsMemories & JSXBase.HTMLAttributes<HTMLLocalmindSettingsMemoriesElement>;
             "localmind-settings-model": LocalJSX.LocalmindSettingsModel & JSXBase.HTMLAttributes<HTMLLocalmindSettingsModelElement>;
+            "localmind-settings-serpapi": LocalJSX.LocalmindSettingsSerpapi & JSXBase.HTMLAttributes<HTMLLocalmindSettingsSerpapiElement>;
             "localmind-settings-tts": LocalJSX.LocalmindSettingsTts & JSXBase.HTMLAttributes<HTMLLocalmindSettingsTtsElement>;
             "localmind-settings-upscaler": LocalJSX.LocalmindSettingsUpscaler & JSXBase.HTMLAttributes<HTMLLocalmindSettingsUpscalerElement>;
             "localmind-settings-voice": LocalJSX.LocalmindSettingsVoice & JSXBase.HTMLAttributes<HTMLLocalmindSettingsVoiceElement>;

@@ -373,6 +373,14 @@ export interface LocalMindSettings {
   webSearchTimeRange: WebSearchTimeRange;
   webSearchIncludeDomains: string;
   webSearchExcludeDomains: string;
+  serpapiEnabled: boolean;
+  serpapiApiKey: string;
+  serpapiLensType: SerpApiLensType;
+  serpapiLanguage: string;
+  serpapiCountry: string;
+  serpapiSafeSearch: SerpApiSafeSearch;
+  serpapiMaxResults: number;
+  serpapiNoCache: boolean;
   ollamaCloudApiKey: string;
   showInlineMessageCost: boolean;
   customCloudPricing: Record<string, CustomCloudModelRate>;
@@ -386,6 +394,65 @@ export type SendMessageShortcut = 'enter' | 'ctrl_enter';
 export type WebSearchProviderId = 'tavily' | 'brave' | 'serper' | 'searxng' | 'duckduckgo';
 export type WebSearchDepth = 'basic' | 'advanced';
 export type WebSearchTimeRange = 'any' | 'day' | 'week' | 'month' | 'year';
+
+export type SerpApiLensType = 'all' | 'visual_matches' | 'exact_matches';
+export type SerpApiSafeSearch = 'active' | 'off';
+
+export interface SerpApiAccountInfo {
+  status: 'success';
+  accountStatus: string;
+  planName: string;
+  searchesPerMonth: number | null;
+  thisMonthUsage: number | null;
+  planSearchesLeft: number | null;
+  extraCredits: number | null;
+  totalSearchesLeft: number | null;
+  hourlyRateLimit: number | null;
+  renewalDate: string | null;
+}
+
+export interface SerpApiKnowledgeGraphEntry {
+  title: string;
+  subtitle?: string;
+  type?: string;
+  description?: string;
+  link?: string;
+  sourceName?: string;
+  sourceLink?: string;
+}
+
+export interface SerpApiMatchItem {
+  position: number;
+  title: string;
+  url: string;
+  source?: string;
+  domain?: string;
+  thumbnail?: string;
+  price?: string;
+}
+
+export interface SerpApiRelatedSearch {
+  query: string;
+  url?: string;
+}
+
+export interface SerpApiReverseImageResponse {
+  status: 'success';
+  provider: 'serpapi';
+  engine: 'google_lens';
+  searchType: SerpApiLensType;
+  width: number;
+  height: number;
+  uploadedBytes: number;
+  wasResized: boolean;
+  knowledgeGraph: SerpApiKnowledgeGraphEntry[];
+  exactMatches: SerpApiMatchItem[];
+  visualMatches: SerpApiMatchItem[];
+  relatedContent: string[];
+  relatedSearches: SerpApiRelatedSearch[];
+  googleLensUrl?: string;
+  totalMatches: number;
+}
 
 export interface SearxngInstallProgress {
   status: 'idle' | 'installing' | 'completed' | 'error';

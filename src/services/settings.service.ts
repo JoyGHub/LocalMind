@@ -3,6 +3,8 @@ import {
   ImageGenBackendType,
   LocalMindSettings,
   SendMessageShortcut,
+  SerpApiLensType,
+  SerpApiSafeSearch,
   ThinkingLevel,
   TranscriptionComputeType,
   TranscriptionDeviceType,
@@ -68,6 +70,14 @@ const defaultSettings: LocalMindSettings = {
   webSearchTimeRange: 'any',
   webSearchIncludeDomains: '',
   webSearchExcludeDomains: '',
+  serpapiEnabled: false,
+  serpapiApiKey: '',
+  serpapiLensType: 'all',
+  serpapiLanguage: 'en',
+  serpapiCountry: '',
+  serpapiSafeSearch: 'active',
+  serpapiMaxResults: 8,
+  serpapiNoCache: false,
   ollamaCloudApiKey: '',
   showInlineMessageCost: true,
   customCloudPricing: {},
@@ -79,6 +89,9 @@ const webSearchProviders: WebSearchProviderId[] = ['tavily', 'brave', 'serper', 
 const webSearchDepths: WebSearchDepth[] = ['basic', 'advanced'];
 const webSearchTimeRanges: WebSearchTimeRange[] = ['any', 'day', 'week', 'month', 'year'];
 const webSearchResultCounts = [3, 5, 8, 10];
+const serpApiLensTypes: SerpApiLensType[] = ['all', 'visual_matches', 'exact_matches'];
+const serpApiSafeValues: SerpApiSafeSearch[] = ['active', 'off'];
+const serpApiResultCounts = [5, 8, 10, 15, 20];
 
 class SettingsService {
   storageKey!: string;
@@ -227,6 +240,25 @@ class SettingsService {
       typeof settingsState.webSearchIncludeDomains === 'string' ? settingsState.webSearchIncludeDomains : defaultSettings.webSearchIncludeDomains;
     settingsState.webSearchExcludeDomains =
       typeof settingsState.webSearchExcludeDomains === 'string' ? settingsState.webSearchExcludeDomains : defaultSettings.webSearchExcludeDomains;
+    settingsState.serpapiEnabled =
+      typeof settingsState.serpapiEnabled === 'boolean' ? settingsState.serpapiEnabled : defaultSettings.serpapiEnabled;
+    settingsState.serpapiApiKey =
+      typeof settingsState.serpapiApiKey === 'string' ? settingsState.serpapiApiKey : defaultSettings.serpapiApiKey;
+    settingsState.serpapiLensType = serpApiLensTypes.includes(settingsState.serpapiLensType)
+      ? settingsState.serpapiLensType
+      : defaultSettings.serpapiLensType;
+    settingsState.serpapiLanguage =
+      typeof settingsState.serpapiLanguage === 'string' ? settingsState.serpapiLanguage.trim() : defaultSettings.serpapiLanguage;
+    settingsState.serpapiCountry =
+      typeof settingsState.serpapiCountry === 'string' ? settingsState.serpapiCountry.trim() : defaultSettings.serpapiCountry;
+    settingsState.serpapiSafeSearch = serpApiSafeValues.includes(settingsState.serpapiSafeSearch)
+      ? settingsState.serpapiSafeSearch
+      : defaultSettings.serpapiSafeSearch;
+    settingsState.serpapiMaxResults = serpApiResultCounts.includes(settingsState.serpapiMaxResults)
+      ? settingsState.serpapiMaxResults
+      : defaultSettings.serpapiMaxResults;
+    settingsState.serpapiNoCache =
+      typeof settingsState.serpapiNoCache === 'boolean' ? settingsState.serpapiNoCache : defaultSettings.serpapiNoCache;
     settingsState.ollamaCloudApiKey =
       typeof settingsState.ollamaCloudApiKey === 'string' ? settingsState.ollamaCloudApiKey : defaultSettings.ollamaCloudApiKey;
     settingsState.showInlineMessageCost =

@@ -56,7 +56,7 @@ export class LocalMindSettings {
 
     try {
       const settingsPanels = this.el.shadowRoot?.querySelectorAll(
-        'localmind-settings-general, localmind-settings-instructions, localmind-settings-model, localmind-settings-cloud, localmind-settings-appearance, localmind-settings-image-gen, localmind-settings-upscaler, localmind-settings-tts, localmind-settings-voice',
+        'localmind-settings-general, localmind-settings-instructions, localmind-settings-model, localmind-settings-cloud, localmind-settings-appearance, localmind-settings-image-gen, localmind-settings-upscaler, localmind-settings-serpapi, localmind-settings-tts, localmind-settings-voice',
       );
       for (const panel of Array.from(settingsPanels ?? []) as any[]) {
         if (panel.commitCurrentValues) {
@@ -116,6 +116,7 @@ export class LocalMindSettings {
       { id: 'image-gen', title: 'Image Generation', subtitle: 'Local diffusion engine & models', icon: 'image' },
       { id: 'upscaler', title: 'Image Upscaler', subtitle: 'Local AI upscaling & models', icon: 'arrows-angle-expand' },
       { id: 'web-search', title: 'Web Search', subtitle: 'Search provider and API keys', icon: 'globe' },
+      { id: 'serpapi', title: 'SerpApi', subtitle: 'Reverse image search & Lens', icon: 'camera' },
       { id: 'tts', title: 'Text to Speech', subtitle: 'Voice models settings', icon: 'volume-up' },
       { id: 'voice', title: 'Voice & Dictation', subtitle: 'Whisper models & speech speed', icon: 'mic' },
     ];
@@ -183,6 +184,8 @@ export class LocalMindSettings {
             <localmind-settings-upscaler></localmind-settings-upscaler>
           ) : this.activeTab === 'web-search' ? (
             <localmind-settings-web-search></localmind-settings-web-search>
+          ) : this.activeTab === 'serpapi' ? (
+            <localmind-settings-serpapi></localmind-settings-serpapi>
           ) : this.activeTab === 'voice' ? (
             <localmind-settings-voice></localmind-settings-voice>
           ) : (

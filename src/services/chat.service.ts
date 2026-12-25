@@ -148,13 +148,15 @@ export class ChatService {
     const hasVision = Boolean(model.capabilities?.includes('vision'));
     const imageGenActive = Boolean(hasTools && settingsState.imageGenEnabled);
     const upscalerActive = Boolean(hasTools && settingsState.upscalerEnabled);
+    const reverseImageSearchActive = Boolean(hasTools && settingsState.serpapiEnabled && settingsState.serpapiApiKey?.trim());
 
     const activeThinkSetting = hasThinking && thinkingLevel !== 'off' ? thinkingLevel : false;
     const activeToolsSchema = hasTools
       ? getOllamaToolsSchema().filter(
           tool =>
             (settingsState.imageGenEnabled || tool.function.name !== 'generate_image') &&
-            (settingsState.upscalerEnabled || tool.function.name !== 'upscale_image'),
+            (settingsState.upscalerEnabled || tool.function.name !== 'upscale_image') &&
+            (reverseImageSearchActive || tool.function.name !== 'reverse_image_search'),
         )
       : undefined;
 
@@ -290,12 +292,13 @@ export class ChatService {
         if (imageGenActive) visionHintActions.push('pass the image ID (e.g. "img_1") to `generate_image` when editing or transforming an image');
         if (upscalerActive) visionHintActions.push('call `upscale_image` when asked to upscale or enhance an image');
         if (ocrActive) visionHintActions.push('call `extract_image_text` when asked to read or extract text from an image');
+        if (reverseImageSearchActive) visionHintActions.push('call `reverse_image_search` when asked to identify what, who, where, or what source an image is from');
         const visionNote =
           hasVision || visionHintActions.length === 0
             ? ''
             : `\nNote: This chat model cannot inspect image pixels directly; rely on the user request and ${visionHintActions.join(', or ')}.`;
         const imageContextMessage: Message | undefined =
-          (imageGenActive || upscalerActive || ocrActive) && conversationImages.length > 0
+          (imageGenActive || upscalerActive || ocrActive || reverseImageSearchActive) && conversationImages.length > 0
             ? {
                 id: nanoid(),
                 role: 'system',
@@ -303,6 +306,7 @@ export class ChatService {
                   includeImageGen: imageGenActive,
                   includeUpscaler: upscalerActive,
                   includeOcr: ocrActive,
+                  includeReverseImageSearch: reverseImageSearchActive,
                 })}${visionNote}`,
                 timestamp: Date.now(),
               }

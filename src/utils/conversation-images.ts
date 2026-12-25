@@ -247,10 +247,11 @@ export function resolveConversationImage(reference: string, entries: Conversatio
  */
 export function formatConversationImagesContext(
   entries: ConversationImageEntry[],
-  options: { includeImageGen?: boolean; includeUpscaler?: boolean; includeOcr?: boolean } = {
+  options: { includeImageGen?: boolean; includeUpscaler?: boolean; includeOcr?: boolean; includeReverseImageSearch?: boolean } = {
     includeImageGen: true,
     includeUpscaler: false,
     includeOcr: false,
+    includeReverseImageSearch: false,
   },
 ): string {
   if (entries.length === 0) return '';
@@ -258,6 +259,7 @@ export function formatConversationImagesContext(
   const includeImageGen = options.includeImageGen ?? true;
   const includeUpscaler = options.includeUpscaler ?? false;
   const includeOcr = options.includeOcr ?? false;
+  const includeReverseImageSearch = options.includeReverseImageSearch ?? false;
 
   const lines = entries.map((entry, idx) => {
     const isLatest = idx === entries.length - 1;
@@ -286,6 +288,9 @@ export function formatConversationImagesContext(
   }
   if (includeOcr) {
     capabilities.push('text extraction (OCR) via `extract_image_text` (`image_id`)');
+  }
+  if (includeReverseImageSearch) {
+    capabilities.push('visual identification / reverse image search via `reverse_image_search` (`image_id`)');
   }
 
   const header =

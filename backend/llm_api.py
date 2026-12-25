@@ -31,6 +31,7 @@ if __package__:
     refresh_catalog,
   )
   from .ocr import extract_image_text
+  from .reverse_image_search import SerpApiError, get_serpapi_account, search_image_with_serpapi
   from .system_info import normalize_system_info_request, stream_system_info
   from .web_fetch import fetch_web_page
   from .web_search import SearchProviderError, search_web
@@ -54,6 +55,7 @@ else:
     refresh_catalog,
   )
   from ocr import extract_image_text
+  from reverse_image_search import SerpApiError, get_serpapi_account, search_image_with_serpapi
   from system_info import normalize_system_info_request, stream_system_info
   from web_fetch import fetch_web_page
   from web_search import SearchProviderError, search_web
@@ -156,6 +158,56 @@ def extract_image_text_route():
     return jsonify({"error": f"OCR extraction failed: {error}"}), 500
 
   return jsonify(result)
+
+@app.route("/api/tools/reverse_image_search", methods=["POST"])
+def reverse_image_search_route():
+  data = request.get_json(silent=True)
+  if not isinstance(data, dict):
+    return jsonify({"error": "A JSON request body is required"}), 400
+
+  origin = request.headers.get("Origin")
+  if origin:
+    try:
+      origin_host = urlsplit(origin).hostname
+    except ValueError:
+      origin_host = None
+    if origin_host not in {"localhost", "127.0.0.1", "::1"}:
+      return jsonify({"error": "Reverse image search is available only to the local application."}), 403
+
+  try:
+    return jsonify(search_image_with_serpapi(data))
+  except ValueError as error:
+    return jsonify({"error": str(error)}), 400
+  except SerpApiError as error:
+    return jsonify({"error": str(error)}), 502
+  except Exception as error:
+    app.logger.exception("Reverse image search failed")
+    return jsonify({"error": f"Reverse image search failed: {error}"}), 500
+
+@app.route("/api/tools/serpapi/account", methods=["POST"])
+def serpapi_account_route():
+  data = request.get_json(silent=True)
+  if not isinstance(data, dict):
+    return jsonify({"error": "A JSON request body is required"}), 400
+
+  origin = request.headers.get("Origin")
+  if origin:
+    try:
+      origin_host = urlsplit(origin).hostname
+    except ValueError:
+      origin_host = None
+    if origin_host not in {"localhost", "127.0.0.1", "::1"}:
+      return jsonify({"error": "SerpApi account checks are available only to the local application."}), 403
+
+  try:
+    return jsonify(get_serpapi_account(data.get("api_key")))
+  except ValueError as error:
+    return jsonify({"error": str(error)}), 400
+  except SerpApiError as error:
+    return jsonify({"error": str(error)}), 502
+  except Exception as error:
+    app.logger.exception("SerpApi account check failed")
+    return jsonify({"error": f"SerpApi account check failed: {error}"}), 500
 
 @app.route("/api/tools/get_system_info", methods=["POST"])
 def get_system_info_route():
