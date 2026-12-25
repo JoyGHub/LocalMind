@@ -117,7 +117,7 @@ export class LocalMindSettings {
       { id: 'web-search', title: 'Web Search', subtitle: 'Search provider and API keys', icon: 'globe' },
       { id: 'serpapi', title: 'Reverse Image Search', subtitle: 'Google Lens via SerpApi', icon: 'camera' },
       { id: 'tts', title: 'Text to Speech', subtitle: 'Voice models settings', icon: 'volume-up' },
-      { id: 'voice', title: 'Voice & Dictation', subtitle: 'Whisper models & speech speed', icon: 'mic' },
+      { id: 'voice', title: 'Voice & Dictation', subtitle: 'Whisper models & dictation', icon: 'mic' },
     ];
 
     return (

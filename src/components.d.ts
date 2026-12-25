@@ -5,11 +5,11 @@
  * It contains typing information for all components that exist in this project.
  */
 import { HTMLStencilElement, JSXBase } from "@stencil/core/internal";
-import { LocalMindSettings, Message, OllamaModel, ProjectSource, SendMessageShortcut, SnowfallMode, ThinkingLevel, ToolCall, UnitSystem } from "./types/interfaces";
+import { LocalMindSettings, Message, OllamaModel, ProjectSource, SendMessageShortcut, SnowfallMode, ThinkingLevel, ToolCall, TranscriptionComputeType, TranscriptionDeviceType, UnitSystem } from "./types/interfaces";
 import { MapWidgetData } from "./utils/utility";
 import { OllamaModel as OllamaModel1 } from "./components";
 import { SearchConversationSelection } from "./services/conversation-search.service";
-export { LocalMindSettings, Message, OllamaModel, ProjectSource, SendMessageShortcut, SnowfallMode, ThinkingLevel, ToolCall, UnitSystem } from "./types/interfaces";
+export { LocalMindSettings, Message, OllamaModel, ProjectSource, SendMessageShortcut, SnowfallMode, ThinkingLevel, ToolCall, TranscriptionComputeType, TranscriptionDeviceType, UnitSystem } from "./types/interfaces";
 export { MapWidgetData } from "./utils/utility";
 export { OllamaModel as OllamaModel1 } from "./components";
 export { SearchConversationSelection } from "./services/conversation-search.service";

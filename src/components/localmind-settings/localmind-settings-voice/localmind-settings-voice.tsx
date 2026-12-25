@@ -4,29 +4,41 @@ import { settingsService, settingsState } from '../../../services/settings.servi
 import { audioRecorderService } from '../../../services/speech-recognition.service';
 import { TranscriptionComputeType, TranscriptionDeviceType, WhisperModelInfo, WhisperStatus } from '../../../types/interfaces';
 
+type ResettableVoiceSetting = 'transcriptionLanguage' | 'transcriptionDevice' | 'transcriptionComputeType' | 'keepWhisperLoaded';
+
+const DEFAULT_MODEL = 'small';
+const DEFAULT_LANGUAGE = 'auto';
+const DEFAULT_DEVICE: TranscriptionDeviceType = 'auto';
+const DEFAULT_COMPUTE_TYPE: TranscriptionComputeType = 'auto';
+const DEFAULT_KEEP_LOADED = true;
+
 const LANGUAGE_OPTIONS = [
-  { value: 'auto', label: 'Auto-Detect' },
-  { value: 'en', label: 'English (en)' },
-  { value: 'ro', label: 'Romanian (ro)' },
-  { value: 'es', label: 'Spanish (es)' },
-  { value: 'fr', label: 'French (fr)' },
-  { value: 'de', label: 'German (de)' },
-  { value: 'it', label: 'Italian (it)' },
-  { value: 'pt', label: 'Portuguese (pt)' },
+  { value: 'auto', label: 'Auto-detect' },
+  { value: 'en', label: 'English' },
+  { value: 'ro', label: 'Romanian' },
+  { value: 'es', label: 'Spanish' },
+  { value: 'fr', label: 'French' },
+  { value: 'de', label: 'German' },
+  { value: 'it', label: 'Italian' },
+  { value: 'pt', label: 'Portuguese' },
 ];
 
-const DEVICE_OPTIONS: { value: TranscriptionDeviceType; label: string }[] = [
+const DEVICE_OPTIONS: ReadonlyArray<{ value: TranscriptionDeviceType; label: string }> = [
   { value: 'auto', label: 'Auto (Prefer GPU)' },
-  { value: 'cuda', label: 'NVIDIA CUDA (GPU)' },
+  { value: 'cuda', label: 'CUDA (GPU)' },
   { value: 'cpu', label: 'CPU' },
 ];
 
-const COMPUTE_OPTIONS: { value: TranscriptionComputeType; label: string }[] = [
+const COMPUTE_OPTIONS: ReadonlyArray<{ value: TranscriptionComputeType; label: string; gpuOnly?: boolean }> = [
   { value: 'auto', label: 'Auto (Recommended)' },
-  { value: 'int8_float16', label: 'int8_float16 (Fast GPU, Low VRAM)' },
-  { value: 'int8', label: 'int8 (Fastest / Lowest Memory)' },
-  { value: 'float16', label: 'float16 (Full Half-Precision GPU)' },
+  { value: 'int8_float16', label: 'int8_float16 (GPU, low VRAM)', gpuOnly: true },
+  { value: 'int8', label: 'int8 (Lowest memory)' },
+  { value: 'float16', label: 'float16 (GPU)', gpuOnly: true },
 ];
+
+function isGpuOnlyCompute(computeType: TranscriptionComputeType): boolean {
+  return computeType === 'int8_float16' || computeType === 'float16';
+}
 
 @Component({
   tag: 'localmind-settings-voice',
@@ -36,7 +48,7 @@ const COMPUTE_OPTIONS: { value: TranscriptionComputeType; label: string }[] = [
 export class LocalMindSettingsVoice {
   @State() status: WhisperStatus = {
     backendOnline: false,
-    activeModel: settingsState.transcriptionModel || 'small',
+    activeModel: settingsState.transcriptionModel || DEFAULT_MODEL,
     actualDevice: 'cpu',
     gpuName: null,
     computeType: null,
@@ -44,41 +56,46 @@ export class LocalMindSettingsVoice {
     isLoaded: false,
   };
   @State() models: WhisperModelInfo[] = [];
-  @State() loading: boolean = true;
-  @State() preloading: boolean = false;
-  @State() unloading: boolean = false;
+  @State() loading = true;
+  @State() preloading = false;
+  @State() unloading = false;
   @State() downloadingModelId: string | null = null;
   @State() deletingModelId: string | null = null;
 
-  @State() selectedModel: string = settingsState.transcriptionModel || 'small';
-  @State() selectedLanguage: string = settingsState.transcriptionLanguage || 'auto';
-  @State() selectedDevice: TranscriptionDeviceType = settingsState.transcriptionDevice || 'auto';
-  @State() selectedComputeType: TranscriptionComputeType = settingsState.transcriptionComputeType || 'auto';
-  @State() keepLoaded: boolean = settingsState.keepWhisperLoaded ?? true;
+  @State() selectedModel: string = settingsState.transcriptionModel || DEFAULT_MODEL;
+  @State() selectedLanguage: string = settingsState.transcriptionLanguage || DEFAULT_LANGUAGE;
+  @State() selectedDevice: TranscriptionDeviceType = settingsState.transcriptionDevice || DEFAULT_DEVICE;
+  @State() selectedComputeType: TranscriptionComputeType = settingsState.transcriptionComputeType || DEFAULT_COMPUTE_TYPE;
+  @State() keepLoaded: boolean = settingsState.keepWhisperLoaded ?? DEFAULT_KEEP_LOADED;
 
-  private languageSelectEl?: HTMLElement;
-  private deviceSelectEl?: HTMLElement;
-  private computeSelectEl?: HTMLElement;
-  private keepLoadedSwitchEl?: HTMLElement;
+  private languageSelectEl?: HTMLElement & { value?: string };
+  private deviceSelectEl?: HTMLElement & { value?: string };
+  private computeSelectEl?: HTMLElement & { value?: string };
+  private keepLoadedSwitchEl?: HTMLElement & { checked?: boolean };
+  private isDisconnected = false;
+  private refreshRequestId = 0;
 
-  private boundHandleLanguageChange = (event: Event) => this.handleLanguageChange(event);
-  private boundHandleDeviceChange = (event: Event) => this.handleDeviceChange(event);
-  private boundHandleComputeChange = (event: Event) => this.handleComputeChange(event);
-  private boundHandleKeepLoadedChange = (event: Event) => this.handleKeepLoadedChange(event);
+  private boundHandleLanguageChange: EventListener = event => this.handleLanguageChange(event);
+  private boundHandleDeviceChange: EventListener = event => this.handleDeviceChange(event);
+  private boundHandleComputeChange: EventListener = event => this.handleComputeChange(event);
+  private boundHandleKeepLoadedChange: EventListener = event => this.handleKeepLoadedChange(event);
 
   componentWillLoad() {
+    this.isDisconnected = false;
     this.syncFromSettings();
-    this.refreshAll();
+    void this.refreshAll();
   }
 
   disconnectedCallback() {
-    this.languageSelectEl?.removeEventListener('sl-change', this.boundHandleLanguageChange);
-    this.deviceSelectEl?.removeEventListener('sl-change', this.boundHandleDeviceChange);
-    this.computeSelectEl?.removeEventListener('sl-change', this.boundHandleComputeChange);
-    this.keepLoadedSwitchEl?.removeEventListener('sl-change', this.boundHandleKeepLoadedChange);
+    this.isDisconnected = true;
+    this.refreshRequestId++;
+    this.languageSelectEl = this.bindElementEvent(this.languageSelectEl, undefined, this.boundHandleLanguageChange);
+    this.deviceSelectEl = this.bindElementEvent(this.deviceSelectEl, undefined, this.boundHandleDeviceChange);
+    this.computeSelectEl = this.bindElementEvent(this.computeSelectEl, undefined, this.boundHandleComputeChange);
+    this.keepLoadedSwitchEl = this.bindElementEvent(this.keepLoadedSwitchEl, undefined, this.boundHandleKeepLoadedChange);
   }
 
-  private bindElementEvent(current: HTMLElement | undefined, next: HTMLElement | undefined, handler: EventListener): HTMLElement | undefined {
+  private bindElementEvent<T extends HTMLElement>(current: T | undefined, next: T | undefined, handler: EventListener): T | undefined {
     if (current === next) return current;
     current?.removeEventListener('sl-change', handler);
     next?.addEventListener('sl-change', handler);
@@ -86,36 +103,88 @@ export class LocalMindSettingsVoice {
   }
 
   syncFromSettings() {
-    this.selectedModel = settingsState.transcriptionModel || 'small';
-    this.selectedLanguage = settingsState.transcriptionLanguage || 'auto';
-    this.selectedDevice = settingsState.transcriptionDevice || 'auto';
-    this.selectedComputeType = settingsState.transcriptionComputeType || 'auto';
-    this.keepLoaded = settingsState.keepWhisperLoaded ?? true;
+    this.selectedModel = settingsState.transcriptionModel || DEFAULT_MODEL;
+    this.selectedLanguage = settingsState.transcriptionLanguage || DEFAULT_LANGUAGE;
+    this.selectedDevice = settingsState.transcriptionDevice || DEFAULT_DEVICE;
+    this.selectedComputeType = settingsState.transcriptionComputeType || DEFAULT_COMPUTE_TYPE;
+    this.keepLoaded = settingsState.keepWhisperLoaded ?? DEFAULT_KEEP_LOADED;
   }
 
   @Method()
   async commitCurrentValues() {
+    const language = (this.languageSelectEl?.value ?? this.selectedLanguage) || DEFAULT_LANGUAGE;
+    const device = ((this.deviceSelectEl?.value ?? this.selectedDevice) || DEFAULT_DEVICE) as TranscriptionDeviceType;
+    const computeType = ((this.computeSelectEl?.value ?? this.selectedComputeType) || DEFAULT_COMPUTE_TYPE) as TranscriptionComputeType;
+    const keepLoaded = this.keepLoadedSwitchEl?.checked !== undefined ? Boolean(this.keepLoadedSwitchEl.checked) : this.keepLoaded;
+
+    this.selectedLanguage = language;
+    this.selectedDevice = device;
+    this.selectedComputeType = computeType;
+    this.keepLoaded = keepLoaded;
+
     settingsService.updateSetting('transcriptionModel', this.selectedModel);
-    settingsService.updateSetting('transcriptionLanguage', this.selectedLanguage);
-    settingsService.updateSetting('transcriptionDevice', this.selectedDevice);
-    settingsService.updateSetting('transcriptionComputeType', this.selectedComputeType);
-    settingsService.updateSetting('keepWhisperLoaded', this.keepLoaded);
+    settingsService.updateSetting('transcriptionLanguage', language);
+    settingsService.updateSetting('transcriptionDevice', device);
+    settingsService.updateSetting('transcriptionComputeType', computeType);
+    settingsService.updateSetting('keepWhisperLoaded', keepLoaded);
+  }
+
+  private get installedModels(): WhisperModelInfo[] {
+    return this.models.filter(model => model.installed);
+  }
+
+  private get needsReload(): boolean {
+    if (!this.status.isLoaded) return false;
+    if (this.status.activeModel !== this.selectedModel) return true;
+    if (this.selectedDevice !== 'auto' && this.status.actualDevice !== this.selectedDevice && !this.status.fallbackReason) {
+      return true;
+    }
+    if (this.selectedComputeType !== 'auto' && this.status.computeType !== this.selectedComputeType) {
+      const cpuOverridesGpuCompute = this.status.actualDevice === 'cpu' && isGpuOnlyCompute(this.selectedComputeType);
+      if (!cpuOverridesGpuCompute) return true;
+    }
+    return false;
+  }
+
+  private hasSelectedInstalledModel(): boolean {
+    return this.models.some(model => model.id === this.selectedModel && model.installed);
+  }
+
+  private sortedModels(): WhisperModelInfo[] {
+    const selectedId = this.selectedModel;
+    return [...this.models].sort((a, b) => {
+      const aDefault = a.installed && a.id === selectedId ? 0 : 1;
+      const bDefault = b.installed && b.id === selectedId ? 0 : 1;
+      if (aDefault !== bDefault) return aDefault - bDefault;
+
+      const aInstalled = a.installed ? 0 : 1;
+      const bInstalled = b.installed ? 0 : 1;
+      return aInstalled - bInstalled;
+    });
   }
 
   async refreshAll() {
+    const requestId = ++this.refreshRequestId;
     this.loading = true;
     try {
       const status = await audioRecorderService.getStatus();
+      if (this.isDisconnected || requestId !== this.refreshRequestId) return;
       this.status = status;
+
       if (status.backendOnline) {
-        this.models = await audioRecorderService.getModels();
+        const models = await audioRecorderService.getModels();
+        if (this.isDisconnected || requestId !== this.refreshRequestId) return;
+        this.models = models;
       } else {
         this.models = [];
       }
     } catch (error) {
+      if (this.isDisconnected || requestId !== this.refreshRequestId) return;
       console.error('Failed to load Whisper status/models:', error);
     } finally {
-      this.loading = false;
+      if (!this.isDisconnected && requestId === this.refreshRequestId) {
+        this.loading = false;
+      }
     }
   }
 
@@ -125,95 +194,156 @@ export class LocalMindSettingsVoice {
       return;
     }
 
+    const wasLoaded = this.status.isLoaded;
     this.preloading = true;
     try {
       await this.commitCurrentValues();
-      this.status = await audioRecorderService.preloadModel(this.selectedModel);
-      this.models = await audioRecorderService.getModels();
-      Alert.success(`Whisper "${this.status.activeModel}" warmed up on ${this.status.actualDevice.toUpperCase()}.`);
+      const status = await audioRecorderService.preloadModel(this.selectedModel);
+      const models = await audioRecorderService.getModels();
+      if (this.isDisconnected) return;
+      this.status = status;
+      this.models = models;
+      const action = wasLoaded ? 'reloaded' : 'loaded';
+      Alert.success(`Whisper "${status.activeModel}" ${action} on ${status.actualDevice.toUpperCase()}.`);
     } catch (err: any) {
+      if (this.isDisconnected) return;
       Alert.error(err?.message || 'Failed to warm up Whisper model.');
     } finally {
-      this.preloading = false;
+      if (!this.isDisconnected) {
+        this.preloading = false;
+      }
     }
   }
 
   async handleUnload() {
     this.unloading = true;
     try {
-      this.status = await audioRecorderService.unloadModel();
-      Alert.success('Whisper model unloaded from memory.');
+      const status = await audioRecorderService.unloadModel();
+      if (this.isDisconnected) return;
+      this.status = status;
+      Alert.success('Whisper model unloaded.');
     } catch (err: any) {
+      if (this.isDisconnected) return;
       Alert.error(err?.message || 'Failed to unload Whisper model.');
     } finally {
-      this.unloading = false;
+      if (!this.isDisconnected) {
+        this.unloading = false;
+      }
     }
   }
 
   async handleDownloadModel(modelId: string) {
+    if (this.downloadingModelId !== null || this.deletingModelId === modelId) return;
+
+    const hadSelectedInstalled = this.hasSelectedInstalledModel();
     this.downloadingModelId = modelId;
     try {
-      this.status = await audioRecorderService.downloadModel(modelId);
-      this.models = await audioRecorderService.getModels();
-      Alert.success(`Downloaded Whisper model "${modelId}".`);
+      const status = await audioRecorderService.downloadModel(modelId);
+      const models = await audioRecorderService.getModels();
+      if (this.isDisconnected) return;
+      this.status = status;
+      this.models = models;
+      if (!hadSelectedInstalled) {
+        this.selectedModel = modelId;
+        settingsService.updateSetting('transcriptionModel', modelId);
+      }
+      Alert.success(`Downloaded "${modelId}".`);
     } catch (err: any) {
+      if (this.isDisconnected) return;
       Alert.error(err?.message || `Failed to download "${modelId}".`);
     } finally {
-      this.downloadingModelId = null;
+      if (!this.isDisconnected) {
+        this.downloadingModelId = null;
+      }
     }
   }
 
   async handleDeleteModel(modelId: string) {
+    if (this.deletingModelId !== null || this.downloadingModelId === modelId) return;
+
     this.deletingModelId = modelId;
     try {
       await audioRecorderService.deleteModel(modelId);
-      await this.refreshAll();
-      Alert.success(`Removed cached model "${modelId}".`);
+      const status = await audioRecorderService.getStatus();
+      const models = status.backendOnline ? await audioRecorderService.getModels() : [];
+      if (this.isDisconnected) return;
+
+      this.status = status;
+      this.models = models;
+
+      if (this.selectedModel === modelId) {
+        const remainingInstalled = models.filter(model => model.installed);
+        const fallbackModel = remainingInstalled.find(model => model.recommended) || remainingInstalled[0];
+        const nextModelId = fallbackModel ? fallbackModel.id : DEFAULT_MODEL;
+        this.selectedModel = nextModelId;
+        settingsService.updateSetting('transcriptionModel', nextModelId);
+      }
+
+      Alert.success(`Removed "${modelId}".`);
     } catch (err: any) {
+      if (this.isDisconnected) return;
       Alert.error(err?.message || `Failed to delete "${modelId}".`);
     } finally {
-      this.deletingModelId = null;
+      if (!this.isDisconnected) {
+        this.deletingModelId = null;
+      }
     }
   }
 
   async handleUseModel(modelId: string) {
+    if (this.preloading || this.unloading || this.deletingModelId !== null) return;
+    if (!this.models.some(model => model.id === modelId && model.installed)) return;
+
     this.selectedModel = modelId;
     settingsService.updateSetting('transcriptionModel', modelId);
 
     if (this.keepLoaded && this.status.backendOnline) {
       this.preloading = true;
       try {
-        this.status = await audioRecorderService.preloadModel(modelId);
-        this.models = await audioRecorderService.getModels();
+        const status = await audioRecorderService.preloadModel(modelId);
+        const models = await audioRecorderService.getModels();
+        if (this.isDisconnected) return;
+        this.status = status;
+        this.models = models;
       } catch (err: any) {
+        if (this.isDisconnected) return;
         Alert.error(err?.message || `Failed to preload "${modelId}".`);
       } finally {
-        this.preloading = false;
+        if (!this.isDisconnected) {
+          this.preloading = false;
+        }
       }
     }
   }
 
   handleLanguageChange(event: Event) {
-    const val = ((event.target as (HTMLElement & { value?: string }) | null)?.value || 'auto');
+    const val = (event.target as (HTMLElement & { value?: string }) | null)?.value || DEFAULT_LANGUAGE;
     this.selectedLanguage = val;
     settingsService.updateSetting('transcriptionLanguage', val);
   }
 
   handleDeviceChange(event: Event) {
-    const val = ((event.target as (HTMLElement & { value?: string }) | null)?.value || 'auto') as TranscriptionDeviceType;
+    const val = ((event.target as (HTMLElement & { value?: string }) | null)?.value || DEFAULT_DEVICE) as TranscriptionDeviceType;
     this.selectedDevice = val;
     settingsService.updateSetting('transcriptionDevice', val);
   }
 
   handleComputeChange(event: Event) {
-    const val = ((event.target as (HTMLElement & { value?: string }) | null)?.value || 'auto') as TranscriptionComputeType;
+    const val = ((event.target as (HTMLElement & { value?: string }) | null)?.value || DEFAULT_COMPUTE_TYPE) as TranscriptionComputeType;
     this.selectedComputeType = val;
     settingsService.updateSetting('transcriptionComputeType', val);
   }
 
   async handleKeepLoadedChange(event: Event) {
     const checked = Boolean((event.target as (HTMLElement & { checked?: boolean }) | null)?.checked);
+    await this.applyKeepLoaded(checked);
+  }
+
+  private async applyKeepLoaded(checked: boolean) {
     this.keepLoaded = checked;
+    if (this.keepLoadedSwitchEl) {
+      this.keepLoadedSwitchEl.checked = checked;
+    }
     settingsService.updateSetting('keepWhisperLoaded', checked);
     if (checked && this.status.backendOnline && !this.status.isLoaded && this.hasSelectedInstalledModel()) {
       await this.handleWarmUp();
@@ -222,266 +352,473 @@ export class LocalMindSettingsVoice {
     }
   }
 
-  private hasSelectedInstalledModel(): boolean {
-    return this.models.some(model => model.id === this.selectedModel && model.installed);
+  private handleResetSetting(key: ResettableVoiceSetting) {
+    switch (key) {
+      case 'transcriptionLanguage':
+        this.selectedLanguage = DEFAULT_LANGUAGE;
+        if (this.languageSelectEl) this.languageSelectEl.value = DEFAULT_LANGUAGE;
+        settingsService.updateSetting('transcriptionLanguage', DEFAULT_LANGUAGE);
+        break;
+      case 'transcriptionDevice':
+        this.selectedDevice = DEFAULT_DEVICE;
+        if (this.deviceSelectEl) this.deviceSelectEl.value = DEFAULT_DEVICE;
+        settingsService.updateSetting('transcriptionDevice', DEFAULT_DEVICE);
+        break;
+      case 'transcriptionComputeType':
+        this.selectedComputeType = DEFAULT_COMPUTE_TYPE;
+        if (this.computeSelectEl) this.computeSelectEl.value = DEFAULT_COMPUTE_TYPE;
+        settingsService.updateSetting('transcriptionComputeType', DEFAULT_COMPUTE_TYPE);
+        break;
+      case 'keepWhisperLoaded':
+        void this.applyKeepLoaded(DEFAULT_KEEP_LOADED);
+        break;
+    }
   }
 
-  renderHardwareBadge() {
+  private renderResetButton(key: ResettableVoiceSetting) {
+    return (
+      <div class="reset-btn-slot">
+        <sl-tooltip content="Reset to Default" placement="bottom">
+          <sl-icon-button
+            name="arrow-counterclockwise"
+            label="Reset to Default"
+            class="reset-default-btn"
+            onClick={(event: MouseEvent) => {
+              this.handleResetSetting(key);
+              (event.currentTarget as HTMLElement | null)?.blur?.();
+            }}
+          ></sl-icon-button>
+        </sl-tooltip>
+      </div>
+    );
+  }
+
+  private renderStatusBadge() {
+    if (this.preloading) {
+      return (
+        <span class="status-badge status-active">
+          <span class="status-dot"></span>
+          <span>Loading…</span>
+        </span>
+      );
+    }
+    if (this.unloading) {
+      return (
+        <span class="status-badge status-active">
+          <span class="status-dot"></span>
+          <span>Unloading…</span>
+        </span>
+      );
+    }
+    if (this.loading && !this.status.backendOnline) {
+      return (
+        <span class="status-badge">
+          <span class="status-dot"></span>
+          <span>Checking…</span>
+        </span>
+      );
+    }
     if (!this.status.backendOnline) {
       return (
-        <span class="hw-badge offline">
-          <span class="hw-dot"></span>
-          Backend Offline
+        <span class="status-badge status-error">
+          <span class="status-dot"></span>
+          <span>Offline</span>
         </span>
       );
     }
-
-    if (this.status.actualDevice === 'cuda') {
+    if (this.status.isLoaded) {
       return (
-        <span class="hw-badge cuda">
-          <span class="hw-dot"></span>
-          NVIDIA CUDA{this.status.gpuName ? ` · ${this.status.gpuName}` : ''}
+        <span class="status-badge status-installed">
+          <sl-icon name="check-circle-fill" aria-hidden="true"></sl-icon>
+          <span>Loaded</span>
         </span>
       );
     }
-
     return (
-      <span class="hw-badge cpu-fallback">
-        <span class="hw-dot"></span>
-        CPU Fallback
+      <span class="status-badge">
+        <span class="status-dot"></span>
+        <span>Idle</span>
       </span>
     );
   }
 
-  renderStatusCard() {
+  private getRuntimeSummary(): string {
+    if (!this.status.backendOnline) {
+      return this.loading ? 'Checking runtime…' : 'Local speech-to-text';
+    }
+    if (this.loading && this.models.length === 0) {
+      return 'Checking installed models…';
+    }
+    if (this.installedModels.length === 0) {
+      return 'No models installed · Using browser dictation';
+    }
+
+    const activeId = this.status.isLoaded ? this.status.activeModel : this.selectedModel;
+    const modelName = this.models.find(model => model.id === activeId)?.name || activeId;
+    const deviceLabel =
+      this.status.actualDevice === 'cuda'
+        ? this.status.gpuName
+          ? `CUDA (${this.status.gpuName})`
+          : 'CUDA'
+        : this.status.fallbackReason
+          ? 'CPU Fallback'
+          : 'CPU';
+
+    return [modelName, deviceLabel, this.status.computeType || ''].filter(Boolean).join(' · ');
+  }
+
+  private renderRuntimeCard() {
     const online = this.status.backendOnline;
-    const hasInstalledModel = this.models.some(model => model.installed);
+    const isBusy = this.preloading || this.unloading;
+    const canWarmUp = online && this.hasSelectedInstalledModel() && !isBusy;
+
     return (
-      <div class="status-card">
-        <div class="status-header">
-          <div class="status-heading">
-            <div class="status-icon">
-              <sl-icon name="mic"></sl-icon>
-            </div>
-            <div>
-              <div class="status-title-row">
-                <span class="status-title">faster-whisper Runtime</span>
-                {this.renderHardwareBadge()}
+      <div class="setting-row">
+        <div class="setting-card engine-card">
+          <div class="engine-header">
+            <div class="engine-heading">
+              <div class="engine-icon">
+                <sl-icon name="mic" aria-hidden="true"></sl-icon>
               </div>
-              <div class="status-subtitle">
-                {online ? (
-                  this.loading ? (
-                    <span>Checking installed Whisper models...</span>
-                  ) : hasInstalledModel ? (
-                    <span>
-                      Active model: <strong>{this.status.activeModel}</strong>
-                      {this.status.computeType ? ` · ${this.status.computeType}` : ''}
-                      {this.status.isLoaded ? ' · Loaded in memory' : ' · Not loaded yet'}
-                    </span>
-                  ) : (
-                    <span>No local Whisper models installed. Dictation will use browser speech recognition.</span>
-                  )
-                ) : (
-                  <span>Start the LocalMind TTS/STT backend on port 8000 to manage Whisper models.</span>
+              <div class="engine-heading-text">
+                <div class="engine-title-row">
+                  <span class="engine-title">faster-whisper</span>
+                  {this.renderStatusBadge()}
+                </div>
+                <div class="engine-meta-line">{this.getRuntimeSummary()}</div>
+              </div>
+            </div>
+
+            <div class="engine-actions">
+              {!this.status.isLoaded ? (
+                <sl-button size="small" variant="primary" disabled={!canWarmUp} loading={this.preloading} onClick={() => void this.handleWarmUp()}>
+                  <sl-icon slot="prefix" name="lightning-charge"></sl-icon>
+                  Warm Up
+                </sl-button>
+              ) : (
+                <div class="engine-action-group">
+                  {this.needsReload && (
+                    <sl-button size="small" variant="primary" disabled={!canWarmUp} loading={this.preloading} onClick={() => void this.handleWarmUp()}>
+                      <sl-icon slot="prefix" name="arrow-repeat"></sl-icon>
+                      Reload
+                    </sl-button>
+                  )}
+                  <sl-button size="small" variant="default" disabled={!online || isBusy} loading={this.unloading} onClick={() => void this.handleUnload()}>
+                    Unload
+                  </sl-button>
+                </div>
+              )}
+            </div>
+          </div>
+
+          {online && this.status.fallbackReason && (
+            <div class="runtime-notice warning" role="status">
+              <sl-icon name="exclamation-triangle" aria-hidden="true"></sl-icon>
+              <span>{this.status.fallbackReason}</span>
+            </div>
+          )}
+        </div>
+        <div class="reset-btn-slot reset-btn-spacer" aria-hidden="true"></div>
+      </div>
+    );
+  }
+
+  private renderModelRow(model: WhisperModelInfo) {
+    const isSelected = this.selectedModel === model.id;
+    const isDefault = model.installed && isSelected;
+    const isDownloading = this.downloadingModelId === model.id;
+    const isDeleting = this.deletingModelId === model.id;
+
+    return (
+      <div class={{ 'model-row': true, 'is-default': isDefault, 'is-downloading': isDownloading }} key={model.id}>
+        <div class="model-row-main">
+          <div class="model-cell-info">
+            <div class="model-name-row">
+              <span class="model-name">{model.name}</span>
+              {isDefault && <span class="model-pill model-pill-accent">Default</span>}
+              {model.recommended && !isDefault && <span class="model-pill">Recommended</span>}
+            </div>
+            <div class="model-subtitle" title={model.description}>
+              {model.description}
+            </div>
+          </div>
+
+          <div class="model-cell-meta size-col numeric-col">
+            <span class="model-primary-meta">{model.sizeLabel}</span>
+            <span class="model-secondary-meta">{model.vramLabel}</span>
+          </div>
+
+          <div class="model-cell-meta speed-col numeric-col">
+            <span class="model-primary-meta">{model.speedTier}</span>
+            <span class="model-secondary-meta">{model.languages}</span>
+          </div>
+
+          <div class="model-cell-status">
+            {isDownloading ? (
+              <span class="row-status status-downloading">
+                <sl-spinner></sl-spinner>
+                <span>Downloading…</span>
+              </span>
+            ) : isDeleting ? (
+              <span class="row-status status-deleting">Removing…</span>
+            ) : model.installed ? (
+              <span class="row-status status-downloaded">
+                <span class="status-dot"></span>
+                <span>Installed</span>
+              </span>
+            ) : null}
+          </div>
+
+          <div class="model-cell-actions">
+            {model.installed ? (
+              <div class="model-action-group">
+                {!isSelected && (
+                  <sl-tooltip content="Set as default" placement="bottom">
+                    <sl-icon-button
+                      class="model-action-btn default-model-btn"
+                      name="star"
+                      label={`Set ${model.name} as default`}
+                      disabled={this.preloading || this.unloading || this.deletingModelId !== null}
+                      onClick={(event: MouseEvent) => {
+                        void this.handleUseModel(model.id);
+                        (event.currentTarget as HTMLElement | null)?.blur?.();
+                      }}
+                    ></sl-icon-button>
+                  </sl-tooltip>
+                )}
+                <sl-tooltip content="Delete" placement="bottom">
+                  <sl-icon-button
+                    class="model-action-btn delete-model-btn"
+                    name="trash"
+                    label={`Delete ${model.name}`}
+                    disabled={this.deletingModelId !== null || isDownloading}
+                    onClick={() => void this.handleDeleteModel(model.id)}
+                  ></sl-icon-button>
+                </sl-tooltip>
+              </div>
+            ) : (
+              <sl-tooltip content={isDownloading ? 'Downloading…' : 'Download'} placement="bottom">
+                <sl-icon-button
+                  class="model-action-btn download-model-btn"
+                  name="download"
+                  label={`Download ${model.name}`}
+                  disabled={this.downloadingModelId !== null || this.deletingModelId !== null}
+                  onClick={() => void this.handleDownloadModel(model.id)}
+                ></sl-icon-button>
+              </sl-tooltip>
+            )}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  private renderModelsSection() {
+    const models = this.sortedModels();
+    const installedCount = this.installedModels.length;
+
+    return (
+      <div class="models-section">
+        <div class="setting-row subsection-header-row">
+          <div class="subsection-header-content">
+            <div class="subsection-title-group">
+              <span class="subsection-title">Whisper Models</span>
+              {this.models.length > 0 && (
+                <code class="setting-param">
+                  {installedCount} / {this.models.length} installed
+                </code>
+              )}
+            </div>
+            <div class="subsection-actions">
+              <sl-icon-button
+                class="refresh-btn"
+                name="arrow-clockwise"
+                label="Refresh Whisper models"
+                disabled={this.loading || this.preloading || this.unloading}
+                onClick={() => void this.refreshAll()}
+              ></sl-icon-button>
+            </div>
+          </div>
+          <div class="reset-btn-slot reset-btn-spacer" aria-hidden="true"></div>
+        </div>
+
+        <div class="setting-row">
+          {this.loading && models.length === 0 ? (
+            <div class="models-table-card">
+              <div class="models-loading">
+                <sl-spinner></sl-spinner>
+                <span>Loading models…</span>
+              </div>
+            </div>
+          ) : !this.status.backendOnline ? (
+            <div class="models-placeholder">Start the speech backend to manage Whisper models.</div>
+          ) : models.length > 0 ? (
+            <div class="models-table-card">
+              <div class="models-table">
+                <div class="models-table-header">
+                  <span>Model</span>
+                  <span class="numeric-col size-col">Size</span>
+                  <span class="numeric-col speed-col">Speed</span>
+                  <span class="status-col">Status</span>
+                  <span class="actions-col">Actions</span>
+                </div>
+                {models.map(model => this.renderModelRow(model))}
+              </div>
+            </div>
+          ) : (
+            <div class="models-table-card">
+              <div class="empty-state">No Whisper models available.</div>
+            </div>
+          )}
+          <div class="reset-btn-slot reset-btn-spacer" aria-hidden="true"></div>
+        </div>
+      </div>
+    );
+  }
+
+  private renderPreferencesSection() {
+    const showCpuComputeNote = this.selectedDevice === 'cpu' && isGpuOnlyCompute(this.selectedComputeType);
+
+    return (
+      <div class="preferences-section">
+        <div class="setting-row subsection-header-row">
+          <div class="subsection-header-content">
+            <span class="subsection-title">Dictation</span>
+          </div>
+          <div class="reset-btn-slot reset-btn-spacer" aria-hidden="true"></div>
+        </div>
+
+        <div class="settings-grid">
+          <div class="setting-row">
+            <div class="setting-card">
+              <div class="setting-info">
+                <div class="setting-title">Language</div>
+                <div class="setting-description">Skips auto-detection for faster results.</div>
+              </div>
+              <div class="setting-control">
+                <sl-select
+                  class="param-select"
+                  placement="bottom"
+                  aria-label="Spoken language"
+                  value={this.selectedLanguage}
+                  ref={(el: any) =>
+                    (this.languageSelectEl = this.bindElementEvent(
+                      this.languageSelectEl,
+                      el as (HTMLElement & { value?: string }) | undefined,
+                      this.boundHandleLanguageChange,
+                    ))
+                  }
+                >
+                  {LANGUAGE_OPTIONS.map(opt => (
+                    <sl-option key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </sl-option>
+                  ))}
+                </sl-select>
+              </div>
+            </div>
+            {this.renderResetButton('transcriptionLanguage')}
+          </div>
+
+          <div class="setting-row">
+            <div class="setting-card">
+              <div class="setting-info">
+                <div class="setting-title">Compute device</div>
+                <div class="setting-description">Use GPU acceleration or force CPU.</div>
+              </div>
+              <div class="setting-control">
+                <sl-select
+                  class="param-select"
+                  placement="bottom"
+                  aria-label="Compute device"
+                  value={this.selectedDevice}
+                  ref={(el: any) =>
+                    (this.deviceSelectEl = this.bindElementEvent(
+                      this.deviceSelectEl,
+                      el as (HTMLElement & { value?: string }) | undefined,
+                      this.boundHandleDeviceChange,
+                    ))
+                  }
+                >
+                  {DEVICE_OPTIONS.map(opt => (
+                    <sl-option key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </sl-option>
+                  ))}
+                </sl-select>
+              </div>
+            </div>
+            {this.renderResetButton('transcriptionDevice')}
+          </div>
+
+          <div class="setting-row">
+            <div class="setting-card">
+              <div class="setting-info">
+                <div class="setting-title">Precision</div>
+                <div class="setting-description">Lower precision uses less memory.</div>
+              </div>
+              <div class="setting-control">
+                <sl-select
+                  class="param-select"
+                  placement="bottom"
+                  aria-label="Precision"
+                  value={this.selectedComputeType}
+                  ref={(el: any) =>
+                    (this.computeSelectEl = this.bindElementEvent(
+                      this.computeSelectEl,
+                      el as (HTMLElement & { value?: string }) | undefined,
+                      this.boundHandleComputeChange,
+                    ))
+                  }
+                >
+                  {COMPUTE_OPTIONS.map(opt => {
+                    const disabled = Boolean(opt.gpuOnly) && this.selectedDevice === 'cpu' && this.selectedComputeType !== opt.value;
+                    return (
+                      <sl-option key={opt.value} value={opt.value} disabled={disabled}>
+                        {opt.label}
+                        {opt.gpuOnly && this.selectedDevice === 'cpu' && (
+                          <span slot="suffix" class="option-badge">
+                            GPU only
+                          </span>
+                        )}
+                      </sl-option>
+                    );
+                  })}
+                </sl-select>
+                {showCpuComputeNote && (
+                  <div class="setting-feedback warning">
+                    <sl-icon name="info-circle" aria-hidden="true"></sl-icon>
+                    <span>CPU mode uses int8 instead.</span>
+                  </div>
                 )}
               </div>
             </div>
+            {this.renderResetButton('transcriptionComputeType')}
           </div>
 
-          <div class="status-actions">
-            <sl-button
-              size="small"
-              variant="primary"
-              disabled={!online || !this.hasSelectedInstalledModel() || this.preloading || this.unloading}
-              loading={this.preloading}
-              onClick={() => this.handleWarmUp()}
-            >
-              <sl-icon slot="prefix" name="lightning-charge"></sl-icon>
-              Warm Up
-            </sl-button>
-            <sl-button
-              size="small"
-              variant="default"
-              disabled={!online || !this.status.isLoaded || this.preloading || this.unloading}
-              loading={this.unloading}
-              onClick={() => this.handleUnload()}
-            >
-              Unload VRAM
-            </sl-button>
-          </div>
-        </div>
-
-        {this.status.fallbackReason && (
-          <div class="fallback-banner">
-            <sl-icon name="exclamation-triangle"></sl-icon>
-            <span>{this.status.fallbackReason}</span>
-          </div>
-        )}
-      </div>
-    );
-  }
-
-  renderModelsSection() {
-    return (
-      <div class="models-section">
-        <div class="section-header-row">
-          <div>
-            <div class="settings-header">Whisper Models</div>
-            <div class="settings-description">Choose a speech-to-text model optimized for your speed and accuracy needs.</div>
-          </div>
-        </div>
-
-        {this.loading ? (
-          <div class="models-placeholder">
-            <sl-spinner></sl-spinner>
-            <span>Checking installed Whisper models...</span>
-          </div>
-        ) : !this.status.backendOnline ? (
-          <div class="models-placeholder">
-            <sl-icon name="cloud-slash"></sl-icon>
-            <span>Backend offline — unable to list local Whisper models.</span>
-          </div>
-        ) : (
-          <div class="models-grid">
-            {this.models.map(model => {
-              const isSelected = this.selectedModel === model.id;
-              const isDownloading = this.downloadingModelId === model.id;
-              const isDeleting = this.deletingModelId === model.id;
-
-              return (
-                <div class={{ 'model-card': true, 'model-card--active': isSelected }} key={model.id}>
-                  <div class="model-card-top">
-                    <div class="model-info">
-                      <div class="model-name-row">
-                        <span class="model-name">{model.name}</span>
-                        {isSelected && <span class="badge badge-default">Default</span>}
-                        {model.recommended && !isSelected && <span class="badge badge-recommended">Recommended</span>}
-                        <span class="badge badge-tier">{model.speedTier}</span>
-                      </div>
-                      <div class="model-meta">
-                        <span>{model.sizeLabel}</span>
-                        <span>·</span>
-                        <span>{model.vramLabel}</span>
-                        <span>·</span>
-                        <span>{model.languages}</span>
-                      </div>
-                      <div class="model-description">{model.description}</div>
-                    </div>
-
-                    <div class="model-actions">
-                      {!model.installed ? (
-                        <sl-button
-                          size="small"
-                          variant="default"
-                          loading={isDownloading}
-                          disabled={this.downloadingModelId !== null || isDeleting}
-                          onClick={() => this.handleDownloadModel(model.id)}
-                        >
-                          <sl-icon slot="prefix" name="download"></sl-icon>
-                          Download
-                        </sl-button>
-                      ) : (
-                        <div class="installed-actions">
-                          <sl-button
-                            size="small"
-                            variant={isSelected ? 'primary' : 'default'}
-                            disabled={isSelected || this.preloading || isDeleting}
-                            onClick={() => this.handleUseModel(model.id)}
-                          >
-                            {isSelected ? 'Active' : 'Use Model'}
-                          </sl-button>
-                          <sl-tooltip content="Delete cached model">
-                            <sl-icon-button
-                              name="trash"
-                              class="delete-model-btn"
-                              disabled={isDeleting || isDownloading}
-                              onClick={() => this.handleDeleteModel(model.id)}
-                            ></sl-icon-button>
-                          </sl-tooltip>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </div>
-    );
-  }
-
-  renderPerformanceSettings() {
-    return (
-      <div class="performance-section">
-        <div class="settings-header">Dictation & Performance</div>
-
-        <div class="setting-card">
-          <div class="setting-info">
-            <div class="setting-title">Spoken Language</div>
-            <div class="setting-description">Choosing a specific language skips auto-detection and makes transcription faster.</div>
-          </div>
-          <div class="setting-control">
-            <sl-select
-              value={this.selectedLanguage}
-              ref={(el: any) =>
-                (this.languageSelectEl = this.bindElementEvent(this.languageSelectEl, el as HTMLElement | undefined, this.boundHandleLanguageChange))
-              }
-            >
-              {LANGUAGE_OPTIONS.map(opt => (
-                <sl-option value={opt.value}>{opt.label}</sl-option>
-              ))}
-            </sl-select>
-          </div>
-        </div>
-
-        <div class="setting-card">
-          <div class="setting-info">
-            <div class="setting-title">Compute Device</div>
-            <div class="setting-description">Prefer NVIDIA CUDA for sub-second dictation on RTX GPUs, or force CPU mode.</div>
-          </div>
-          <div class="setting-control">
-            <sl-select
-              value={this.selectedDevice}
-              ref={(el: any) => (this.deviceSelectEl = this.bindElementEvent(this.deviceSelectEl, el as HTMLElement | undefined, this.boundHandleDeviceChange))}
-            >
-              {DEVICE_OPTIONS.map(opt => (
-                <sl-option value={opt.value}>{opt.label}</sl-option>
-              ))}
-            </sl-select>
-          </div>
-        </div>
-
-        <div class="setting-card">
-          <div class="setting-info">
-            <div class="setting-title">Quantization / Precision</div>
-            <div class="setting-description">int8_float16 cuts GPU VRAM in half with no noticeable accuracy loss on RTX cards.</div>
-          </div>
-          <div class="setting-control">
-            <sl-select
-              value={this.selectedComputeType}
-              ref={(el: any) =>
-                (this.computeSelectEl = this.bindElementEvent(this.computeSelectEl, el as HTMLElement | undefined, this.boundHandleComputeChange))
-              }
-            >
-              {COMPUTE_OPTIONS.map(opt => (
-                <sl-option value={opt.value}>{opt.label}</sl-option>
-              ))}
-            </sl-select>
-          </div>
-        </div>
-
-        <div class="setting-card toggle-card">
-          <div class="setting-info">
-            <div class="setting-title">Keep Model Loaded in Memory</div>
-            <div class="setting-description">
-              Keeps an installed Whisper model ready between dictations; missing models are never downloaded automatically.
+          <div class="setting-row">
+            <div class="setting-card">
+              <div class="setting-info">
+                <div class="setting-title">Keep model loaded</div>
+                <div class="setting-description">Stay ready in memory between dictations.</div>
+              </div>
+              <div class="setting-control switch-control">
+                <sl-switch
+                  checked={this.keepLoaded}
+                  aria-label="Keep model loaded"
+                  disabled={this.preloading || this.unloading}
+                  ref={(el: any) =>
+                    (this.keepLoadedSwitchEl = this.bindElementEvent(
+                      this.keepLoadedSwitchEl,
+                      el as (HTMLElement & { checked?: boolean }) | undefined,
+                      this.boundHandleKeepLoadedChange,
+                    ))
+                  }
+                ></sl-switch>
+              </div>
             </div>
+            {this.renderResetButton('keepWhisperLoaded')}
           </div>
-          <sl-switch
-            checked={this.keepLoaded}
-            ref={(el: any) => (this.keepLoadedSwitchEl = this.bindElementEvent(this.keepLoadedSwitchEl, el as HTMLElement | undefined, this.boundHandleKeepLoadedChange))}
-          ></sl-switch>
         </div>
       </div>
     );
@@ -490,9 +827,29 @@ export class LocalMindSettingsVoice {
   render() {
     return (
       <div class="settings-section">
-        {this.renderStatusCard()}
+        <div class="settings-header">Voice &amp; Dictation</div>
+
+        <div class="settings-grid">
+          {!this.loading && !this.status.backendOnline && (
+            <div class="setting-row">
+              <div class="status-notice danger" role="alert">
+                <div class="status-notice-content">
+                  <sl-icon name="exclamation-octagon" aria-hidden="true"></sl-icon>
+                  <span>Speech backend unavailable. Start the server on port 8000.</span>
+                </div>
+                <sl-button size="small" variant="default" onClick={() => void this.refreshAll()}>
+                  Retry
+                </sl-button>
+              </div>
+              <div class="reset-btn-slot reset-btn-spacer" aria-hidden="true"></div>
+            </div>
+          )}
+
+          {this.renderRuntimeCard()}
+        </div>
+
         {this.renderModelsSection()}
-        {this.renderPerformanceSettings()}
+        {this.renderPreferencesSection()}
       </div>
     );
   }
