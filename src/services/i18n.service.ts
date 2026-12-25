@@ -66,6 +66,13 @@ type LocaleKey =
   | 'sendShortcutCmdEnter'
   | 'settingTitleGeolocation'
   | 'settingDescriptionGeolocation'
+  | 'settingTitleSnowfall'
+  | 'settingDescriptionSnowfall'
+  | 'snowfallModeSeasonal'
+  | 'snowfallModeAlways'
+  | 'snowfallModeOff'
+  | 'snowfallStatusActive'
+  | 'snowfallStatusInactive'
   | 'permissionStatusGranted'
   | 'permissionStatusDenied'
   | 'permissionStatusPrompt'
@@ -160,6 +167,13 @@ const translations: LocaleStrings = {
     sendShortcutCmdEnter: 'Cmd + Enter (Enter for new line)',
     settingTitleGeolocation: 'Browser Geolocation',
     settingDescriptionGeolocation: 'Allow the assistant to request your approximate location via the browser geolocation tool.',
+    settingTitleSnowfall: 'Holiday Snowfall',
+    settingDescriptionSnowfall: 'Show a layered snowfall effect during the holiday season (Dec 1 – Jan 6).',
+    snowfallModeSeasonal: 'Seasonal (Dec 1 – Jan 6)',
+    snowfallModeAlways: 'Always on',
+    snowfallModeOff: 'Off',
+    snowfallStatusActive: 'Active for the holiday season',
+    snowfallStatusInactive: 'Off-season — activates Dec 1 – Jan 6',
     permissionStatusGranted: 'Allowed',
     permissionStatusDenied: 'Blocked',
     permissionStatusPrompt: 'Ask on use',
@@ -249,6 +263,13 @@ const translations: LocaleStrings = {
     sendShortcutCmdEnter: 'Cmd + Enter (Enter pentru linie nouă)',
     settingTitleGeolocation: 'Geolocație browser',
     settingDescriptionGeolocation: 'Permite asistentului să solicite locația ta aproximativă prin instrumentul de geolocație.',
+    settingTitleSnowfall: 'Ninsoare de sărbători',
+    settingDescriptionSnowfall: 'Afișează efectul de ninsoare în perioada sărbătorilor (1 dec. – 6 ian.).',
+    snowfallModeSeasonal: 'Sezonier (1 dec. – 6 ian.)',
+    snowfallModeAlways: 'Mereu activ',
+    snowfallModeOff: 'Oprit',
+    snowfallStatusActive: 'Activ pentru sezonul sărbătorilor',
+    snowfallStatusInactive: 'În afara sezonului — se activează 1 dec. – 6 ian.',
     permissionStatusGranted: 'Permis',
     permissionStatusDenied: 'Blocat',
     permissionStatusPrompt: 'Întreabă la utilizare',

@@ -5,11 +5,11 @@
  * It contains typing information for all components that exist in this project.
  */
 import { HTMLStencilElement, JSXBase } from "@stencil/core/internal";
-import { LocalMindSettings, Message, OllamaModel, ProjectSource, SendMessageShortcut, ThinkingLevel, ToolCall, UnitSystem } from "./types/interfaces";
+import { LocalMindSettings, Message, OllamaModel, ProjectSource, SendMessageShortcut, SnowfallMode, ThinkingLevel, ToolCall, UnitSystem } from "./types/interfaces";
 import { MapWidgetData } from "./utils/utility";
 import { OllamaModel as OllamaModel1 } from "./components";
 import { SearchConversationSelection } from "./services/conversation-search.service";
-export { LocalMindSettings, Message, OllamaModel, ProjectSource, SendMessageShortcut, ThinkingLevel, ToolCall, UnitSystem } from "./types/interfaces";
+export { LocalMindSettings, Message, OllamaModel, ProjectSource, SendMessageShortcut, SnowfallMode, ThinkingLevel, ToolCall, UnitSystem } from "./types/interfaces";
 export { MapWidgetData } from "./utils/utility";
 export { OllamaModel as OllamaModel1 } from "./components";
 export { SearchConversationSelection } from "./services/conversation-search.service";
@@ -278,6 +278,9 @@ export namespace Components {
         "models": any[];
         "ollamaRunning": boolean;
         "openSettingsTab": (tab?: string) => Promise<void>;
+    }
+    interface LocalmindSnowfall {
+        "active": boolean;
     }
     interface LocalmindSplash {
         "isReady": boolean;
@@ -1077,6 +1080,12 @@ declare global {
         prototype: HTMLLocalmindSidebarElement;
         new (): HTMLLocalmindSidebarElement;
     };
+    interface HTMLLocalmindSnowfallElement extends Components.LocalmindSnowfall, HTMLStencilElement {
+    }
+    var HTMLLocalmindSnowfallElement: {
+        prototype: HTMLLocalmindSnowfallElement;
+        new (): HTMLLocalmindSnowfallElement;
+    };
     interface HTMLLocalmindSplashElement extends Components.LocalmindSplash, HTMLStencilElement {
     }
     var HTMLLocalmindSplashElement: {
@@ -1170,6 +1179,7 @@ declare global {
         "localmind-settings-web-search-defaults": HTMLLocalmindSettingsWebSearchDefaultsElement;
         "localmind-settings-web-search-provider": HTMLLocalmindSettingsWebSearchProviderElement;
         "localmind-sidebar": HTMLLocalmindSidebarElement;
+        "localmind-snowfall": HTMLLocalmindSnowfallElement;
         "localmind-splash": HTMLLocalmindSplashElement;
         "localmind-tool-indicator": HTMLLocalmindToolIndicatorElement;
         "localmind-user-message-edit": HTMLLocalmindUserMessageEditElement;
@@ -1457,6 +1467,9 @@ declare namespace LocalJSX {
         "onProjectChangeEvent"?: (event: LocalmindSidebarCustomEvent<void>) => void;
         "onSidebarToggleEvent"?: (event: LocalmindSidebarCustomEvent<void>) => void;
     }
+    interface LocalmindSnowfall {
+        "active"?: boolean;
+    }
     interface LocalmindSplash {
         "isReady"?: boolean;
     }
@@ -1531,6 +1544,7 @@ declare namespace LocalJSX {
         "localmind-settings-web-search-defaults": LocalmindSettingsWebSearchDefaults;
         "localmind-settings-web-search-provider": LocalmindSettingsWebSearchProvider;
         "localmind-sidebar": LocalmindSidebar;
+        "localmind-snowfall": LocalmindSnowfall;
         "localmind-splash": LocalmindSplash;
         "localmind-tool-indicator": LocalmindToolIndicator;
         "localmind-user-message-edit": LocalmindUserMessageEdit;
@@ -1597,6 +1611,7 @@ declare module "@stencil/core" {
             "localmind-settings-web-search-defaults": LocalJSX.LocalmindSettingsWebSearchDefaults & JSXBase.HTMLAttributes<HTMLLocalmindSettingsWebSearchDefaultsElement>;
             "localmind-settings-web-search-provider": LocalJSX.LocalmindSettingsWebSearchProvider & JSXBase.HTMLAttributes<HTMLLocalmindSettingsWebSearchProviderElement>;
             "localmind-sidebar": LocalJSX.LocalmindSidebar & JSXBase.HTMLAttributes<HTMLLocalmindSidebarElement>;
+            "localmind-snowfall": LocalJSX.LocalmindSnowfall & JSXBase.HTMLAttributes<HTMLLocalmindSnowfallElement>;
             "localmind-splash": LocalJSX.LocalmindSplash & JSXBase.HTMLAttributes<HTMLLocalmindSplashElement>;
             "localmind-tool-indicator": LocalJSX.LocalmindToolIndicator & JSXBase.HTMLAttributes<HTMLLocalmindToolIndicatorElement>;
             "localmind-user-message-edit": LocalJSX.LocalmindUserMessageEdit & JSXBase.HTMLAttributes<HTMLLocalmindUserMessageEditElement>;

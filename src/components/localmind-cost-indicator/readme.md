@@ -10,7 +10,7 @@
 | Property         | Attribute        | Description | Type              | Default     |
 | ---------------- | ---------------- | ----------- | ----------------- | ----------- |
 | `attachedFiles`  | --               |             | `File[]`          | `[]`        |
-| `contextWindow`  | `context-window` |             | `number`          | `8192`      |
+| `contextWindow`  | `context-window` |             | `number`          | `32768`     |
 | `draftText`      | `draft-text`     |             | `string`          | `''`        |
 | `messages`       | --               |             | `Message[]`       | `[]`        |
 | `projectSources` | --               |             | `ProjectSource[]` | `[]`        |

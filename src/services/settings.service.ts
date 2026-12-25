@@ -15,6 +15,7 @@ import {
   WebSearchTimeRange,
 } from '../types/interfaces';
 import { normalizeThemeMode, themeService } from './theme.service';
+import { DEFAULT_SNOWFALL_MODE, normalizeSnowfallMode } from '../utils/holiday-season';
 
 const defaultSettings: LocalMindSettings = {
   language: 'English',
@@ -22,12 +23,13 @@ const defaultSettings: LocalMindSettings = {
   desktopNotificationsEnabled: true,
   sendMessageShortcut: 'enter',
   geolocationEnabled: true,
+  snowfallMode: DEFAULT_SNOWFALL_MODE,
   defaultModel: '',
   theme: 'System',
   temperature: 0.8,
   top_p: 0.9,
   top_k: 40,
-  contextWindow: 8192,
+  contextWindow: 32768,
   maxTokens: -1,
   autoCompactEnabled: true,
   autoCompactCloudEnabled: false,
@@ -161,6 +163,7 @@ class SettingsService {
       : defaultSettings.sendMessageShortcut;
     settingsState.geolocationEnabled =
       typeof settingsState.geolocationEnabled === 'boolean' ? settingsState.geolocationEnabled : defaultSettings.geolocationEnabled;
+    settingsState.snowfallMode = normalizeSnowfallMode(settingsState.snowfallMode);
     settingsState.imageGenEnabled = typeof settingsState.imageGenEnabled === 'boolean' ? settingsState.imageGenEnabled : defaultSettings.imageGenEnabled;
     settingsState.defaultImageModel = typeof settingsState.defaultImageModel === 'string' ? settingsState.defaultImageModel : defaultSettings.defaultImageModel;
     settingsState.unloadLlmBeforeImageGen =

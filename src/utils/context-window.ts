@@ -45,7 +45,7 @@ export interface ContextUsageInput {
   enabledToolCount?: number;
 }
 
-const DEFAULT_CONTEXT_WINDOW = 8192;
+const DEFAULT_CONTEXT_WINDOW = 32768;
 const TOKENS_PER_IMAGE_ESTIMATE = 512;
 const TOKENS_PER_TOOL_SCHEMA_ESTIMATE = 165;
 const MAX_ESTIMATED_FILE_BYTES = 200_000;

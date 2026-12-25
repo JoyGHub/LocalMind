@@ -58,6 +58,7 @@ jest.mock('../../services/settings.service', () => ({
     upscalerEnabled: true,
     unloadLlmBeforeImageGen: false,
     defaultImageModel: 'sd-turbo',
+    snowfallMode: 'seasonal',
   },
   settingsService: {
     updateSetting: jest.fn(),
@@ -139,6 +140,7 @@ describe('LocalMindApp tool-enabled prompts', () => {
 
     expect(audioRecorderService.getModels).toHaveBeenCalledTimes(1);
     expect(audioRecorderService.preloadModel).not.toHaveBeenCalled();
+    (page.rootInstance as LocalMindApp).disconnectedCallback();
   });
 
   it('submits image requests through the regular tool-capable workflow', async () => {
@@ -176,6 +178,7 @@ describe('LocalMindApp tool-enabled prompts', () => {
     expect(app.isWritingAnswer).toBe(false);
     expect(app.requestIsPending).toBe(false);
     expect(addMessageSpy).toHaveBeenCalledTimes(1);
+    app.disconnectedCallback();
   });
 
   it('stages attached image files via upscalerService.uploadImage when sending a message', async () => {
@@ -236,6 +239,7 @@ describe('LocalMindApp tool-enabled prompts', () => {
       hiddenContext: undefined,
     });
     expect(execSpy).toHaveBeenCalledTimes(1);
+    app.disconnectedCallback();
   });
 
   it('records a pending clarifying answer before adding direct composer input', async () => {
@@ -286,6 +290,7 @@ describe('LocalMindApp tool-enabled prompts', () => {
       content: JSON.stringify({ answer: 'Actually use Vue', bypassed_card: true }),
       workflowId: 'workflow-question',
     });
+    app.disconnectedCallback();
   });
 
   it('merges attachments across multiple workflow assistant messages in getDisplayMessages', async () => {
@@ -305,6 +310,7 @@ describe('LocalMindApp tool-enabled prompts', () => {
     expect(displayed).toHaveLength(1);
     expect(displayed[0].attachments).toEqual([img1, img2]);
     expect(displayed[0].attachment).toEqual(img2);
+    app.disconnectedCallback();
   });
 
   it('switches conversation, scrolls to, and briefly highlights the matched message on searchConversationSelected', async () => {
@@ -488,6 +494,37 @@ describe('LocalMindApp tool-enabled prompts', () => {
 
     expect(app.models).toEqual([]);
     expect(app.selectedModel).toBeUndefined();
+    app.disconnectedCallback();
+  });
+
+  it('passes active state to localmind-snowfall according to snowfallMode and season', async () => {
+    const page = await newSpecPage({
+      components: [LocalMindApp],
+      html: '<localmind-app></localmind-app>',
+    });
+    const app = page.rootInstance as LocalMindApp;
+
+    settingsState.snowfallMode = 'off';
+    forceUpdate(app);
+    await page.waitForChanges();
+    expect(page.root!.shadowRoot!.querySelector('localmind-snowfall')?.hasAttribute('active')).toBe(false);
+
+    settingsState.snowfallMode = 'always';
+    forceUpdate(app);
+    await page.waitForChanges();
+    expect(page.root!.shadowRoot!.querySelector('localmind-snowfall')?.hasAttribute('active')).toBe(true);
+
+    app.isCurrentlyHolidaySeason = true;
+    settingsState.snowfallMode = 'seasonal';
+    forceUpdate(app);
+    await page.waitForChanges();
+    expect(page.root!.shadowRoot!.querySelector('localmind-snowfall')?.hasAttribute('active')).toBe(true);
+
+    app.isCurrentlyHolidaySeason = false;
+    forceUpdate(app);
+    await page.waitForChanges();
+    expect(page.root!.shadowRoot!.querySelector('localmind-snowfall')?.hasAttribute('active')).toBe(false);
+
     app.disconnectedCallback();
   });
 });

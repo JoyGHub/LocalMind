@@ -331,6 +331,7 @@ export interface LocalMindSettings {
   desktopNotificationsEnabled: boolean;
   sendMessageShortcut: SendMessageShortcut;
   geolocationEnabled: boolean;
+  snowfallMode: SnowfallMode;
   defaultModel: string;
   theme: 'System' | 'Light' | 'Dark';
   temperature: number;
@@ -390,6 +391,8 @@ export interface LocalMindSettings {
 export type UnitSystem = 'metric' | 'imperial';
 
 export type SendMessageShortcut = 'enter' | 'ctrl_enter';
+
+export type SnowfallMode = 'seasonal' | 'always' | 'off';
 
 export type WebSearchProviderId = 'tavily' | 'brave' | 'serper' | 'searxng' | 'duckduckgo';
 export type WebSearchDepth = 'basic' | 'advanced';

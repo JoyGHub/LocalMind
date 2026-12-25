@@ -3,11 +3,18 @@ import { settingsService, settingsState } from '../../../services/settings.servi
 import { NotificationService } from '../../../services/notification.service';
 import { Alert } from '../../../services/alert.service';
 import { t } from '../../../services/i18n.service';
-import { LocalMindSettings, SendMessageShortcut, UnitSystem } from '../../../types/interfaces';
+import { LocalMindSettings, SendMessageShortcut, SnowfallMode, UnitSystem } from '../../../types/interfaces';
+import { DEFAULT_SNOWFALL_MODE, isHolidaySeason, normalizeSnowfallMode } from '../../../utils/holiday-season';
 import { isMacOS } from '../../../utils/platform';
 
 type PermissionDisplayStatus = 'granted' | 'denied' | 'prompt' | 'unsupported';
-type ResettableGeneralSetting = 'language' | 'defaultUnitSystem' | 'sendMessageShortcut' | 'desktopNotificationsEnabled' | 'geolocationEnabled';
+type ResettableGeneralSetting =
+  | 'language'
+  | 'defaultUnitSystem'
+  | 'sendMessageShortcut'
+  | 'snowfallMode'
+  | 'desktopNotificationsEnabled'
+  | 'geolocationEnabled';
 
 const DEFAULT_LANGUAGE = 'English';
 const DEFAULT_UNIT_SYSTEM: UnitSystem = 'metric';
@@ -31,6 +38,7 @@ export class LocalMindSettingsGeneral {
   languageSelectEl?: HTMLSelectElement;
   unitSystemSelectEl?: HTMLSelectElement;
   sendShortcutSelectEl?: HTMLSelectElement;
+  snowfallSelectEl?: HTMLSelectElement;
   notificationsSwitchEl?: HTMLElement & { checked: boolean };
   geolocationSwitchEl?: HTMLElement & { checked: boolean };
 
@@ -47,6 +55,10 @@ export class LocalMindSettingsGeneral {
 
   private boundSendShortcutChange = (event: any) => {
     this.handleSettingChange('sendMessageShortcut', (event.target?.value === 'ctrl_enter' ? 'ctrl_enter' : 'enter') as SendMessageShortcut);
+  };
+
+  private boundSnowfallChange = (event: any) => {
+    this.handleSettingChange('snowfallMode', normalizeSnowfallMode(event.target?.value));
   };
 
   private boundNotificationsChange = () => {
@@ -84,6 +96,7 @@ export class LocalMindSettingsGeneral {
       defaultUnitSystem: settingsState.defaultUnitSystem || 'metric',
       desktopNotificationsEnabled: settingsState.desktopNotificationsEnabled ?? true,
       sendMessageShortcut: settingsState.sendMessageShortcut || 'enter',
+      snowfallMode: normalizeSnowfallMode(settingsState.snowfallMode),
       geolocationEnabled: settingsState.geolocationEnabled ?? true,
     };
 
@@ -96,6 +109,7 @@ export class LocalMindSettingsGeneral {
     this.bindElementEvents(this.languageSelectEl, undefined, [['sl-change', this.boundLanguageChange]]);
     this.bindElementEvents(this.unitSystemSelectEl, undefined, [['sl-change', this.boundUnitSystemChange]]);
     this.bindElementEvents(this.sendShortcutSelectEl, undefined, [['sl-change', this.boundSendShortcutChange]]);
+    this.bindElementEvents(this.snowfallSelectEl, undefined, [['sl-change', this.boundSnowfallChange]]);
     this.bindElementEvents(this.notificationsSwitchEl, undefined, [['sl-change', this.boundNotificationsChange]]);
     this.bindElementEvents(this.geolocationSwitchEl, undefined, [['sl-change', this.boundGeolocationChange]]);
     this.geoPermissionStatusObj?.removeEventListener('change', this.boundGeoPermissionStateChange);
@@ -275,6 +289,10 @@ export class LocalMindSettingsGeneral {
         if (this.sendShortcutSelectEl) this.sendShortcutSelectEl.value = DEFAULT_SEND_SHORTCUT;
         this.handleSettingChange('sendMessageShortcut', DEFAULT_SEND_SHORTCUT);
         break;
+      case 'snowfallMode':
+        if (this.snowfallSelectEl) this.snowfallSelectEl.value = DEFAULT_SNOWFALL_MODE;
+        this.handleSettingChange('snowfallMode', DEFAULT_SNOWFALL_MODE);
+        break;
       case 'desktopNotificationsEnabled':
         if (this.notificationsSwitchEl) this.notificationsSwitchEl.checked = DEFAULT_DESKTOP_NOTIFICATIONS;
         this.handleSettingChange('desktopNotificationsEnabled', DEFAULT_DESKTOP_NOTIFICATIONS);
@@ -334,10 +352,12 @@ export class LocalMindSettingsGeneral {
   async commitCurrentValues() {
     const unitValue = (this.unitSystemSelectEl?.value ?? this.formValues.defaultUnitSystem ?? 'metric') as UnitSystem;
     const shortcutValue = (this.sendShortcutSelectEl?.value ?? this.formValues.sendMessageShortcut ?? 'enter') as SendMessageShortcut;
+    const snowfallValue = normalizeSnowfallMode(this.snowfallSelectEl?.value ?? this.formValues.snowfallMode) as SnowfallMode;
     const values: Partial<LocalMindSettings> = {
       language: this.languageSelectEl?.value ?? this.formValues.language ?? 'English',
       defaultUnitSystem: unitValue === 'imperial' ? 'imperial' : 'metric',
       sendMessageShortcut: shortcutValue === 'ctrl_enter' ? 'ctrl_enter' : 'enter',
+      snowfallMode: snowfallValue,
       desktopNotificationsEnabled:
         this.notificationsSwitchEl !== undefined
           ? Boolean(this.notificationsSwitchEl.checked)
@@ -360,6 +380,8 @@ export class LocalMindSettingsGeneral {
     const notificationsEnabled = Boolean(this.formValues.desktopNotificationsEnabled ?? DEFAULT_DESKTOP_NOTIFICATIONS);
     const geolocationEnabled = Boolean(this.formValues.geolocationEnabled ?? DEFAULT_GEOLOCATION_ENABLED);
     const sendShortcut = this.formValues.sendMessageShortcut || DEFAULT_SEND_SHORTCUT;
+    const snowfallMode = normalizeSnowfallMode(this.formValues.snowfallMode);
+    const inHolidaySeason = isHolidaySeason();
     const modifierShortcutLabel = t(isMacOS() ? 'sendShortcutCmdEnter' : 'sendShortcutCtrlEnter', locale);
 
     return (
@@ -439,6 +461,40 @@ export class LocalMindSettingsGeneral {
               </div>
             </div>
             {this.renderResetButton('sendMessageShortcut')}
+          </div>
+
+          <div class="setting-row">
+            <div class="setting-card">
+              <div class="setting-info">
+                <div class="setting-title">{t('settingTitleSnowfall', locale)}</div>
+                <div class="setting-description">{t('settingDescriptionSnowfall', locale)}</div>
+              </div>
+              <div class="setting-control">
+                <sl-select
+                  class="param-select"
+                  placement="bottom"
+                  ref={(el: any) =>
+                    (this.snowfallSelectEl = this.bindElementEvents(this.snowfallSelectEl, el as HTMLElement | undefined, [
+                      ['sl-change', this.boundSnowfallChange],
+                    ]) as HTMLSelectElement | undefined)
+                  }
+                  value={snowfallMode}
+                >
+                  <sl-option value="seasonal">{t('snowfallModeSeasonal', locale)}</sl-option>
+                  <sl-option value="always">{t('snowfallModeAlways', locale)}</sl-option>
+                  <sl-option value="off">{t('snowfallModeOff', locale)}</sl-option>
+                </sl-select>
+                {snowfallMode === 'seasonal' && (
+                  <div class="permission-row">
+                    <span class={`permission-badge ${inHolidaySeason ? 'status-seasonal-active' : 'status-seasonal-inactive'}`}>
+                      <sl-icon name="snow" aria-hidden="true"></sl-icon>
+                      <span>{t(inHolidaySeason ? 'snowfallStatusActive' : 'snowfallStatusInactive', locale)}</span>
+                    </span>
+                  </div>
+                )}
+              </div>
+            </div>
+            {this.renderResetButton('snowfallMode')}
           </div>
 
           <div class="setting-row">

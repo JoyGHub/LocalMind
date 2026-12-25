@@ -20,7 +20,7 @@ const BASE_ENABLED_TOOL_COUNT = 19;
 export class LocalMindCostIndicator {
   @Prop() messages: Message[] = [];
   @Prop() selectedModel?: OllamaModel;
-  @Prop() contextWindow?: number | null = 8192;
+  @Prop() contextWindow?: number | null = 32768;
   @Prop() draftText: string = '';
   @Prop() attachedFiles: File[] = [];
   @Prop() projectSources: ProjectSource[] = [];

@@ -1,0 +1,28 @@
+:host {
+  position: fixed;
+  inset: 0;
+  z-index: 500;
+  display: block;
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+}
+
+.snowfall-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.65s ease;
+}
+
+.snowfall-canvas.visible {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .snowfall-canvas {
+    transition: opacity 0.2s ease;
+  }
+}

@@ -20,7 +20,7 @@ interface ModelShowMetadata {
   maxContextLength?: number;
 }
 
-const DEFAULT_CONTEXT_WINDOW = 8192;
+const DEFAULT_CONTEXT_WINDOW = 32768;
 const DEFAULT_TEMPERATURE = 0.8;
 const DEFAULT_TOP_P = 0.9;
 const DEFAULT_TOP_K = 40;

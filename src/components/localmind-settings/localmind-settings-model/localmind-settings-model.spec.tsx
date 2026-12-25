@@ -345,7 +345,7 @@ describe('localmind-settings-model', () => {
     expect(maxTokensInput.getAttribute('value') ?? maxTokensInput.value).toBe('16384');
   });
 
-  it('defaults to 8192 context window and unlimited output length (-1)', async () => {
+  it('defaults to 32768 context window and unlimited output length (-1)', async () => {
     mockSettingsState.contextWindow = undefined;
     mockSettingsState.maxTokens = undefined;
 
@@ -358,7 +358,7 @@ describe('localmind-settings-model', () => {
     const contextSelect = shadow.querySelector('sl-select.param-select') as any;
     const unlimitedSwitch = shadow.querySelector('sl-switch.unlimited-switch') as any;
 
-    expect(String(contextSelect.value ?? contextSelect.getAttribute('value'))).toBe('8192');
+    expect(String(contextSelect.value ?? contextSelect.getAttribute('value'))).toBe('32768');
     expect(unlimitedSwitch.hasAttribute('checked') || unlimitedSwitch.checked).toBe(true);
     expect(shadow.querySelector('sl-input.output-length-input')).toBeNull();
 
@@ -393,7 +393,7 @@ describe('localmind-settings-model', () => {
     resetButtons.forEach(btn => btn.click());
     await page.waitForChanges();
 
-    expect(mockSettingsState.contextWindow).toBe(8192);
+    expect(mockSettingsState.contextWindow).toBe(32768);
     expect(mockSettingsState.temperature).toBe(0.8);
     expect(mockSettingsState.top_p).toBe(0.9);
     expect(mockSettingsState.top_k).toBe(40);

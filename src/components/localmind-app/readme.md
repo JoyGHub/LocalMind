@@ -17,6 +17,7 @@
 - [localmind-message](../localmind-message)
 - [localmind-request-spinner](../localmind-request-spinner)
 - [localmind-composer](../localmind-composer)
+- [localmind-snowfall](../localmind-snowfall)
 - [localmind-listen-card](../localmind-listen-card)
 - [localmind-models](../localmind-models)
 
@@ -31,6 +32,7 @@ graph TD;
   localmind-app --> localmind-message
   localmind-app --> localmind-request-spinner
   localmind-app --> localmind-composer
+  localmind-app --> localmind-snowfall
   localmind-app --> localmind-listen-card
   localmind-app --> localmind-models
   localmind-sidebar --> localmind-history

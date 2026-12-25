@@ -40,7 +40,7 @@ interface SummaryChunkResult {
   model?: string;
 }
 
-const DEFAULT_CONTEXT_WINDOW = 8192;
+const DEFAULT_CONTEXT_WINDOW = 32768;
 
 export class CompactionService {
   private activeController: AbortController | null = null;

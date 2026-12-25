@@ -25,6 +25,7 @@ import { isCloudModelName, mergeCostBreakdowns } from '../../utils/cloud-cost';
 import { cloudPricingService } from '../../services/cloud-pricing.service';
 import { compactionService } from '../../services/compaction.service';
 import type { SearchConversationSelection } from '../../services/conversation-search.service';
+import { isHolidaySeason, isSnowfallActive } from '../../utils/holiday-season';
 
 @Component({
   tag: 'localmind-app',
@@ -46,7 +47,16 @@ export class LocalMindApp {
   @State() sidebarCollapsed: boolean = false;
   @State() highlightedMessageId: string | null = null;
   @State() showDiscardTempChatModal: boolean = false;
+  @State() isCurrentlyHolidaySeason: boolean = isHolidaySeason();
   private isDiscardModalMouseDownOnBackdrop: boolean = false;
+  private seasonCheckInterval: ReturnType<typeof setInterval> | null = null;
+
+  private boundSeasonCheck = () => {
+    const inSeason = isHolidaySeason();
+    if (inSeason !== this.isCurrentlyHolidaySeason) {
+      this.isCurrentlyHolidaySeason = inSeason;
+    }
+  };
 
   requestId = 0;
   ollamaRunning!: boolean;
@@ -577,6 +587,11 @@ export class LocalMindApp {
   }
 
   componentWillLoad() {
+    this.isCurrentlyHolidaySeason = isHolidaySeason();
+    this.seasonCheckInterval = setInterval(this.boundSeasonCheck, 60 * 60 * 1000);
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', this.boundSeasonCheck);
+    }
     this.initializeLocalMind();
   }
 
@@ -717,6 +732,13 @@ export class LocalMindApp {
   disconnectedCallback() {
     if (this.pollInterval) {
       clearInterval(this.pollInterval);
+    }
+    if (this.seasonCheckInterval !== null) {
+      clearInterval(this.seasonCheckInterval);
+      this.seasonCheckInterval = null;
+    }
+    if (typeof document !== 'undefined') {
+      document.removeEventListener('visibilitychange', this.boundSeasonCheck);
     }
     this.clearPendingScrollAndHighlight();
   }
@@ -863,6 +885,12 @@ export class LocalMindApp {
       : null;
     const isCompacting = Boolean(state.isCompacting);
     const controlsDisabled = this.requestIsPending || this.isWritingAnswer || isCompacting;
+    const snowfallActive =
+      settingsState.snowfallMode === 'always'
+        ? true
+        : settingsState.snowfallMode === 'off'
+          ? false
+          : this.isCurrentlyHolidaySeason && isSnowfallActive(settingsState.snowfallMode);
 
     return (
       <div class="wrapper">
@@ -969,6 +997,7 @@ export class LocalMindApp {
             </div>
           )}
         </main>
+        <localmind-snowfall active={snowfallActive}></localmind-snowfall>
         <localmind-listen-card ref={el => (this.listenCardEl = el)}></localmind-listen-card>
         <localmind-models ref={el => (this.modelsCardEl = el)} models={this.models}></localmind-models>
         {this.showDiscardTempChatModal && (

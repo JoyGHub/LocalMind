@@ -233,7 +233,7 @@ export function planCompactionSplit(
     return emptyPlan('Send at least one exchange before compacting.');
   }
 
-  const safeLimit = Number.isFinite(limitTokens) && limitTokens > 0 ? limitTokens : 8192;
+  const safeLimit = Number.isFinite(limitTokens) && limitTokens > 0 ? limitTokens : 32768;
   const recentBudgetTokens = Math.max(256, Math.floor(safeLimit * KEEP_RECENT_BUDGET_RATIO));
 
   // Try to keep up to KEEP_RECENT_EXCHANGES recent compactable units within the 20% budget.
