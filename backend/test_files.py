@@ -53,11 +53,11 @@ class FilesBlueprintTests(unittest.TestCase):
     def test_rejects_unsupported_empty_oversized_and_remote_origin(self):
         unsupported = self.client.post(
             "/api/files/upload",
-            data={"file": (io.BytesIO(b"\x00\x00\x00\x18ftyp"), "clip.mp4")},
+            data={"file": (io.BytesIO(b"\xd0\xcf\x11\xe0"), "legacy.doc")},
             content_type="multipart/form-data",
         )
         self.assertEqual(unsupported.status_code, 400)
-        self.assertIn(".mp4", unsupported.get_json()["error"])
+        self.assertIn(".doc", unsupported.get_json()["error"])
 
         empty = self.client.post(
             "/api/files/upload",

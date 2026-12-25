@@ -17,6 +17,9 @@ LOCAL_ORIGIN_HOSTS = {"localhost", "127.0.0.1", "::1"}
 
 MAX_DOCUMENT_BYTES = 25 * 1024 * 1024
 MAX_DATA_BYTES = 50 * 1024 * 1024
+MAX_AUDIO_BYTES = 100 * 1024 * 1024
+MAX_VIDEO_BYTES = 200 * 1024 * 1024
+UPLOAD_CHUNK_BYTES = 1024 * 1024
 
 TEXT_EXTENSIONS = frozenset({
     "txt", "md", "mdx", "csv", "tsv", "json", "jsonl", "ndjson", "xml",
@@ -36,6 +39,8 @@ SPREADSHEET_EXTENSIONS = frozenset({"xlsx", "xlsm", "xls", "xlsb", "ods", "parqu
 PRESENTATION_EXTENSIONS = frozenset({"pptx", "odp"})
 EBOOK_EXTENSIONS = frozenset({"epub"})
 ARCHIVE_EXTENSIONS = frozenset({"zip", "tar", "gz", "tgz"})
+AUDIO_EXTENSIONS = frozenset({"mp3", "wav", "ogg", "m4a", "flac", "aac", "opus", "wma"})
+VIDEO_EXTENSIONS = frozenset({"mp4", "webm", "mov", "mkv", "avi"})
 
 ALLOWED_EXTENSIONS = (
     TEXT_EXTENSIONS
@@ -45,6 +50,8 @@ ALLOWED_EXTENSIONS = (
     | PRESENTATION_EXTENSIONS
     | EBOOK_EXTENSIONS
     | ARCHIVE_EXTENSIONS
+    | AUDIO_EXTENSIONS
+    | VIDEO_EXTENSIONS
 )
 
 EXTENSION_MIME_FALLBACKS: Dict[str, str] = {
@@ -90,6 +97,19 @@ EXTENSION_MIME_FALLBACKS: Dict[str, str] = {
     "tar": "application/x-tar",
     "gz": "application/gzip",
     "tgz": "application/gzip",
+    "mp3": "audio/mpeg",
+    "wav": "audio/wav",
+    "ogg": "audio/ogg",
+    "m4a": "audio/mp4",
+    "flac": "audio/flac",
+    "aac": "audio/aac",
+    "opus": "audio/opus",
+    "wma": "audio/x-ms-wma",
+    "mp4": "video/mp4",
+    "webm": "video/webm",
+    "mov": "video/quicktime",
+    "mkv": "video/x-matroska",
+    "avi": "video/x-msvideo",
     "html": "text/html",
     "htm": "text/html",
     "css": "text/css",
@@ -138,6 +158,10 @@ def get_file_category(extension: str) -> str:
         return "ebook"
     if ext in ARCHIVE_EXTENSIONS:
         return "archive"
+    if ext in AUDIO_EXTENSIONS:
+        return "audio"
+    if ext in VIDEO_EXTENSIONS:
+        return "video"
     if ext in CODE_EXTENSIONS:
         return "code"
     return "text"
@@ -145,6 +169,10 @@ def get_file_category(extension: str) -> str:
 
 def get_max_bytes_for_extension(extension: str) -> int:
     ext = extension.lower()
+    if ext in VIDEO_EXTENSIONS:
+        return MAX_VIDEO_BYTES
+    if ext in AUDIO_EXTENSIONS:
+        return MAX_AUDIO_BYTES
     if ext in SPREADSHEET_EXTENSIONS or ext in ARCHIVE_EXTENSIONS:
         return MAX_DATA_BYTES
     return MAX_DOCUMENT_BYTES
@@ -207,6 +235,62 @@ def validate_upload_metadata(original_name: str) -> Tuple[str, str, int]:
         shown = f".{ext}" if ext else "files without an extension"
         raise ValueError(f"Unsupported file type: {shown}.")
     return safe_original, ext, get_max_bytes_for_extension(ext)
+
+
+def save_staged_file_stream(
+    stream: Any,
+    original_name: str,
+    mime_type: Optional[str] = None,
+) -> Dict[str, Any]:
+    safe_original, ext, max_bytes = validate_upload_metadata(original_name)
+    directory = ensure_files_dir()
+    file_id = uuid.uuid4().hex
+    stored_name = f"{file_id}.{ext}"
+    tmp_path = directory / f".{stored_name}.tmp"
+    final_path = directory / stored_name
+
+    size_bytes = 0
+    category = get_file_category(ext)
+    newline_count = 0
+    last_byte = b""
+
+    try:
+        with tmp_path.open("wb") as handle:
+            while True:
+                chunk = stream.read(UPLOAD_CHUNK_BYTES)
+                if not chunk:
+                    break
+                size_bytes += len(chunk)
+                if size_bytes > max_bytes:
+                    max_mb = max_bytes // (1024 * 1024)
+                    raise ValueError(f'"{safe_original}" exceeds the {max_mb} MB size limit.')
+                handle.write(chunk)
+                if category in {"text", "code"}:
+                    newline_count += chunk.count(b"\n")
+                    last_byte = chunk[-1:]
+        if size_bytes == 0:
+            raise ValueError(f'"{safe_original}" is empty and cannot be uploaded.')
+        os.replace(tmp_path, final_path)
+    finally:
+        if tmp_path.exists():
+            try:
+                tmp_path.unlink()
+            except OSError:
+                pass
+
+    result: Dict[str, Any] = {
+        "fileId": file_id,
+        "fileName": stored_name,
+        "originalName": safe_original,
+        "fileUrl": f"{FILES_ROUTE_PREFIX}{stored_name}",
+        "extension": ext,
+        "mimeType": _infer_mime_type(ext, mime_type),
+        "category": category,
+        "sizeBytes": size_bytes,
+    }
+    if category in {"text", "code"}:
+        result["lineCount"] = newline_count + (0 if last_byte == b"\n" else 1)
+    return result
 
 
 def save_staged_file_bytes(

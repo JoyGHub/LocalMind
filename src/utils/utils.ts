@@ -116,6 +116,21 @@ export function getIconForFile(file: Pick<File, 'name'>): string {
       return 'envelope';
     case 'ipynb':
       return 'journal-code';
+    case 'mp3':
+    case 'wav':
+    case 'ogg':
+    case 'm4a':
+    case 'flac':
+    case 'aac':
+    case 'opus':
+    case 'wma':
+      return 'file-earmark-music';
+    case 'mp4':
+    case 'webm':
+    case 'mov':
+    case 'mkv':
+    case 'avi':
+      return 'file-earmark-play';
     case 'js':
     case 'jsx':
     case 'ts':

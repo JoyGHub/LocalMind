@@ -994,6 +994,10 @@ def read_document(payload: Dict[str, Any]) -> Dict[str, Any]:
             f'"{display_name}" is a structured tabular/database file. Use query_tabular_data to preview, describe, inspect formulas, or run read-only SQL queries.'
         )
 
+    if ext in storage.AUDIO_EXTENSIONS or ext in storage.VIDEO_EXTENSIONS:
+        hint = "transcribe_media or extract_video_frames" if ext in storage.VIDEO_EXTENSIONS else "transcribe_media"
+        raise ValueError(f'"{display_name}" is a media file. Use {hint} to analyze it.')
+
     raw_bytes = path.read_bytes()
     text, encoding = _decode_bytes(raw_bytes)
 
@@ -1178,7 +1182,7 @@ def extract_searchable_units(path: Path, original_name: Optional[str] = None) ->
             return units
         return units
 
-    if ext in {"parquet", "sqlite", "sqlite3", "db"}:
+    if ext in {"parquet", "sqlite", "sqlite3", "db"} or ext in storage.AUDIO_EXTENSIONS or ext in storage.VIDEO_EXTENSIONS:
         return units
 
     txt, _ = _decode_bytes(path.read_bytes())

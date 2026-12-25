@@ -134,6 +134,23 @@ export function extractServerImagePathsFromMessages(messages: Message[]): string
         // Ignore non-JSON tool payloads.
       }
     }
+
+    if (message.role === 'tool' && message.name === 'extract_video_frames' && typeof message.content === 'string') {
+      try {
+        const parsed = JSON.parse(message.content);
+        if (Array.isArray(parsed?.frames)) {
+          for (const frame of parsed.frames) {
+            if (typeof frame?.imageUrl === 'string') {
+              addRef(frame.imageUrl);
+            } else if (typeof frame?.fileName === 'string' && !frame.fileName.includes('/') && !frame.fileName.includes('\\')) {
+              addRef(`/api/upscale/uploads/${frame.fileName}`);
+            }
+          }
+        }
+      } catch {
+        // Ignore non-JSON tool payloads.
+      }
+    }
   }
 
   return paths;
@@ -192,6 +209,37 @@ export function collectConversationImages(messages: Message[]): ConversationImag
         };
         entries.push(entry);
         messageEntries.push(entry);
+      }
+    }
+
+    if (message.role === 'tool' && message.name === 'extract_video_frames' && typeof message.content === 'string') {
+      try {
+        const parsed = JSON.parse(message.content);
+        if (Array.isArray(parsed?.frames)) {
+          const sourceLabel = typeof parsed.originalName === 'string' && parsed.originalName ? parsed.originalName : parsed.fileName;
+          for (const frame of parsed.frames) {
+            if (!frame || typeof frame.imageUrl !== 'string' || !frame.imageUrl) continue;
+            const stagedImageId = typeof frame.imageId === 'string' ? frame.imageId : extractServerImageId(frame.imageUrl);
+            const timeLabel = typeof frame.formattedTime === 'string' ? `at ${frame.formattedTime}` : undefined;
+            const descParts = ['extracted frame', timeLabel, sourceLabel ? `from ${sourceLabel}` : undefined].filter(Boolean);
+            const entry: ConversationImageEntry = {
+              id: `img_${++counter}`,
+              source: 'upload',
+              messageId: message.id,
+              role: message.role,
+              fileName: typeof frame.fileName === 'string' ? frame.fileName : undefined,
+              prompt: descParts.join(' '),
+              imageData: frame.imageUrl,
+              ...(stagedImageId ? { stagedImageId } : {}),
+              ...(typeof frame.width === 'number' ? { width: frame.width } : {}),
+              ...(typeof frame.height === 'number' ? { height: frame.height } : {}),
+            };
+            entries.push(entry);
+            messageEntries.push(entry);
+          }
+        }
+      } catch {
+        // Ignore non-JSON tool payloads.
       }
     }
 

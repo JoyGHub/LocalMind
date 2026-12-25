@@ -21,11 +21,11 @@ from PIL import ExifTags, Image, ImageOps
 import yaml
 
 if __package__ and "." in __package__:
-    from . import readers, storage
+    from . import media, readers, storage
     from ..upscaler import runner as upscaler_runner
     from ..web_fetch import extract_html_content
 else:
-    from files import readers, storage
+    from files import media, readers, storage
     from upscaler import runner as upscaler_runner
     from web_fetch import extract_html_content
 
@@ -1614,6 +1614,8 @@ def inspect_file(payload: Dict[str, Any]) -> Dict[str, Any]:
         return _inspect_email(path, resolved_name, ext, size_bytes)
     if ext in storage.ARCHIVE_EXTENSIONS:
         return _inspect_archive(path, resolved_name, ext, size_bytes)
+    if ext in storage.AUDIO_EXTENSIONS or ext in storage.VIDEO_EXTENSIONS:
+        return media.inspect_media_file(path, resolved_name, ext, size_bytes)
 
     raw_bytes = path.read_bytes()
     if ext == "rtf":

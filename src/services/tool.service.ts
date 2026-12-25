@@ -131,6 +131,14 @@ export class ToolService {
         if (toolResult?.attachment?.type === 'generated-image' && toolResult.attachment.url) {
           void imageCleanupService.deleteImageRefs([toolResult.attachment.url]);
         }
+        if (call.function.name === 'extract_video_frames' && Array.isArray(toolResult?.frames)) {
+          const frameUrls = toolResult.frames
+            .map((frame: any) => (typeof frame?.imageUrl === 'string' ? frame.imageUrl : ''))
+            .filter(Boolean);
+          if (frameUrls.length > 0) {
+            void imageCleanupService.deleteImageRefs(frameUrls);
+          }
+        }
         return detectedAttachments;
       }
 

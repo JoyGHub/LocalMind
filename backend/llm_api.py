@@ -62,6 +62,7 @@ else:
 
 if __package__:
   from .files.inspector import inspect_file
+  from .files.media import extract_video_frames, transcribe_media
   from .files.readers import read_document
   from .files.routes import register_files_routes
   from .files.search import search_documents
@@ -71,6 +72,7 @@ if __package__:
   from .upscaler.routes import register_upscaler_routes
 else:
   from files.inspector import inspect_file
+  from files.media import extract_video_frames, transcribe_media
   from files.readers import read_document
   from files.routes import register_files_routes
   from files.search import search_documents
@@ -270,6 +272,46 @@ def query_tabular_data_route():
   except Exception as error:
     app.logger.exception("Tabular query failed")
     return jsonify({"error": f"Tabular query failed: {error}"}), 500
+
+@app.route("/api/tools/transcribe_media", methods=["POST"])
+def transcribe_media_route():
+  data = request.get_json(silent=True)
+  if not isinstance(data, dict):
+    return jsonify({"error": "A JSON request body is required"}), 400
+
+  if not _is_local_request_origin():
+    return jsonify({"error": "Media transcription is available only to the local application."}), 403
+
+  try:
+    return jsonify(transcribe_media(data))
+  except FileNotFoundError as error:
+    return jsonify({"error": str(error)}), 404
+  except ValueError as error:
+    return jsonify({"error": str(error)}), 400
+  except RuntimeError as error:
+    return jsonify({"error": str(error)}), 502
+  except Exception as error:
+    app.logger.exception("Media transcription failed")
+    return jsonify({"error": f"Media transcription failed: {error}"}), 500
+
+@app.route("/api/tools/extract_video_frames", methods=["POST"])
+def extract_video_frames_route():
+  data = request.get_json(silent=True)
+  if not isinstance(data, dict):
+    return jsonify({"error": "A JSON request body is required"}), 400
+
+  if not _is_local_request_origin():
+    return jsonify({"error": "Video frame extraction is available only to the local application."}), 403
+
+  try:
+    return jsonify(extract_video_frames(data))
+  except FileNotFoundError as error:
+    return jsonify({"error": str(error)}), 404
+  except ValueError as error:
+    return jsonify({"error": str(error)}), 400
+  except Exception as error:
+    app.logger.exception("Video frame extraction failed")
+    return jsonify({"error": f"Video frame extraction failed: {error}"}), 500
 
 @app.route("/api/tools/reverse_image_search", methods=["POST"])
 def reverse_image_search_route():

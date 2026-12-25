@@ -28,6 +28,10 @@ function getToolStatus(call: ToolCall): ToolStatus {
       return withDetail('search', 'Searching files for ', getText('query'), 'matches');
     case 'query_tabular_data':
       return withDetail('table', 'Querying ', getText('file_id'), 'the attached dataset');
+    case 'transcribe_media':
+      return withDetail('mic', 'Transcribing ', getText('file_id'), 'the attached media');
+    case 'extract_video_frames':
+      return withDetail('film', 'Extracting frames from ', getText('file_id'), 'the attached video');
     case 'search_place_by_query':
       return withDetail('geo-alt', 'Finding places matching ', getText('query'), 'your search');
     case 'search_nearby_places':

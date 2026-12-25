@@ -151,6 +151,7 @@ async def transcribe_audio(
     language: Optional[str] = Form(None),
     device: Optional[str] = Form(None),
     compute_type: Optional[str] = Form(None),
+    include_timestamps: Optional[bool] = Form(False),
 ):
     """Transcribe an uploaded audio file using faster-whisper."""
     if not file.filename:
@@ -171,6 +172,7 @@ async def transcribe_audio(
                 language=language,
                 device=device,
                 compute_type=compute_type,
+                include_timestamps=bool(include_timestamps),
             ),
         )
         return result

@@ -326,6 +326,7 @@ class WhisperSTTManager:
         language: Optional[str] = None,
         device: Optional[str] = None,
         compute_type: Optional[str] = None,
+        include_timestamps: bool = False,
     ) -> Dict[str, Any]:
         with self._lock:
             start = time.perf_counter()
@@ -339,7 +340,7 @@ class WhisperSTTManager:
                 "beam_size": 1,
                 "best_of": 1,
                 "temperature": 0.0,
-                "without_timestamps": True,
+                "without_timestamps": not include_timestamps,
                 "condition_on_previous_text": False,
                 "vad_filter": True,
                 "vad_parameters": {"min_silence_duration_ms": 300},
@@ -347,9 +348,25 @@ class WhisperSTTManager:
             if lang_arg:
                 transcribe_kwargs["language"] = lang_arg
 
+            def _collect(model_instance: WhisperModel) -> Tuple[str, List[Dict[str, Any]], Any]:
+                segments, info = model_instance.transcribe(audio_path, **transcribe_kwargs)
+                seg_list: List[Dict[str, Any]] = []
+                texts: List[str] = []
+                for seg in segments:
+                    cleaned = seg.text.strip()
+                    if not cleaned:
+                        continue
+                    texts.append(cleaned)
+                    if include_timestamps:
+                        seg_list.append({
+                            "start": round(float(seg.start), 2),
+                            "end": round(float(seg.end), 2),
+                            "text": cleaned,
+                        })
+                return " ".join(texts), seg_list, info
+
             try:
-                segments, _info = whisper.transcribe(audio_path, **transcribe_kwargs)
-                text = " ".join(seg.text.strip() for seg in segments if seg.text.strip())
+                text, seg_list, info = _collect(whisper)
             except Exception as exc:
                 if self._actual_device == "cuda":
                     self._fallback_reason = f"CUDA inference failed ({exc}); fell back to CPU."
@@ -359,18 +376,30 @@ class WhisperSTTManager:
                     self._model = WhisperModel(repo_or_size, device="cpu", compute_type="int8")
                     self._actual_device = "cpu"
                     self._actual_compute_type = "int8"
-                    segments, _info = self._model.transcribe(audio_path, **transcribe_kwargs)
-                    text = " ".join(seg.text.strip() for seg in segments if seg.text.strip())
+                    text, seg_list, info = _collect(self._model)
                 else:
                     raise
 
             duration_ms = int((time.perf_counter() - start) * 1000)
-            return {
+            result: Dict[str, Any] = {
                 "text": text,
                 "durationMs": duration_ms,
                 "device": self._actual_device or "cpu",
                 "model": self._active_model,
             }
+            if include_timestamps:
+                result["segments"] = seg_list
+                if info is not None:
+                    detected_lang = getattr(info, "language", None)
+                    lang_prob = getattr(info, "language_probability", None)
+                    audio_duration = getattr(info, "duration", None)
+                    if detected_lang:
+                        result["language"] = detected_lang
+                    if isinstance(lang_prob, (int, float)):
+                        result["languageProbability"] = round(float(lang_prob), 3)
+                    if isinstance(audio_duration, (int, float)):
+                        result["audioDurationSeconds"] = round(float(audio_duration), 2)
+            return result
 
     def get_status(self) -> Dict[str, Any]:
         with self._lock:

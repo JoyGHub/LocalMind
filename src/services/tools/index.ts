@@ -24,11 +24,13 @@ import { fetchWebPageTool } from './fetch-web-page.tool';
 import { askUserTool } from './ask-user.tool';
 import { renderDiagramTool } from './render-diagram.tool';
 import { extractImageTextTool } from './extract-image-text.tool';
+import { extractVideoFramesTool } from './extract-video-frames.tool';
 import { inspectFileTool } from './inspect-file.tool';
 import { queryTabularDataTool } from './query-tabular-data.tool';
 import { readDocumentTool } from './read-document.tool';
 import { reverseImageSearchTool } from './reverse-image-search.tool';
 import { searchDocumentTool } from './search-document.tool';
+import { transcribeMediaTool } from './transcribe-media.tool';
 
 export const AVAILABLE_TOOLS: ToolDefinition[] = [
   askUserTool,
@@ -60,6 +62,8 @@ export const AVAILABLE_TOOLS: ToolDefinition[] = [
   readDocumentTool,
   searchDocumentTool,
   queryTabularDataTool,
+  transcribeMediaTool,
+  extractVideoFramesTool,
   reverseImageSearchTool,
   // Planned / suggested tools:
   // searchConversationsTool, // Search past conversations & messages in IndexedDB

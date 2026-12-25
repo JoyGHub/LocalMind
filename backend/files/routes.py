@@ -47,10 +47,9 @@ def upload_file_route():
         return jsonify({"error": "A multipart 'file' field is required."}), 400
 
     try:
-        _, _, max_bytes = storage.validate_upload_metadata(uploaded.filename)
-        raw_bytes = uploaded.stream.read(max_bytes + 1)
-        result = storage.save_staged_file_bytes(
-            raw_bytes,
+        storage.validate_upload_metadata(uploaded.filename)
+        result = storage.save_staged_file_stream(
+            uploaded.stream,
             original_name=uploaded.filename,
             mime_type=uploaded.mimetype,
         )
