@@ -38,7 +38,7 @@
     "start": "concurrently -k -n \"UI,LLM,TTS\" -c \"green,blue,magenta\" \"npm run start:ui\" \"npm run start:llm\" \"npm run start:tts\"",
     "start:ui": "stencil build --dev --watch --serve",
     "start:llm": "cd backend && node ../scripts/run-python.mjs llm_api.py",
-    "start:tts": "cd backend && node ../scripts/run-python.mjs -m uvicorn tts_api:app --reload --port 8000",
+    "start:tts": "cd backend && node ../scripts/run-python.mjs -m uvicorn tts_api:app --port 8000",
     "test": "stencil test --spec --e2e",
     "test.watch": "stencil test --spec --e2e --watchAll",
     "generate": "stencil generate"

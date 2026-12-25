@@ -113,7 +113,8 @@ import { imageGenService } from '../../services/image-gen.service';
 import { upscalerService } from '../../services/upscaler.service';
 import { LocalMindApp } from './localmind-app';
 import { storeService } from '../../store/store';
-import { settingsState } from '../../services/settings.service';
+import { settingsService, settingsState } from '../../services/settings.service';
+import { ollamaService } from '../../services/ollama.service';
 import { audioRecorderService } from '../../services/speech-recognition.service';
 
 describe('LocalMindApp tool-enabled prompts', () => {
@@ -428,6 +429,65 @@ describe('LocalMindApp tool-enabled prompts', () => {
     forceUpdate(app);
     await page.waitForChanges();
     expect(page.root!.shadowRoot!.querySelector('.temp-chat-toggle')).not.toBeNull();
+    app.disconnectedCallback();
+  });
+
+  it('sets the first installed model as default and selected when previously none existed', async () => {
+    jest.clearAllMocks();
+    const page = await newSpecPage({
+      components: [LocalMindApp],
+      html: '<localmind-app></localmind-app>',
+    });
+    const app = page.rootInstance as LocalMindApp;
+    app.models = [];
+    app.selectedModel = undefined!;
+
+    const installed = {
+      model: 'qwen3:8b',
+      size: 4_000_000_000,
+      digest: 'abc',
+      modified_at: '',
+      details: {},
+    };
+    (ollamaService.getInstalledModels as jest.Mock<() => Promise<{ models: any[] }>>).mockResolvedValueOnce({ models: [installed] });
+
+    await app.handleModelsUpdatedEvent();
+    await page.waitForChanges();
+
+    expect(settingsService.updateSetting).toHaveBeenCalledWith('defaultModel', 'qwen3:8b');
+    expect(settingsService.saveSettings).toHaveBeenCalled();
+    expect(app.selectedModel?.model).toBe('qwen3:8b');
+    app.disconnectedCallback();
+  });
+
+  it('clears selectedModel when the last installed model is removed', async () => {
+    jest.clearAllMocks();
+    const page = await newSpecPage({
+      components: [LocalMindApp],
+      html: '<localmind-app></localmind-app>',
+    });
+    const app = page.rootInstance as LocalMindApp;
+    app.models = [
+      {
+        model: 'qwen3:8b',
+        label: 'qwen3:8b | 4 GB',
+        size: 4_000_000_000,
+        formattedSize: '4 GB',
+        digest: 'abc',
+        modified_at: '',
+        details: {},
+        capabilities: [],
+      },
+    ];
+    app.selectedModel = app.models[0];
+
+    (ollamaService.getInstalledModels as jest.Mock<() => Promise<{ models: any[] }>>).mockResolvedValueOnce({ models: [] });
+
+    await app.handleModelsUpdatedEvent();
+    await page.waitForChanges();
+
+    expect(app.models).toEqual([]);
+    expect(app.selectedModel).toBeUndefined();
     app.disconnectedCallback();
   });
 });

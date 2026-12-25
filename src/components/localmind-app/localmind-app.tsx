@@ -302,8 +302,27 @@ export class LocalMindApp {
   }
 
   @Listen('modelsUpdatedEvent')
-  handleModelsUpdatedEvent() {
-    this.getInstalledModels();
+  async handleModelsUpdatedEvent() {
+    const hadNoModels = !this.models || this.models.length === 0;
+    await this.getInstalledModels();
+
+    if (this.models.length === 0) {
+      this.selectedModel = undefined!;
+      return;
+    }
+
+    if (hadNoModels) {
+      const firstModel = this.models[0];
+      settingsService.updateSetting('defaultModel', firstModel.model);
+      settingsService.saveSettings();
+      this.selectedModel = firstModel;
+      return;
+    }
+
+    const selectedStillInstalled = this.models.some(m => m.model === this.selectedModel?.model);
+    if (!selectedStillInstalled) {
+      this.applyDefaultModel();
+    }
   }
 
   @Listen('ollamaStatusChangeEvent')
