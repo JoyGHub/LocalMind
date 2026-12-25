@@ -320,47 +320,179 @@
   color: var(--lm-accent-text);
 }
 
-/* Accent color card */
-.wide-control {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  width: fit-content;
-  max-width: 100%;
+/* Accent color setting card (matches General / Model horizontal layout) */
+.setting-card.setting-card-inline {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(280px, 380px);
+  align-items: center;
+  gap: 16px 28px;
 }
 
-.accent-color-card {
+.accent-control {
   display: flex;
+  justify-content: flex-end;
+  width: 100%;
+  min-width: 0;
+}
+
+.accent-dropdown {
+  display: inline-flex;
+}
+
+.accent-dropdown::part(base__popup) {
+  z-index: 1050;
+}
+
+.accent-trigger {
+  appearance: none;
+  display: inline-flex;
   align-items: center;
-  justify-content: flex-start;
-  gap: 20px;
-  width: fit-content;
-  max-width: 100%;
-  padding: 10px 14px;
+  gap: 10px;
+  min-height: 40px;
+  padding: 6px 12px 6px 8px;
   border: 1px solid var(--lm-border-default);
   border-radius: 10px;
   background: var(--lm-bg-recessed);
-  box-sizing: border-box;
+  color: var(--lm-text-primary);
+  font: inherit;
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
 }
 
-.accent-color-card sl-color-picker {
-  --sl-input-height-medium: 40px;
+.accent-trigger:hover {
+  background: var(--lm-bg-hover);
+  border-color: var(--lm-border-strong);
+}
+
+.accent-trigger:focus-visible {
+  outline: none;
+  border-color: var(--lm-accent-text);
+  box-shadow: 0 0 0 3px var(--lm-focus-ring);
+}
+
+.accent-swatch-dot {
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  border: 1px solid rgba(0, 0, 0, 0.14);
+  box-sizing: border-box;
   flex-shrink: 0;
 }
 
-.accent-color-hex {
-  min-width: 76px;
-  padding: 9px 12px;
-  border: 1px solid var(--lm-border-default);
-  border-radius: 7px;
-  background: var(--lm-bg-surface);
-  color: var(--lm-text-secondary);
-  font-family: monospace;
+.accent-trigger-label {
   font-size: 13px;
   font-weight: 600;
-  letter-spacing: 0.5px;
-  text-align: center;
+  color: var(--lm-text-primary);
+}
+
+.accent-trigger-hex {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--lm-text-muted);
+  letter-spacing: 0.02em;
+}
+
+.accent-trigger-chevron {
+  font-size: 12px;
+  color: var(--lm-text-muted);
+  margin-left: 2px;
+}
+
+.accent-palette-card {
+  padding: 12px;
+  border: 1px solid var(--lm-border-default);
+  border-radius: 12px;
+  background: var(--lm-bg-elevated);
+  box-shadow: var(--lm-shadow-popover);
+}
+
+.accent-palette-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(66px, 1fr));
+  gap: 6px;
+}
+
+.accent-swatch-option {
+  appearance: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 9px 6px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--lm-text-secondary);
+  font: inherit;
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease;
+}
+
+.accent-swatch-option:hover {
+  background: var(--lm-bg-hover);
+  color: var(--lm-text-primary);
+}
+
+.accent-swatch-option:focus-visible {
+  outline: none;
+  border-color: var(--lm-accent-text);
+  box-shadow: 0 0 0 3px var(--lm-focus-ring);
+}
+
+.accent-swatch-option.active {
+  background: var(--lm-accent-soft-bg);
+  border-color: var(--lm-border-accent);
+  color: var(--lm-accent-text);
+}
+
+.accent-swatch-circle {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 1px solid rgba(0, 0, 0, 0.14);
   box-sizing: border-box;
+  transition:
+    transform 0.15s ease,
+    box-shadow 0.15s ease;
+}
+
+.accent-swatch-option:hover .accent-swatch-circle {
+  transform: scale(1.08);
+}
+
+.accent-swatch-option.active .accent-swatch-circle {
+  box-shadow:
+    0 0 0 2px var(--lm-bg-elevated),
+    0 0 0 4px var(--lm-accent-text);
+}
+
+.accent-swatch-name {
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.accent-swatch-option.active .accent-swatch-name {
+  font-weight: 600;
+}
+
+@media (max-width: 820px) {
+  .setting-card.setting-card-inline {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+
+  .accent-control {
+    justify-content: flex-start;
+  }
 }
 
 @media (max-width: 720px) {

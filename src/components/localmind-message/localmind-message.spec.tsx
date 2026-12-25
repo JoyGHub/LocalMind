@@ -446,4 +446,34 @@ describe('localmind-message', () => {
     await page.waitForChanges();
     expect(page.root!.shadowRoot!.querySelector('.assistant-message')?.classList.contains('highlighted')).toBe(true);
   });
+
+  it('emits fullscreenImageRequested instead of rendering the viewer inside the message', async () => {
+    const page = await newSpecPage({
+      components: [LocalMindMessage],
+      html: '<localmind-message></localmind-message>',
+    });
+    const handler = jest.fn<(event: Event) => void>();
+    page.root!.addEventListener('fullscreenImageRequested', handler);
+
+    page.rootInstance.message = {
+      id: 'user-msg',
+      role: 'user',
+      content: '',
+      timestamp: 0,
+      images: ['iVBORw0KGgo='],
+      attachedFiles: [{ name: 'cat.png', size: 1024, type: 'image/png' }],
+    };
+    await page.waitForChanges();
+
+    page.root!.shadowRoot!.querySelector<HTMLImageElement>('.user-attached-image')!.click();
+    await page.waitForChanges();
+
+    expect(handler).toHaveBeenCalledTimes(1);
+    expect((handler.mock.calls[0][0] as CustomEvent).detail).toEqual({
+      src: 'data:image/png;base64,iVBORw0KGgo=',
+      alt: 'cat.png',
+      fileName: 'cat.png',
+    });
+    expect(page.root!.shadowRoot!.querySelector('localmind-fullscreen-image')).toBeNull();
+  });
 });

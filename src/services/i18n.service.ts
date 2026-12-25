@@ -71,7 +71,6 @@ type LocaleKey =
   | 'snowfallModeSeasonal'
   | 'snowfallModeAlways'
   | 'snowfallModeOff'
-  | 'snowfallStatusActive'
   | 'snowfallStatusInactive'
   | 'permissionStatusGranted'
   | 'permissionStatusDenied'
@@ -144,7 +143,7 @@ const translations: LocaleStrings = {
     settingDescriptionTopP: 'Probability mass to sample from for each token.',
     settingTitleTopK: 'Top Candidates',
     settingDescriptionTopK: 'Number of highest-probability tokens to consider.',
-    settingTitleTheme: 'Theme Mode',
+    settingTitleTheme: 'Theme',
     settingDescriptionTheme: 'Choose how LocalMind looks on your screen',
     themeModeSystem: 'System',
     themeModeSystemDesc: 'Follows your OS appearance automatically',
@@ -168,12 +167,11 @@ const translations: LocaleStrings = {
     settingTitleGeolocation: 'Browser Geolocation',
     settingDescriptionGeolocation: 'Allow the assistant to request your approximate location via the browser geolocation tool.',
     settingTitleSnowfall: 'Holiday Snowfall',
-    settingDescriptionSnowfall: 'Show a layered snowfall effect during the holiday season (Dec 1 – Jan 6).',
-    snowfallModeSeasonal: 'Seasonal (Dec 1 – Jan 6)',
+    settingDescriptionSnowfall: 'Show a snowfall effect during the holiday season.',
+    snowfallModeSeasonal: 'Seasonal (Dec 1 - Jan 6)',
     snowfallModeAlways: 'Always on',
     snowfallModeOff: 'Off',
-    snowfallStatusActive: 'Active for the holiday season',
-    snowfallStatusInactive: 'Off-season. Activates Dec 1 – Jan 6',
+    snowfallStatusInactive: 'Off-season. Activates Dec 1 - Jan 6',
     permissionStatusGranted: 'Allowed',
     permissionStatusDenied: 'Blocked',
     permissionStatusPrompt: 'Ask on use',
@@ -240,7 +238,7 @@ const translations: LocaleStrings = {
     settingDescriptionTopP: 'Masa de probabilitate pentru eșantionare',
     settingTitleTopK: 'Candidați principali',
     settingDescriptionTopK: 'Numărul de tokeni cu cea mai mare probabilitate',
-    settingTitleTheme: 'Mod temă',
+    settingTitleTheme: 'Temă',
     settingDescriptionTheme: 'Alege cum arată LocalMind pe ecran',
     themeModeSystem: 'Sistem',
     themeModeSystemDesc: 'Urmează automat aspectul sistemului de operare',
@@ -264,12 +262,11 @@ const translations: LocaleStrings = {
     settingTitleGeolocation: 'Geolocație browser',
     settingDescriptionGeolocation: 'Permite asistentului să solicite locația ta aproximativă prin instrumentul de geolocație.',
     settingTitleSnowfall: 'Ninsoare de sărbători',
-    settingDescriptionSnowfall: 'Afișează efectul de ninsoare în perioada sărbătorilor (1 dec. – 6 ian.).',
-    snowfallModeSeasonal: 'Sezonier (1 dec. – 6 ian.)',
+    settingDescriptionSnowfall: 'Afișează efectul de ninsoare în perioada sărbătorilor.',
+    snowfallModeSeasonal: 'Sezonier (1 dec. - 6 ian.)',
     snowfallModeAlways: 'Mereu activ',
     snowfallModeOff: 'Oprit',
-    snowfallStatusActive: 'Activ pentru sezonul sărbătorilor',
-    snowfallStatusInactive: 'În afara sezonului. Se activează 1 dec. – 6 ian.',
+    snowfallStatusInactive: 'În afara sezonului. Se activează 1 dec. - 6 ian.',
     permissionStatusGranted: 'Permis',
     permissionStatusDenied: 'Blocat',
     permissionStatusPrompt: 'Întreabă la utilizare',

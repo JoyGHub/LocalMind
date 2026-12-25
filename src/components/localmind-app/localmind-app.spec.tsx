@@ -117,6 +117,7 @@ import { fileUploadService } from '../../services/file-upload.service';
 import { imageGenService } from '../../services/image-gen.service';
 import { upscalerService } from '../../services/upscaler.service';
 import { LocalMindApp } from './localmind-app';
+import { LocalMindFullscreenImage } from '../localmind-message/localmind-fullscreen-image/localmind-fullscreen-image';
 import { storeService } from '../../store/store';
 import { settingsService, settingsState } from '../../services/settings.service';
 import { ollamaService } from '../../services/ollama.service';
@@ -586,6 +587,39 @@ describe('LocalMindApp tool-enabled prompts', () => {
     forceUpdate(app);
     await page.waitForChanges();
     expect(page.root!.shadowRoot!.querySelector('localmind-snowfall')?.hasAttribute('active')).toBe(false);
+
+    app.disconnectedCallback();
+  });
+
+  it('renders localmind-fullscreen-image at the app root level and closes it on closeFullscreen', async () => {
+    const page = await newSpecPage({
+      components: [LocalMindApp, LocalMindFullscreenImage],
+      html: '<localmind-app></localmind-app>',
+    });
+    const app = page.rootInstance as LocalMindApp;
+
+    page.root!.dispatchEvent(
+      new CustomEvent('fullscreenImageRequested', {
+        bubbles: true,
+        composed: true,
+        detail: { src: 'data:image/png;base64,AA==', alt: 'Preview', fileName: 'preview.png' },
+      }),
+    );
+    await page.waitForChanges();
+
+    const viewer = page.root!.shadowRoot!.querySelector('.wrapper > localmind-fullscreen-image') as (HTMLElement & {
+      src: string;
+      alt: string;
+      fileName?: string;
+    }) | null;
+    expect(viewer).not.toBeNull();
+    expect(viewer!.src).toBe('data:image/png;base64,AA==');
+    expect(viewer!.alt).toBe('Preview');
+    expect(viewer!.fileName).toBe('preview.png');
+
+    viewer!.dispatchEvent(new CustomEvent('closeFullscreen'));
+    await page.waitForChanges();
+    expect(page.root!.shadowRoot!.querySelector('localmind-fullscreen-image')).toBeNull();
 
     app.disconnectedCallback();
   });

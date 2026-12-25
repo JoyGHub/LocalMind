@@ -61,4 +61,50 @@ describe('localmind-settings-appearance', () => {
     expect(mockUpdateSetting).toHaveBeenCalledWith('theme', 'Light');
     expect(cards[1].getAttribute('aria-checked')).toBe('true');
   });
+
+  it('displays Theme title and updates accent color from the preset palette card', async () => {
+    const page = await newSpecPage({
+      components: [LocalMindSettingsAppearance],
+      html: '<localmind-settings-appearance></localmind-settings-appearance>',
+    });
+
+    const shadow = page.root!.shadowRoot!;
+    expect(shadow.querySelector('.setting-title')?.textContent).toBe('Theme');
+    expect(shadow.querySelector('sl-color-picker')).toBeNull();
+    expect(shadow.querySelector('.setting-card.setting-card-inline .accent-trigger')).not.toBeNull();
+    expect(shadow.querySelector('.accent-trigger-label')?.textContent).toBe('Indigo');
+
+    const hideMock = jest.fn(async () => {});
+    const dropdown = shadow.querySelector('sl-dropdown') as HTMLElement & { hide?: () => Promise<void> };
+    dropdown.hide = hideMock;
+
+    const options = Array.from(shadow.querySelectorAll<HTMLButtonElement>('.accent-swatch-option'));
+    expect(options.length).toBeGreaterThanOrEqual(7);
+
+    const cyanOption = options.find(btn => btn.textContent?.includes('Cyan'))!;
+    expect(cyanOption).toBeDefined();
+    cyanOption.click();
+    await page.waitForChanges();
+
+    expect(mockUpdateSetting).toHaveBeenCalledWith('accentColor', '#06b6d4');
+    expect(hideMock).toHaveBeenCalledTimes(1);
+    expect(shadow.querySelector('.accent-trigger-label')?.textContent).toBe('Cyan');
+    expect(shadow.querySelector('.accent-trigger-hex')?.textContent).toBe('#06B6D4');
+    expect(cyanOption.getAttribute('aria-selected')).toBe('true');
+
+    const committed = await page.rootInstance.commitCurrentValues();
+    expect(committed.accentColor).toBe('#06b6d4');
+  });
+
+  it('falls back to showing the hex code for a custom saved accent color', async () => {
+    mockSettingsState.accentColor = '#123abc';
+    const page = await newSpecPage({
+      components: [LocalMindSettingsAppearance],
+      html: '<localmind-settings-appearance></localmind-settings-appearance>',
+    });
+
+    const shadow = page.root!.shadowRoot!;
+    expect(shadow.querySelector('.accent-trigger-label')).toBeNull();
+    expect(shadow.querySelector('.accent-trigger-hex')?.textContent).toBe('#123ABC');
+  });
 });

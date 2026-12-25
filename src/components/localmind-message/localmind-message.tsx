@@ -22,11 +22,11 @@ export class LocalMindMessage {
   @Prop() isTemporary: boolean = false;
 
   @State() isHovered = false;
-  @State() fullscreenImage: { src: string; alt: string; fileName?: string } | null = null;
   @State() fullscreenDiagram: { svg: string; title: string; fileName: string } | null = null;
   @State() isEditing = false;
 
   @Event({ bubbles: true, composed: true }) editUserMessageEvent!: EventEmitter<{ messageId: string; content: string }>;
+  @Event({ bubbles: true, composed: true }) fullscreenImageRequested!: EventEmitter<{ src: string; alt: string; fileName?: string }>;
 
   previousResponseText: string | null = null;
 
@@ -59,7 +59,7 @@ export class LocalMindMessage {
   }
 
   openFullscreenImage = (src: string, alt: string, fileName?: string) => {
-    this.fullscreenImage = { src, alt, fileName };
+    this.fullscreenImageRequested.emit({ src, alt, fileName });
   };
 
   handleGeneratedImageClick = (event: CustomEvent<Extract<MessageAttachment, { type: 'generated-image' }>>) => {
@@ -72,7 +72,6 @@ export class LocalMindMessage {
   };
 
   handleCloseFullscreen = () => {
-    this.fullscreenImage = null;
     this.fullscreenDiagram = null;
   };
 
@@ -238,15 +237,6 @@ export class LocalMindMessage {
           </div>
 
           {!this.isEditing && <localmind-message-actions message={this.message} visible={this.isHovered} isLastMessage={this.isLastMessage}></localmind-message-actions>}
-
-          {this.fullscreenImage && (
-            <localmind-fullscreen-image
-              src={this.fullscreenImage.src}
-              alt={this.fullscreenImage.alt}
-              fileName={this.fullscreenImage.fileName}
-              onCloseFullscreen={this.handleCloseFullscreen}
-            ></localmind-fullscreen-image>
-          )}
         </div>
       );
     }
@@ -283,15 +273,6 @@ export class LocalMindMessage {
             onFullscreenDiagram={this.handleDiagramFullscreen}
           ></localmind-diagram-card>
         ))}
-
-        {this.fullscreenImage && (
-          <localmind-fullscreen-image
-            src={this.fullscreenImage.src}
-            alt={this.fullscreenImage.alt}
-            fileName={this.fullscreenImage.fileName}
-            onCloseFullscreen={this.handleCloseFullscreen}
-          ></localmind-fullscreen-image>
-        )}
 
         {this.fullscreenDiagram && (
           <localmind-fullscreen-diagram

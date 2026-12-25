@@ -1,5 +1,5 @@
 import { newSpecPage } from '@stencil/core/testing';
-import { describe, expect, it } from '@jest/globals';
+import { describe, expect, it, jest } from '@jest/globals';
 import { LocalMindFullscreenImage } from './localmind-fullscreen-image';
 
 describe('localmind-fullscreen-image', () => {
@@ -24,5 +24,22 @@ describe('localmind-fullscreen-image', () => {
 
     viewer.handlePointerUp(Object.assign(new Event('pointerup'), { pointerId: 1 }) as PointerEvent);
     expect(viewer.isDragging).toBe(false);
+  });
+
+  it('emits closeFullscreen when Escape is pressed', async () => {
+    const page = await newSpecPage({
+      components: [LocalMindFullscreenImage],
+      html: '<localmind-fullscreen-image src="data:image/png;base64,AA=="></localmind-fullscreen-image>',
+    });
+    const onClose = jest.fn();
+    page.root!.addEventListener('closeFullscreen', onClose);
+
+    page.win.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', cancelable: true }));
+    expect(onClose).not.toHaveBeenCalled();
+
+    const escapeEvent = new KeyboardEvent('keydown', { key: 'Escape', cancelable: true });
+    page.win.dispatchEvent(escapeEvent);
+    expect(escapeEvent.defaultPrevented).toBe(true);
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 });

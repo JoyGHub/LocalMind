@@ -484,11 +484,11 @@ export class LocalMindSettingsGeneral {
                   <sl-option value="always">{t('snowfallModeAlways', locale)}</sl-option>
                   <sl-option value="off">{t('snowfallModeOff', locale)}</sl-option>
                 </sl-select>
-                {snowfallMode === 'seasonal' && (
+                {snowfallMode === 'seasonal' && !inHolidaySeason && (
                   <div class="permission-row">
-                    <span class={`permission-badge ${inHolidaySeason ? 'status-seasonal-active' : 'status-seasonal-inactive'}`}>
+                    <span class="permission-badge status-seasonal-inactive">
                       <sl-icon name="snow" aria-hidden="true"></sl-icon>
-                      <span>{t(inHolidaySeason ? 'snowfallStatusActive' : 'snowfallStatusInactive', locale)}</span>
+                      <span>{t('snowfallStatusInactive', locale)}</span>
                     </span>
                   </div>
                 )}

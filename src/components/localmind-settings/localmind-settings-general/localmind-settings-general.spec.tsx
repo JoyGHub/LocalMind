@@ -39,6 +39,7 @@ jest.mock('../../../services/alert.service', () => ({
 }));
 
 import { LocalMindSettingsGeneral } from './localmind-settings-general';
+import * as holidaySeason from '../../../utils/holiday-season';
 import { initPlatformDetection, resetPlatformDetectionForTests } from '../../../utils/platform';
 
 describe('localmind-settings-general', () => {
@@ -107,7 +108,7 @@ describe('localmind-settings-general', () => {
     expect(shadow.querySelectorAll('.setting-row')).toHaveLength(6);
     expect(shadow.querySelectorAll('.setting-card')).toHaveLength(6);
     expect(shadow.querySelectorAll('sl-icon-button.reset-default-btn')).toHaveLength(6);
-    expect(shadow.querySelectorAll('.permission-badge')).toHaveLength(3);
+    expect(shadow.querySelectorAll('.permission-badge')).toHaveLength(holidaySeason.isHolidaySeason() ? 2 : 3);
     expect(page.rootInstance.notificationPermission).toBe('prompt');
     expect(page.rootInstance.geolocationPermission).toBe('prompt');
   });
@@ -171,7 +172,7 @@ describe('localmind-settings-general', () => {
     expect(mockUpdateSetting).toHaveBeenCalledWith('defaultUnitSystem', 'imperial');
     expect(mockUpdateSetting).toHaveBeenCalledWith('sendMessageShortcut', 'ctrl_enter');
     expect(mockUpdateSetting).toHaveBeenCalledWith('snowfallMode', 'off');
-    expect(shadow.querySelector('.status-seasonal-active, .status-seasonal-inactive')).toBeNull();
+    expect(shadow.querySelector('.status-seasonal-inactive')).toBeNull();
 
     const switchControls = shadow.querySelectorAll('.switch-control');
     const geoControl = switchControls[1];
@@ -272,8 +273,37 @@ describe('localmind-settings-general', () => {
       html: '<localmind-settings-general></localmind-settings-general>',
     });
 
-    expect(page.root!.shadowRoot!.querySelectorAll('.permission-badge')).toHaveLength(1);
-    expect(page.root!.shadowRoot!.querySelector('.status-seasonal-active, .status-seasonal-inactive')).not.toBeNull();
+    const expectedSeasonalBadges = holidaySeason.isHolidaySeason() ? 0 : 1;
+    expect(page.root!.shadowRoot!.querySelectorAll('.permission-badge')).toHaveLength(expectedSeasonalBadges);
+    if (expectedSeasonalBadges === 1) {
+      expect(page.root!.shadowRoot!.querySelector('.status-seasonal-inactive')).not.toBeNull();
+    } else {
+      expect(page.root!.shadowRoot!.querySelector('.status-seasonal-inactive')).toBeNull();
+    }
+  });
+
+  it('hides the seasonal snowfall status badge during the holiday season and shows it off-season', async () => {
+    const spy = jest.spyOn(holidaySeason, 'isHolidaySeason');
+    try {
+      spy.mockReturnValue(true);
+      const inSeasonPage = await newSpecPage({
+        components: [LocalMindSettingsGeneral],
+        html: '<localmind-settings-general></localmind-settings-general>',
+      });
+      expect(inSeasonPage.root!.shadowRoot!.querySelector('.status-seasonal-inactive')).toBeNull();
+      expect(inSeasonPage.root!.shadowRoot!.textContent).not.toContain('Active for the holiday season');
+
+      spy.mockReturnValue(false);
+      const offSeasonPage = await newSpecPage({
+        components: [LocalMindSettingsGeneral],
+        html: '<localmind-settings-general></localmind-settings-general>',
+      });
+      expect(offSeasonPage.root!.shadowRoot!.querySelector('.status-seasonal-inactive')?.textContent).toContain(
+        'Off-season. Activates Dec 1 - Jan 6',
+      );
+    } finally {
+      spy.mockRestore();
+    }
   });
 
   it('tests geolocation and displays a success alert with coordinates', async () => {

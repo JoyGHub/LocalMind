@@ -676,6 +676,7 @@ declare global {
     };
     interface HTMLLocalmindMessageElementEventMap {
         "editUserMessageEvent": { messageId: string; content: string };
+        "fullscreenImageRequested": { src: string; alt: string; fileName?: string };
     }
     interface HTMLLocalmindMessageElement extends Components.LocalmindMessage, HTMLStencilElement {
         addEventListener<K extends keyof HTMLLocalmindMessageElementEventMap>(type: K, listener: (this: HTMLLocalmindMessageElement, ev: LocalmindMessageCustomEvent<HTMLLocalmindMessageElementEventMap[K]>) => any, options?: boolean | AddEventListenerOptions): void;
@@ -1312,6 +1313,7 @@ declare namespace LocalJSX {
         "isWritingAnswer": boolean;
         "message": Message;
         "onEditUserMessageEvent"?: (event: LocalmindMessageCustomEvent<{ messageId: string; content: string }>) => void;
+        "onFullscreenImageRequested"?: (event: LocalmindMessageCustomEvent<{ src: string; alt: string; fileName?: string }>) => void;
     }
     interface LocalmindMessageActions {
         "isLastMessage"?: boolean;

@@ -1,4 +1,4 @@
-import { Component, Event, EventEmitter, h, Prop, State } from '@stencil/core';
+import { Component, Event, EventEmitter, h, Listen, Prop, State } from '@stencil/core';
 import { downloadImageAsFormat, ImageDownloadFormat } from '../../../utils/image-download';
 
 @Component({
@@ -78,6 +78,14 @@ export class LocalMindFullscreenImage {
     this.dragStart = undefined;
     this.isDragging = false;
   };
+
+  @Listen('keydown', { target: 'window' })
+  handleKeyDown(event: KeyboardEvent) {
+    if (event.key === 'Escape' && !event.defaultPrevented) {
+      event.preventDefault();
+      this.closeFullscreen.emit();
+    }
+  }
 
   handleBackdropClick = (event: MouseEvent) => {
     if (event.target === event.currentTarget) {

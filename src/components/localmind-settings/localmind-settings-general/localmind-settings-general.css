@@ -179,12 +179,6 @@ sl-switch::part(thumb) {
   background: var(--lm-status-warning-bg);
 }
 
-.permission-badge.status-seasonal-active {
-  color: var(--lm-accent-text);
-  border-color: var(--lm-border-accent);
-  background: var(--lm-accent-soft-bg);
-}
-
 .permission-badge.status-seasonal-inactive {
   color: var(--lm-text-muted);
   border-color: var(--lm-border-default);

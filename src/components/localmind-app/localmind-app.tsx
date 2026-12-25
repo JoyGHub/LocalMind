@@ -52,6 +52,7 @@ export class LocalMindApp {
   @State() highlightedMessageId: string | null = null;
   @State() showDiscardTempChatModal: boolean = false;
   @State() isCurrentlyHolidaySeason: boolean = isHolidaySeason();
+  @State() fullscreenImage: { src: string; alt: string; fileName?: string } | null = null;
   private isDiscardModalMouseDownOnBackdrop: boolean = false;
   private seasonCheckInterval: ReturnType<typeof setInterval> | null = null;
 
@@ -441,6 +442,11 @@ export class LocalMindApp {
   @Listen('listenRequestedEvent')
   handleListenRequested(event: CustomEvent<{ text: string }>) {
     this.listenCardEl.show(event.detail?.text ?? '');
+  }
+
+  @Listen('fullscreenImageRequested')
+  handleFullscreenImageRequested(event: CustomEvent<{ src: string; alt: string; fileName?: string }>) {
+    this.fullscreenImage = event.detail;
   }
 
   @Listen('retryRequestedEvent')
@@ -1114,6 +1120,14 @@ export class LocalMindApp {
               </div>
             </div>
           </div>
+        )}
+        {this.fullscreenImage && (
+          <localmind-fullscreen-image
+            src={this.fullscreenImage.src}
+            alt={this.fullscreenImage.alt}
+            fileName={this.fullscreenImage.fileName}
+            onCloseFullscreen={() => (this.fullscreenImage = null)}
+          ></localmind-fullscreen-image>
         )}
       </div>
     );

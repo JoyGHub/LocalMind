@@ -32,6 +32,32 @@ const THEME_OPTIONS: ThemeOption[] = [
   },
 ];
 
+interface AccentColorPreset {
+  name: string;
+  value: string;
+}
+
+const DEFAULT_ACCENT_COLOR = '#4f46e5';
+
+const ACCENT_COLOR_PRESETS: AccentColorPreset[] = [
+  { name: 'Red', value: '#ef4444' },
+  { name: 'Orange', value: '#f97316' },
+  { name: 'Amber', value: '#f59e0b' },
+  { name: 'Yellow', value: '#eab308' },
+  { name: 'Lime', value: '#84cc16' },
+  { name: 'Green', value: '#22c55e' },
+  { name: 'Teal', value: '#14b8a6' },
+  { name: 'Cyan', value: '#06b6d4' },
+  { name: 'Sky', value: '#0ea5e9' },
+  { name: 'Blue', value: '#3b82f6' },
+  { name: 'Indigo', value: '#4f46e5' },
+  { name: 'Purple', value: '#8b5cf6' },
+  { name: 'Fuchsia', value: '#d946ef' },
+  { name: 'Pink', value: '#ec4899' },
+  { name: 'Rose', value: '#f43f5e' },
+  { name: 'Slate', value: '#64748b' },
+];
+
 @Component({
   tag: 'localmind-settings-appearance',
   styleUrl: 'localmind-settings-appearance.css',
@@ -40,34 +66,21 @@ const THEME_OPTIONS: ThemeOption[] = [
 export class LocalMindSettingsAppearance {
   @State() formValues: Partial<LocalMindSettings> = {};
 
-  accentColorPickerEl?: HTMLElement & { value: string };
+  private accentDropdownEl?: HTMLElement & { hide?: () => Promise<void> };
 
   componentWillLoad() {
     this.formValues = {
       theme: normalizeThemeMode(settingsState.theme),
-      accentColor: settingsState.accentColor || '#4f46e5',
+      accentColor: settingsState.accentColor || DEFAULT_ACCENT_COLOR,
     };
   }
 
-  componentDidLoad() {
-    this.accentColorPickerEl?.addEventListener('sl-input', this.handleAccentColorEvent);
-    this.accentColorPickerEl?.addEventListener('sl-change', this.handleAccentColorEvent);
-  }
-
-  disconnectedCallback() {
-    this.accentColorPickerEl?.removeEventListener('sl-input', this.handleAccentColorEvent);
-    this.accentColorPickerEl?.removeEventListener('sl-change', this.handleAccentColorEvent);
-  }
-
-  handleAccentColorEvent = () => {
-    const color = this.accentColorPickerEl?.value;
-
-    if (!color || color === this.formValues.accentColor) {
-      return;
+  handleAccentColorSelect(color: string) {
+    if (color.toLowerCase() !== (this.formValues.accentColor || '').toLowerCase()) {
+      this.handleSettingChange('accentColor', color);
     }
-
-    this.handleSettingChange('accentColor', color);
-  };
+    this.accentDropdownEl?.hide?.();
+  }
 
   handleThemeSelect(theme: ThemeMode) {
     this.handleSettingChange('theme', theme);
@@ -100,7 +113,7 @@ export class LocalMindSettingsAppearance {
   async commitCurrentValues() {
     const values: Partial<LocalMindSettings> = {
       theme: normalizeThemeMode(this.formValues.theme ?? settingsState.theme),
-      accentColor: this.accentColorPickerEl?.value ?? this.formValues.accentColor ?? '#4f46e5',
+      accentColor: this.formValues.accentColor ?? settingsState.accentColor ?? DEFAULT_ACCENT_COLOR,
     };
 
     this.formValues = values;
@@ -154,7 +167,8 @@ export class LocalMindSettingsAppearance {
   render() {
     const locale = settingsState.language || 'English';
     const selectedTheme = normalizeThemeMode(this.formValues.theme ?? settingsState.theme);
-    const accentColor = this.formValues.accentColor || '#4f46e5';
+    const accentColor = this.formValues.accentColor || DEFAULT_ACCENT_COLOR;
+    const selectedPreset = ACCENT_COLOR_PRESETS.find(preset => preset.value.toLowerCase() === accentColor.toLowerCase());
 
     return (
       <div class="settings-section">
@@ -198,18 +212,47 @@ export class LocalMindSettingsAppearance {
             </div>
           </div>
 
-          <div class="setting-card">
+          <div class="setting-card setting-card-inline">
             <div class="setting-info">
               <div class="setting-title">{t('settingTitleAccentColor', locale)}</div>
               <div class="setting-description">{t('settingDescriptionAccentColor', locale)}</div>
             </div>
 
-            <div class="setting-control wide-control">
-              <div class="accent-color-card">
-                <sl-color-picker ref={(el: any) => (this.accentColorPickerEl = el)} value={accentColor} format="hex"></sl-color-picker>
+            <div class="setting-control accent-control">
+              <sl-dropdown
+                class="accent-dropdown"
+                placement="bottom-end"
+                distance={8}
+                ref={(el: any) => (this.accentDropdownEl = el)}
+              >
+                <button slot="trigger" type="button" class="accent-trigger" aria-label={t('settingTitleAccentColor', locale)}>
+                  <span class="accent-swatch-dot" style={{ backgroundColor: accentColor }} aria-hidden="true"></span>
+                  {selectedPreset && <span class="accent-trigger-label">{selectedPreset.name}</span>}
+                  <span class="accent-trigger-hex">{accentColor.toUpperCase()}</span>
+                  <sl-icon class="accent-trigger-chevron" name="chevron-down" aria-hidden="true"></sl-icon>
+                </button>
 
-                <div class="accent-color-hex">{accentColor.toUpperCase()}</div>
-              </div>
+                <div class="accent-palette-card" role="listbox" aria-label={t('settingTitleAccentColor', locale)}>
+                  <div class="accent-palette-grid">
+                    {ACCENT_COLOR_PRESETS.map(preset => {
+                      const isActive = accentColor.toLowerCase() === preset.value.toLowerCase();
+                      return (
+                        <button
+                          type="button"
+                          role="option"
+                          aria-selected={isActive ? 'true' : 'false'}
+                          aria-label={`${preset.name} (${preset.value.toUpperCase()})`}
+                          class={{ 'accent-swatch-option': true, active: isActive }}
+                          onClick={() => this.handleAccentColorSelect(preset.value)}
+                        >
+                          <span class="accent-swatch-circle" style={{ backgroundColor: preset.value }} aria-hidden="true"></span>
+                          <span class="accent-swatch-name">{preset.name}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </sl-dropdown>
             </div>
           </div>
         </div>
