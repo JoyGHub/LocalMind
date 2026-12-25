@@ -12,12 +12,12 @@
 - [localmind-splash](../localmind-splash)
 - [localmind-attachment-overlay](../localmind-attachment-overlay)
 - [localmind-sidebar](../localmind-sidebar)
+- [localmind-snowfall](../localmind-snowfall)
 - [localmind-project-view](../localmind-project-view)
 - [localmind-compaction-divider](../localmind-message/localmind-compaction-divider)
 - [localmind-message](../localmind-message)
 - [localmind-request-spinner](../localmind-request-spinner)
 - [localmind-composer](../localmind-composer)
-- [localmind-snowfall](../localmind-snowfall)
 - [localmind-listen-card](../localmind-listen-card)
 - [localmind-models](../localmind-models)
 
@@ -27,12 +27,12 @@ graph TD;
   localmind-app --> localmind-splash
   localmind-app --> localmind-attachment-overlay
   localmind-app --> localmind-sidebar
+  localmind-app --> localmind-snowfall
   localmind-app --> localmind-project-view
   localmind-app --> localmind-compaction-divider
   localmind-app --> localmind-message
   localmind-app --> localmind-request-spinner
   localmind-app --> localmind-composer
-  localmind-app --> localmind-snowfall
   localmind-app --> localmind-listen-card
   localmind-app --> localmind-models
   localmind-sidebar --> localmind-history

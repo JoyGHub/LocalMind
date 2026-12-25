@@ -50,6 +50,11 @@ main {
   transition: background-color 0.2s ease;
 }
 
+.content > localmind-project-view {
+  position: relative;
+  z-index: 1;
+}
+
 .chat-layout {
   display: contents;
 }
@@ -226,6 +231,8 @@ main {
 }
 
 .current-chat {
+  position: relative;
+  z-index: 1;
   color: var(--lm-text-primary);
   display: flex;
   flex-direction: column;

@@ -904,6 +904,7 @@ export class LocalMindApp {
           ollamaRunning={this.ollamaRunning}
         ></localmind-sidebar>
         <main class="content" onWheel={event => this.handleMainWheel(event)}>
+          <localmind-snowfall active={snowfallActive}></localmind-snowfall>
           {state.activeProjectId && !state.activeConversationId && !state.isTemporaryChat ? (
             <localmind-project-view
               models={this.models}
@@ -997,7 +998,6 @@ export class LocalMindApp {
             </div>
           )}
         </main>
-        <localmind-snowfall active={snowfallActive}></localmind-snowfall>
         <localmind-listen-card ref={el => (this.listenCardEl = el)}></localmind-listen-card>
         <localmind-models ref={el => (this.modelsCardEl = el)} models={this.models}></localmind-models>
         {this.showDiscardTempChatModal && (

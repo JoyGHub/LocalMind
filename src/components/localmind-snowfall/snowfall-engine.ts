@@ -107,7 +107,7 @@ export function createFlake(width: number, height: number, scatterVertically: bo
       ['bokehSoft', 0.28],
     ]);
     size = shape === 'bokehSoft' ? randomBetween(5.2, 8.8) : randomBetween(3.6, 6.4);
-    baseAlpha = randomBetween(0.28, 0.52);
+    baseAlpha = randomBetween(0.24, 0.44);
     speedY = randomBetween(14, 28);
     swayAmp = randomBetween(6, 15);
     swayFreq = randomBetween(0.45, 0.9);
@@ -124,7 +124,7 @@ export function createFlake(width: number, height: number, scatterVertically: bo
     ]);
     const isCrystal = CRYSTAL_SHAPES.has(shape);
     size = isCrystal ? randomBetween(13, 21) : randomBetween(8, 14.5);
-    baseAlpha = isCrystal ? randomBetween(0.46, 0.72) : randomBetween(0.34, 0.58);
+    baseAlpha = isCrystal ? randomBetween(0.46, 0.72) : randomBetween(0.24, 0.42);
     speedY = randomBetween(28, 52);
     swayAmp = randomBetween(14, 28);
     swayFreq = randomBetween(0.55, 1.15);
@@ -140,7 +140,7 @@ export function createFlake(width: number, height: number, scatterVertically: bo
     ]);
     const isCrystal = CRYSTAL_SHAPES.has(shape);
     size = isCrystal ? randomBetween(22, 34) : randomBetween(19, 32);
-    baseAlpha = isCrystal ? randomBetween(0.36, 0.58) : randomBetween(0.24, 0.44);
+    baseAlpha = isCrystal ? randomBetween(0.36, 0.58) : randomBetween(0.18, 0.34);
     speedY = randomBetween(50, 82);
     swayAmp = randomBetween(22, 42);
     swayFreq = randomBetween(0.65, 1.25);
@@ -223,15 +223,15 @@ export function stepFlakes(flakes: SnowFlake[], width: number, height: number, d
 function drawBokehCrisp(ctx: CanvasRenderingContext2D, center: number, radius: number, tint: FlakePaletteTint, theme: EffectiveTheme): void {
   const gradient = ctx.createRadialGradient(center, center, 0, center, center, radius);
   if (theme === 'dark') {
-    gradient.addColorStop(0, `rgba(${tint.highlight}, 1)`);
-    gradient.addColorStop(0.42, `rgba(${tint.rgb}, 0.92)`);
-    gradient.addColorStop(0.72, `rgba(${tint.glow}, 0.36)`);
+    gradient.addColorStop(0, `rgba(${tint.highlight}, 0.95)`);
+    gradient.addColorStop(0.38, `rgba(${tint.rgb}, 0.78)`);
+    gradient.addColorStop(0.7, `rgba(${tint.glow}, 0.28)`);
     gradient.addColorStop(1, `rgba(${tint.glow}, 0)`);
   } else {
-    // Frosty translucent pearl on white canvas (crisp icy rim with luminous center)
-    gradient.addColorStop(0, `rgba(${tint.highlight}, 0.92)`);
-    gradient.addColorStop(0.32, `rgba(${tint.rgb}, 0.85)`);
-    gradient.addColorStop(0.68, `rgba(${tint.rgb}, 0.45)`);
+    // Solid soft center fading smoothly outward to transparent (no bubble ring)
+    gradient.addColorStop(0, `rgba(${tint.rgb}, 0.82)`);
+    gradient.addColorStop(0.36, `rgba(${tint.rgb}, 0.52)`);
+    gradient.addColorStop(0.68, `rgba(${tint.glow}, 0.2)`);
     gradient.addColorStop(1, `rgba(${tint.glow}, 0)`);
   }
   ctx.fillStyle = gradient;
@@ -243,16 +243,16 @@ function drawBokehCrisp(ctx: CanvasRenderingContext2D, center: number, radius: n
 function drawBokehSoft(ctx: CanvasRenderingContext2D, center: number, radius: number, tint: FlakePaletteTint, theme: EffectiveTheme): void {
   const gradient = ctx.createRadialGradient(center, center, 0, center, center, radius);
   if (theme === 'dark') {
-    gradient.addColorStop(0, `rgba(${tint.highlight}, 0.95)`);
-    gradient.addColorStop(0.28, `rgba(${tint.rgb}, 0.72)`);
-    gradient.addColorStop(0.64, `rgba(${tint.glow}, 0.24)`);
+    gradient.addColorStop(0, `rgba(${tint.highlight}, 0.78)`);
+    gradient.addColorStop(0.28, `rgba(${tint.rgb}, 0.52)`);
+    gradient.addColorStop(0.6, `rgba(${tint.glow}, 0.16)`);
     gradient.addColorStop(1, `rgba(${tint.glow}, 0)`);
   } else {
-    // Delicate glass-frost bokeh orb: airy pale core + soft glacial ring
-    gradient.addColorStop(0, `rgba(${tint.highlight}, 0.78)`);
-    gradient.addColorStop(0.36, `rgba(${tint.glow}, 0.42)`);
-    gradient.addColorStop(0.68, `rgba(${tint.rgb}, 0.56)`);
-    gradient.addColorStop(0.84, `rgba(${tint.glow}, 0.16)`);
+    // Soft translucent mist dot: richest at the center, feathering smoothly outward
+    gradient.addColorStop(0, `rgba(${tint.rgb}, 0.62)`);
+    gradient.addColorStop(0.28, `rgba(${tint.rgb}, 0.36)`);
+    gradient.addColorStop(0.58, `rgba(${tint.glow}, 0.12)`);
+    gradient.addColorStop(0.82, `rgba(${tint.glow}, 0.03)`);
     gradient.addColorStop(1, `rgba(${tint.glow}, 0)`);
   }
   ctx.fillStyle = gradient;

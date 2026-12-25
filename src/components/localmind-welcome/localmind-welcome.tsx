@@ -1,6 +1,6 @@
 import { Component, h, State, Prop, Watch } from '@stencil/core';
 import { Message } from '../../types/interfaces';
-import { WELCOME_MESSAGES } from '../../constants/constants';
+import { pickWelcomeMessage } from '../../utils/welcome-messages';
 
 const TEMPORARY_CHAT_WELCOME = 'Temporary chat';
 
@@ -21,8 +21,7 @@ export class LocalMindWelcome {
   private animationTimers: ReturnType<typeof setTimeout>[] = [];
 
   componentWillLoad() {
-    const randomIndex = Math.floor(Math.random() * WELCOME_MESSAGES.length);
-    this.defaultText = WELCOME_MESSAGES[randomIndex];
+    this.defaultText = pickWelcomeMessage();
     this.text = this.isTemporary ? TEMPORARY_CHAT_WELCOME : this.defaultText;
   }
 
