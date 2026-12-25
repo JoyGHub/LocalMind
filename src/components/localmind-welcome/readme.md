@@ -7,10 +7,11 @@
 
 ## Properties
 
-| Property        | Attribute | Description | Type        | Default |
-| --------------- | --------- | ----------- | ----------- | ------- |
-| `attachedFiles` | --        |             | `File[]`    | `[]`    |
-| `chatHistory`   | --        |             | `Message[]` | `[]`    |
+| Property        | Attribute      | Description | Type        | Default |
+| --------------- | -------------- | ----------- | ----------- | ------- |
+| `attachedFiles` | --             |             | `File[]`    | `[]`    |
+| `chatHistory`   | --             |             | `Message[]` | `[]`    |
+| `isTemporary`   | `is-temporary` |             | `boolean`   | `false` |
 
 
 ## Dependencies

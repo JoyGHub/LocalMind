@@ -45,6 +45,8 @@ export class LocalMindApp {
   @State() showSplash: boolean = true;
   @State() sidebarCollapsed: boolean = false;
   @State() highlightedMessageId: string | null = null;
+  @State() showDiscardTempChatModal: boolean = false;
+  private isDiscardModalMouseDownOnBackdrop: boolean = false;
 
   requestId = 0;
   ollamaRunning!: boolean;
@@ -383,11 +385,51 @@ export class LocalMindApp {
     this.sidebarCollapsed = !this.sidebarCollapsed;
   }
 
-  startTemporaryChat() {
+  toggleTemporaryChat() {
+    if (state.isTemporaryChat) {
+      if (state.activeMessages.length > 0) {
+        this.showDiscardTempChatModal = true;
+        return;
+      }
+      this.exitTemporaryChat();
+      return;
+    }
+
     this.clearPendingScrollAndHighlight();
     storeService.startTempChat();
     this.cancelActiveRequest();
     this.applyDefaultModel();
+  }
+
+  private exitTemporaryChat() {
+    this.showDiscardTempChatModal = false;
+    this.clearPendingScrollAndHighlight();
+    storeService.startNewChat();
+    this.cancelActiveRequest();
+    this.applyDefaultModel();
+  }
+
+  private cancelExitTemporaryChat() {
+    this.showDiscardTempChatModal = false;
+  }
+
+  @Listen('keydown', { target: 'window' })
+  handleWindowKeyDown(event: KeyboardEvent) {
+    if (this.showDiscardTempChatModal && event.key === 'Escape') {
+      event.preventDefault();
+      this.cancelExitTemporaryChat();
+    }
+  }
+
+  private handleDiscardModalMouseDown(e: MouseEvent) {
+    this.isDiscardModalMouseDownOnBackdrop = (e.target as HTMLElement).classList.contains('temp-modal-backdrop');
+  }
+
+  private handleDiscardModalMouseUp(e: MouseEvent) {
+    if (this.isDiscardModalMouseDownOnBackdrop && (e.target as HTMLElement).classList.contains('temp-modal-backdrop')) {
+      this.cancelExitTemporaryChat();
+    }
+    this.isDiscardModalMouseDownOnBackdrop = false;
   }
 
   @Listen('conversationChangeEvent')
@@ -826,13 +868,26 @@ export class LocalMindApp {
             ></localmind-project-view>
           ) : (
             <div class="chat-layout">
-              <div class="chat-toolbar">
-                <sl-button class={{ 'temp-chat-button': true, active: state.isTemporaryChat }} onClick={() => this.startTemporaryChat()} aria-label="Start temporary chat">
-                  <sl-icon name="chat-dots" slot="prefix"></sl-icon>
-                  Temporary chat
-                </sl-button>
-              </div>
-              <localmind-temp-conv-card isActive={state.isTemporaryChat}></localmind-temp-conv-card>
+              {(state.isTemporaryChat || displayableMessages.length === 0) && (
+                <div class="chat-toolbar">
+                  <sl-tooltip content={state.isTemporaryChat ? 'Turn off temporary chat' : 'Turn on temporary chat'} placement="bottom-end">
+                    <button
+                      type="button"
+                      class={{ 'temp-chat-toggle': true, active: state.isTemporaryChat }}
+                      onClick={() => this.toggleTemporaryChat()}
+                      aria-label={state.isTemporaryChat ? 'Turn off temporary chat' : 'Turn on temporary chat'}
+                      aria-pressed={state.isTemporaryChat ? 'true' : 'false'}
+                    >
+                      <svg class="temp-chat-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path
+                          d="M21 12a9 9 0 0 1-9 9 8.96 8.96 0 0 1-4.1-1L3 21l1-4.9A8.96 8.96 0 0 1 3 12a9 9 0 1 1 18 0Z"
+                          stroke-dasharray="3.2 2.8"
+                        />
+                      </svg>
+                    </button>
+                  </sl-tooltip>
+                </div>
+              )}
               <div class="current-chat">
                 <div class="messages">
                   <div class="messages-content">
@@ -862,6 +917,7 @@ export class LocalMindApp {
                         isWritingAnswer={this.isWritingAnswer && index === displayableMessages.length - 1 && message.role === 'assistant'}
                         isLastMessage={index === displayableMessages.length - 1}
                         highlighted={this.highlightedMessageId === message.id}
+                        isTemporary={state.isTemporaryChat}
                       />,
                       activeCompaction && compactionAnchorId === message.id ? (
                         <localmind-compaction-divider
@@ -889,12 +945,43 @@ export class LocalMindApp {
                 ollamaRunning={this.ollamaRunning}
                 thinkingLevel={this.thinkingLevel}
                 projectSources={state.activeProjectId ? state.activeProjectSources : []}
+                isTemporary={state.isTemporaryChat}
               ></localmind-composer>
             </div>
           )}
         </main>
         <localmind-listen-card ref={el => (this.listenCardEl = el)}></localmind-listen-card>
         <localmind-models ref={el => (this.modelsCardEl = el)} models={this.models}></localmind-models>
+        {this.showDiscardTempChatModal && (
+          <div
+            class="temp-modal-backdrop modal-backdrop-enter"
+            onMouseDown={e => this.handleDiscardModalMouseDown(e)}
+            onMouseUp={e => this.handleDiscardModalMouseUp(e)}
+          >
+            <div
+              class="temp-modal-card modal-surface-enter"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="discard-temp-chat-title"
+            >
+              <div class="temp-modal-header">
+                <h3 id="discard-temp-chat-title">Turn off temporary chat?</h3>
+                <sl-icon-button name="x-lg" label="Close" onClick={() => this.cancelExitTemporaryChat()} />
+              </div>
+              <div class="temp-modal-body">
+                <p>This temporary chat contains messages that will be permanently discarded when you switch back to a regular chat.</p>
+              </div>
+              <div class="temp-modal-footer">
+                <sl-button class="temp-modal-cancel" onClick={() => this.cancelExitTemporaryChat()}>
+                  Cancel
+                </sl-button>
+                <sl-button class="temp-modal-discard" variant="danger" onClick={() => this.exitTemporaryChat()}>
+                  Discard
+                </sl-button>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     );
   }

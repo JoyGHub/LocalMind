@@ -32,6 +32,10 @@
   color: var(--lm-user-bubble-text);
 }
 
+.user-message.temporary {
+  border: 3px dotted #585858;
+}
+
 .assistant-message {
   margin-right: auto;
   padding: 20px 0px;

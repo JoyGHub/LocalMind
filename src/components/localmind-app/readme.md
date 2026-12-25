@@ -13,7 +13,6 @@
 - [localmind-attachment-overlay](../localmind-attachment-overlay)
 - [localmind-sidebar](../localmind-sidebar)
 - [localmind-project-view](../localmind-project-view)
-- [localmind-temp-conv-card](../localmind-temp-conv-card)
 - [localmind-compaction-divider](../localmind-message/localmind-compaction-divider)
 - [localmind-message](../localmind-message)
 - [localmind-request-spinner](../localmind-request-spinner)
@@ -28,7 +27,6 @@ graph TD;
   localmind-app --> localmind-attachment-overlay
   localmind-app --> localmind-sidebar
   localmind-app --> localmind-project-view
-  localmind-app --> localmind-temp-conv-card
   localmind-app --> localmind-compaction-divider
   localmind-app --> localmind-message
   localmind-app --> localmind-request-spinner

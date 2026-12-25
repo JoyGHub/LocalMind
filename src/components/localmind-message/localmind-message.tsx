@@ -18,6 +18,7 @@ export class LocalMindMessage {
   @Prop() isWritingAnswer!: boolean;
   @Prop() isLastMessage!: boolean;
   @Prop() highlighted: boolean = false;
+  @Prop() isTemporary: boolean = false;
 
   @State() isHovered = false;
   @State() fullscreenImage: { src: string; alt: string; fileName?: string } | null = null;
@@ -196,6 +197,7 @@ export class LocalMindMessage {
               'user-message': true,
               'editing': this.isEditing,
               'highlighted': this.highlighted,
+              'temporary': this.isTemporary,
             }}
           >
             {this.isEditing ? (

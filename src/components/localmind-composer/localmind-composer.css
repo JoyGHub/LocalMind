@@ -48,6 +48,10 @@
     box-shadow 0.2s ease;
 }
 
+.input-wrapper.temporary {
+  border: 3px dotted #585858;
+}
+
 .input-header {
   width: 100%;
   min-height: 70px;

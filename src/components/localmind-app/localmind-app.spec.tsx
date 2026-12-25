@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, jest } from '@jest/globals';
+import { forceUpdate } from '@stencil/core';
 import { newSpecPage } from '@stencil/core/testing';
 
 jest.mock('nanoid', () => ({ nanoid: () => 'test-id' }));
@@ -29,7 +30,16 @@ jest.mock('../../store/store', () => ({
       mockState.activeProjectId = projectId;
       mockState.isTemporaryChat = false;
     }),
-    startTempChat: jest.fn(),
+    startNewChat: jest.fn(() => {
+      mockState.isTemporaryChat = false;
+      mockState.activeConversationId = null;
+      mockState.activeMessages = [];
+    }),
+    startTempChat: jest.fn(() => {
+      mockState.isTemporaryChat = true;
+      mockState.activeConversationId = null;
+      mockState.activeMessages = [];
+    }),
     removeMessageFromUI: jest.fn(),
     removeMessageFromDB: jest.fn(async () => {}),
     pushMessageToUI: jest.fn((message: any) => {
@@ -328,6 +338,96 @@ describe('LocalMindApp tool-enabled prompts', () => {
     const msgEl = page.root!.shadowRoot!.querySelector('localmind-message[data-message-id="m-target"]');
     expect(msgEl).not.toBeNull();
     expect(msgEl!.hasAttribute('highlighted')).toBe(true);
+    app.disconnectedCallback();
+  });
+
+  it('toggles temporary chat on and off immediately when empty', async () => {
+    const page = await newSpecPage({
+      components: [LocalMindApp],
+      html: '<localmind-app></localmind-app>',
+    });
+    const app = page.rootInstance as LocalMindApp;
+    const startTempMock = storeService.startTempChat as jest.Mock;
+    const startNewMock = storeService.startNewChat as jest.Mock;
+    startTempMock.mockClear();
+    startNewMock.mockClear();
+
+    app.toggleTemporaryChat();
+    expect(startTempMock).toHaveBeenCalledTimes(1);
+    expect(app.showDiscardTempChatModal).toBe(false);
+
+    mockState.isTemporaryChat = true;
+    mockState.activeMessages = [];
+    app.toggleTemporaryChat();
+    expect(startNewMock).toHaveBeenCalledTimes(1);
+    expect(app.showDiscardTempChatModal).toBe(false);
+    app.disconnectedCallback();
+  });
+
+  it('shows confirmation prompt before discarding a temporary chat with messages', async () => {
+    const page = await newSpecPage({
+      components: [LocalMindApp],
+      html: '<localmind-app></localmind-app>',
+    });
+    const app = page.rootInstance as LocalMindApp;
+    const startNewMock = storeService.startNewChat as jest.Mock;
+    startNewMock.mockClear();
+
+    mockState.isTemporaryChat = true;
+    mockState.activeMessages = [
+      { id: 'm1', conversationId: 'temp', role: 'user', content: 'Hello', timestamp: 1 },
+    ];
+    await page.waitForChanges();
+
+    app.toggleTemporaryChat();
+    await page.waitForChanges();
+
+    expect(startNewMock).not.toHaveBeenCalled();
+    expect(app.showDiscardTempChatModal).toBe(true);
+    const modal = page.root!.shadowRoot!.querySelector('.temp-modal-card');
+    expect(modal).not.toBeNull();
+
+    const cancelButton = page.root!.shadowRoot!.querySelector('.temp-modal-cancel') as HTMLElement;
+    cancelButton.click();
+    await page.waitForChanges();
+    expect(app.showDiscardTempChatModal).toBe(false);
+    expect(startNewMock).not.toHaveBeenCalled();
+
+    app.toggleTemporaryChat();
+    await page.waitForChanges();
+    const discardButton = page.root!.shadowRoot!.querySelector('.temp-modal-discard') as HTMLElement;
+    discardButton.click();
+    await page.waitForChanges();
+
+    expect(app.showDiscardTempChatModal).toBe(false);
+    expect(startNewMock).toHaveBeenCalledTimes(1);
+    app.disconnectedCallback();
+  });
+
+  it('hides the temporary chat toggle on non-empty normal chats', async () => {
+    const page = await newSpecPage({
+      components: [LocalMindApp],
+      html: '<localmind-app></localmind-app>',
+    });
+    const app = page.rootInstance as LocalMindApp;
+
+    mockState.isTemporaryChat = false;
+    mockState.activeMessages = [];
+    forceUpdate(app);
+    await page.waitForChanges();
+    expect(page.root!.shadowRoot!.querySelector('.temp-chat-toggle')).not.toBeNull();
+
+    mockState.activeMessages = [
+      { id: 'm1', conversationId: 'conv-1', role: 'user', content: 'Hello', timestamp: 1 },
+    ];
+    forceUpdate(app);
+    await page.waitForChanges();
+    expect(page.root!.shadowRoot!.querySelector('.temp-chat-toggle')).toBeNull();
+
+    mockState.isTemporaryChat = true;
+    forceUpdate(app);
+    await page.waitForChanges();
+    expect(page.root!.shadowRoot!.querySelector('.temp-chat-toggle')).not.toBeNull();
     app.disconnectedCallback();
   });
 });

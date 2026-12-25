@@ -13,6 +13,7 @@
 | `highlighted`                  | `highlighted`       |             | `boolean`   | `false`     |
 | `history`                      | --                  |             | `Message[]` | `[]`        |
 | `isLastMessage` _(required)_   | `is-last-message`   |             | `boolean`   | `undefined` |
+| `isTemporary`                  | `is-temporary`      |             | `boolean`   | `false`     |
 | `isWritingAnswer` _(required)_ | `is-writing-answer` |             | `boolean`   | `undefined` |
 | `message` _(required)_         | --                  |             | `Message`   | `undefined` |
 

@@ -24,6 +24,7 @@ export class LocalMindComposer {
   @Prop() thinkingLevel: ThinkingLevel = 'off';
   @Prop() inline: boolean = false;
   @Prop() projectSources: ProjectSource[] = [];
+  @Prop() isTemporary: boolean = false;
 
   @State() promptText: string = '';
   @State() attachedFiles!: File[];
@@ -443,9 +444,15 @@ export class LocalMindComposer {
           'inline': this.inline,
         }}
       >
-        {!this.inline && <localmind-welcome chatHistory={this.chatHistory} attachedFiles={this.attachedFiles}></localmind-welcome>}
+        {!this.inline && (
+          <localmind-welcome
+            chatHistory={this.chatHistory}
+            attachedFiles={this.attachedFiles}
+            isTemporary={this.isTemporary}
+          ></localmind-welcome>
+        )}
         <localmind-attached-files files={this.attachedFiles} onRemoveFileEvent={e => this.handleRemoveFile(e)}></localmind-attached-files>
-        <div class="input-wrapper">
+        <div class={{ 'input-wrapper': true, 'temporary': this.isTemporary }}>
           {/* Idle / Normal State: Show textarea */}
           {!isRecordingOrTranscribing && (
             <textarea

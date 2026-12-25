@@ -1,3 +1,5 @@
+@import '../../global/modal-animations.css';
+
 :host {
   display: block;
   height: 100vh;
@@ -59,14 +61,19 @@ main {
   z-index: 60;
 }
 
-sl-button.temp-chat-button::part(base) {
-  min-height: 40px;
+.temp-chat-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  padding: 0;
   border: 1px solid var(--lm-border-default);
-  border-radius: 12px;
+  border-radius: 999px;
   background: var(--lm-bg-surface);
-  color: var(--lm-text-primary);
+  color: var(--lm-text-secondary);
   box-shadow: var(--lm-shadow-subtle);
-  font-weight: 600;
+  cursor: pointer;
   transition:
     background-color 0.2s ease,
     border-color 0.2s ease,
@@ -74,16 +81,148 @@ sl-button.temp-chat-button::part(base) {
     box-shadow 0.2s ease;
 }
 
-sl-button.temp-chat-button::part(base):hover {
+.temp-chat-toggle:hover {
   border-color: var(--lm-temp-btn-border-hover);
   background: var(--lm-temp-btn-bg-hover);
+  color: var(--lm-text-primary);
   box-shadow: var(--lm-temp-btn-shadow-hover);
 }
 
-sl-button.temp-chat-button.active::part(base) {
-  border-color: var(--lm-temp-btn-border-hover);
+.temp-chat-toggle.active {
+  border-color: var(--lm-temp-btn-color-active);
   background: var(--lm-temp-btn-bg-active);
   color: var(--lm-temp-btn-color-active);
+}
+
+.temp-chat-toggle:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--lm-focus-ring);
+}
+
+.temp-chat-icon {
+  width: 19px;
+  height: 19px;
+}
+
+.temp-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  background-color: var(--lm-backdrop);
+  backdrop-filter: blur(3px);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  z-index: 1000;
+}
+
+.temp-modal-card {
+  background: var(--lm-bg-surface);
+  border: 1px solid var(--lm-border-subtle);
+  border-radius: 16px;
+  box-shadow: var(--lm-shadow-card);
+  width: calc(100% - 32px);
+  max-width: 440px;
+  padding: 24px;
+  box-sizing: border-box;
+  user-select: none;
+}
+
+.temp-modal-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 12px;
+}
+
+.temp-modal-header h3 {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 650;
+  letter-spacing: -0.3px;
+  line-height: 1.3;
+  color: var(--lm-text-primary);
+}
+
+.temp-modal-header sl-icon-button {
+  font-size: 18px;
+  color: var(--lm-text-muted);
+}
+
+.temp-modal-header sl-icon-button::part(base) {
+  border-radius: 8px;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease;
+}
+
+.temp-modal-header sl-icon-button:hover::part(base) {
+  background-color: var(--lm-bg-hover);
+  color: var(--lm-text-primary);
+}
+
+.temp-modal-body {
+  margin-bottom: 24px;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.temp-modal-body p {
+  margin: 0;
+  color: var(--lm-text-muted);
+}
+
+.temp-modal-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.temp-modal-cancel::part(base) {
+  min-height: 40px;
+  padding: 0 18px;
+  background: var(--lm-bg-surface);
+  border: 1px solid var(--lm-border-default);
+  border-radius: 8px;
+  color: var(--lm-text-secondary);
+  font-size: 14px;
+  font-weight: 600;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease;
+}
+
+.temp-modal-cancel:hover::part(base) {
+  background: var(--lm-bg-hover);
+  color: var(--lm-text-primary);
+}
+
+.temp-modal-discard::part(base) {
+  min-height: 40px;
+  padding: 0 18px;
+  background: var(--lm-status-danger-bg);
+  border: 1px solid var(--lm-status-danger-border);
+  border-radius: 8px;
+  color: var(--lm-status-danger-text);
+  font-size: 14px;
+  font-weight: 600;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease,
+    box-shadow 0.15s ease;
+}
+
+.temp-modal-discard:hover::part(base) {
+  background: var(--lm-status-danger);
+  border-color: var(--lm-status-danger);
+  color: var(--lm-text-on-accent);
+}
+
+.temp-modal-discard:focus-visible::part(base) {
+  box-shadow: 0 0 0 3px var(--lm-status-danger-ring);
 }
 
 .current-chat {

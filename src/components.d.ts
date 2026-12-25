@@ -53,6 +53,7 @@ export namespace Components {
         "chatHistory": Message[];
         "inline": boolean;
         "isCompacting": boolean;
+        "isTemporary": boolean;
         "isWritingAnswer": boolean;
         "models": OllamaModel[];
         "ollamaRunning": boolean;
@@ -123,6 +124,7 @@ export namespace Components {
         "highlighted": boolean;
         "history": Message[];
         "isLastMessage": boolean;
+        "isTemporary": boolean;
         "isWritingAnswer": boolean;
         "message": Message;
     }
@@ -277,9 +279,6 @@ export namespace Components {
     interface LocalmindSplash {
         "isReady": boolean;
     }
-    interface LocalmindTempConvCard {
-        "isActive": boolean;
-    }
     interface LocalmindToolIndicator {
         "call": ToolCall;
     }
@@ -290,6 +289,7 @@ export namespace Components {
     interface LocalmindWelcome {
         "attachedFiles": File[];
         "chatHistory": Message[];
+        "isTemporary": boolean;
     }
 }
 export interface LocalmindAttachedFilesCustomEvent<T> extends CustomEvent<T> {
@@ -1074,12 +1074,6 @@ declare global {
         prototype: HTMLLocalmindSplashElement;
         new (): HTMLLocalmindSplashElement;
     };
-    interface HTMLLocalmindTempConvCardElement extends Components.LocalmindTempConvCard, HTMLStencilElement {
-    }
-    var HTMLLocalmindTempConvCardElement: {
-        prototype: HTMLLocalmindTempConvCardElement;
-        new (): HTMLLocalmindTempConvCardElement;
-    };
     interface HTMLLocalmindToolIndicatorElement extends Components.LocalmindToolIndicator, HTMLStencilElement {
     }
     var HTMLLocalmindToolIndicatorElement: {
@@ -1167,7 +1161,6 @@ declare global {
         "localmind-settings-web-search-provider": HTMLLocalmindSettingsWebSearchProviderElement;
         "localmind-sidebar": HTMLLocalmindSidebarElement;
         "localmind-splash": HTMLLocalmindSplashElement;
-        "localmind-temp-conv-card": HTMLLocalmindTempConvCardElement;
         "localmind-tool-indicator": HTMLLocalmindToolIndicatorElement;
         "localmind-user-message-edit": HTMLLocalmindUserMessageEditElement;
         "localmind-welcome": HTMLLocalmindWelcomeElement;
@@ -1213,6 +1206,7 @@ declare namespace LocalJSX {
         "chatHistory": Message[];
         "inline"?: boolean;
         "isCompacting"?: boolean;
+        "isTemporary"?: boolean;
         "isWritingAnswer": boolean;
         "models": OllamaModel[];
         "ollamaRunning"?: boolean;
@@ -1294,6 +1288,7 @@ declare namespace LocalJSX {
         "highlighted"?: boolean;
         "history"?: Message[];
         "isLastMessage": boolean;
+        "isTemporary"?: boolean;
         "isWritingAnswer": boolean;
         "message": Message;
         "onEditUserMessageEvent"?: (event: LocalmindMessageCustomEvent<{ messageId: string; content: string }>) => void;
@@ -1453,9 +1448,6 @@ declare namespace LocalJSX {
     interface LocalmindSplash {
         "isReady"?: boolean;
     }
-    interface LocalmindTempConvCard {
-        "isActive"?: boolean;
-    }
     interface LocalmindToolIndicator {
         "call": ToolCall;
     }
@@ -1468,6 +1460,7 @@ declare namespace LocalJSX {
     interface LocalmindWelcome {
         "attachedFiles"?: File[];
         "chatHistory"?: Message[];
+        "isTemporary"?: boolean;
     }
     interface IntrinsicElements {
         "localmind-about-modal": LocalmindAboutModal;
@@ -1526,7 +1519,6 @@ declare namespace LocalJSX {
         "localmind-settings-web-search-provider": LocalmindSettingsWebSearchProvider;
         "localmind-sidebar": LocalmindSidebar;
         "localmind-splash": LocalmindSplash;
-        "localmind-temp-conv-card": LocalmindTempConvCard;
         "localmind-tool-indicator": LocalmindToolIndicator;
         "localmind-user-message-edit": LocalmindUserMessageEdit;
         "localmind-welcome": LocalmindWelcome;
@@ -1592,7 +1584,6 @@ declare module "@stencil/core" {
             "localmind-settings-web-search-provider": LocalJSX.LocalmindSettingsWebSearchProvider & JSXBase.HTMLAttributes<HTMLLocalmindSettingsWebSearchProviderElement>;
             "localmind-sidebar": LocalJSX.LocalmindSidebar & JSXBase.HTMLAttributes<HTMLLocalmindSidebarElement>;
             "localmind-splash": LocalJSX.LocalmindSplash & JSXBase.HTMLAttributes<HTMLLocalmindSplashElement>;
-            "localmind-temp-conv-card": LocalJSX.LocalmindTempConvCard & JSXBase.HTMLAttributes<HTMLLocalmindTempConvCardElement>;
             "localmind-tool-indicator": LocalJSX.LocalmindToolIndicator & JSXBase.HTMLAttributes<HTMLLocalmindToolIndicatorElement>;
             "localmind-user-message-edit": LocalJSX.LocalmindUserMessageEdit & JSXBase.HTMLAttributes<HTMLLocalmindUserMessageEditElement>;
             "localmind-welcome": LocalJSX.LocalmindWelcome & JSXBase.HTMLAttributes<HTMLLocalmindWelcomeElement>;
