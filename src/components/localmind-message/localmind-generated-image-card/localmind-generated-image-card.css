@@ -6,9 +6,10 @@
 .generated-image-card {
   width: 100%;
   overflow: hidden;
-  border: 1px solid var(--lm-border-subtle);
-  border-radius: 20px;
-  background: var(--lm-bg-surface);
+  border: 1px solid var(--lm-settings-card-border);
+  border-radius: 16px;
+  background: var(--lm-settings-card-bg);
+  box-shadow: var(--lm-shadow-subtle);
 }
 
 .generated-image-media {
@@ -21,7 +22,7 @@
   width: 100%;
   max-height: 620px;
   object-fit: contain;
-  background: var(--lm-bg-recessed);
+  background: var(--lm-settings-recessed-bg);
 }
 
 .generated-image-overlay {

@@ -19,9 +19,9 @@
   flex-direction: column;
   gap: 12px;
   padding: 16px;
-  border: 1px solid var(--lm-border-subtle);
+  border: 1px solid var(--lm-settings-card-border);
   border-radius: 12px;
-  background: var(--lm-bg-recessed);
+  background: var(--lm-settings-card-bg);
 }
 
 .toolbar-top-row {
@@ -37,8 +37,18 @@
 }
 
 .search-input::part(base) {
-  background: var(--lm-bg-surface);
-  border-color: var(--lm-border-default);
+  background: var(--lm-settings-control-bg);
+  border-color: var(--lm-settings-control-border);
+}
+
+.search-input:hover::part(base) {
+  background: var(--lm-settings-control-hover-bg);
+  border-color: var(--lm-settings-control-border-hover);
+}
+
+.search-input:focus-within::part(base) {
+  background: var(--lm-settings-control-bg);
+  border-color: var(--lm-accent-text);
 }
 
 .refresh-group {
@@ -55,13 +65,14 @@
 }
 
 .refresh-btn::part(base) {
-  background: var(--lm-bg-surface);
-  border-color: var(--lm-border-default);
+  background: var(--lm-settings-control-bg);
+  border-color: var(--lm-settings-control-border);
   color: var(--lm-text-primary);
 }
 
 .refresh-btn::part(base):hover {
-  background: var(--lm-bg-hover);
+  background: var(--lm-settings-control-hover-bg);
+  border-color: var(--lm-settings-control-border-hover);
 }
 
 .toolbar-filters-row {
@@ -76,8 +87,8 @@
   align-items: center;
   gap: 4px;
   padding: 3px;
-  background: var(--lm-bg-elevated);
-  border: 1px solid var(--lm-border-subtle);
+  background: var(--lm-settings-recessed-bg);
+  border: 1px solid var(--lm-settings-card-border);
   border-radius: 10px;
 }
 
@@ -117,7 +128,7 @@
 
 .cap-chip {
   appearance: none;
-  border: 1px solid var(--lm-border-default);
+  border: 1px solid var(--lm-settings-control-border);
   border-radius: 999px;
   padding: 4px 10px;
   font-size: 12px;
@@ -155,9 +166,9 @@
 }
 
 .cap-chip.cap-tools {
-  background: var(--lm-bg-surface);
+  background: var(--lm-settings-control-bg);
   color: var(--lm-text-secondary);
-  border-color: var(--lm-border-default);
+  border-color: var(--lm-settings-control-border);
 }
 
 .cap-chip.cap-thinking {
@@ -185,9 +196,9 @@
 }
 
 .cap-chip.cap-default {
-  background: var(--lm-bg-hover);
+  background: var(--lm-settings-control-bg);
   color: var(--lm-text-secondary);
-  border-color: var(--lm-border-default);
+  border-color: var(--lm-settings-control-border);
 }
 
 .catalog-grid {
@@ -208,9 +219,9 @@
   justify-content: space-between;
   gap: 12px;
   padding: 16px;
-  border: 2px solid var(--lm-border-default);
+  border: 1px solid var(--lm-settings-card-border);
   border-radius: 12px;
-  background: var(--lm-bg-surface);
+  background: var(--lm-settings-card-bg);
   transition:
     border-color 0.15s ease,
     box-shadow 0.15s ease;
@@ -218,6 +229,7 @@
 
 .catalog-card.selected {
   border-color: var(--lm-accent-text);
+  box-shadow: 0 0 0 1px var(--lm-accent-text);
 }
 
 .card-top {
@@ -268,9 +280,9 @@
 }
 
 .badge-local {
-  background: var(--lm-bg-hover);
+  background: var(--lm-settings-nested-bg);
   color: var(--lm-text-secondary);
-  border: 1px solid var(--lm-border-default);
+  border: 1px solid var(--lm-settings-control-border);
 }
 
 .badge-cloud {
@@ -322,9 +334,9 @@
 }
 
 .cap-tag.cap-tools::part(base) {
-  background: var(--lm-bg-recessed);
+  background: var(--lm-settings-nested-bg);
   color: var(--lm-text-secondary);
-  border-color: var(--lm-border-default);
+  border-color: var(--lm-settings-control-border);
 }
 
 .cap-tag.cap-thinking::part(base) {
@@ -352,9 +364,9 @@
 }
 
 .cap-tag.cap-default::part(base) {
-  background: var(--lm-bg-hover);
+  background: var(--lm-settings-nested-bg);
   color: var(--lm-text-secondary);
-  border-color: var(--lm-border-default);
+  border-color: var(--lm-settings-control-border);
 }
 
 .param-pill {
@@ -376,7 +388,7 @@
   justify-content: space-between;
   gap: 8px;
   padding-top: 10px;
-  border-top: 1px solid var(--lm-border-subtle);
+  border-top: 1px solid var(--lm-settings-divider);
 }
 
 .card-meta {
@@ -417,7 +429,7 @@
 }
 
 .catalog-card-expand {
-  border-top: 1px dashed var(--lm-border-default);
+  border-top: 1px dashed var(--lm-settings-divider);
   padding-top: 12px;
 }
 
@@ -558,9 +570,9 @@
   flex-direction: column;
   gap: 6px;
   padding: 8px 10px;
-  border: 1px solid var(--lm-border-default);
+  border: 1px solid var(--lm-settings-control-border);
   border-radius: 8px;
-  background: var(--lm-bg-recessed);
+  background: var(--lm-settings-nested-bg);
 }
 
 .tag-item-row.is-cloud {
@@ -627,7 +639,7 @@
 
 .tag-pull-progress sl-progress-bar {
   --height: 5px;
-  --track-color: var(--lm-border-default);
+  --track-color: var(--lm-settings-recessed-bg);
   --indicator-color: var(--lm-accent-primary);
 }
 
@@ -659,9 +671,9 @@
   justify-content: center;
   gap: 10px;
   padding: 48px 24px;
-  border: 1px solid var(--lm-border-subtle);
+  border: 1px solid var(--lm-settings-card-border);
   border-radius: 12px;
-  background: var(--lm-bg-recessed);
+  background: var(--lm-settings-card-bg);
   text-align: center;
 }
 

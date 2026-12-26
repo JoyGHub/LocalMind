@@ -10,14 +10,14 @@
 }
 
 .code-execution::part(base) {
-  background-color: var(--lm-bg-surface);
-  border: 1px solid var(--lm-border-subtle);
+  background-color: var(--lm-settings-card-bg);
+  border: 1px solid var(--lm-settings-card-border);
   border-left: 3px solid var(--lm-accent-text);
-  border-radius: 0 8px 8px 0;
+  border-radius: 10px;
 }
 
 .code-execution.code-execution-failed::part(base) {
-  border-color: var(--lm-border-subtle);
+  border-color: var(--lm-settings-card-border);
   border-left-color: var(--lm-status-danger);
 }
 
@@ -104,17 +104,17 @@
 }
 
 .code-execution-badge.is-denied {
-  background: var(--lm-bg-elevated);
+  background: var(--lm-settings-nested-bg);
   color: var(--lm-text-secondary);
 }
 
 .code-execution.code-execution-pending::part(base) {
-  border-color: var(--lm-border-subtle);
+  border-color: var(--lm-settings-card-border);
   border-left-color: var(--lm-status-warning-text, #d97706);
 }
 
 .code-execution.code-execution-denied::part(base) {
-  border-color: var(--lm-border-subtle);
+  border-color: var(--lm-settings-card-border);
   border-left-color: var(--lm-text-muted);
 }
 
@@ -143,9 +143,9 @@
 }
 
 .approval-sandbox-pill {
-  background: var(--lm-bg-elevated);
+  background: var(--lm-settings-nested-bg);
   color: var(--lm-text-secondary);
-  border: 1px solid var(--lm-border-subtle);
+  border: 1px solid var(--lm-settings-control-border);
 }
 
 .approval-risk-pill {
@@ -191,20 +191,33 @@
   gap: 8px;
 }
 
+.approval-actions sl-button[variant='default']:not([outline])::part(base) {
+  background-color: var(--lm-settings-control-bg);
+  border-color: var(--lm-settings-control-border);
+  color: var(--lm-text-primary);
+}
+
+.approval-actions sl-button[variant='default']:not([outline]):not([disabled])::part(base):hover {
+  background-color: var(--lm-settings-control-hover-bg);
+  border-color: var(--lm-settings-control-border-hover);
+  color: var(--lm-text-primary);
+}
+
 .execution-denied-note {
   margin: 0;
   padding: 8px 12px;
-  border-radius: 6px;
-  background: var(--lm-bg-elevated);
+  border: 1px solid var(--lm-settings-control-border);
+  border-radius: 8px;
+  background: var(--lm-settings-nested-bg);
   color: var(--lm-text-secondary);
   font-size: 0.88em;
 }
 
 .execution-section {
-  border: 1px solid var(--lm-border-subtle);
+  border: 1px solid var(--lm-settings-card-border);
   border-radius: 8px;
   overflow: hidden;
-  background: var(--lm-bg-recessed);
+  background: var(--lm-settings-recessed-bg);
 }
 
 .execution-section-header {
@@ -213,8 +226,8 @@
   justify-content: space-between;
   gap: 8px;
   padding: 4px 10px 4px 12px;
-  background: var(--lm-bg-elevated);
-  border-bottom: 1px solid var(--lm-border-subtle);
+  background: var(--lm-settings-table-header-bg);
+  border-bottom: 1px solid var(--lm-settings-divider);
 }
 
 .execution-section-label {
@@ -463,7 +476,7 @@
 }
 
 .code-step-divider {
-  border-top: 1px solid var(--lm-border-subtle);
+  border-top: 1px solid var(--lm-settings-divider);
 }
 
 .code-step-output {
