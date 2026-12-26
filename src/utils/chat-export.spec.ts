@@ -98,4 +98,47 @@ describe('chat-export Markdown formatting', () => {
     expect(md).toContain('- **Status:** Denied by user');
     expect(md).toContain('- **Sandbox:** `local`');
   });
+
+  it('exports interactive widget attachments with title, current state, and fenced HTML/CSS/JS', () => {
+    const conversation: Conversation = {
+      id: 'conv-widget',
+      name: 'Widget Export',
+      createdAt: Date.UTC(2026, 11, 26, 0, 0, 0),
+      updatedAt: Date.UTC(2026, 11, 26, 0, 2, 0),
+      isTemporary: false,
+    };
+
+    const messages: Message[] = [
+      {
+        id: 'm1',
+        conversationId: 'conv-widget',
+        role: 'assistant',
+        content: 'Use the comparator below.',
+        timestamp: Date.UTC(2026, 11, 26, 0, 1, 0),
+        attachments: [
+          {
+            type: 'widget',
+            id: 'w-exp-1',
+            title: 'Corner Comparator',
+            subtitle: 'Compare border-radius curves',
+            html: '<div id="box"></div>',
+            css: '#box { padding: 8px; }',
+            js: 'window.lm.saveState({ radius: 42 });',
+            initialState: { radius: 24 },
+            state: { radius: 42 },
+          },
+        ],
+      },
+    ];
+
+    const md = formatConversationAsMarkdown(conversation, messages, {
+      exportedAt: new Date(Date.UTC(2026, 11, 26, 0, 3, 0)),
+    });
+
+    expect(md).toContain('- Interactive widget: **Corner Comparator** — Compare border-radius curves');
+    expect(md).toContain('State: `{"radius":42}`');
+    expect(md).toContain('```html\n<div id="box"></div>\n```');
+    expect(md).toContain('```css\n#box { padding: 8px; }\n```');
+    expect(md).toContain('```javascript\nwindow.lm.saveState({ radius: 42 });\n```');
+  });
 });

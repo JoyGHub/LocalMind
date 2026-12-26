@@ -203,6 +203,40 @@ export class DatabaseService {
     });
   }
 
+  async updateWidgetState(
+    messageId: string,
+    widgetId: string,
+    nextState: Record<string, unknown> | undefined,
+  ): Promise<Message | undefined> {
+    return db.transaction('rw', db.messages, async () => {
+      const message = await db.messages.get(messageId);
+      if (!message) return undefined;
+
+      let changed = false;
+      const updatedAttachments = message.attachments?.map(att => {
+        if (att.type === 'widget' && att.id === widgetId) {
+          changed = true;
+          return { ...att, state: nextState };
+        }
+        return att;
+      });
+      const updatedSingleAttachment =
+        message.attachment?.type === 'widget' && message.attachment.id === widgetId
+          ? ((changed = true), { ...message.attachment, state: nextState })
+          : message.attachment;
+
+      if (!changed) return message;
+
+      const updatedMessage: Message = {
+        ...message,
+        ...(updatedAttachments ? { attachments: updatedAttachments } : {}),
+        ...(updatedSingleAttachment ? { attachment: updatedSingleAttachment } : {}),
+      };
+      await db.messages.put(updatedMessage);
+      return updatedMessage;
+    });
+  }
+
   async addMessage(message: Message): Promise<void> {
     await db.transaction('rw', db.conversations, db.messages, async () => {
       await db.messages.put(message);

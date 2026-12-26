@@ -24,6 +24,7 @@ import { getSystemInfoTool } from './system-info.tool';
 import { fetchWebPageTool } from './fetch-web-page.tool';
 import { askUserTool } from './ask-user.tool';
 import { renderDiagramTool } from './render-diagram.tool';
+import { renderWidgetTool } from './render-widget.tool';
 import { extractImageTextTool } from './extract-image-text.tool';
 import { extractVideoFramesTool } from './extract-video-frames.tool';
 import { inspectFileTool } from './inspect-file.tool';
@@ -58,6 +59,7 @@ export const AVAILABLE_TOOLS: ToolDefinition[] = [
   getSystemInfoTool,
   fetchWebPageTool,
   renderDiagramTool,
+  renderWidgetTool,
   extractImageTextTool,
   inspectFileTool,
   readDocumentTool,
@@ -119,6 +121,7 @@ export const getOllamaToolsSchema = (options?: { isCloudModel?: boolean }) =>
       return settingsState.serpapiEnabled && (Boolean(settingsState.serpapiApiKey?.trim()) || secretsService.isConfigured('serpapi_api_key'));
     }
     if (tool.name === 'get_user_latitude_and_longitude') return settingsState.geolocationEnabled;
+    if (tool.name === 'render_widget') return settingsState.interactiveWidgetsEnabled;
     if (tool.name === 'execute_code') return settingsState.codeExecutionEnabled;
     if (tool.name === 'install_code_module') {
       return (

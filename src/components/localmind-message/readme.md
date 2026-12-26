@@ -49,6 +49,7 @@
 - [localmind-work-summary](localmind-work-summary)
 - [localmind-generated-image-card](localmind-generated-image-card)
 - [localmind-diagram-card](localmind-diagram-card)
+- [localmind-widget-card](localmind-widget-card)
 
 ### Graph
 ```mermaid
@@ -63,6 +64,7 @@ graph TD;
   localmind-message --> localmind-work-summary
   localmind-message --> localmind-generated-image-card
   localmind-message --> localmind-diagram-card
+  localmind-message --> localmind-widget-card
   localmind-code-execution --> localmind-code-download
   localmind-message-actions --> localmind-message-stats
   localmind-work-summary --> localmind-question-card

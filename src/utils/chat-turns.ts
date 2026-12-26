@@ -116,6 +116,12 @@ function summarizeAttachments(attachments: MessageAttachment[], mapCount: number
       return title ? truncatePreview(`Diagram: ${title}`) : 'Rendered diagram';
     }
 
+    const widget = attachments.find((att): att is Extract<MessageAttachment, { type: 'widget' }> => att.type === 'widget');
+    if (widget) {
+      const title = collapseWhitespace(widget.title || '');
+      return title ? truncatePreview(`Widget: ${title}`) : 'Interactive widget';
+    }
+
     const pdf = attachments.find((att): att is Extract<MessageAttachment, { type: 'pdf' }> => att.type === 'pdf');
     if (pdf) {
       const name = collapseWhitespace(pdf.name || '');

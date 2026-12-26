@@ -46,6 +46,10 @@ const PRELOAD_SHOELACE_ICONS = [
   'box-seam',
   'download',
   'slash-circle',
+  'window',
+  'code-slash',
+  'arrows-fullscreen',
+  'arrow-counterclockwise',
 ];
 
 registerIconLibrary('default', {

@@ -23,6 +23,8 @@
 - [localmind-models](../localmind-models)
 - [localmind-fullscreen-image](../localmind-message/localmind-fullscreen-image)
 - [localmind-fullscreen-diagram](../localmind-message/localmind-fullscreen-diagram)
+- [localmind-fullscreen-widget](../localmind-message/localmind-fullscreen-widget)
+- [localmind-widget-source-modal](../localmind-message/localmind-widget-source-modal)
 
 ### Graph
 ```mermaid
@@ -41,6 +43,8 @@ graph TD;
   localmind-app --> localmind-models
   localmind-app --> localmind-fullscreen-image
   localmind-app --> localmind-fullscreen-diagram
+  localmind-app --> localmind-fullscreen-widget
+  localmind-app --> localmind-widget-source-modal
   localmind-sidebar --> localmind-history
   localmind-sidebar --> localmind-ollama-status
   localmind-sidebar --> localmind-settings
@@ -88,6 +92,7 @@ graph TD;
   localmind-message --> localmind-work-summary
   localmind-message --> localmind-generated-image-card
   localmind-message --> localmind-diagram-card
+  localmind-message --> localmind-widget-card
   localmind-code-execution --> localmind-code-download
   localmind-message-actions --> localmind-message-stats
   localmind-work-summary --> localmind-question-card

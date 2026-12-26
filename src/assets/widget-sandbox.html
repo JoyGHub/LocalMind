@@ -1,0 +1,434 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'unsafe-inline' blob:; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; connect-src 'none'; object-src 'none'; form-action 'none'; frame-src 'none'; media-src 'none'; worker-src 'none';"
+    />
+    <title>LocalMind Interactive Widget</title>
+    <style id="lm-base-style">
+      :root {
+        --lm-font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+        --lm-font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace;
+        --lm-radius: 10px;
+      }
+
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+      }
+
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        width: 100%;
+        height: auto;
+        min-height: 0;
+        overflow-x: hidden;
+        overscroll-behavior: contain;
+        background: transparent;
+        color: var(--lm-text-primary, #1a1a1a);
+        font-family: var(--lm-font-sans);
+        font-size: 14px;
+        line-height: 1.5;
+        -webkit-font-smoothing: antialiased;
+      }
+
+      html[data-fullscreen='true'],
+      html[data-fullscreen='true'] body {
+        min-height: 100%;
+      }
+
+      #lm-widget-root {
+        width: 100%;
+        padding: 16px;
+        overflow-x: auto;
+      }
+
+      html[data-fullscreen='true'] #lm-widget-root {
+        min-height: 100%;
+      }
+
+      button,
+      input,
+      select,
+      textarea {
+        font: inherit;
+        color: inherit;
+      }
+
+      input[type='range'] {
+        accent-color: var(--lm-accent-primary, #633cff);
+      }
+
+      ::-webkit-scrollbar {
+        width: 8px;
+        height: 8px;
+      }
+
+      ::-webkit-scrollbar-track {
+        background: transparent;
+      }
+
+      ::-webkit-scrollbar-thumb {
+        background: var(--lm-scrollbar-thumb, #d4d4d8);
+        border-radius: 999px;
+      }
+
+      ::-webkit-scrollbar-thumb:hover {
+        background: var(--lm-scrollbar-thumb-hover, #a1a1aa);
+      }
+    </style>
+    <style id="lm-widget-style"></style>
+  </head>
+  <body>
+    <div id="lm-widget-root"></div>
+    <script>
+      (function () {
+        var params = new URLSearchParams(window.location.search || '');
+        var channelId = params.get('cid') || '';
+        var initialized = false;
+        var currentTheme = 'light';
+        var initialStateSnapshot = {};
+        var themeListeners = new Set();
+        var capturedErrors = [];
+        var saveTimer = null;
+        var pendingStateToSave = null;
+        var resizeRaf = null;
+        var lastReportedHeight = 0;
+
+        function post(payload) {
+          try {
+            window.parent.postMessage(Object.assign({ channelId: channelId }, payload), '*');
+          } catch (_err) {
+            // Ignore postMessage failure if iframe is detached
+          }
+        }
+
+        function clonePlainObject(value) {
+          if (value === null || value === undefined || typeof value !== 'object' || Array.isArray(value)) {
+            return {};
+          }
+          try {
+            var parsed = JSON.parse(JSON.stringify(value));
+            return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+          } catch (_err) {
+            return {};
+          }
+        }
+
+        function formatError(message, errorObj, lineno, colno) {
+          var text = '';
+          if (errorObj && typeof errorObj === 'object' && typeof errorObj.message === 'string' && errorObj.message) {
+            text = (errorObj.name ? errorObj.name + ': ' : '') + errorObj.message;
+          } else if (typeof message === 'string' && message) {
+            text = message;
+          } else if (errorObj !== undefined && errorObj !== null) {
+            text = String(errorObj);
+          } else {
+            text = 'Unknown widget runtime error';
+          }
+          if (typeof lineno === 'number' && lineno > 0) {
+            text += ' (line ' + lineno + (typeof colno === 'number' && colno > 0 ? ':' + colno : '') + ')';
+          }
+          return text.slice(0, 600);
+        }
+
+        function reportError(message, errorObj, lineno, colno) {
+          var formatted = formatError(message, errorObj, lineno, colno);
+          if (capturedErrors.length < 10) {
+            capturedErrors.push(formatted);
+          }
+          post({ type: 'lm:widget-error', message: formatted });
+        }
+
+        window.addEventListener('error', function (event) {
+          reportError(event.message, event.error, event.lineno, event.colno);
+        });
+
+        window.addEventListener('unhandledrejection', function (event) {
+          var reason = event && 'reason' in event ? event.reason : 'Unhandled promise rejection';
+          var message =
+            typeof reason === 'string'
+              ? reason
+              : reason && typeof reason === 'object' && typeof reason.message === 'string'
+                ? reason.message
+                : 'Unhandled promise rejection';
+          reportError(message, reason instanceof Error ? reason : null);
+        });
+
+        function applyTheme(theme, cssVars) {
+          var normalized = theme === 'dark' ? 'dark' : 'light';
+          var root = document.documentElement;
+          root.dataset.theme = normalized;
+          root.style.colorScheme = normalized;
+          if (cssVars && typeof cssVars === 'object') {
+            var keys = Object.keys(cssVars);
+            for (var i = 0; i < keys.length; i++) {
+              var key = keys[i];
+              var val = cssVars[key];
+              if (key.indexOf('--lm-') === 0 && typeof val === 'string') {
+                root.style.setProperty(key, val);
+              }
+            }
+          }
+          var changed = currentTheme !== normalized;
+          currentTheme = normalized;
+          return changed;
+        }
+
+        function measureHeight() {
+          var rootEl = document.getElementById('lm-widget-root');
+          if (!rootEl) return 0;
+          var rectHeight = Math.ceil(rootEl.getBoundingClientRect().height);
+          var scrollHeight = Math.ceil(rootEl.scrollHeight);
+          return Math.max(rectHeight, scrollHeight);
+        }
+
+        function scheduleResizeReport(force) {
+          if (resizeRaf !== null) {
+            cancelAnimationFrame(resizeRaf);
+          }
+          resizeRaf = requestAnimationFrame(function () {
+            resizeRaf = null;
+            var nextHeight = measureHeight();
+            if (nextHeight > 0 && (force || Math.abs(nextHeight - lastReportedHeight) >= 2)) {
+              lastReportedHeight = nextHeight;
+              post({ type: 'lm:widget-resize', height: nextHeight });
+            }
+          });
+        }
+
+        function flushPendingState() {
+          if (saveTimer !== null) {
+            clearTimeout(saveTimer);
+            saveTimer = null;
+          }
+          if (pendingStateToSave === null) return;
+          var candidate = pendingStateToSave;
+          pendingStateToSave = null;
+          if (typeof candidate !== 'object' || Array.isArray(candidate)) {
+            return;
+          }
+          try {
+            var serialized = JSON.stringify(candidate);
+            if (typeof serialized === 'string' && serialized.length <= 16384) {
+              var parsed = JSON.parse(serialized);
+              initialStateSnapshot = parsed;
+              post({ type: 'lm:widget-state', state: parsed });
+            }
+          } catch (_err) {
+            // Ignore non-serializable state
+          }
+        }
+
+        window.addEventListener('pagehide', flushPendingState);
+
+        function defineBridge() {
+          Object.defineProperty(window, 'lm', {
+            configurable: false,
+            enumerable: true,
+            writable: false,
+            value: Object.freeze({
+              get initialState() {
+                return clonePlainObject(initialStateSnapshot);
+              },
+              get theme() {
+                return currentTheme;
+              },
+              saveState: function (nextState) {
+                if (nextState === null || typeof nextState !== 'object' || Array.isArray(nextState)) {
+                  return;
+                }
+                pendingStateToSave = nextState;
+                if (saveTimer !== null) {
+                  clearTimeout(saveTimer);
+                }
+                saveTimer = setTimeout(flushPendingState, 180);
+              },
+              onThemeChange: function (callback) {
+                if (typeof callback !== 'function') {
+                  return function () {};
+                }
+                themeListeners.add(callback);
+                return function () {
+                  themeListeners.delete(callback);
+                };
+              },
+            }),
+          });
+        }
+
+        function installLifecycleShims() {
+          var origDocAddEventListener = document.addEventListener.bind(document);
+          document.addEventListener = function (type, listener, options) {
+            if (type === 'DOMContentLoaded' && typeof listener === 'function') {
+              queueMicrotask(function () {
+                try {
+                  listener.call(document, new Event('DOMContentLoaded'));
+                } catch (err) {
+                  reportError(err && err.message ? err.message : String(err), err instanceof Error ? err : null);
+                }
+              });
+              return;
+            }
+            return origDocAddEventListener(type, listener, options);
+          };
+
+          var origWinAddEventListener = window.addEventListener.bind(window);
+          window.addEventListener = function (type, listener, options) {
+            if (type === 'load' && typeof listener === 'function') {
+              queueMicrotask(function () {
+                try {
+                  listener.call(window, new Event('load'));
+                } catch (err) {
+                  reportError(err && err.message ? err.message : String(err), err instanceof Error ? err : null);
+                }
+              });
+              return;
+            }
+            return origWinAddEventListener(type, listener, options);
+          };
+        }
+
+        function runScriptCode(code) {
+          if (typeof code !== 'string' || !code.trim()) return;
+          var script = document.createElement('script');
+          script.textContent = code;
+          document.body.appendChild(script);
+        }
+
+        function mountWidget(data) {
+          if (initialized) return;
+          initialized = true;
+
+          if (data.fullscreen) {
+            document.documentElement.dataset.fullscreen = 'true';
+          }
+
+          initialStateSnapshot = clonePlainObject(data.initialState);
+          applyTheme(data.theme, data.cssVars);
+          defineBridge();
+          installLifecycleShims();
+
+          var styleChunks = [];
+          var inlineScripts = [];
+          var rootEl = document.getElementById('lm-widget-root');
+
+          if (rootEl && typeof data.html === 'string') {
+            var parser = new DOMParser();
+            var parsedDoc = parser.parseFromString(data.html, 'text/html');
+
+            var allStyles = parsedDoc.querySelectorAll('style');
+            for (var s = 0; s < allStyles.length; s++) {
+              if (allStyles[s].textContent) {
+                styleChunks.push(allStyles[s].textContent);
+              }
+              if (allStyles[s].parentNode) {
+                allStyles[s].parentNode.removeChild(allStyles[s]);
+              }
+            }
+
+            var allScripts = parsedDoc.querySelectorAll('script');
+            for (var i = 0; i < allScripts.length; i++) {
+              var scriptNode = allScripts[i];
+              var hasSrc = scriptNode.hasAttribute('src');
+              var scriptType = (scriptNode.getAttribute('type') || '').trim().toLowerCase();
+              var isExecutableType = !scriptType || scriptType === 'text/javascript' || scriptType === 'application/javascript';
+              if (!hasSrc && isExecutableType && scriptNode.textContent && scriptNode.textContent.trim()) {
+                inlineScripts.push(scriptNode.textContent);
+              }
+              if (scriptNode.parentNode) {
+                scriptNode.parentNode.removeChild(scriptNode);
+              }
+            }
+
+            while (parsedDoc.body.firstChild) {
+              rootEl.appendChild(document.adoptNode(parsedDoc.body.firstChild));
+            }
+          }
+
+          if (typeof data.css === 'string' && data.css.trim()) {
+            styleChunks.push(data.css);
+          }
+
+          var styleEl = document.getElementById('lm-widget-style');
+          if (styleEl && styleChunks.length > 0) {
+            styleEl.textContent = styleChunks.join('\n\n');
+          }
+
+          for (var j = 0; j < inlineScripts.length; j++) {
+            runScriptCode(inlineScripts[j]);
+          }
+          if (typeof data.js === 'string' && data.js.trim()) {
+            runScriptCode(data.js);
+          }
+
+          if (typeof window.onload === 'function') {
+            var onloadHandler = window.onload;
+            queueMicrotask(function () {
+              try {
+                onloadHandler.call(window, new Event('load'));
+              } catch (err) {
+                reportError(err && err.message ? err.message : String(err), err instanceof Error ? err : null);
+              }
+            });
+          }
+
+          if (typeof ResizeObserver !== 'undefined' && rootEl) {
+            var observer = new ResizeObserver(function () {
+              scheduleResizeReport(false);
+            });
+            observer.observe(rootEl);
+          }
+
+          requestAnimationFrame(function () {
+            var height = measureHeight();
+            lastReportedHeight = height;
+            post({
+              type: 'lm:widget-mounted',
+              height: height,
+              errors: capturedErrors.slice(),
+            });
+          });
+        }
+
+        window.addEventListener('message', function (event) {
+          if (event.source !== window.parent) return;
+          var data = event.data;
+          if (!data || typeof data !== 'object' || data.channelId !== channelId) return;
+
+          if (data.type === 'lm:widget-init') {
+            mountWidget(data);
+            return;
+          }
+
+          if (data.type === 'lm:widget-theme') {
+            var themeChanged = applyTheme(data.theme, data.cssVars);
+            if (themeChanged) {
+              themeListeners.forEach(function (listener) {
+                try {
+                  listener(currentTheme);
+                } catch (err) {
+                  reportError(err && err.message ? err.message : String(err), err instanceof Error ? err : null);
+                }
+              });
+            }
+            scheduleResizeReport(false);
+            return;
+          }
+
+          if (data.type === 'lm:widget-flush') {
+            flushPendingState();
+          }
+        });
+
+        post({ type: 'lm:widget-ready' });
+      })();
+    </script>
+  </body>
+</html>

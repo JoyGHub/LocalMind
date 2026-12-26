@@ -7,6 +7,7 @@ const mockSettingsState = {
   desktopNotificationsEnabled: true,
   sendMessageShortcut: 'enter' as 'enter' | 'ctrl_enter',
   geolocationEnabled: true,
+  interactiveWidgetsEnabled: true,
   showCloudPrivacyBadge: false,
 };
 
@@ -53,6 +54,7 @@ describe('localmind-settings-general', () => {
     mockSettingsState.desktopNotificationsEnabled = true;
     mockSettingsState.sendMessageShortcut = 'enter';
     mockSettingsState.geolocationEnabled = true;
+    mockSettingsState.interactiveWidgetsEnabled = true;
     mockSettingsState.showCloudPrivacyBadge = false;
     mockUpdateSetting.mockClear();
     mockRequestPermission.mockClear();
@@ -104,9 +106,9 @@ describe('localmind-settings-general', () => {
     });
 
     const shadow = page.root!.shadowRoot!;
-    expect(shadow.querySelectorAll('.setting-row')).toHaveLength(6);
-    expect(shadow.querySelectorAll('.setting-card')).toHaveLength(6);
-    expect(shadow.querySelectorAll('sl-icon-button.reset-default-btn')).toHaveLength(6);
+    expect(shadow.querySelectorAll('.setting-row')).toHaveLength(7);
+    expect(shadow.querySelectorAll('.setting-card')).toHaveLength(7);
+    expect(shadow.querySelectorAll('sl-icon-button.reset-default-btn')).toHaveLength(7);
     expect(shadow.querySelectorAll('.permission-badge')).toHaveLength(2);
     expect(shadow.textContent).not.toContain('Holiday Snowfall');
     expect(page.rootInstance.notificationPermission).toBe('prompt');
@@ -182,6 +184,7 @@ describe('localmind-settings-general', () => {
     mockSettingsState.sendMessageShortcut = 'ctrl_enter';
     mockSettingsState.desktopNotificationsEnabled = false;
     mockSettingsState.geolocationEnabled = false;
+    mockSettingsState.interactiveWidgetsEnabled = false;
     mockSettingsState.showCloudPrivacyBadge = true;
 
     const page = await newSpecPage({
@@ -201,16 +204,18 @@ describe('localmind-settings-general', () => {
     expect(mockUpdateSetting).toHaveBeenCalledWith('sendMessageShortcut', 'enter');
     expect(mockUpdateSetting).toHaveBeenCalledWith('desktopNotificationsEnabled', true);
     expect(mockUpdateSetting).toHaveBeenCalledWith('geolocationEnabled', true);
+    expect(mockUpdateSetting).toHaveBeenCalledWith('interactiveWidgetsEnabled', true);
     expect(mockUpdateSetting).toHaveBeenCalledWith('showCloudPrivacyBadge', false);
     expect((selects[0] as any).value).toBe('English');
     expect((selects[1] as any).value).toBe('metric');
     expect((selects[2] as any).value).toBe('enter');
     expect((switches[0] as any).checked).toBe(true);
     expect((switches[1] as any).checked).toBe(true);
-    expect((switches[2] as any).checked).toBe(false);
+    expect((switches[2] as any).checked).toBe(true);
+    expect((switches[3] as any).checked).toBe(false);
   });
 
-  it('updates and commits sendMessageShortcut, desktopNotificationsEnabled, and geolocationEnabled', async () => {
+  it('updates and commits sendMessageShortcut, desktopNotificationsEnabled, geolocationEnabled, and interactiveWidgetsEnabled', async () => {
     const page = await newSpecPage({
       components: [LocalMindSettingsGeneral],
       html: '<localmind-settings-general></localmind-settings-general>',
@@ -220,7 +225,11 @@ describe('localmind-settings-general', () => {
     page.rootInstance.handleSettingChange('sendMessageShortcut', 'ctrl_enter');
     page.rootInstance.handleSettingChange('desktopNotificationsEnabled', false);
     page.rootInstance.handleSettingChange('geolocationEnabled', false);
-    const cloudSwitch = page.root!.shadowRoot!.querySelectorAll('sl-switch')[2] as any;
+    const switches = page.root!.shadowRoot!.querySelectorAll('sl-switch');
+    const widgetsSwitch = switches[2] as any;
+    widgetsSwitch.checked = false;
+    widgetsSwitch.dispatchEvent(new Event('sl-change'));
+    const cloudSwitch = switches[3] as any;
     cloudSwitch.checked = true;
     cloudSwitch.dispatchEvent(new Event('sl-change'));
     await page.waitForChanges();
@@ -229,12 +238,14 @@ describe('localmind-settings-general', () => {
     expect(mockUpdateSetting).toHaveBeenCalledWith('sendMessageShortcut', 'ctrl_enter');
     expect(mockUpdateSetting).toHaveBeenCalledWith('desktopNotificationsEnabled', false);
     expect(mockUpdateSetting).toHaveBeenCalledWith('geolocationEnabled', false);
+    expect(mockUpdateSetting).toHaveBeenCalledWith('interactiveWidgetsEnabled', false);
     expect(mockUpdateSetting).toHaveBeenCalledWith('showCloudPrivacyBadge', true);
 
     // Clear mock refs' value mismatch so commitCurrentValues reads updated formValues
     const committed = await page.rootInstance.commitCurrentValues();
     expect(committed.desktopNotificationsEnabled).toBe(false);
     expect(committed.geolocationEnabled).toBe(false);
+    expect(committed.interactiveWidgetsEnabled).toBe(false);
     expect(committed.showCloudPrivacyBadge).toBe(true);
   });
 

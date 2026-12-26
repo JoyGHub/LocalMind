@@ -10,6 +10,7 @@ import { settingsState } from './settings.service';
 import { appendMessagePart, getMessageAttachments, getMessageParts } from '../utils/message-parts';
 import { collectConversationFiles, formatConversationFilesContext, hasFileAnalysisTools } from '../utils/conversation-files';
 import { collectConversationImages, formatConversationImagesContext } from '../utils/conversation-images';
+import { collectConversationWidgets, formatConversationWidgetsContext } from '../utils/conversation-widgets';
 import { getPendingAskUserMessage } from '../utils/ask-user';
 import {
   evaluateToolApprovalRequirement,
@@ -25,6 +26,7 @@ export const MAX_TOOL_CALLS_PER_TURN = 20;
 export const PER_TOOL_CALL_LIMITS: Record<string, number> = {
   reverse_image_search: 2,
   fetch_web_page: 5,
+  render_widget: 6,
 };
 import {
   buildCompactionSummarySystemMessage,
@@ -797,6 +799,16 @@ export class ChatService {
 
         const { entries: conversationImages, byMessageId: imagesByMessageId } = collectConversationImages(nonCompactionMessages);
         const { entries: conversationFiles, byMessageId: filesByMessageId } = collectConversationFiles(nonCompactionMessages);
+        const { entries: conversationWidgets } = collectConversationWidgets(nonCompactionMessages);
+        const widgetContextText = formatConversationWidgetsContext(conversationWidgets);
+        const widgetContextMessage: Message | undefined = widgetContextText
+          ? {
+              id: nanoid(),
+              role: 'system',
+              content: widgetContextText,
+              timestamp: Date.now(),
+            }
+          : undefined;
         const fileToolsActive = Boolean(hasTools && hasFileAnalysisTools(activeToolsSchema));
         const hasInspectTool = Boolean(hasTools && activeToolsSchema?.some(tool => tool.function.name === 'inspect_file'));
         const fileContextMessage: Message | undefined =
@@ -842,6 +854,7 @@ export class ChatService {
           ...(compactionSummaryMessage ? [compactionSummaryMessage] : []),
           ...(imageContextMessage ? [imageContextMessage] : []),
           ...(fileContextMessage ? [fileContextMessage] : []),
+          ...(widgetContextMessage ? [widgetContextMessage] : []),
           ...contextMessages.map(msg => {
             let payloadContent = msg.content;
 

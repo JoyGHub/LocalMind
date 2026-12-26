@@ -346,6 +346,19 @@ export function serializeMessageForCompaction(
         if (att.type === 'diagram') {
           return `diagram "${att.title}"`;
         }
+        if (att.type === 'widget') {
+          const effectiveState = att.state ?? att.initialState;
+          let stateSuffix = '';
+          if (effectiveState && Object.keys(effectiveState).length > 0) {
+            try {
+              const serialized = JSON.stringify(effectiveState);
+              stateSuffix = ` (state: ${serialized.length > 160 ? `${serialized.slice(0, 157)}...` : serialized})`;
+            } catch {
+              stateSuffix = '';
+            }
+          }
+          return `interactive widget "${att.title}"${stateSuffix}`;
+        }
         return `pdf "${att.name}"`;
       });
       body = `${body ? `${body}\n` : ''}[Attachments: ${labels.join(', ')}]`;

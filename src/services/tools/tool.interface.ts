@@ -14,9 +14,11 @@ export interface ToolDefinition {
         description: string;
         enum?: string[];
         items?: { type: string; description?: string; enum?: string[] };
-        default?: boolean;
+        default?: boolean | number | string;
         minItems?: number;
         maxItems?: number;
+        minimum?: number;
+        maximum?: number;
       }
     >;
     required: string[];
@@ -35,4 +37,5 @@ export interface ToolExecutionContext {
   activeFileId?: string;
   projectSources?: ProjectSource[];
   approved?: boolean;
+  widgetLoadFailureCount?: number;
 }

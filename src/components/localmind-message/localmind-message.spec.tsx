@@ -16,6 +16,7 @@ import { LocalMindMessage } from './localmind-message';
 import { LocalMindGeneratedImageCard } from './localmind-generated-image-card/localmind-generated-image-card';
 import { LocalMindCodeExecution } from './localmind-code-execution/localmind-code-execution';
 import { LocalMindDiagramCard } from './localmind-diagram-card/localmind-diagram-card';
+import { LocalMindWidgetCard } from './localmind-widget-card/localmind-widget-card';
 import { LocalMindToolApprovalCard } from './localmind-tool-approval-card/localmind-tool-approval-card';
 import { LocalMindUserMessageEdit } from './localmind-user-message-edit/localmind-user-message-edit';
 import { LocalMindWorkSummary } from './localmind-work-summary/localmind-work-summary';
@@ -584,5 +585,33 @@ describe('localmind-message', () => {
     const warningText = approvalCard.shadowRoot!.querySelector('.approval-warning')?.textContent ?? '';
     expect(warningText).toContain('fetched web content');
     expect(warningText).not.toContain('Untrusted content in conversation');
+  });
+
+  it('renders interactive widget attachments outside work-summary and shows actions for widget-only replies', async () => {
+    const page = await newSpecPage({
+      components: [LocalMindMessage, LocalMindWidgetCard],
+      html: '<localmind-message></localmind-message>',
+    });
+    page.rootInstance.isWritingAnswer = false;
+    page.rootInstance.message = {
+      id: 'widget-only-msg',
+      role: 'assistant',
+      content: '',
+      timestamp: 1,
+      attachments: [
+        {
+          type: 'widget',
+          id: 'w-msg-1',
+          title: 'Spline Playground',
+          html: '<canvas></canvas>',
+        },
+      ],
+    };
+    await page.waitForChanges();
+
+    const widgetCard = page.root!.shadowRoot!.querySelector('localmind-widget-card');
+    expect(widgetCard).not.toBeNull();
+    expect(widgetCard!.shadowRoot!.querySelector('.widget-title')?.textContent).toBe('Spline Playground');
+    expect(page.root!.shadowRoot!.querySelector('localmind-message-actions')).not.toBeNull();
   });
 });

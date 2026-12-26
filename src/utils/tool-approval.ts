@@ -24,6 +24,7 @@ export const TOOL_RISK_TIERS: Record<string, ToolRiskTier> = {
   convert_timestamp_to_date: 'read_only',
   get_world_time: 'read_only',
   render_diagram: 'read_only',
+  render_widget: 'read_only',
   ask_user: 'read_only',
   get_country_info: 'read_only',
   get_crypto_price: 'read_only',

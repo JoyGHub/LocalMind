@@ -106,6 +106,18 @@ export class ToolService {
         isActiveConversation() && !state.isTemporaryChat && state.activeProjectId
           ? state.activeProjectSources
           : [];
+      const widgetLoadFailureCount =
+        call.function.name === 'render_widget' && workflowId && isActiveConversation()
+          ? state.activeMessages.filter(msg => {
+              if (msg.role !== 'tool' || msg.name !== 'render_widget' || msg.workflowId !== workflowId) return false;
+              try {
+                const parsed = JSON.parse(msg.content);
+                return Boolean(parsed && typeof parsed === 'object' && parsed.widgetLoadFailed === true);
+              } catch {
+                return false;
+              }
+            }).length
+          : 0;
 
       let toolResult: any;
       try {
@@ -120,6 +132,7 @@ export class ToolService {
           activeFileId,
           projectSources,
           approved: options?.approved,
+          widgetLoadFailureCount,
         });
       } catch (error) {
         if (signal?.aborted || (error instanceof Error && error.name === 'AbortError')) {
@@ -158,7 +171,14 @@ export class ToolService {
         }
       }
 
-      const content = typeof toolResult === 'string' ? toolResult : JSON.stringify(toolResult);
+      const serializedToolResult =
+        toolResult && typeof toolResult === 'object' && !Array.isArray(toolResult) && toolResult.attachment?.type === 'widget'
+          ? (() => {
+              const { attachment: _omittedAttachment, ...rest } = toolResult;
+              return rest;
+            })()
+          : toolResult;
+      const content = typeof serializedToolResult === 'string' ? serializedToolResult : JSON.stringify(serializedToolResult);
       await persistToolMessage(content);
     }
 

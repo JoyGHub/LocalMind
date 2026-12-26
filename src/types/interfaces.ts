@@ -49,12 +49,27 @@ export interface Message {
   };
 }
 
+export interface WidgetAttachment {
+  type: 'widget';
+  id: string;
+  title: string;
+  subtitle?: string;
+  html: string;
+  css?: string;
+  js?: string;
+  height?: number;
+  initialState?: Record<string, unknown>;
+  state?: Record<string, unknown>;
+  loadError?: string;
+}
+
 export type MessageAttachment =
   | {
       type: 'diagram';
       title: string;
       mermaidCode: string;
     }
+  | WidgetAttachment
   | {
       name: string;
       size?: string;
@@ -341,6 +356,7 @@ export interface LocalMindSettings {
   desktopNotificationsEnabled: boolean;
   sendMessageShortcut: SendMessageShortcut;
   geolocationEnabled: boolean;
+  interactiveWidgetsEnabled: boolean;
   showCloudPrivacyBadge: boolean;
   snowfallMode: SnowfallMode;
   snowfallDensity: number;

@@ -210,6 +210,29 @@ export function formatConversationAsMarkdown(
         if (att.type === 'diagram') {
           return `- Diagram: **${att.title}**\n\n${makeFence(att.mermaidCode, 'mermaid')}`;
         }
+        if (att.type === 'widget') {
+          const widgetSections: string[] = [
+            `- Interactive widget: **${att.title}**${att.subtitle ? ` — ${att.subtitle}` : ''}`,
+          ];
+          const effectiveState = att.state ?? att.initialState;
+          if (effectiveState && Object.keys(effectiveState).length > 0) {
+            try {
+              widgetSections.push(`  - State: \`${JSON.stringify(effectiveState)}\``);
+            } catch {
+              // Ignore non-serializable state
+            }
+          }
+          if (att.html?.trim()) {
+            widgetSections.push(makeFence(att.html.trim(), 'html'));
+          }
+          if (att.css?.trim()) {
+            widgetSections.push(makeFence(att.css.trim(), 'css'));
+          }
+          if (att.js?.trim()) {
+            widgetSections.push(makeFence(att.js.trim(), 'javascript'));
+          }
+          return widgetSections.join('\n\n');
+        }
         return `- PDF attachment: \`${att.name}\``;
       });
       sections.push(`#### Attachments\n\n${attLines.join('\n')}`);

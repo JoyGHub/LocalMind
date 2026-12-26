@@ -66,6 +66,8 @@ type LocaleKey =
   | 'sendShortcutCmdEnter'
   | 'settingTitleGeolocation'
   | 'settingDescriptionGeolocation'
+  | 'settingTitleInteractiveWidgets'
+  | 'settingDescriptionInteractiveWidgets'
   | 'settingTitleCloudPrivacyBadge'
   | 'settingDescriptionCloudPrivacyBadge'
   | 'settingTitleSnowfall'
@@ -169,6 +171,8 @@ const translations: LocaleStrings = {
     sendShortcutCmdEnter: 'Cmd + Enter (Enter for new line)',
     settingTitleGeolocation: 'Browser Geolocation',
     settingDescriptionGeolocation: 'Allow the assistant to request your approximate location via the browser geolocation tool.',
+    settingTitleInteractiveWidgets: 'Interactive Widgets',
+    settingDescriptionInteractiveWidgets: 'Allow the assistant to render custom interactive HTML/CSS/JS widgets inside an isolated offline sandbox.',
     settingTitleCloudPrivacyBadge: 'Cloud Privacy Warning',
     settingDescriptionCloudPrivacyBadge: 'Show the warning icon in the composer when using a cloud model.',
     settingTitleSnowfall: 'Holiday Snowfall',
@@ -267,6 +271,8 @@ const translations: LocaleStrings = {
     sendShortcutCmdEnter: 'Cmd + Enter (Enter pentru linie nouă)',
     settingTitleGeolocation: 'Geolocație browser',
     settingDescriptionGeolocation: 'Permite asistentului să solicite locația ta aproximativă prin instrumentul de geolocație.',
+    settingTitleInteractiveWidgets: 'Widgeturi interactive',
+    settingDescriptionInteractiveWidgets: 'Permite asistentului să afișeze widgeturi interactive HTML/CSS/JS personalizate într-un sandbox izolat offline.',
     settingTitleCloudPrivacyBadge: 'Avertisment confidențialitate cloud',
     settingDescriptionCloudPrivacyBadge: 'Afișează pictograma de avertizare în caseta de introducere când folosești un model cloud.',
     settingTitleSnowfall: 'Ninsoare de sărbători',

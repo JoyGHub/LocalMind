@@ -5,7 +5,8 @@ import { imageCleanupService } from '../services/image-cleanup.service';
 import { Conversation, LocalMindState, Message, ProjectSource } from '../types/interfaces';
 import { nanoid } from 'nanoid';
 import type { MapWidgetData } from '../utils/utility';
-import { appendMessagePart, getMessageParts } from '../utils/message-parts';
+import { appendMessagePart, getMessageAttachments, getMessageParts } from '../utils/message-parts';
+import { sanitizeWidgetState } from '../utils/conversation-widgets';
 
 const { state } = createStore<LocalMindState>({
   conversations: [],
@@ -320,6 +321,38 @@ export class StoreService {
       mapWidgets: [...(activeMessage.mapWidgets ?? []), mapData],
       parts: appendMessagePart(getMessageParts(activeMessage), { type: 'map', mapData }),
     });
+  }
+
+  async updateWidgetState(widgetId: string, rawState: Record<string, unknown> | undefined): Promise<void> {
+    if (!widgetId) return;
+    const nextState = rawState === undefined ? undefined : sanitizeWidgetState(rawState);
+
+    let ownerMessage: Message | undefined;
+    for (let i = state.activeMessages.length - 1; i >= 0; i--) {
+      const msg = state.activeMessages[i];
+      if (getMessageAttachments(msg).some(att => att.type === 'widget' && att.id === widgetId)) {
+        ownerMessage = msg;
+        break;
+      }
+    }
+    if (!ownerMessage) return;
+
+    const updatedAttachments = ownerMessage.attachments?.map(att =>
+      att.type === 'widget' && att.id === widgetId ? { ...att, state: nextState } : att,
+    );
+    const updatedSingleAttachment =
+      ownerMessage.attachment?.type === 'widget' && ownerMessage.attachment.id === widgetId
+        ? { ...ownerMessage.attachment, state: nextState }
+        : ownerMessage.attachment;
+
+    this.updateMessageInUI(ownerMessage.id, {
+      ...(updatedAttachments ? { attachments: updatedAttachments } : {}),
+      ...(updatedSingleAttachment ? { attachment: updatedSingleAttachment } : {}),
+    });
+
+    if (!state.isTemporaryChat && ownerMessage.conversationId) {
+      await dbService.updateWidgetState(ownerMessage.id, widgetId, nextState);
+    }
   }
 
   removeMessageFromUI(id: string) {

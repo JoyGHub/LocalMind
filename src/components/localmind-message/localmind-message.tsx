@@ -1,5 +1,5 @@
 import { Component, Element, Event, EventEmitter, h, Listen, Prop, State, Watch } from '@stencil/core';
-import { CodeExecutionSandboxMode, Message, MessageAttachment, MessagePart } from '../../types/interfaces';
+import { CodeExecutionSandboxMode, Message, MessageAttachment, MessagePart, WidgetAttachment } from '../../types/interfaces';
 import { MarkdownService } from '../../services/markdown.service';
 import { getMessageAttachments } from '../../utils/message-parts';
 import { toImageDataUri } from '../../utils/conversation-images';
@@ -240,6 +240,7 @@ export class LocalMindMessage {
     const attachments = getMessageAttachments(this.message);
     const generatedImages = attachments.filter((attachment): attachment is Extract<MessageAttachment, { type: 'generated-image' }> => attachment.type === 'generated-image');
     const diagrams = attachments.filter((attachment): attachment is Extract<MessageAttachment, { type: 'diagram' }> => attachment.type === 'diagram');
+    const widgets = attachments.filter((attachment): attachment is WidgetAttachment => attachment.type === 'widget');
     const attachedImageFiles = (this.message.attachedFiles ?? []).filter(file => file.type?.startsWith('image/'));
     const attachedImageUris = (this.message.images ?? []).map((img, idx) => {
       const fileMeta = attachedImageFiles[idx];
@@ -393,6 +394,14 @@ export class LocalMindMessage {
           ></localmind-diagram-card>
         ))}
 
+        {widgets.map((widget, index) => (
+          <localmind-widget-card
+            key={widget.id || `${widget.title}-${index}`}
+            widget={widget}
+            messageId={this.message.id}
+          ></localmind-widget-card>
+        ))}
+
         {this.message.toolBudgetPaused && !this.isWritingAnswer && (
           <div class="tool-budget-banner" role="status">
             <div class="tool-budget-info">
@@ -410,7 +419,7 @@ export class LocalMindMessage {
           </div>
         )}
 
-        {this.message.role === 'assistant' && !this.isWritingAnswer && this.message.content && (
+        {this.message.role === 'assistant' && !this.isWritingAnswer && (this.message.content || widgets.length > 0) && (
           <localmind-message-actions message={this.message} visible={this.isHovered} isLastMessage={this.isLastMessage}></localmind-message-actions>
         )}
       </div>

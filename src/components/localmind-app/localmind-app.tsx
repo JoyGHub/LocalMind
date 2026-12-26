@@ -16,6 +16,7 @@ import { imageCleanupService } from '../../services/image-cleanup.service';
 import { upscalerService } from '../../services/upscaler.service';
 import { getOllamaToolsSchema } from '../../services/tools';
 import { hasFileAnalysisTools } from '../../utils/conversation-files';
+import { findWidgetInMessages } from '../../utils/conversation-widgets';
 import { audioRecorderService } from '../../services/speech-recognition.service';
 import { getPendingAskUserMessage } from '../../utils/ask-user';
 import {
@@ -59,6 +60,8 @@ export class LocalMindApp {
   @State() isCurrentlyHolidaySeason: boolean = isHolidaySeason();
   @State() fullscreenImage: { src: string; alt: string; fileName?: string } | null = null;
   @State() fullscreenDiagram: { svg: string; title: string; fileName?: string } | null = null;
+  @State() fullscreenWidgetId: string | null = null;
+  @State() sourceWidgetId: string | null = null;
   @State() isAtBottom: boolean = true;
   @State() activeTurnId: string | null = null;
   private isDiscardModalMouseDownOnBackdrop: boolean = false;
@@ -584,6 +587,24 @@ export class LocalMindApp {
     this.fullscreenDiagram = event.detail;
   }
 
+  @Listen('widgetStateChange')
+  handleWidgetStateChange(event: CustomEvent<{ widgetId: string; state: Record<string, unknown> | undefined }>) {
+    if (!event.detail?.widgetId) return;
+    void storeService.updateWidgetState(event.detail.widgetId, event.detail.state);
+  }
+
+  @Listen('fullscreenWidgetRequested')
+  handleFullscreenWidgetRequested(event: CustomEvent<{ widgetId: string }>) {
+    if (!event.detail?.widgetId) return;
+    this.fullscreenWidgetId = event.detail.widgetId;
+  }
+
+  @Listen('viewWidgetSourceRequested')
+  handleViewWidgetSourceRequested(event: CustomEvent<{ widgetId: string }>) {
+    if (!event.detail?.widgetId) return;
+    this.sourceWidgetId = event.detail.widgetId;
+  }
+
   @Listen('retryRequestedEvent')
   async handleRetryRequested(event: CustomEvent<string>) {
     await this.retryMessage(event.detail);
@@ -609,6 +630,8 @@ export class LocalMindApp {
   @Listen('newChatEvent')
   handleNewChatEvent() {
     this.conversationEpoch++;
+    this.fullscreenWidgetId = null;
+    this.sourceWidgetId = null;
     this.activeTurnId = null;
     this.pendingConversationBottomScroll = false;
     this.clearPendingScrollAndHighlight();
@@ -706,6 +729,8 @@ export class LocalMindApp {
   @Listen('conversationChangeEvent')
   handleConversationChangeEvent() {
     this.conversationEpoch++;
+    this.fullscreenWidgetId = null;
+    this.sourceWidgetId = null;
     this.activeTurnId = null;
     this.clearPendingScrollAndHighlight();
     this.autoScroll.resetForConversationChange();
@@ -1473,6 +1498,13 @@ export class LocalMindApp {
           ? false
           : this.isCurrentlyHolidaySeason && isSnowfallActive(settingsState.snowfallMode);
 
+    const fullscreenWidget = this.fullscreenWidgetId
+      ? findWidgetInMessages(state.activeMessages, this.fullscreenWidgetId)?.widget ?? null
+      : null;
+    const sourceWidget = this.sourceWidgetId
+      ? findWidgetInMessages(state.activeMessages, this.sourceWidgetId)?.widget ?? null
+      : null;
+
     return (
       <div class="wrapper">
         {this.showSplash && <localmind-splash isReady={this.isAppReady}></localmind-splash>}
@@ -1669,6 +1701,19 @@ export class LocalMindApp {
             fileName={this.fullscreenDiagram.fileName}
             onCloseFullscreen={() => (this.fullscreenDiagram = null)}
           ></localmind-fullscreen-diagram>
+        )}
+        {fullscreenWidget && (
+          <localmind-fullscreen-widget
+            widget={fullscreenWidget}
+            suppressEscape={Boolean(sourceWidget)}
+            onCloseFullscreen={() => (this.fullscreenWidgetId = null)}
+          ></localmind-fullscreen-widget>
+        )}
+        {sourceWidget && (
+          <localmind-widget-source-modal
+            widget={sourceWidget}
+            onCloseSourceModal={() => (this.sourceWidgetId = null)}
+          ></localmind-widget-source-modal>
         )}
       </div>
     );

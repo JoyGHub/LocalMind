@@ -141,6 +141,8 @@ export function getToolStatus(call: ToolCall, tense: ToolStatusTense = 'present'
       return withDetail('arrows-angle-expand', isPresent ? 'Upscaling image ' : 'Upscaled image ', formatScaleLabel(args?.scale), 'locally', tense);
     case 'render_diagram':
       return withDetail('diagram-3', isPresent ? 'Creating diagram ' : 'Created diagram ', getText(args, 'title'), 'diagram', tense);
+    case 'render_widget':
+      return withDetail('window', isPresent ? 'Building widget ' : 'Built widget ', getText(args, 'title'), 'interactive widget', tense);
     case 'calculator': {
       const expression = getText(args, 'expression');
       if (expression) {

@@ -50,6 +50,8 @@ export class LocalMindMessageActions {
       );
     }
 
+    const hasTextContent = Boolean(this.message?.content?.trim());
+
     return (
       <div
         class={{
@@ -57,10 +59,12 @@ export class LocalMindMessageActions {
           visible: this.visible,
         }}
       >
-        <sl-copy-button value={this.message.content} tooltipPlacement="bottom"></sl-copy-button>
-        <sl-tooltip content="Listen" placement="bottom">
-          <sl-icon-button name="volume-up-fill" label="Listen" onClick={() => this.handleListenClick()}></sl-icon-button>
-        </sl-tooltip>
+        {hasTextContent && <sl-copy-button value={this.message.content} tooltipPlacement="bottom"></sl-copy-button>}
+        {hasTextContent && (
+          <sl-tooltip content="Listen" placement="bottom">
+            <sl-icon-button name="volume-up-fill" label="Listen" onClick={() => this.handleListenClick()}></sl-icon-button>
+          </sl-tooltip>
+        )}
         <localmind-message-stats message={this.message}></localmind-message-stats>
         <sl-tooltip content="Retry" placement="bottom">
           <sl-icon-button name="arrow-clockwise" label="Retry" onClick={() => this.handleRetryClick()}></sl-icon-button>

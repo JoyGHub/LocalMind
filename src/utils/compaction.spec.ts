@@ -337,4 +337,26 @@ describe('compaction utilities', () => {
     expect(sysMsg.content).toContain('<conversation_summary>');
     expect(sysMsg.content).toContain('4 earlier messages');
   });
+
+  it('serializes interactive widget attachments compactly without dumping raw HTML/CSS/JS', () => {
+    const widgetMsg = makeMsg('a-widget', 'assistant', 'Try the sliders below.', {
+      attachments: [
+        {
+          type: 'widget',
+          id: 'w-compact-1',
+          title: 'Wave Interference',
+          html: '<canvas id="wave"></canvas><div class="HUGE_SECRET_MARKUP"></div>',
+          css: '.wave { color: red; }',
+          js: 'const secretScript = 123;',
+          state: { freq: 3.5, phase: 0.4 },
+        },
+      ],
+    });
+
+    const serialized = serializeMessageForCompaction(widgetMsg);
+    expect(serialized).toContain('interactive widget "Wave Interference"');
+    expect(serialized).toContain('"freq":3.5');
+    expect(serialized).not.toContain('HUGE_SECRET_MARKUP');
+    expect(serialized).not.toContain('secretScript');
+  });
 });

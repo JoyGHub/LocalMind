@@ -131,6 +131,30 @@ describe('buildChatTurns', () => {
     expect(turns).toHaveLength(1);
     expect(turns[0].id).toBe('u1');
   });
+
+  it('summarizes widget-only assistant replies using the widget title', () => {
+    const messages: Message[] = [
+      makeMessage({ id: 'u1', role: 'user', content: 'Show me a comparator', timestamp: 1000 }),
+      makeMessage({
+        id: 'a1',
+        role: 'assistant',
+        content: '',
+        attachments: [
+          {
+            type: 'widget',
+            id: 'w-turn-1',
+            title: 'Continuous Corner Comparator',
+            html: '<div>widget</div>',
+          },
+        ],
+        timestamp: 2000,
+      }),
+    ];
+
+    const turns = buildChatTurns(messages);
+    expect(turns[0].responsePreview).toBe('Widget: Continuous Corner Comparator');
+    expect(turns[0].responseIsPlaceholder).toBe(true);
+  });
 });
 
 describe('formatTurnTimestamp', () => {

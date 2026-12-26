@@ -8,7 +8,7 @@ import { HTMLStencilElement, JSXBase } from "@stencil/core/internal";
 import { StatusPart } from "./utils/tool-status";
 import { ChatTurn } from "./utils/chat-turns";
 import { TurnSelectDetail } from "./components/localmind-chat-navigator/localmind-chat-navigator";
-import { CodeExecutionSandboxMode, LocalMindSettings, Message, OllamaModel, ProjectSource, SendMessageShortcut, SnowfallMode, ThinkingLevel, ToolCall, TranscriptionComputeType, TranscriptionDeviceType, UnitSystem } from "./types/interfaces";
+import { CodeExecutionSandboxMode, LocalMindSettings, Message, OllamaModel, ProjectSource, SendMessageShortcut, SnowfallMode, ThinkingLevel, ToolCall, TranscriptionComputeType, TranscriptionDeviceType, UnitSystem, WidgetAttachment } from "./types/interfaces";
 import { MapWidgetData } from "./utils/utility";
 import { OllamaModel as OllamaModel1 } from "./components";
 import { SearchConversationSelection } from "./services/conversation-search.service";
@@ -16,7 +16,7 @@ import { WorkStep } from "./utils/workflow-view";
 export { StatusPart } from "./utils/tool-status";
 export { ChatTurn } from "./utils/chat-turns";
 export { TurnSelectDetail } from "./components/localmind-chat-navigator/localmind-chat-navigator";
-export { CodeExecutionSandboxMode, LocalMindSettings, Message, OllamaModel, ProjectSource, SendMessageShortcut, SnowfallMode, ThinkingLevel, ToolCall, TranscriptionComputeType, TranscriptionDeviceType, UnitSystem } from "./types/interfaces";
+export { CodeExecutionSandboxMode, LocalMindSettings, Message, OllamaModel, ProjectSource, SendMessageShortcut, SnowfallMode, ThinkingLevel, ToolCall, TranscriptionComputeType, TranscriptionDeviceType, UnitSystem, WidgetAttachment } from "./types/interfaces";
 export { MapWidgetData } from "./utils/utility";
 export { OllamaModel as OllamaModel1 } from "./components";
 export { SearchConversationSelection } from "./services/conversation-search.service";
@@ -129,6 +129,10 @@ export namespace Components {
         "alt": string;
         "fileName"?: string;
         "src": string;
+    }
+    interface LocalmindFullscreenWidget {
+        "suppressEscape": boolean;
+        "widget": WidgetAttachment;
     }
     interface LocalmindGeneratedImageCard {
         "image": GeneratedImageAttachment;
@@ -333,6 +337,13 @@ export namespace Components {
         "hideWelcome": boolean;
         "isTemporary": boolean;
     }
+    interface LocalmindWidgetCard {
+        "messageId": string;
+        "widget": WidgetAttachment;
+    }
+    interface LocalmindWidgetSourceModal {
+        "widget": WidgetAttachment;
+    }
     interface LocalmindWorkSummary {
         "codeExecutionSandboxMode": CodeExecutionSandboxMode;
         "doneLabel": string;
@@ -392,6 +403,10 @@ export interface LocalmindFullscreenDiagramCustomEvent<T> extends CustomEvent<T>
 export interface LocalmindFullscreenImageCustomEvent<T> extends CustomEvent<T> {
     detail: T;
     target: HTMLLocalmindFullscreenImageElement;
+}
+export interface LocalmindFullscreenWidgetCustomEvent<T> extends CustomEvent<T> {
+    detail: T;
+    target: HTMLLocalmindFullscreenWidgetElement;
 }
 export interface LocalmindGeneratedImageCardCustomEvent<T> extends CustomEvent<T> {
     detail: T;
@@ -472,6 +487,14 @@ export interface LocalmindToolApprovalCardCustomEvent<T> extends CustomEvent<T> 
 export interface LocalmindUserMessageEditCustomEvent<T> extends CustomEvent<T> {
     detail: T;
     target: HTMLLocalmindUserMessageEditElement;
+}
+export interface LocalmindWidgetCardCustomEvent<T> extends CustomEvent<T> {
+    detail: T;
+    target: HTMLLocalmindWidgetCardElement;
+}
+export interface LocalmindWidgetSourceModalCustomEvent<T> extends CustomEvent<T> {
+    detail: T;
+    target: HTMLLocalmindWidgetSourceModalElement;
 }
 declare global {
     interface HTMLLocalmindAboutModalElement extends Components.LocalmindAboutModal, HTMLStencilElement {
@@ -724,6 +747,28 @@ declare global {
     var HTMLLocalmindFullscreenImageElement: {
         prototype: HTMLLocalmindFullscreenImageElement;
         new (): HTMLLocalmindFullscreenImageElement;
+    };
+    interface HTMLLocalmindFullscreenWidgetElementEventMap {
+        "closeFullscreen": void;
+        "widgetStateChange": {
+    widgetId: string;
+    state: Record<string, unknown> | undefined;
+  };
+        "viewWidgetSourceRequested": { widgetId: string };
+    }
+    interface HTMLLocalmindFullscreenWidgetElement extends Components.LocalmindFullscreenWidget, HTMLStencilElement {
+        addEventListener<K extends keyof HTMLLocalmindFullscreenWidgetElementEventMap>(type: K, listener: (this: HTMLLocalmindFullscreenWidgetElement, ev: LocalmindFullscreenWidgetCustomEvent<HTMLLocalmindFullscreenWidgetElementEventMap[K]>) => any, options?: boolean | AddEventListenerOptions): void;
+        addEventListener<K extends keyof DocumentEventMap>(type: K, listener: (this: Document, ev: DocumentEventMap[K]) => any, options?: boolean | AddEventListenerOptions): void;
+        addEventListener<K extends keyof HTMLElementEventMap>(type: K, listener: (this: HTMLElement, ev: HTMLElementEventMap[K]) => any, options?: boolean | AddEventListenerOptions): void;
+        addEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | AddEventListenerOptions): void;
+        removeEventListener<K extends keyof HTMLLocalmindFullscreenWidgetElementEventMap>(type: K, listener: (this: HTMLLocalmindFullscreenWidgetElement, ev: LocalmindFullscreenWidgetCustomEvent<HTMLLocalmindFullscreenWidgetElementEventMap[K]>) => any, options?: boolean | EventListenerOptions): void;
+        removeEventListener<K extends keyof DocumentEventMap>(type: K, listener: (this: Document, ev: DocumentEventMap[K]) => any, options?: boolean | EventListenerOptions): void;
+        removeEventListener<K extends keyof HTMLElementEventMap>(type: K, listener: (this: HTMLElement, ev: HTMLElementEventMap[K]) => any, options?: boolean | EventListenerOptions): void;
+        removeEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | EventListenerOptions): void;
+    }
+    var HTMLLocalmindFullscreenWidgetElement: {
+        prototype: HTMLLocalmindFullscreenWidgetElement;
+        new (): HTMLLocalmindFullscreenWidgetElement;
     };
     interface HTMLLocalmindGeneratedImageCardElementEventMap {
         "imageClick": GeneratedImageAttachment;
@@ -1244,6 +1289,45 @@ declare global {
         prototype: HTMLLocalmindWelcomeElement;
         new (): HTMLLocalmindWelcomeElement;
     };
+    interface HTMLLocalmindWidgetCardElementEventMap {
+        "widgetStateChange": {
+    widgetId: string;
+    state: Record<string, unknown> | undefined;
+  };
+        "fullscreenWidgetRequested": { widgetId: string };
+        "viewWidgetSourceRequested": { widgetId: string };
+    }
+    interface HTMLLocalmindWidgetCardElement extends Components.LocalmindWidgetCard, HTMLStencilElement {
+        addEventListener<K extends keyof HTMLLocalmindWidgetCardElementEventMap>(type: K, listener: (this: HTMLLocalmindWidgetCardElement, ev: LocalmindWidgetCardCustomEvent<HTMLLocalmindWidgetCardElementEventMap[K]>) => any, options?: boolean | AddEventListenerOptions): void;
+        addEventListener<K extends keyof DocumentEventMap>(type: K, listener: (this: Document, ev: DocumentEventMap[K]) => any, options?: boolean | AddEventListenerOptions): void;
+        addEventListener<K extends keyof HTMLElementEventMap>(type: K, listener: (this: HTMLElement, ev: HTMLElementEventMap[K]) => any, options?: boolean | AddEventListenerOptions): void;
+        addEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | AddEventListenerOptions): void;
+        removeEventListener<K extends keyof HTMLLocalmindWidgetCardElementEventMap>(type: K, listener: (this: HTMLLocalmindWidgetCardElement, ev: LocalmindWidgetCardCustomEvent<HTMLLocalmindWidgetCardElementEventMap[K]>) => any, options?: boolean | EventListenerOptions): void;
+        removeEventListener<K extends keyof DocumentEventMap>(type: K, listener: (this: Document, ev: DocumentEventMap[K]) => any, options?: boolean | EventListenerOptions): void;
+        removeEventListener<K extends keyof HTMLElementEventMap>(type: K, listener: (this: HTMLElement, ev: HTMLElementEventMap[K]) => any, options?: boolean | EventListenerOptions): void;
+        removeEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | EventListenerOptions): void;
+    }
+    var HTMLLocalmindWidgetCardElement: {
+        prototype: HTMLLocalmindWidgetCardElement;
+        new (): HTMLLocalmindWidgetCardElement;
+    };
+    interface HTMLLocalmindWidgetSourceModalElementEventMap {
+        "closeSourceModal": void;
+    }
+    interface HTMLLocalmindWidgetSourceModalElement extends Components.LocalmindWidgetSourceModal, HTMLStencilElement {
+        addEventListener<K extends keyof HTMLLocalmindWidgetSourceModalElementEventMap>(type: K, listener: (this: HTMLLocalmindWidgetSourceModalElement, ev: LocalmindWidgetSourceModalCustomEvent<HTMLLocalmindWidgetSourceModalElementEventMap[K]>) => any, options?: boolean | AddEventListenerOptions): void;
+        addEventListener<K extends keyof DocumentEventMap>(type: K, listener: (this: Document, ev: DocumentEventMap[K]) => any, options?: boolean | AddEventListenerOptions): void;
+        addEventListener<K extends keyof HTMLElementEventMap>(type: K, listener: (this: HTMLElement, ev: HTMLElementEventMap[K]) => any, options?: boolean | AddEventListenerOptions): void;
+        addEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | AddEventListenerOptions): void;
+        removeEventListener<K extends keyof HTMLLocalmindWidgetSourceModalElementEventMap>(type: K, listener: (this: HTMLLocalmindWidgetSourceModalElement, ev: LocalmindWidgetSourceModalCustomEvent<HTMLLocalmindWidgetSourceModalElementEventMap[K]>) => any, options?: boolean | EventListenerOptions): void;
+        removeEventListener<K extends keyof DocumentEventMap>(type: K, listener: (this: Document, ev: DocumentEventMap[K]) => any, options?: boolean | EventListenerOptions): void;
+        removeEventListener<K extends keyof HTMLElementEventMap>(type: K, listener: (this: HTMLElement, ev: HTMLElementEventMap[K]) => any, options?: boolean | EventListenerOptions): void;
+        removeEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | EventListenerOptions): void;
+    }
+    var HTMLLocalmindWidgetSourceModalElement: {
+        prototype: HTMLLocalmindWidgetSourceModalElement;
+        new (): HTMLLocalmindWidgetSourceModalElement;
+    };
     interface HTMLLocalmindWorkSummaryElement extends Components.LocalmindWorkSummary, HTMLStencilElement {
     }
     var HTMLLocalmindWorkSummaryElement: {
@@ -1269,6 +1353,7 @@ declare global {
         "localmind-diagram-card": HTMLLocalmindDiagramCardElement;
         "localmind-fullscreen-diagram": HTMLLocalmindFullscreenDiagramElement;
         "localmind-fullscreen-image": HTMLLocalmindFullscreenImageElement;
+        "localmind-fullscreen-widget": HTMLLocalmindFullscreenWidgetElement;
         "localmind-generated-image-card": HTMLLocalmindGeneratedImageCardElement;
         "localmind-history": HTMLLocalmindHistoryElement;
         "localmind-listen-card": HTMLLocalmindListenCardElement;
@@ -1314,6 +1399,8 @@ declare global {
         "localmind-tool-approval-card": HTMLLocalmindToolApprovalCardElement;
         "localmind-user-message-edit": HTMLLocalmindUserMessageEditElement;
         "localmind-welcome": HTMLLocalmindWelcomeElement;
+        "localmind-widget-card": HTMLLocalmindWidgetCardElement;
+        "localmind-widget-source-modal": HTMLLocalmindWidgetSourceModalElement;
         "localmind-work-summary": HTMLLocalmindWorkSummaryElement;
     }
 }
@@ -1442,6 +1529,16 @@ declare namespace LocalJSX {
         "fileName"?: string;
         "onCloseFullscreen"?: (event: LocalmindFullscreenImageCustomEvent<void>) => void;
         "src": string;
+    }
+    interface LocalmindFullscreenWidget {
+        "onCloseFullscreen"?: (event: LocalmindFullscreenWidgetCustomEvent<void>) => void;
+        "onViewWidgetSourceRequested"?: (event: LocalmindFullscreenWidgetCustomEvent<{ widgetId: string }>) => void;
+        "onWidgetStateChange"?: (event: LocalmindFullscreenWidgetCustomEvent<{
+    widgetId: string;
+    state: Record<string, unknown> | undefined;
+  }>) => void;
+        "suppressEscape"?: boolean;
+        "widget": WidgetAttachment;
     }
     interface LocalmindGeneratedImageCard {
         "image": GeneratedImageAttachment;
@@ -1669,6 +1766,20 @@ declare namespace LocalJSX {
         "hideWelcome"?: boolean;
         "isTemporary"?: boolean;
     }
+    interface LocalmindWidgetCard {
+        "messageId"?: string;
+        "onFullscreenWidgetRequested"?: (event: LocalmindWidgetCardCustomEvent<{ widgetId: string }>) => void;
+        "onViewWidgetSourceRequested"?: (event: LocalmindWidgetCardCustomEvent<{ widgetId: string }>) => void;
+        "onWidgetStateChange"?: (event: LocalmindWidgetCardCustomEvent<{
+    widgetId: string;
+    state: Record<string, unknown> | undefined;
+  }>) => void;
+        "widget": WidgetAttachment;
+    }
+    interface LocalmindWidgetSourceModal {
+        "onCloseSourceModal"?: (event: LocalmindWidgetSourceModalCustomEvent<void>) => void;
+        "widget": WidgetAttachment;
+    }
     interface LocalmindWorkSummary {
         "codeExecutionSandboxMode"?: CodeExecutionSandboxMode;
         "doneLabel"?: string;
@@ -1699,6 +1810,7 @@ declare namespace LocalJSX {
         "localmind-diagram-card": LocalmindDiagramCard;
         "localmind-fullscreen-diagram": LocalmindFullscreenDiagram;
         "localmind-fullscreen-image": LocalmindFullscreenImage;
+        "localmind-fullscreen-widget": LocalmindFullscreenWidget;
         "localmind-generated-image-card": LocalmindGeneratedImageCard;
         "localmind-history": LocalmindHistory;
         "localmind-listen-card": LocalmindListenCard;
@@ -1744,6 +1856,8 @@ declare namespace LocalJSX {
         "localmind-tool-approval-card": LocalmindToolApprovalCard;
         "localmind-user-message-edit": LocalmindUserMessageEdit;
         "localmind-welcome": LocalmindWelcome;
+        "localmind-widget-card": LocalmindWidgetCard;
+        "localmind-widget-source-modal": LocalmindWidgetSourceModal;
         "localmind-work-summary": LocalmindWorkSummary;
     }
 }
@@ -1769,6 +1883,7 @@ declare module "@stencil/core" {
             "localmind-diagram-card": LocalJSX.LocalmindDiagramCard & JSXBase.HTMLAttributes<HTMLLocalmindDiagramCardElement>;
             "localmind-fullscreen-diagram": LocalJSX.LocalmindFullscreenDiagram & JSXBase.HTMLAttributes<HTMLLocalmindFullscreenDiagramElement>;
             "localmind-fullscreen-image": LocalJSX.LocalmindFullscreenImage & JSXBase.HTMLAttributes<HTMLLocalmindFullscreenImageElement>;
+            "localmind-fullscreen-widget": LocalJSX.LocalmindFullscreenWidget & JSXBase.HTMLAttributes<HTMLLocalmindFullscreenWidgetElement>;
             "localmind-generated-image-card": LocalJSX.LocalmindGeneratedImageCard & JSXBase.HTMLAttributes<HTMLLocalmindGeneratedImageCardElement>;
             "localmind-history": LocalJSX.LocalmindHistory & JSXBase.HTMLAttributes<HTMLLocalmindHistoryElement>;
             "localmind-listen-card": LocalJSX.LocalmindListenCard & JSXBase.HTMLAttributes<HTMLLocalmindListenCardElement>;
@@ -1814,6 +1929,8 @@ declare module "@stencil/core" {
             "localmind-tool-approval-card": LocalJSX.LocalmindToolApprovalCard & JSXBase.HTMLAttributes<HTMLLocalmindToolApprovalCardElement>;
             "localmind-user-message-edit": LocalJSX.LocalmindUserMessageEdit & JSXBase.HTMLAttributes<HTMLLocalmindUserMessageEditElement>;
             "localmind-welcome": LocalJSX.LocalmindWelcome & JSXBase.HTMLAttributes<HTMLLocalmindWelcomeElement>;
+            "localmind-widget-card": LocalJSX.LocalmindWidgetCard & JSXBase.HTMLAttributes<HTMLLocalmindWidgetCardElement>;
+            "localmind-widget-source-modal": LocalJSX.LocalmindWidgetSourceModal & JSXBase.HTMLAttributes<HTMLLocalmindWidgetSourceModalElement>;
             "localmind-work-summary": LocalJSX.LocalmindWorkSummary & JSXBase.HTMLAttributes<HTMLLocalmindWorkSummaryElement>;
         }
     }
