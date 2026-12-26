@@ -105,8 +105,8 @@ export class AudioRecorderService {
 
       this.audioContext = new AudioContext();
       this.analyserNode = this.audioContext.createAnalyser();
-      this.analyserNode.fftSize = 256;
-      this.analyserNode.smoothingTimeConstant = 0.8;
+      this.analyserNode.fftSize = 1024;
+      this.analyserNode.smoothingTimeConstant = 0.75;
 
       const source = this.audioContext.createMediaStreamSource(stream);
       source.connect(this.analyserNode);

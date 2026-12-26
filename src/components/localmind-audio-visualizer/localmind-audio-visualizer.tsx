@@ -1,4 +1,5 @@
 import { Component, Element, Prop, Watch, h } from '@stencil/core';
+import { computeSpeechBarLevels, DEFAULT_SAMPLE_RATE } from './audio-visualizer-levels';
 
 @Component({
   tag: 'localmind-audio-visualizer',
@@ -81,15 +82,24 @@ export class LocalmindAudioVisualizer {
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    // Match canvas resolution to its display size
+    // Match canvas resolution to its display size using integer pixels
     const rect = canvas.getBoundingClientRect();
     const dpr = window.devicePixelRatio || 1;
-    const width = rect.width * dpr;
-    const height = rect.height * dpr;
+    const width = Math.round(rect.width * dpr);
+    const height = Math.round(rect.height * dpr);
+
+    if (width <= 0 || height <= 0) {
+      this.animationFrameId = requestAnimationFrame(() => this.draw());
+      return;
+    }
 
     if (canvas.width !== width || canvas.height !== height) {
       canvas.width = width;
       canvas.height = height;
+    }
+
+    if (!this.dataArray || this.dataArray.length !== this.analyser.frequencyBinCount) {
+      this.dataArray = new Uint8Array(this.analyser.frequencyBinCount);
     }
 
     this.analyser.getByteFrequencyData(this.dataArray);
@@ -97,6 +107,8 @@ export class LocalmindAudioVisualizer {
     ctx.clearRect(0, 0, width, height);
 
     const numBars = 40;
+    const sampleRate = this.analyser.context?.sampleRate || DEFAULT_SAMPLE_RATE;
+    const levels = computeSpeechBarLevels(this.dataArray, sampleRate, numBars);
     const isDark = typeof document !== 'undefined' && document.documentElement?.getAttribute('data-theme') === 'dark';
     const barRgb = isDark ? '178, 161, 232' : '140, 97, 255';
     const gap = 2 * dpr;
@@ -104,14 +116,10 @@ export class LocalmindAudioVisualizer {
     const barWidth = (width - totalGaps) / numBars;
     const centerY = height / 2;
     const maxBarHeight = height / 2 - 2 * dpr; // leave a small margin
-    const binCount = this.dataArray.length;
     const radius = Math.min(barWidth / 2, 3 * dpr);
 
     for (let i = 0; i < numBars; i++) {
-      // Sample evenly from the frequency data
-      const dataIndex = Math.floor((i / numBars) * binCount);
-      const value = this.dataArray[dataIndex];
-      const amplitude = value / 255;
+      const amplitude = levels[i];
 
       // Minimum bar height so bars are visible even when silent
       const barHeight = Math.max(2 * dpr, amplitude * maxBarHeight);

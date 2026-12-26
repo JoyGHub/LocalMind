@@ -151,12 +151,6 @@ export namespace Components {
         "message": Message;
         "visible": boolean;
     }
-    interface LocalmindMessageShareCard {
-        "hide": () => Promise<void>;
-        "message": Message;
-        "open": boolean;
-        "show": () => Promise<void>;
-    }
     interface LocalmindMessageStats {
         "message": Message;
     }
@@ -398,10 +392,6 @@ export interface LocalmindMessageCustomEvent<T> extends CustomEvent<T> {
 export interface LocalmindMessageActionsCustomEvent<T> extends CustomEvent<T> {
     detail: T;
     target: HTMLLocalmindMessageActionsElement;
-}
-export interface LocalmindMessageShareCardCustomEvent<T> extends CustomEvent<T> {
-    detail: T;
-    target: HTMLLocalmindMessageShareCardElement;
 }
 export interface LocalmindModelCatalogCustomEvent<T> extends CustomEvent<T> {
     detail: T;
@@ -786,23 +776,6 @@ declare global {
     var HTMLLocalmindMessageActionsElement: {
         prototype: HTMLLocalmindMessageActionsElement;
         new (): HTMLLocalmindMessageActionsElement;
-    };
-    interface HTMLLocalmindMessageShareCardElementEventMap {
-        "closed": void;
-    }
-    interface HTMLLocalmindMessageShareCardElement extends Components.LocalmindMessageShareCard, HTMLStencilElement {
-        addEventListener<K extends keyof HTMLLocalmindMessageShareCardElementEventMap>(type: K, listener: (this: HTMLLocalmindMessageShareCardElement, ev: LocalmindMessageShareCardCustomEvent<HTMLLocalmindMessageShareCardElementEventMap[K]>) => any, options?: boolean | AddEventListenerOptions): void;
-        addEventListener<K extends keyof DocumentEventMap>(type: K, listener: (this: Document, ev: DocumentEventMap[K]) => any, options?: boolean | AddEventListenerOptions): void;
-        addEventListener<K extends keyof HTMLElementEventMap>(type: K, listener: (this: HTMLElement, ev: HTMLElementEventMap[K]) => any, options?: boolean | AddEventListenerOptions): void;
-        addEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | AddEventListenerOptions): void;
-        removeEventListener<K extends keyof HTMLLocalmindMessageShareCardElementEventMap>(type: K, listener: (this: HTMLLocalmindMessageShareCardElement, ev: LocalmindMessageShareCardCustomEvent<HTMLLocalmindMessageShareCardElementEventMap[K]>) => any, options?: boolean | EventListenerOptions): void;
-        removeEventListener<K extends keyof DocumentEventMap>(type: K, listener: (this: Document, ev: DocumentEventMap[K]) => any, options?: boolean | EventListenerOptions): void;
-        removeEventListener<K extends keyof HTMLElementEventMap>(type: K, listener: (this: HTMLElement, ev: HTMLElementEventMap[K]) => any, options?: boolean | EventListenerOptions): void;
-        removeEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | EventListenerOptions): void;
-    }
-    var HTMLLocalmindMessageShareCardElement: {
-        prototype: HTMLLocalmindMessageShareCardElement;
-        new (): HTMLLocalmindMessageShareCardElement;
     };
     interface HTMLLocalmindMessageStatsElement extends Components.LocalmindMessageStats, HTMLStencilElement {
     }
@@ -1267,7 +1240,6 @@ declare global {
         "localmind-map": HTMLLocalmindMapElement;
         "localmind-message": HTMLLocalmindMessageElement;
         "localmind-message-actions": HTMLLocalmindMessageActionsElement;
-        "localmind-message-share-card": HTMLLocalmindMessageShareCardElement;
         "localmind-message-stats": HTMLLocalmindMessageStatsElement;
         "localmind-model-catalog": HTMLLocalmindModelCatalogElement;
         "localmind-model-delete-dialog": HTMLLocalmindModelDeleteDialogElement;
@@ -1466,11 +1438,6 @@ declare namespace LocalJSX {
         "onListenRequestedEvent"?: (event: LocalmindMessageActionsCustomEvent<{ text: string }>) => void;
         "onRetryRequestedEvent"?: (event: LocalmindMessageActionsCustomEvent<string>) => void;
         "visible"?: boolean;
-    }
-    interface LocalmindMessageShareCard {
-        "message": Message;
-        "onClosed"?: (event: LocalmindMessageShareCardCustomEvent<void>) => void;
-        "open"?: boolean;
     }
     interface LocalmindMessageStats {
         "message": Message;
@@ -1692,7 +1659,6 @@ declare namespace LocalJSX {
         "localmind-map": LocalmindMap;
         "localmind-message": LocalmindMessage;
         "localmind-message-actions": LocalmindMessageActions;
-        "localmind-message-share-card": LocalmindMessageShareCard;
         "localmind-message-stats": LocalmindMessageStats;
         "localmind-model-catalog": LocalmindModelCatalog;
         "localmind-model-delete-dialog": LocalmindModelDeleteDialog;
@@ -1762,7 +1728,6 @@ declare module "@stencil/core" {
             "localmind-map": LocalJSX.LocalmindMap & JSXBase.HTMLAttributes<HTMLLocalmindMapElement>;
             "localmind-message": LocalJSX.LocalmindMessage & JSXBase.HTMLAttributes<HTMLLocalmindMessageElement>;
             "localmind-message-actions": LocalJSX.LocalmindMessageActions & JSXBase.HTMLAttributes<HTMLLocalmindMessageActionsElement>;
-            "localmind-message-share-card": LocalJSX.LocalmindMessageShareCard & JSXBase.HTMLAttributes<HTMLLocalmindMessageShareCardElement>;
             "localmind-message-stats": LocalJSX.LocalmindMessageStats & JSXBase.HTMLAttributes<HTMLLocalmindMessageStatsElement>;
             "localmind-model-catalog": LocalJSX.LocalmindModelCatalog & JSXBase.HTMLAttributes<HTMLLocalmindModelCatalogElement>;
             "localmind-model-delete-dialog": LocalJSX.LocalmindModelDeleteDialog & JSXBase.HTMLAttributes<HTMLLocalmindModelDeleteDialogElement>;

@@ -447,6 +447,16 @@ export class LocalMindComposer {
 
   //#endregion
 
+  private getModelMeta(model?: OllamaModel): string {
+    if (!model) return '';
+    if (isCloudModelName(model.model, model)) {
+      void cloudPricingState.pricingMap;
+      const rate = cloudPricingService.resolvePricingForModel(model.model);
+      return rate ? formatRateCompact(rate) : '';
+    }
+    return model.formattedSize || '';
+  }
+
   render() {
     const hasHistory = this.chatHistory && this.chatHistory.length > 0;
     const canAttachImages = this.canAttachImages();
@@ -454,6 +464,7 @@ export class LocalMindComposer {
     const acceptedFileTypes = canAttachImages ? `image/*,${baseString}` : baseString;
     const isRecordingOrTranscribing = this.isListening || this.isTranscribing;
     const hasModels = Boolean(this.models?.length);
+    const selectedModelMeta = this.getModelMeta(this.selectedModel);
 
     return (
       <div
@@ -583,28 +594,18 @@ export class LocalMindComposer {
                 <sl-select filled class="models-dropdown" disabled={!this.ollamaRunning} value={this.selectedModel?.model} ref={(el: any) => this.setModelsSelectElement(el as HTMLSelectElement | undefined)} placement="top" hoist>
                   <div slot="prefix" class="selected-value-display">
                     <span class="selected-name">{this.selectedModel?.model || (this.ollamaRunning && !hasModels ? 'No models installed.' : 'Choose a model')}</span>
-                    {this.selectedModel && <span class="selected-divider">|</span>}
-                    <span class="selected-size">
-                      {this.selectedModel && isCloudModelName(this.selectedModel.model, this.selectedModel)
-                        ? (() => {
-                            void cloudPricingState.pricingMap;
-                            const rate = cloudPricingService.resolvePricingForModel(this.selectedModel.model);
-                            return rate ? `Cloud · ${formatRateCompact(rate)}` : 'Cloud';
-                          })()
-                        : this.selectedModel?.formattedSize}
-                    </span>
+                    {selectedModelMeta && <span class="selected-divider">|</span>}
+                    {selectedModelMeta && <span class="selected-size">{selectedModelMeta}</span>}
                   </div>
 
                   {hasModels ? (
                     this.models.map((model: OllamaModel) => {
-                      const isCloud = isCloudModelName(model.model, model);
-                      void cloudPricingState.pricingMap;
-                      const rate = isCloud ? cloudPricingService.resolvePricingForModel(model.model) : null;
+                      const optionMeta = this.getModelMeta(model);
                       return (
                         <sl-option key={model.model} value={model.model}>
                           <div class="dropdown-option">
                             <span>{model.model}</span>
-                            <span class="dropdown-option-size">{isCloud ? (rate ? `Cloud · ${formatRateCompact(rate)}` : 'Cloud') : model.formattedSize}</span>
+                            {optionMeta && <span class="dropdown-option-size">{optionMeta}</span>}
                           </div>
                         </sl-option>
                       );

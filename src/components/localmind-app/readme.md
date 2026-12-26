@@ -87,7 +87,6 @@ graph TD;
   localmind-message --> localmind-fullscreen-diagram
   localmind-code-execution --> localmind-code-download
   localmind-message-actions --> localmind-message-stats
-  localmind-message-actions --> localmind-message-share-card
   localmind-work-summary --> localmind-code-execution
   localmind-work-summary --> localmind-package-install-approval
   localmind-work-summary --> localmind-tool-approval-card

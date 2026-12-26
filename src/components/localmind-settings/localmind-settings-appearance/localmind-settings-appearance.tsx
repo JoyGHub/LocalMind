@@ -2,7 +2,8 @@ import { Component, h, Method, State } from '@stencil/core';
 import { settingsService, settingsState } from '../../../services/settings.service';
 import { t } from '../../../services/i18n.service';
 import { normalizeThemeMode, type ThemeMode } from '../../../services/theme.service';
-import { LocalMindSettings } from '../../../types/interfaces';
+import { LocalMindSettings, SnowfallMode } from '../../../types/interfaces';
+import { isHolidaySeason, normalizeSnowfallMode } from '../../../utils/holiday-season';
 
 interface ThemeOption {
   value: ThemeMode;
@@ -67,12 +68,35 @@ export class LocalMindSettingsAppearance {
   @State() formValues: Partial<LocalMindSettings> = {};
 
   private accentDropdownEl?: HTMLElement & { hide?: () => Promise<void> };
+  private snowfallSelectEl?: HTMLSelectElement;
+
+  private boundSnowfallChange = (event: any) => {
+    this.handleSettingChange('snowfallMode', normalizeSnowfallMode(event.target?.value));
+  };
+
+  private bindElementEvents(
+    current: HTMLElement | undefined,
+    next: HTMLElement | undefined,
+    bindings: ReadonlyArray<[string, EventListener]>,
+  ): HTMLElement | undefined {
+    if (current === next) return current;
+    for (const [eventName, handler] of bindings) {
+      current?.removeEventListener(eventName, handler);
+      next?.addEventListener(eventName, handler);
+    }
+    return next;
+  }
 
   componentWillLoad() {
     this.formValues = {
       theme: normalizeThemeMode(settingsState.theme),
       accentColor: settingsState.accentColor || DEFAULT_ACCENT_COLOR,
+      snowfallMode: normalizeSnowfallMode(settingsState.snowfallMode),
     };
+  }
+
+  disconnectedCallback() {
+    this.bindElementEvents(this.snowfallSelectEl, undefined, [['sl-change', this.boundSnowfallChange]]);
   }
 
   handleAccentColorSelect(color: string) {
@@ -111,9 +135,11 @@ export class LocalMindSettingsAppearance {
 
   @Method()
   async commitCurrentValues() {
+    const snowfallValue = normalizeSnowfallMode(this.snowfallSelectEl?.value ?? this.formValues.snowfallMode) as SnowfallMode;
     const values: Partial<LocalMindSettings> = {
       theme: normalizeThemeMode(this.formValues.theme ?? settingsState.theme),
       accentColor: this.formValues.accentColor ?? settingsState.accentColor ?? DEFAULT_ACCENT_COLOR,
+      snowfallMode: snowfallValue,
     };
 
     this.formValues = values;
@@ -169,6 +195,8 @@ export class LocalMindSettingsAppearance {
     const selectedTheme = normalizeThemeMode(this.formValues.theme ?? settingsState.theme);
     const accentColor = this.formValues.accentColor || DEFAULT_ACCENT_COLOR;
     const selectedPreset = ACCENT_COLOR_PRESETS.find(preset => preset.value.toLowerCase() === accentColor.toLowerCase());
+    const snowfallMode = normalizeSnowfallMode(this.formValues.snowfallMode);
+    const inHolidaySeason = isHolidaySeason();
 
     return (
       <div class="settings-section">
@@ -253,6 +281,38 @@ export class LocalMindSettingsAppearance {
                   </div>
                 </div>
               </sl-dropdown>
+            </div>
+          </div>
+
+          <div class="setting-card setting-card-inline">
+            <div class="setting-info">
+              <div class="setting-title">{t('settingTitleSnowfall', locale)}</div>
+              <div class="setting-description">{t('settingDescriptionSnowfall', locale)}</div>
+            </div>
+
+            <div class="setting-control snowfall-control">
+              <sl-select
+                class="param-select"
+                placement="bottom"
+                ref={(el: any) =>
+                  (this.snowfallSelectEl = this.bindElementEvents(this.snowfallSelectEl, el as HTMLElement | undefined, [
+                    ['sl-change', this.boundSnowfallChange],
+                  ]) as HTMLSelectElement | undefined)
+                }
+                value={snowfallMode}
+              >
+                <sl-option value="seasonal">{t('snowfallModeSeasonal', locale)}</sl-option>
+                <sl-option value="always">{t('snowfallModeAlways', locale)}</sl-option>
+                <sl-option value="off">{t('snowfallModeOff', locale)}</sl-option>
+              </sl-select>
+              {snowfallMode === 'seasonal' && !inHolidaySeason && (
+                <div class="permission-row">
+                  <span class="permission-badge status-seasonal-inactive">
+                    <sl-icon name="snow" aria-hidden="true"></sl-icon>
+                    <span>{t('snowfallStatusInactive', locale)}</span>
+                  </span>
+                </div>
+              )}
             </div>
           </div>
         </div>

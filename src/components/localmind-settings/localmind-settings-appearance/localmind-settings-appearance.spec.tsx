@@ -5,6 +5,7 @@ const mockSettingsState = {
   language: 'English',
   theme: 'System' as 'System' | 'Light' | 'Dark',
   accentColor: '#4f46e5',
+  snowfallMode: 'seasonal' as 'seasonal' | 'always' | 'off',
 };
 
 const mockUpdateSetting = jest.fn((key: string, value: any) => {
@@ -19,12 +20,14 @@ jest.mock('../../../services/settings.service', () => ({
 }));
 
 import { LocalMindSettingsAppearance } from './localmind-settings-appearance';
+import * as holidaySeason from '../../../utils/holiday-season';
 
 describe('localmind-settings-appearance', () => {
   beforeEach(() => {
     mockSettingsState.language = 'English';
     mockSettingsState.theme = 'System';
     mockSettingsState.accentColor = '#4f46e5';
+    mockSettingsState.snowfallMode = 'seasonal';
     mockUpdateSetting.mockClear();
   });
 
@@ -106,5 +109,54 @@ describe('localmind-settings-appearance', () => {
     const shadow = page.root!.shadowRoot!;
     expect(shadow.querySelector('.accent-trigger-label')).toBeNull();
     expect(shadow.querySelector('.accent-trigger-hex')?.textContent).toBe('#123ABC');
+  });
+
+  it('renders Holiday Snowfall under Accent Color and updates via sl-change', async () => {
+    const page = await newSpecPage({
+      components: [LocalMindSettingsAppearance],
+      html: '<localmind-settings-appearance></localmind-settings-appearance>',
+    });
+
+    const shadow = page.root!.shadowRoot!;
+    const titles = Array.from(shadow.querySelectorAll('.setting-title')).map(el => el.textContent);
+    expect(titles).toEqual(['Theme', 'Accent Color', 'Holiday Snowfall']);
+
+    const select = shadow.querySelector('sl-select.param-select') as any;
+    expect(select).not.toBeNull();
+    expect(select.getAttribute('value')).toBe('seasonal');
+
+    select.value = 'off';
+    select.dispatchEvent(new Event('sl-change'));
+    await page.waitForChanges();
+
+    expect(mockUpdateSetting).toHaveBeenCalledWith('snowfallMode', 'off');
+    expect(shadow.querySelector('.status-seasonal-inactive')).toBeNull();
+
+    const committed = await page.rootInstance.commitCurrentValues();
+    expect(committed.snowfallMode).toBe('off');
+  });
+
+  it('hides the seasonal snowfall status badge during the holiday season and shows it off-season', async () => {
+    const spy = jest.spyOn(holidaySeason, 'isHolidaySeason');
+    try {
+      spy.mockReturnValue(true);
+      const inSeasonPage = await newSpecPage({
+        components: [LocalMindSettingsAppearance],
+        html: '<localmind-settings-appearance></localmind-settings-appearance>',
+      });
+      expect(inSeasonPage.root!.shadowRoot!.querySelector('.status-seasonal-inactive')).toBeNull();
+      expect(inSeasonPage.root!.shadowRoot!.textContent).not.toContain('Active for the holiday season');
+
+      spy.mockReturnValue(false);
+      const offSeasonPage = await newSpecPage({
+        components: [LocalMindSettingsAppearance],
+        html: '<localmind-settings-appearance></localmind-settings-appearance>',
+      });
+      expect(offSeasonPage.root!.shadowRoot!.querySelector('.status-seasonal-inactive')?.textContent).toContain(
+        'Off-season. Activates Dec 1 - Jan 6',
+      );
+    } finally {
+      spy.mockRestore();
+    }
   });
 });

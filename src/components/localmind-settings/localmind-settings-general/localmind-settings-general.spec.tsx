@@ -6,7 +6,6 @@ const mockSettingsState = {
   defaultUnitSystem: 'metric' as 'metric' | 'imperial',
   desktopNotificationsEnabled: true,
   sendMessageShortcut: 'enter' as 'enter' | 'ctrl_enter',
-  snowfallMode: 'seasonal' as 'seasonal' | 'always' | 'off',
   geolocationEnabled: true,
   showCloudPrivacyBadge: false,
 };
@@ -40,7 +39,6 @@ jest.mock('../../../services/alert.service', () => ({
 }));
 
 import { LocalMindSettingsGeneral } from './localmind-settings-general';
-import * as holidaySeason from '../../../utils/holiday-season';
 import { initPlatformDetection, resetPlatformDetectionForTests } from '../../../utils/platform';
 
 describe('localmind-settings-general', () => {
@@ -54,7 +52,6 @@ describe('localmind-settings-general', () => {
     mockSettingsState.defaultUnitSystem = 'metric';
     mockSettingsState.desktopNotificationsEnabled = true;
     mockSettingsState.sendMessageShortcut = 'enter';
-    mockSettingsState.snowfallMode = 'seasonal';
     mockSettingsState.geolocationEnabled = true;
     mockSettingsState.showCloudPrivacyBadge = false;
     mockUpdateSetting.mockClear();
@@ -100,17 +97,18 @@ describe('localmind-settings-general', () => {
     Object.defineProperty(navigator, 'permissions', { configurable: true, value: originalPermissions });
   });
 
-  it('renders language, send shortcut, snowfall, notifications, and geolocation controls with permission badges', async () => {
+  it('renders language, send shortcut, notifications, and geolocation controls with permission badges', async () => {
     const page = await newSpecPage({
       components: [LocalMindSettingsGeneral],
       html: '<localmind-settings-general></localmind-settings-general>',
     });
 
     const shadow = page.root!.shadowRoot!;
-    expect(shadow.querySelectorAll('.setting-row')).toHaveLength(7);
-    expect(shadow.querySelectorAll('.setting-card')).toHaveLength(7);
-    expect(shadow.querySelectorAll('sl-icon-button.reset-default-btn')).toHaveLength(7);
-    expect(shadow.querySelectorAll('.permission-badge')).toHaveLength(holidaySeason.isHolidaySeason() ? 2 : 3);
+    expect(shadow.querySelectorAll('.setting-row')).toHaveLength(6);
+    expect(shadow.querySelectorAll('.setting-card')).toHaveLength(6);
+    expect(shadow.querySelectorAll('sl-icon-button.reset-default-btn')).toHaveLength(6);
+    expect(shadow.querySelectorAll('.permission-badge')).toHaveLength(2);
+    expect(shadow.textContent).not.toContain('Holiday Snowfall');
     expect(page.rootInstance.notificationPermission).toBe('prompt');
     expect(page.rootInstance.geolocationPermission).toBe('prompt');
   });
@@ -166,15 +164,11 @@ describe('localmind-settings-general', () => {
     selects[1].dispatchEvent(new Event('sl-change'));
     (selects[2] as any).value = 'ctrl_enter';
     selects[2].dispatchEvent(new Event('sl-change'));
-    (selects[3] as any).value = 'off';
-    selects[3].dispatchEvent(new Event('sl-change'));
     await page.waitForChanges();
 
     expect(mockUpdateSetting).toHaveBeenCalledWith('language', 'Romanian');
     expect(mockUpdateSetting).toHaveBeenCalledWith('defaultUnitSystem', 'imperial');
     expect(mockUpdateSetting).toHaveBeenCalledWith('sendMessageShortcut', 'ctrl_enter');
-    expect(mockUpdateSetting).toHaveBeenCalledWith('snowfallMode', 'off');
-    expect(shadow.querySelector('.status-seasonal-inactive')).toBeNull();
 
     const switchControls = shadow.querySelectorAll('.switch-control');
     const geoControl = switchControls[1];
@@ -186,7 +180,6 @@ describe('localmind-settings-general', () => {
     mockSettingsState.language = 'Romanian';
     mockSettingsState.defaultUnitSystem = 'imperial';
     mockSettingsState.sendMessageShortcut = 'ctrl_enter';
-    mockSettingsState.snowfallMode = 'off';
     mockSettingsState.desktopNotificationsEnabled = false;
     mockSettingsState.geolocationEnabled = false;
     mockSettingsState.showCloudPrivacyBadge = true;
@@ -206,14 +199,12 @@ describe('localmind-settings-general', () => {
     expect(mockUpdateSetting).toHaveBeenCalledWith('language', 'English');
     expect(mockUpdateSetting).toHaveBeenCalledWith('defaultUnitSystem', 'metric');
     expect(mockUpdateSetting).toHaveBeenCalledWith('sendMessageShortcut', 'enter');
-    expect(mockUpdateSetting).toHaveBeenCalledWith('snowfallMode', 'seasonal');
     expect(mockUpdateSetting).toHaveBeenCalledWith('desktopNotificationsEnabled', true);
     expect(mockUpdateSetting).toHaveBeenCalledWith('geolocationEnabled', true);
     expect(mockUpdateSetting).toHaveBeenCalledWith('showCloudPrivacyBadge', false);
     expect((selects[0] as any).value).toBe('English');
     expect((selects[1] as any).value).toBe('metric');
     expect((selects[2] as any).value).toBe('enter');
-    expect((selects[3] as any).value).toBe('seasonal');
     expect((switches[0] as any).checked).toBe(true);
     expect((switches[1] as any).checked).toBe(true);
     expect((switches[2] as any).checked).toBe(false);
@@ -283,37 +274,7 @@ describe('localmind-settings-general', () => {
       html: '<localmind-settings-general></localmind-settings-general>',
     });
 
-    const expectedSeasonalBadges = holidaySeason.isHolidaySeason() ? 0 : 1;
-    expect(page.root!.shadowRoot!.querySelectorAll('.permission-badge')).toHaveLength(expectedSeasonalBadges);
-    if (expectedSeasonalBadges === 1) {
-      expect(page.root!.shadowRoot!.querySelector('.status-seasonal-inactive')).not.toBeNull();
-    } else {
-      expect(page.root!.shadowRoot!.querySelector('.status-seasonal-inactive')).toBeNull();
-    }
-  });
-
-  it('hides the seasonal snowfall status badge during the holiday season and shows it off-season', async () => {
-    const spy = jest.spyOn(holidaySeason, 'isHolidaySeason');
-    try {
-      spy.mockReturnValue(true);
-      const inSeasonPage = await newSpecPage({
-        components: [LocalMindSettingsGeneral],
-        html: '<localmind-settings-general></localmind-settings-general>',
-      });
-      expect(inSeasonPage.root!.shadowRoot!.querySelector('.status-seasonal-inactive')).toBeNull();
-      expect(inSeasonPage.root!.shadowRoot!.textContent).not.toContain('Active for the holiday season');
-
-      spy.mockReturnValue(false);
-      const offSeasonPage = await newSpecPage({
-        components: [LocalMindSettingsGeneral],
-        html: '<localmind-settings-general></localmind-settings-general>',
-      });
-      expect(offSeasonPage.root!.shadowRoot!.querySelector('.status-seasonal-inactive')?.textContent).toContain(
-        'Off-season. Activates Dec 1 - Jan 6',
-      );
-    } finally {
-      spy.mockRestore();
-    }
+    expect(page.root!.shadowRoot!.querySelectorAll('.permission-badge')).toHaveLength(0);
   });
 
   it('tests geolocation and displays a success alert with coordinates', async () => {

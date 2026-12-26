@@ -1,4 +1,4 @@
-import { Component, h, Prop, Event, EventEmitter, State } from '@stencil/core';
+import { Component, h, Prop, Event, EventEmitter } from '@stencil/core';
 import { Message } from '../../../types/interfaces';
 import { TtsService } from '../../../services/tts.service';
 import { formatAssistantTimestamp } from '../../../utils/utils';
@@ -16,19 +16,9 @@ export class LocalMindMessageActions {
   @Prop() visible: boolean;
   @Prop() isLastMessage: boolean;
 
-  @State() isShareModalOpen: boolean = false;
-
   @Event({ bubbles: true, composed: true }) listenRequestedEvent: EventEmitter<{ text: string }>;
   @Event({ bubbles: true, composed: true }) retryRequestedEvent: EventEmitter<string>;
   @Event({ bubbles: true, composed: true }) editRequestedEvent: EventEmitter<string>;
-
-  handleShareClick() {
-    this.isShareModalOpen = true;
-  }
-
-  handleShareModalClosed() {
-    this.isShareModalOpen = false;
-  }
 
   handleListenClick() {
     this.listenRequestedEvent.emit({ text: this.message.content });
@@ -61,42 +51,35 @@ export class LocalMindMessageActions {
     }
 
     return (
-      <div>
-        <div
-          class={{
-            actions: true,
-            visible: this.visible,
-          }}
-        >
-          <sl-copy-button value={this.message.content} tooltipPlacement="bottom"></sl-copy-button>
-          <sl-tooltip content="Share" placement="bottom">
-            <sl-icon-button name="share-fill" label="Share" onClick={() => this.handleShareClick()}></sl-icon-button>
-          </sl-tooltip>
-
-          <sl-tooltip content="Listen" placement="bottom">
-            <sl-icon-button name="volume-up-fill" label="Listen" onClick={() => this.handleListenClick()}></sl-icon-button>
-          </sl-tooltip>
-          <localmind-message-stats message={this.message}></localmind-message-stats>
-          <sl-tooltip content="Retry" placement="bottom">
-            <sl-icon-button name="arrow-clockwise" label="Retry" onClick={() => this.handleRetryClick()}></sl-icon-button>
-          </sl-tooltip>
-          <div class="usedModel">
-            {this.message.modelUsed?.model}
-            {settingsState.showInlineMessageCost && (this.message.generationStats?.workflowCost ?? this.message.generationStats?.cost) && (
-              <span
-                class="inline-cost"
-                title={formatUsdExact((this.message.generationStats?.workflowCost ?? this.message.generationStats?.cost)?.totalUsd)}
-              >
-                {' · '}
-                {(this.message.generationStats?.workflowCost ?? this.message.generationStats?.cost)?.isEstimated ? '≈' : ''}
-                {formatUsd((this.message.generationStats?.workflowCost ?? this.message.generationStats?.cost)?.totalUsd, { compact: true })}
-              </span>
-            )}
-            {' | '}
-            {formatAssistantTimestamp(this.message.timestamp)}
-          </div>
+      <div
+        class={{
+          actions: true,
+          visible: this.visible,
+        }}
+      >
+        <sl-copy-button value={this.message.content} tooltipPlacement="bottom"></sl-copy-button>
+        <sl-tooltip content="Listen" placement="bottom">
+          <sl-icon-button name="volume-up-fill" label="Listen" onClick={() => this.handleListenClick()}></sl-icon-button>
+        </sl-tooltip>
+        <localmind-message-stats message={this.message}></localmind-message-stats>
+        <sl-tooltip content="Retry" placement="bottom">
+          <sl-icon-button name="arrow-clockwise" label="Retry" onClick={() => this.handleRetryClick()}></sl-icon-button>
+        </sl-tooltip>
+        <div class="usedModel">
+          {this.message.modelUsed?.model}
+          {settingsState.showInlineMessageCost && (this.message.generationStats?.workflowCost ?? this.message.generationStats?.cost) && (
+            <span
+              class="inline-cost"
+              title={formatUsdExact((this.message.generationStats?.workflowCost ?? this.message.generationStats?.cost)?.totalUsd)}
+            >
+              {' · '}
+              {(this.message.generationStats?.workflowCost ?? this.message.generationStats?.cost)?.isEstimated ? '≈' : ''}
+              {formatUsd((this.message.generationStats?.workflowCost ?? this.message.generationStats?.cost)?.totalUsd, { compact: true })}
+            </span>
+          )}
+          {' | '}
+          {formatAssistantTimestamp(this.message.timestamp)}
         </div>
-        <localmind-message-share-card open={this.isShareModalOpen} message={this.message} onClosed={() => this.handleShareModalClosed()}></localmind-message-share-card>
       </div>
     );
   }

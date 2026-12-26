@@ -32,13 +32,11 @@
 ### Depends on
 
 - [localmind-message-stats](../localmind-message-stats)
-- [localmind-message-share-card](../localmind-message-share-card)
 
 ### Graph
 ```mermaid
 graph TD;
   localmind-message-actions --> localmind-message-stats
-  localmind-message-actions --> localmind-message-share-card
   localmind-message --> localmind-message-actions
   style localmind-message-actions fill:#f9f,stroke:#333,stroke-width:4px
 ```
