@@ -92,7 +92,7 @@ export class LocalMindContextIndicator {
 
     const dashOffset = RING_CIRCUMFERENCE * (1 - summary.clampedPercent / 100);
     const approxPrefix = summary.isEstimated && !summary.isEmpty ? '~' : '';
-    const pillPercentLabel = `${approxPrefix}${summary.percent}%`;
+    const pillPercentLabel = `${summary.percent}%`;
     const usedFormatted = `${approxPrefix}${formatCompactTokens(summary.usedTokens)}`;
     const limitFormatted = formatCompactTokens(summary.limitTokens);
     const configuredFormatted = formatCompactTokens(summary.configuredLimit);

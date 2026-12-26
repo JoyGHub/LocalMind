@@ -66,6 +66,8 @@ type LocaleKey =
   | 'sendShortcutCmdEnter'
   | 'settingTitleGeolocation'
   | 'settingDescriptionGeolocation'
+  | 'settingTitleCloudPrivacyBadge'
+  | 'settingDescriptionCloudPrivacyBadge'
   | 'settingTitleSnowfall'
   | 'settingDescriptionSnowfall'
   | 'snowfallModeSeasonal'
@@ -166,6 +168,8 @@ const translations: LocaleStrings = {
     sendShortcutCmdEnter: 'Cmd + Enter (Enter for new line)',
     settingTitleGeolocation: 'Browser Geolocation',
     settingDescriptionGeolocation: 'Allow the assistant to request your approximate location via the browser geolocation tool.',
+    settingTitleCloudPrivacyBadge: 'Cloud Privacy Warning',
+    settingDescriptionCloudPrivacyBadge: 'Show the warning icon in the composer when using a cloud model.',
     settingTitleSnowfall: 'Holiday Snowfall',
     settingDescriptionSnowfall: 'Show a snowfall effect during the holiday season.',
     snowfallModeSeasonal: 'Seasonal (Dec 1 - Jan 6)',
@@ -261,6 +265,8 @@ const translations: LocaleStrings = {
     sendShortcutCmdEnter: 'Cmd + Enter (Enter pentru linie nouă)',
     settingTitleGeolocation: 'Geolocație browser',
     settingDescriptionGeolocation: 'Permite asistentului să solicite locația ta aproximativă prin instrumentul de geolocație.',
+    settingTitleCloudPrivacyBadge: 'Avertisment confidențialitate cloud',
+    settingDescriptionCloudPrivacyBadge: 'Afișează pictograma de avertizare în caseta de introducere când folosești un model cloud.',
     settingTitleSnowfall: 'Ninsoare de sărbători',
     settingDescriptionSnowfall: 'Afișează efectul de ninsoare în perioada sărbătorilor.',
     snowfallModeSeasonal: 'Sezonier (1 dec. - 6 ian.)',

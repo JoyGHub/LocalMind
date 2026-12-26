@@ -99,7 +99,7 @@ export class LocalMindProjectView {
           </sl-menu-item>
           <sl-menu-item onClick={() => this.exportConversation(conversation)}>
             <sl-icon slot="prefix" name="download"></sl-icon>
-            Export chat (.md)
+            Export chat
           </sl-menu-item>
           <sl-menu-item onClick={() => this.removeFromProject(conversation)}>
             <sl-icon slot="prefix" name="folder-minus"></sl-icon>

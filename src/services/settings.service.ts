@@ -25,6 +25,7 @@ const defaultSettings: LocalMindSettings = {
   desktopNotificationsEnabled: true,
   sendMessageShortcut: 'enter',
   geolocationEnabled: true,
+  showCloudPrivacyBadge: false,
   snowfallMode: DEFAULT_SNOWFALL_MODE,
   defaultModel: '',
   theme: 'System',
@@ -191,6 +192,8 @@ class SettingsService {
       : defaultSettings.sendMessageShortcut;
     settingsState.geolocationEnabled =
       typeof settingsState.geolocationEnabled === 'boolean' ? settingsState.geolocationEnabled : defaultSettings.geolocationEnabled;
+    settingsState.showCloudPrivacyBadge =
+      typeof settingsState.showCloudPrivacyBadge === 'boolean' ? settingsState.showCloudPrivacyBadge : defaultSettings.showCloudPrivacyBadge;
     settingsState.snowfallMode = normalizeSnowfallMode(settingsState.snowfallMode);
     settingsState.imageGenEnabled = typeof settingsState.imageGenEnabled === 'boolean' ? settingsState.imageGenEnabled : defaultSettings.imageGenEnabled;
     settingsState.defaultImageModel = typeof settingsState.defaultImageModel === 'string' ? settingsState.defaultImageModel : defaultSettings.defaultImageModel;

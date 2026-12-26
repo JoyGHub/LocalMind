@@ -110,7 +110,7 @@ export class LocalMindHistory {
           </sl-menu-item>
           <sl-menu-item onClick={() => this.exportConversation(conversation)}>
             <sl-icon slot="prefix" name="download"></sl-icon>
-            Export chat (.md)
+            Export chat
           </sl-menu-item>
           <sl-menu-item>
             <sl-icon slot="prefix" name="folder-plus"></sl-icon>

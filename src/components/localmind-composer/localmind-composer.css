@@ -445,14 +445,24 @@
 .cloud-privacy-badge {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  padding: 3px 8px;
-  border-radius: 999px;
-  font-size: 12px;
-  font-weight: 600;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  box-sizing: border-box;
+  border-radius: 50%;
+  font-size: 16px;
   background: var(--lm-status-warning-bg, rgba(245, 158, 11, 0.14));
   color: var(--lm-status-warning-text, #b45309);
   border: 1px solid var(--lm-status-warning-border, rgba(245, 158, 11, 0.35));
-  white-space: nowrap;
+  cursor: default;
   user-select: none;
+  flex-shrink: 0;
+  transition:
+    border-color 0.2s ease,
+    background-color 0.2s ease,
+    color 0.2s ease;
+}
+
+.cloud-privacy-badge:hover {
+  border-color: var(--lm-status-warning, #d97706);
 }

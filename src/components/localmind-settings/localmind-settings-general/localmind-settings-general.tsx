@@ -14,13 +14,15 @@ type ResettableGeneralSetting =
   | 'sendMessageShortcut'
   | 'snowfallMode'
   | 'desktopNotificationsEnabled'
-  | 'geolocationEnabled';
+  | 'geolocationEnabled'
+  | 'showCloudPrivacyBadge';
 
 const DEFAULT_LANGUAGE = 'English';
 const DEFAULT_UNIT_SYSTEM: UnitSystem = 'metric';
 const DEFAULT_SEND_SHORTCUT: SendMessageShortcut = 'enter';
 const DEFAULT_DESKTOP_NOTIFICATIONS = true;
 const DEFAULT_GEOLOCATION_ENABLED = true;
+const DEFAULT_SHOW_CLOUD_PRIVACY_BADGE = false;
 
 @Component({
   tag: 'localmind-settings-general',
@@ -41,6 +43,7 @@ export class LocalMindSettingsGeneral {
   snowfallSelectEl?: HTMLSelectElement;
   notificationsSwitchEl?: HTMLElement & { checked: boolean };
   geolocationSwitchEl?: HTMLElement & { checked: boolean };
+  cloudPrivacyBadgeSwitchEl?: HTMLElement & { checked: boolean };
 
   private geoPermissionStatusObj?: PermissionStatus;
   private isDisconnected = false;
@@ -71,6 +74,11 @@ export class LocalMindSettingsGeneral {
     this.handleSettingChange('geolocationEnabled', checked);
   };
 
+  private boundCloudPrivacyBadgeChange = () => {
+    const checked = Boolean(this.cloudPrivacyBadgeSwitchEl?.checked);
+    this.handleSettingChange('showCloudPrivacyBadge', checked);
+  };
+
   private boundGeoPermissionStateChange = () => {
     if (!this.isDisconnected && this.geoPermissionStatusObj) {
       this.geolocationPermission = this.mapPermissionState(this.geoPermissionStatusObj.state);
@@ -98,6 +106,7 @@ export class LocalMindSettingsGeneral {
       sendMessageShortcut: settingsState.sendMessageShortcut || 'enter',
       snowfallMode: normalizeSnowfallMode(settingsState.snowfallMode),
       geolocationEnabled: settingsState.geolocationEnabled ?? true,
+      showCloudPrivacyBadge: settingsState.showCloudPrivacyBadge ?? DEFAULT_SHOW_CLOUD_PRIVACY_BADGE,
     };
 
     this.refreshNotificationPermission();
@@ -112,6 +121,7 @@ export class LocalMindSettingsGeneral {
     this.bindElementEvents(this.snowfallSelectEl, undefined, [['sl-change', this.boundSnowfallChange]]);
     this.bindElementEvents(this.notificationsSwitchEl, undefined, [['sl-change', this.boundNotificationsChange]]);
     this.bindElementEvents(this.geolocationSwitchEl, undefined, [['sl-change', this.boundGeolocationChange]]);
+    this.bindElementEvents(this.cloudPrivacyBadgeSwitchEl, undefined, [['sl-change', this.boundCloudPrivacyBadgeChange]]);
     this.geoPermissionStatusObj?.removeEventListener('change', this.boundGeoPermissionStateChange);
   }
 
@@ -301,6 +311,10 @@ export class LocalMindSettingsGeneral {
         if (this.geolocationSwitchEl) this.geolocationSwitchEl.checked = DEFAULT_GEOLOCATION_ENABLED;
         this.handleSettingChange('geolocationEnabled', DEFAULT_GEOLOCATION_ENABLED);
         break;
+      case 'showCloudPrivacyBadge':
+        if (this.cloudPrivacyBadgeSwitchEl) this.cloudPrivacyBadgeSwitchEl.checked = DEFAULT_SHOW_CLOUD_PRIVACY_BADGE;
+        this.handleSettingChange('showCloudPrivacyBadge', DEFAULT_SHOW_CLOUD_PRIVACY_BADGE);
+        break;
     }
   }
 
@@ -366,6 +380,10 @@ export class LocalMindSettingsGeneral {
         this.geolocationSwitchEl !== undefined
           ? Boolean(this.geolocationSwitchEl.checked)
           : Boolean(this.formValues.geolocationEnabled ?? true),
+      showCloudPrivacyBadge:
+        this.cloudPrivacyBadgeSwitchEl !== undefined
+          ? Boolean(this.cloudPrivacyBadgeSwitchEl.checked)
+          : Boolean(this.formValues.showCloudPrivacyBadge ?? DEFAULT_SHOW_CLOUD_PRIVACY_BADGE),
     };
     this.formValues = values;
     Object.entries(values).forEach(([key, value]) => {
@@ -379,6 +397,7 @@ export class LocalMindSettingsGeneral {
     const unitSystem = this.formValues.defaultUnitSystem || DEFAULT_UNIT_SYSTEM;
     const notificationsEnabled = Boolean(this.formValues.desktopNotificationsEnabled ?? DEFAULT_DESKTOP_NOTIFICATIONS);
     const geolocationEnabled = Boolean(this.formValues.geolocationEnabled ?? DEFAULT_GEOLOCATION_ENABLED);
+    const showCloudPrivacyBadge = Boolean(this.formValues.showCloudPrivacyBadge ?? DEFAULT_SHOW_CLOUD_PRIVACY_BADGE);
     const sendShortcut = this.formValues.sendMessageShortcut || DEFAULT_SEND_SHORTCUT;
     const snowfallMode = normalizeSnowfallMode(this.formValues.snowfallMode);
     const inHolidaySeason = isHolidaySeason();
@@ -556,6 +575,29 @@ export class LocalMindSettingsGeneral {
               </div>
             </div>
             {this.renderResetButton('geolocationEnabled')}
+          </div>
+
+          <div class="setting-row">
+            <div class="setting-card">
+              <div class="setting-info">
+                <div class="setting-title">{t('settingTitleCloudPrivacyBadge', locale)}</div>
+                <div class="setting-description">{t('settingDescriptionCloudPrivacyBadge', locale)}</div>
+              </div>
+              <div class="setting-control">
+                <div class="switch-control">
+                  <sl-switch
+                    checked={showCloudPrivacyBadge}
+                    ref={(el: HTMLElement & { checked: boolean }) =>
+                      (this.cloudPrivacyBadgeSwitchEl = this.bindElementEvents(this.cloudPrivacyBadgeSwitchEl, el, [
+                        ['sl-change', this.boundCloudPrivacyBadgeChange],
+                      ]) as (HTMLElement & { checked: boolean }) | undefined)
+                    }
+                    aria-label={t('settingTitleCloudPrivacyBadge', locale)}
+                  ></sl-switch>
+                </div>
+              </div>
+            </div>
+            {this.renderResetButton('showCloudPrivacyBadge')}
           </div>
         </div>
       </div>

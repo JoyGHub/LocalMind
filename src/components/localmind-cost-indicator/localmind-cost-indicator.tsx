@@ -61,6 +61,13 @@ export class LocalMindCostIndicator {
     return count;
   }
 
+  private formatPillUsd(amount?: number): string {
+    if (amount === undefined || !Number.isFinite(amount)) return '—';
+    const rounded = Math.abs(Math.round(amount * 10) / 10);
+    const sign = amount < 0 && rounded > 0 ? '-' : '';
+    return `${sign}${rounded.toFixed(1)}`;
+  }
+
   private handleOpenCloudSettings = () => {
     this.dropdownEl?.hide?.();
     this.openCloudSettingsRequested.emit();
@@ -97,7 +104,7 @@ export class LocalMindCostIndicator {
 
     const warningThreshold = settingsState.conversationCostWarningUsd || 0;
     const isOverWarning = warningThreshold > 0 && summary.totalUsd >= warningThreshold;
-    const pillLabel = `${summary.hasEstimatedEntries ? '≈' : ''}${formatUsd(summary.totalUsd, { compact: true })}`;
+    const pillLabel = this.formatPillUsd(summary.totalUsd);
 
     const balance = cloudPricingState.balance;
     const includedUsd = balance?.included?.balance_usd;
@@ -117,9 +124,9 @@ export class LocalMindCostIndicator {
               'cost-pill': true,
               'is-warning': isOverWarning,
             }}
-            aria-label={`Conversation cloud cost: ${pillLabel}`}
+            aria-label={`Conversation cloud cost: ${pillLabel === '—' ? pillLabel : `$${pillLabel}`}`}
           >
-            <sl-icon name="coin" aria-hidden="true"></sl-icon>
+            <sl-icon name="currency-dollar" aria-hidden="true"></sl-icon>
             <span class="cost-label">{pillLabel}</span>
           </button>
         </sl-tooltip>

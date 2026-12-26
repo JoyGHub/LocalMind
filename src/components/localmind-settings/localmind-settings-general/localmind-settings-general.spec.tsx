@@ -8,6 +8,7 @@ const mockSettingsState = {
   sendMessageShortcut: 'enter' as 'enter' | 'ctrl_enter',
   snowfallMode: 'seasonal' as 'seasonal' | 'always' | 'off',
   geolocationEnabled: true,
+  showCloudPrivacyBadge: false,
 };
 
 const mockUpdateSetting = jest.fn((key: string, value: any) => {
@@ -55,6 +56,7 @@ describe('localmind-settings-general', () => {
     mockSettingsState.sendMessageShortcut = 'enter';
     mockSettingsState.snowfallMode = 'seasonal';
     mockSettingsState.geolocationEnabled = true;
+    mockSettingsState.showCloudPrivacyBadge = false;
     mockUpdateSetting.mockClear();
     mockRequestPermission.mockClear();
     mockAlertSuccess.mockClear();
@@ -105,9 +107,9 @@ describe('localmind-settings-general', () => {
     });
 
     const shadow = page.root!.shadowRoot!;
-    expect(shadow.querySelectorAll('.setting-row')).toHaveLength(6);
-    expect(shadow.querySelectorAll('.setting-card')).toHaveLength(6);
-    expect(shadow.querySelectorAll('sl-icon-button.reset-default-btn')).toHaveLength(6);
+    expect(shadow.querySelectorAll('.setting-row')).toHaveLength(7);
+    expect(shadow.querySelectorAll('.setting-card')).toHaveLength(7);
+    expect(shadow.querySelectorAll('sl-icon-button.reset-default-btn')).toHaveLength(7);
     expect(shadow.querySelectorAll('.permission-badge')).toHaveLength(holidaySeason.isHolidaySeason() ? 2 : 3);
     expect(page.rootInstance.notificationPermission).toBe('prompt');
     expect(page.rootInstance.geolocationPermission).toBe('prompt');
@@ -187,6 +189,7 @@ describe('localmind-settings-general', () => {
     mockSettingsState.snowfallMode = 'off';
     mockSettingsState.desktopNotificationsEnabled = false;
     mockSettingsState.geolocationEnabled = false;
+    mockSettingsState.showCloudPrivacyBadge = true;
 
     const page = await newSpecPage({
       components: [LocalMindSettingsGeneral],
@@ -206,12 +209,14 @@ describe('localmind-settings-general', () => {
     expect(mockUpdateSetting).toHaveBeenCalledWith('snowfallMode', 'seasonal');
     expect(mockUpdateSetting).toHaveBeenCalledWith('desktopNotificationsEnabled', true);
     expect(mockUpdateSetting).toHaveBeenCalledWith('geolocationEnabled', true);
+    expect(mockUpdateSetting).toHaveBeenCalledWith('showCloudPrivacyBadge', false);
     expect((selects[0] as any).value).toBe('English');
     expect((selects[1] as any).value).toBe('metric');
     expect((selects[2] as any).value).toBe('enter');
     expect((selects[3] as any).value).toBe('seasonal');
     expect((switches[0] as any).checked).toBe(true);
     expect((switches[1] as any).checked).toBe(true);
+    expect((switches[2] as any).checked).toBe(false);
   });
 
   it('updates and commits sendMessageShortcut, desktopNotificationsEnabled, and geolocationEnabled', async () => {
@@ -224,17 +229,22 @@ describe('localmind-settings-general', () => {
     page.rootInstance.handleSettingChange('sendMessageShortcut', 'ctrl_enter');
     page.rootInstance.handleSettingChange('desktopNotificationsEnabled', false);
     page.rootInstance.handleSettingChange('geolocationEnabled', false);
+    const cloudSwitch = page.root!.shadowRoot!.querySelectorAll('sl-switch')[2] as any;
+    cloudSwitch.checked = true;
+    cloudSwitch.dispatchEvent(new Event('sl-change'));
     await page.waitForChanges();
 
     expect(mockUpdateSetting).toHaveBeenCalledWith('defaultUnitSystem', 'imperial');
     expect(mockUpdateSetting).toHaveBeenCalledWith('sendMessageShortcut', 'ctrl_enter');
     expect(mockUpdateSetting).toHaveBeenCalledWith('desktopNotificationsEnabled', false);
     expect(mockUpdateSetting).toHaveBeenCalledWith('geolocationEnabled', false);
+    expect(mockUpdateSetting).toHaveBeenCalledWith('showCloudPrivacyBadge', true);
 
     // Clear mock refs' value mismatch so commitCurrentValues reads updated formValues
     const committed = await page.rootInstance.commitCurrentValues();
     expect(committed.desktopNotificationsEnabled).toBe(false);
     expect(committed.geolocationEnabled).toBe(false);
+    expect(committed.showCloudPrivacyBadge).toBe(true);
   });
 
   it('requests notification and geolocation permissions when buttons are clicked', async () => {

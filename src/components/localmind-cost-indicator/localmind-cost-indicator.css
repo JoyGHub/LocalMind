@@ -14,15 +14,15 @@
 .cost-pill {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  height: 36px;
-  padding: 0 10px;
-  border: 1px solid var(--lm-border-default);
-  border-radius: 18px;
-  background-color: var(--lm-bg-recessed);
-  color: var(--lm-accent-text);
+  gap: 2px;
+  height: 38px;
+  padding: 0 11px 0 9px;
+  border: 1px solid var(--lm-thinking-border);
+  border-radius: 20px;
+  background-color: var(--lm-thinking-bg);
+  color: var(--lm-thinking-text);
   font-family: inherit;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   cursor: pointer;
@@ -34,8 +34,8 @@
 
 .cost-pill:hover,
 .cost-pill:focus-visible {
-  border-color: var(--lm-border-accent);
-  background-color: var(--lm-accent-soft-bg);
+  border-color: var(--lm-thinking-border-hover);
+  background-color: var(--lm-thinking-bg-hover);
   outline: none;
 }
 
@@ -45,8 +45,14 @@
   color: var(--lm-status-warning-text);
 }
 
+.cost-pill.is-warning sl-icon {
+  color: var(--lm-status-warning-text);
+}
+
 .cost-pill sl-icon {
-  font-size: 13px;
+  flex: 0 0 auto;
+  font-size: 14px;
+  color: var(--lm-thinking-icon);
 }
 
 .cost-label {

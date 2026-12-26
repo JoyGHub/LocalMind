@@ -68,7 +68,7 @@ export class LocalMindMessageActions {
             visible: this.visible,
           }}
         >
-          <sl-copy-button from={this.message.id} value={this.message.content} tooltipPlacement="bottom"></sl-copy-button>
+          <sl-copy-button value={this.message.content} tooltipPlacement="bottom"></sl-copy-button>
           <sl-tooltip content="Share" placement="bottom">
             <sl-icon-button name="share-fill" label="Share" onClick={() => this.handleShareClick()}></sl-icon-button>
           </sl-tooltip>

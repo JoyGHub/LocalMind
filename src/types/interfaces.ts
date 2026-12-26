@@ -337,6 +337,7 @@ export interface LocalMindSettings {
   desktopNotificationsEnabled: boolean;
   sendMessageShortcut: SendMessageShortcut;
   geolocationEnabled: boolean;
+  showCloudPrivacyBadge: boolean;
   snowfallMode: SnowfallMode;
   defaultModel: string;
   theme: 'System' | 'Light' | 'Dark';

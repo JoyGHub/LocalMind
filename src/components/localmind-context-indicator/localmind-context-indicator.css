@@ -19,14 +19,14 @@ sl-button[variant='primary']:not([outline])::part(base) {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  height: 36px;
-  padding: 0 10px;
-  border: 1px solid var(--lm-border-default);
-  border-radius: 18px;
-  background-color: var(--lm-bg-recessed);
-  color: var(--lm-text-secondary);
+  height: 38px;
+  padding: 0 11px;
+  border: 1px solid var(--lm-thinking-border);
+  border-radius: 20px;
+  background-color: var(--lm-thinking-bg);
+  color: var(--lm-thinking-text);
   font-family: inherit;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   cursor: pointer;
@@ -38,13 +38,13 @@ sl-button[variant='primary']:not([outline])::part(base) {
 
 .context-pill:hover,
 .context-pill:focus-visible {
-  border-color: var(--lm-border-accent);
-  background-color: var(--lm-accent-soft-bg);
+  border-color: var(--lm-thinking-border-hover);
+  background-color: var(--lm-thinking-bg-hover);
   outline: none;
 }
 
 .context-pill.is-empty {
-  opacity: 0.8;
+  opacity: 0.85;
 }
 
 .context-pill.is-empty:hover,
@@ -58,18 +58,18 @@ sl-button[variant='primary']:not([outline])::part(base) {
 }
 
 .ring-track {
-  stroke: var(--lm-border-default);
+  stroke: var(--lm-thinking-border);
 }
 
 .ring-fill {
-  stroke: var(--lm-text-muted);
+  stroke: var(--lm-thinking-icon);
   transition:
     stroke-dashoffset 0.3s ease,
     stroke 0.2s ease;
 }
 
 .context-pill.severity-normal .ring-fill {
-  stroke: var(--lm-accent-text);
+  stroke: var(--lm-thinking-icon);
 }
 
 .context-pill.severity-warning {
