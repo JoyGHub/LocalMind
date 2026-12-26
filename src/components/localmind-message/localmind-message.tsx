@@ -194,6 +194,32 @@ export class LocalMindMessage {
     );
   }
 
+  private getFileExtensionLabel(fileName: string): string | null {
+    const trimmed = fileName.trim();
+    const lastDot = trimmed.lastIndexOf('.');
+    if (lastDot <= 0 || lastDot === trimmed.length - 1) return null;
+    const ext = trimmed.slice(lastDot + 1).trim();
+    if (!ext || ext.length > 6 || !/^[A-Za-z0-9]+$/.test(ext)) return null;
+    return ext.toUpperCase();
+  }
+
+  private estimateBase64ByteSize(raw: string): number {
+    const base64 = raw.includes(',') ? raw.slice(raw.indexOf(',') + 1) : raw;
+    const cleaned = base64.replace(/\s+/g, '');
+    if (!cleaned) return 0;
+    const padding = cleaned.endsWith('==') ? 2 : cleaned.endsWith('=') ? 1 : 0;
+    return Math.max(0, Math.floor((cleaned.length * 3) / 4) - padding);
+  }
+
+  private formatAttachmentMeta(fileName: string, sizeBytes?: number): string {
+    const ext = this.getFileExtensionLabel(fileName);
+    const sizeText = typeof sizeBytes === 'number' && sizeBytes > 0 ? formatBytes(sizeBytes) : null;
+    if (ext && sizeText) return `${ext} · ${sizeText}`;
+    if (sizeText) return sizeText;
+    if (ext) return ext;
+    return 'File';
+  }
+
   renderAnswerPart(part: MessagePart, index: number) {
     if (part.type === 'map') {
       return (
@@ -215,16 +241,23 @@ export class LocalMindMessage {
     const generatedImages = attachments.filter((attachment): attachment is Extract<MessageAttachment, { type: 'generated-image' }> => attachment.type === 'generated-image');
     const diagrams = attachments.filter((attachment): attachment is Extract<MessageAttachment, { type: 'diagram' }> => attachment.type === 'diagram');
     const attachedImageFiles = (this.message.attachedFiles ?? []).filter(file => file.type?.startsWith('image/'));
-    const attachedImageUris = (this.message.images ?? []).map((img, idx) => ({
-      src: toImageDataUri(img, attachedImageFiles[idx]?.type),
-      name: attachedImageFiles[idx]?.name || `image-${idx + 1}.png`,
-    }));
+    const attachedImageUris = (this.message.images ?? []).map((img, idx) => {
+      const fileMeta = attachedImageFiles[idx];
+      return {
+        src: toImageDataUri(img, fileMeta?.type),
+        name: fileMeta?.name || `image-${idx + 1}.png`,
+        size: typeof fileMeta?.size === 'number' ? fileMeta.size : this.estimateBase64ByteSize(img),
+      };
+    });
     const nonImageAttachedFiles = this.message.images?.length
       ? (this.message.attachedFiles ?? []).filter(file => !file.type?.startsWith('image/'))
       : (this.message.attachedFiles ?? []);
     const hasUserAttachments = Boolean(this.message.images?.length || this.message.attachedFiles?.length);
 
     if (this.message.role === 'user') {
+      const hasUserText = this.message.content.trim() !== '';
+      const hasRenderedAttachments = attachedImageUris.length > 0 || nonImageAttachedFiles.length > 0;
+
       return (
         <div class="user-message-wrapper" onMouseEnter={() => (this.isHovered = true)} onMouseLeave={() => (this.isHovered = false)} id={this.message.id}>
           <div
@@ -244,30 +277,42 @@ export class LocalMindMessage {
                 onCancelEdit={this.handleEditCancel}
               ></localmind-user-message-edit>
             ) : (
-              this.message.content.trim() !== '' && <p>{this.message.content}</p>
+              hasUserText && <p>{this.message.content}</p>
             )}
 
-            {attachedImageUris.length > 0 && (
-              <div class="user-attached-images">
-                {attachedImageUris.map((img, idx) => (
-                  <img key={idx} class="user-attached-image" src={img.src} alt={img.name} title={img.name} onClick={() => this.openFullscreenImage(img.src, img.name, img.name)} />
-                ))}
-              </div>
-            )}
+            {hasRenderedAttachments && (
+              <div class={{ 'user-attachments': true, 'has-text': hasUserText || this.isEditing }}>
+                <div class="attached-files-container">
+                  {attachedImageUris.map((img, idx) => (
+                    <button
+                      key={`img-${img.name}-${idx}`}
+                      type="button"
+                      class="file-card image-attachment-card"
+                      title={img.name}
+                      onClick={() => this.openFullscreenImage(img.src, img.name, img.name)}
+                    >
+                      <div class="file-icon-container image-preview-container">
+                        <img class="user-attached-image" src={img.src} alt={img.name} />
+                      </div>
+                      <div class="file-details">
+                        <span class="file-name">{img.name}</span>
+                        <span class="file-size">{this.formatAttachmentMeta(img.name, img.size)}</span>
+                      </div>
+                    </button>
+                  ))}
 
-            {nonImageAttachedFiles.length > 0 && (
-              <div class="attached-files-container">
-                {nonImageAttachedFiles.map(file => (
-                  <div class="file-card read-only">
-                    <div class="file-icon-container">
-                      <sl-icon name={getIconForFile(file)} class="icon-preview"></sl-icon>
+                  {nonImageAttachedFiles.map((file, idx) => (
+                    <div key={`file-${file.name}-${idx}`} class="file-card read-only" title={file.name}>
+                      <div class="file-icon-container">
+                        <sl-icon name={getIconForFile(file)} class="icon-preview"></sl-icon>
+                      </div>
+                      <div class="file-details">
+                        <span class="file-name">{file.name}</span>
+                        <span class="file-size">{this.formatAttachmentMeta(file.name, file.size)}</span>
+                      </div>
                     </div>
-                    <div class="file-details">
-                      <span class="file-name">{file.name}</span>
-                      <span class="file-size">{formatBytes(file.size)}</span>
-                    </div>
-                  </div>
-                ))}
+                  ))}
+                </div>
               </div>
             )}
           </div>

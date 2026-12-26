@@ -24,12 +24,20 @@
 }
 
 .user-message {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
   margin-left: auto;
-  padding: 15px;
-  border-radius: 15px 15px 0 15px;
+  padding: 14px 16px;
+  border-radius: 18px 18px 4px 18px;
   background-color: var(--lm-user-bubble-bg);
   border: 1px solid var(--lm-user-bubble-border);
+  box-shadow: var(--lm-shadow-subtle);
   color: var(--lm-user-bubble-text);
+  box-sizing: border-box;
+  transition:
+    background-color 0.2s ease,
+    border-color 0.2s ease;
 }
 
 .user-message.temporary {
@@ -67,10 +75,10 @@
 }
 
 .user-message p {
-  margin: 3px;
+  margin: 0;
   white-space: pre-wrap;
   overflow-wrap: break-word;
-  line-height: 1.5;
+  line-height: 1.55;
 }
 
 .user-message.highlighted {
@@ -361,34 +369,34 @@
   gap: 14px;
   margin-top: 12px;
   padding: 12px 16px;
-  background: var(--lm-bg-surface);
-  border: 1px solid var(--lm-border-subtle);
+  background: var(--lm-settings-card-bg);
+  border: 1px solid var(--lm-settings-card-border);
   border-radius: 12px;
   width: fit-content;
   max-width: 800px;
   user-select: none;
 }
 
-.file-icon {
+.file-attachment-card .file-icon {
   font-size: 1.8em;
   line-height: 1;
 }
 
-.file-details {
+.file-attachment-card .file-details {
   display: flex;
   flex-direction: column;
   gap: 2px;
   flex-grow: 1;
 }
 
-.file-name {
+.file-attachment-card .file-name {
   color: var(--lm-text-primary);
   font-size: 0.95em;
   font-weight: 700;
   word-break: break-all;
 }
 
-.file-size {
+.file-attachment-card .file-size {
   color: var(--lm-text-muted);
   font-size: 0.8em;
   font-weight: 500;
@@ -420,79 +428,122 @@
 }
 
 /* ==========================================================================
-   Attached files
+   User Message Attachments
    ========================================================================== */
 
-.user-attached-images {
+.user-attachments {
   display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 8px;
+  flex-direction: column;
+  font-family:
+    system-ui,
+    -apple-system,
+    sans-serif;
 }
 
-.user-attached-image {
-  display: block;
-  max-width: 240px;
-  max-height: 220px;
-  border-radius: 12px;
-  object-fit: cover;
-  cursor: pointer;
-  border: 1px solid var(--lm-border-subtle);
+.user-attachments.has-text {
+  padding-top: 12px;
+  border-top: 1px solid var(--lm-settings-divider);
 }
 
 .attached-files-container {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 12px;
-  padding: 8px 16px;
+  gap: 8px;
+  padding: 0;
 }
 
-.file-card {
+.attached-files-container .file-card {
   display: flex;
   align-items: center;
-  gap: 16px;
-  padding: 12px 16px;
-  border-radius: 8px;
-  background-color: var(--lm-bg-surface);
-  border: 1px solid var(--lm-border-subtle);
-  transition:
-    background-color 0.2s ease,
-    box-shadow 0.2s ease;
-  box-shadow: var(--lm-shadow-subtle);
-  max-width: 100%;
+  gap: 10px;
+  padding: 8px 12px 8px 8px;
+  border-radius: 10px;
+  background-color: var(--lm-user-attachment-bg);
+  border: 1px solid var(--lm-user-attachment-border);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+  width: fit-content;
+  max-width: min(360px, 100%);
+  min-width: 0;
+  box-sizing: border-box;
+  font: inherit;
+  color: inherit;
+  text-align: left;
 }
 
-.file-icon-container {
+.attached-files-container .file-card.image-attachment-card {
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
+}
+
+.attached-files-container .file-card.image-attachment-card:hover {
+  background-color: var(--lm-user-attachment-hover-bg);
+  border-color: var(--lm-user-attachment-border-hover);
+}
+
+.attached-files-container .file-card.image-attachment-card:focus-visible {
+  outline: none;
+  border-color: var(--lm-accent-text);
+  box-shadow: 0 0 0 3px var(--lm-focus-ring);
+}
+
+.attached-files-container .file-icon-container {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 40px;
-  height: 40px;
+  width: 36px;
+  height: 36px;
   flex-shrink: 0;
-  color: var(--lm-text-secondary);
+  border-radius: 8px;
+  background: var(--lm-accent-soft-bg);
+  border: 1px solid var(--lm-border-accent);
+  color: var(--lm-accent-text);
+  font-size: 16px;
+  box-sizing: border-box;
 }
 
-.file-details {
+.attached-files-container .file-icon-container.image-preview-container {
+  overflow: hidden;
+  background: var(--lm-settings-recessed-bg);
+  border-color: var(--lm-user-attachment-border);
+}
+
+.user-attached-image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.attached-files-container .file-details {
   display: flex;
   flex-direction: column;
   justify-content: center;
+  min-width: 0;
   overflow: hidden;
 }
 
-.file-name {
-  font-size: 14px;
+.attached-files-container .file-name {
+  font-size: 13px;
   font-weight: 600;
+  line-height: 1.3;
   color: var(--lm-text-primary);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-.file-size {
-  font-size: 12px;
+.attached-files-container .file-size {
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 1.3;
   color: var(--lm-text-muted);
   margin-top: 2px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 /* ==========================================================================

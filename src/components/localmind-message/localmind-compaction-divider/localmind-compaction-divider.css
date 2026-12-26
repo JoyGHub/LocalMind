@@ -18,7 +18,7 @@
 .divider-line {
   flex: 1;
   height: 1px;
-  background: var(--lm-border-default);
+  background: var(--lm-settings-divider);
 }
 
 .divider-pill {
@@ -26,9 +26,9 @@
   align-items: center;
   gap: 6px;
   padding: 5px 12px;
-  border: 1px solid var(--lm-border-default);
+  border: 1px solid var(--lm-settings-control-border);
   border-radius: 999px;
-  background: var(--lm-bg-surface);
+  background: var(--lm-settings-control-bg);
   color: var(--lm-text-secondary);
   font-family: inherit;
   font-size: 12px;
@@ -37,7 +37,8 @@
   transition:
     border-color 0.2s ease,
     background-color 0.2s ease,
-    color 0.2s ease;
+    color 0.2s ease,
+    box-shadow 0.15s ease;
 }
 
 .divider-pill:hover,
@@ -47,6 +48,10 @@
   background: var(--lm-accent-soft-bg);
   color: var(--lm-accent-text);
   outline: none;
+}
+
+.divider-pill:focus-visible {
+  box-shadow: 0 0 0 3px var(--lm-focus-ring);
 }
 
 .divider-pill sl-icon {
@@ -79,14 +84,26 @@
 }
 
 .summary-card {
-  padding: 14px 16px;
-  border: 1px solid var(--lm-border-subtle);
-  border-left: 3px solid var(--lm-accent-text);
-  border-radius: 0 10px 10px 0;
-  background: var(--lm-bg-surface);
+  position: relative;
+  overflow: hidden;
+  padding: 14px 16px 14px 18px;
+  border: 1px solid var(--lm-settings-card-border);
+  border-radius: 12px;
+  background: var(--lm-settings-card-bg);
+  box-shadow: var(--lm-shadow-subtle);
   color: var(--lm-text-primary);
   font-size: 13px;
   line-height: 1.55;
+}
+
+.summary-card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 3px;
+  background: var(--lm-accent-text);
 }
 
 .summary-header {
@@ -97,7 +114,19 @@
   gap: 10px;
   margin-bottom: 10px;
   padding-bottom: 10px;
-  border-bottom: 1px solid var(--lm-border-subtle);
+  border-bottom: 1px solid var(--lm-settings-divider);
+}
+
+.undo-btn::part(base) {
+  background-color: var(--lm-settings-control-bg);
+  border-color: var(--lm-settings-control-border);
+  color: var(--lm-text-primary);
+}
+
+.undo-btn:not([disabled])::part(base):hover {
+  background-color: var(--lm-settings-control-hover-bg);
+  border-color: var(--lm-settings-control-border-hover);
+  color: var(--lm-text-primary);
 }
 
 .summary-meta {
@@ -149,7 +178,7 @@
 .summary-note {
   margin-top: 10px;
   padding-top: 8px;
-  border-top: 1px solid var(--lm-border-subtle);
+  border-top: 1px solid var(--lm-settings-divider);
   font-size: 11.5px;
   color: var(--lm-text-muted);
 }

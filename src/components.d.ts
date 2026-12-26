@@ -1329,7 +1329,7 @@ declare namespace LocalJSX {
     interface LocalmindApp {
     }
     interface LocalmindAttachedFiles {
-        "files": File[];
+        "files"?: File[];
         "onRemoveFileEvent"?: (event: LocalmindAttachedFilesCustomEvent<File>) => void;
     }
     interface LocalmindAttachmentOverlay {

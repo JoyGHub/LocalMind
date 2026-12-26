@@ -7,9 +7,9 @@
 
 ## Properties
 
-| Property             | Attribute | Description | Type     | Default     |
-| -------------------- | --------- | ----------- | -------- | ----------- |
-| `files` _(required)_ | --        |             | `File[]` | `undefined` |
+| Property | Attribute | Description | Type     | Default |
+| -------- | --------- | ----------- | -------- | ------- |
+| `files`  | --        |             | `File[]` | `[]`    |
 
 
 ## Events
