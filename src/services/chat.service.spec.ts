@@ -1165,3 +1165,119 @@ describe('ChatService compaction integration', () => {
     expect(JSON.parse(deniedMsg.content).error).toMatch(/sent a new message/i);
   });
 });
+
+describe('ChatService auto-scroll integration', () => {
+  afterEach(() => {
+    jest.restoreAllMocks();
+    mockState.activeMessages = [];
+    mockState.activeConversationId = 'conv-1';
+  });
+
+  it('updates UI state before triggering scrollToBottom while reading stream chunks', async () => {
+    const callOrder: string[] = [];
+    jest.spyOn(storeService, 'updateMessageInUI').mockImplementation(() => {
+      callOrder.push('updateMessageInUI');
+    });
+
+    const stream = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(
+          new TextEncoder().encode(`data: ${JSON.stringify({ message: { content: 'Hello world' } })}\n\n`),
+        );
+        controller.close();
+      },
+    });
+
+    const chatService = new ChatService();
+    jest.spyOn(chatService, 'scrollToBottom').mockImplementation(() => {
+      callOrder.push('scrollToBottom');
+    });
+
+    await chatService.readChatStream(stream, 'assistant-msg-1');
+    expect(callOrder).toEqual(['updateMessageInUI', 'scrollToBottom']);
+  });
+
+  it('re-enables auto-scroll on retry, edit, ask_user answer, tool approval, continue, and user messages', async () => {
+    const model: any = {
+      model: 'qwen3:8b',
+      label: 'qwen3:8b',
+      size: 1,
+      formattedSize: '1 GB',
+      digest: 'd',
+      modified_at: '',
+      details: {},
+      capabilities: ['tools'],
+    };
+    const fakeController: any = {
+      enableAutoScroll: jest.fn(),
+      scrollToBottom: jest.fn(),
+    };
+
+    const service = new ChatService();
+    service.setScrollController(fakeController);
+    jest.spyOn(service, 'executeWorkflow').mockResolvedValue();
+
+    // User message
+    await service.addMessage('Hello', true);
+    expect(fakeController.enableAutoScroll).toHaveBeenCalledTimes(1);
+    expect(fakeController.scrollToBottom).toHaveBeenCalledTimes(1);
+
+    // Retry
+    await service.retryAssistantResponse('a1', model, 'off', () => {});
+    expect(fakeController.enableAutoScroll).toHaveBeenCalledTimes(2);
+
+    // Edit and regenerate
+    mockState.activeMessages = [
+      { id: 'u1', conversationId: 'conv-1', role: 'user', content: 'Old', timestamp: 1 },
+    ];
+    await service.editAndRegenerate('u1', 'New', model, 'off', () => {});
+    expect(fakeController.enableAutoScroll).toHaveBeenCalledTimes(3);
+
+    // Continue workflow
+    mockState.activeMessages = [
+      {
+        id: 'a1',
+        conversationId: 'conv-1',
+        role: 'assistant',
+        content: '',
+        timestamp: 2,
+        workflowId: 'wf-1',
+        toolBudgetPaused: { reason: 'Paused', rounds: 12, toolCalls: 20 },
+      },
+    ];
+    await service.continueWorkflow('a1', model, 'off', () => {});
+    expect(fakeController.enableAutoScroll).toHaveBeenCalledTimes(4);
+
+    // Submit ask_user answer
+    mockState.activeMessages = [
+      {
+        id: 'a-ask',
+        conversationId: 'conv-1',
+        role: 'assistant',
+        content: '',
+        timestamp: 3,
+        workflowId: 'wf-ask',
+        tool_calls: [{ function: { name: 'ask_user', arguments: { question: 'Pick?', options: ['A'] } } }],
+      },
+    ];
+    await service.submitUserAnswer('A', model, 'off', () => {}, 'a-ask');
+    expect(fakeController.enableAutoScroll).toHaveBeenCalledTimes(5);
+
+    // Resolve tool approval (denied)
+    mockState.activeMessages = [
+      {
+        id: 'a-exec',
+        conversationId: 'conv-1',
+        role: 'assistant',
+        content: '',
+        timestamp: 4,
+        workflowId: 'wf-exec',
+        tool_calls: [{ function: { name: 'execute_code', arguments: { language: 'python', code: 'print(1)' } } }],
+      },
+    ];
+    await service.resolveToolApproval('a-exec', 0, false, model, 'off', () => {});
+    expect(fakeController.enableAutoScroll).toHaveBeenCalledTimes(6);
+
+    service.setScrollController(null, fakeController);
+  });
+});

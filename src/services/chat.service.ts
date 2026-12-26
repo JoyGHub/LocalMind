@@ -38,6 +38,7 @@ import { calculateContextUsage } from '../utils/context-window';
 import { calculateMessageCost, isCloudModelName } from '../utils/cloud-cost';
 import { cloudPricingService } from './cloud-pricing.service';
 import { compactionService } from './compaction.service';
+import { ChatAutoScrollController } from '../utils/chat-auto-scroll';
 
 interface ChatStreamResult {
   toolCalls: ToolCall[];
@@ -51,10 +52,26 @@ interface ChatStreamResult {
 }
 
 export class ChatService {
-  private autoScrollEnabled = true;
-  private trackedScrollContainers = new WeakSet<HTMLElement>();
+  private scrollController: ChatAutoScrollController | null = null;
+  private fallbackScrollController = new ChatAutoScrollController();
   private activeStreamingMessageId: string | null = null;
   chatController!: AbortController | null;
+
+  setScrollController(controller: ChatAutoScrollController | null, match?: ChatAutoScrollController) {
+    if (match && this.scrollController !== match) return;
+    this.scrollController = controller;
+  }
+
+  enableAutoScroll(options?: { scrollImmediately?: boolean }) {
+    if (this.scrollController) {
+      this.scrollController.enableAutoScroll({ scrollImmediately: false });
+    } else {
+      this.fallbackScrollController.enableAutoScroll({ scrollImmediately: false });
+    }
+    if (options?.scrollImmediately !== false) {
+      this.scrollToBottom();
+    }
+  }
 
   isStreamingAssistantMessage(assistantMessageId?: string): boolean {
     if (!this.activeStreamingMessageId) return false;
@@ -82,6 +99,7 @@ export class ChatService {
       this.chatController = null;
     }
 
+    this.enableAutoScroll();
     await this.executeWorkflow(model, thinkingLevel, onComplete, availableModels);
   }
 
@@ -120,7 +138,7 @@ export class ChatService {
     storeService.updateMessageInUI(messageId, { content: newContent });
     await storeService.commitMessageToDB(updatedMessage);
 
-    this.autoScrollEnabled = true;
+    this.enableAutoScroll();
     await this.executeWorkflow(model, thinkingLevel, onComplete, availableModels);
   }
 
@@ -312,6 +330,7 @@ export class ChatService {
     };
     if (isActiveConversation()) {
       storeService.updateMessageInUI(assistantMessageId, attachmentUpdates);
+      this.scrollToBottom();
     }
     const messageToCommit = isActiveConversation()
       ? (state.activeMessages.find(message => message.id === assistantMessageId) ?? { ...baseMessage, ...attachmentUpdates })
@@ -412,6 +431,7 @@ export class ChatService {
       ? state.activeMessages.find(message => message.id === assistantMessageId)
       : getPendingAskUserMessage(state.activeMessages);
     await this.recordAskUserAnswer(answer.trim(), false, assistantMessageId);
+    this.enableAutoScroll();
 
     const workflowId = targetAssistant?.workflowId;
     if (targetAssistant?.tool_calls?.length) {
@@ -518,6 +538,7 @@ export class ChatService {
       await storeService.commitMessageToDB(deniedMessage);
     }
 
+    this.enableAutoScroll();
     this.chatController?.abort();
     const controller = new AbortController();
     this.chatController = controller;
@@ -608,6 +629,7 @@ export class ChatService {
         await storeService.commitMessageToDB(updated);
       }
     }
+    this.enableAutoScroll();
     await this.executeWorkflow(
       model,
       thinkingLevel,
@@ -1043,6 +1065,7 @@ export class ChatService {
           };
           if (isActiveConversation()) {
             storeService.updateMessageInUI(assistantMessageId, attachmentUpdates);
+            this.scrollToBottom();
           }
           const messageToCommit = isActiveConversation()
             ? (state.activeMessages.find(message => message.id === assistantMessageId) ?? { ...baseMessage, ...attachmentUpdates })
@@ -1082,6 +1105,7 @@ export class ChatService {
             };
             if (isActiveConversation()) {
               storeService.updateMessageInUI(assistantMessageId, pausedUpdates);
+              this.scrollToBottom();
             }
             const targetMsg = isActiveConversation()
               ? (state.activeMessages.find(m => m.id === assistantMessageId) ?? finalizedMessage)
@@ -1143,6 +1167,7 @@ export class ChatService {
         };
         if (isActiveConversation()) {
           storeService.updateMessageInUI(lastWorkflowMessage.id, errorUpdates);
+          this.scrollToBottom();
         }
         const updatedMessage = isActiveConversation()
           ? (state.activeMessages.find(item => item.id === lastWorkflowMessage.id) ?? { ...lastWorkflowMessage, ...errorUpdates })
@@ -1261,9 +1286,6 @@ export class ChatService {
         messageParts = appendMessagePart(messageParts, { type: 'text', content: json.message.content });
         updates.content = responseText;
         updates.parts = messageParts;
-        if (isActiveConversation()) {
-          this.scrollToBottom();
-        }
       }
 
       if (Array.isArray(json.message?.tool_calls) && json.message.tool_calls.length > 0) {
@@ -1282,6 +1304,7 @@ export class ChatService {
 
       if (Object.keys(updates).length > 0 && isActiveConversation()) {
         storeService.updateMessageInUI(assistantMessageId, updates);
+        this.scrollToBottom();
       }
     };
 
@@ -1401,9 +1424,10 @@ export class ChatService {
     }
     if (isTargetActive) {
       if (isUser) {
-        this.autoScrollEnabled = true;
+        this.enableAutoScroll();
+      } else {
+        this.scrollToBottom();
       }
-      this.scrollToBottom();
     }
   }
 
@@ -1413,6 +1437,7 @@ export class ChatService {
 
     const attachments = [...getMessageAttachments(lastMessage), attachment];
     storeService.updateMessageInUI(lastMessage.id, { attachment, attachments });
+    this.scrollToBottom();
     const updatedFinalMsg = state.activeMessages.find(m => m.id === lastMessage.id);
     if (updatedFinalMsg) {
       try {
@@ -1425,31 +1450,19 @@ export class ChatService {
   }
 
   scrollToBottom() {
-    requestAnimationFrame(() => {
-      const messagesContainer = document.querySelector('localmind-app')?.shadowRoot?.querySelector<HTMLElement>('.messages');
-      if (!messagesContainer) return;
+    if (this.scrollController) {
+      this.scrollController.scrollToBottom();
+      return;
+    }
 
-      if (!this.trackedScrollContainers.has(messagesContainer)) {
-        let previousScrollTop = messagesContainer.scrollTop;
-        messagesContainer.addEventListener('scroll', () => {
-          const distanceFromBottom = messagesContainer.scrollHeight - messagesContainer.clientHeight - messagesContainer.scrollTop;
-          if (distanceFromBottom <= 2) {
-            this.autoScrollEnabled = true;
-          } else if (messagesContainer.scrollTop < previousScrollTop) {
-            this.autoScrollEnabled = false;
-          }
-          previousScrollTop = messagesContainer.scrollTop;
-        });
-        this.trackedScrollContainers.add(messagesContainer);
-      }
+    if (typeof document === 'undefined') return;
+    const messagesContainer =
+      document.querySelector('localmind-app')?.shadowRoot?.querySelector<HTMLElement>('.messages') ?? null;
+    if (!messagesContainer) return;
 
-      if (!this.autoScrollEnabled) return;
-
-      messagesContainer.scrollTo({
-        top: messagesContainer.scrollHeight,
-        behavior: 'smooth',
-      });
-    });
+    const messagesContent = messagesContainer.querySelector<HTMLElement>('.messages-content');
+    this.fallbackScrollController.attach(messagesContainer, messagesContent);
+    this.fallbackScrollController.scrollToBottom();
   }
 }
 

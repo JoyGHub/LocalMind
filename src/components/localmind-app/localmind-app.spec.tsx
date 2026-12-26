@@ -733,4 +733,56 @@ describe('LocalMindApp tool-enabled prompts', () => {
     expect(displayed[0].workDurationMs).toBe(5400);
     app.disconnectedCallback();
   });
+
+  it('pauses auto-scroll on upward wheel over main and re-enables when wheeled back to bottom', async () => {
+    const page = await newSpecPage({
+      components: [LocalMindApp],
+      html: '<localmind-app></localmind-app>',
+    });
+    const app = page.rootInstance as LocalMindApp;
+    mockState.activeMessages = [
+      { id: 'u1', conversationId: 'conv-1', role: 'user', content: 'Hello', timestamp: 1 },
+      { id: 'a1', conversationId: 'conv-1', role: 'assistant', content: 'Long answer', timestamp: 2 },
+    ];
+    app.isWritingAnswer = true;
+    forceUpdate(app);
+    await page.waitForChanges();
+
+    const messagesEl = page.root!.shadowRoot!.querySelector<HTMLElement>('.messages')!;
+    let currentScrollTop = 1000;
+    Object.defineProperty(messagesEl, 'scrollHeight', { configurable: true, get: () => 1500 });
+    Object.defineProperty(messagesEl, 'clientHeight', { configurable: true, get: () => 500 });
+    Object.defineProperty(messagesEl, 'scrollTop', {
+      configurable: true,
+      get: () => currentScrollTop,
+      set: (value: number) => {
+        currentScrollTop = Math.max(0, Math.min(1000, value));
+      },
+    });
+
+    const autoScroll = (app as any).autoScroll;
+    expect(autoScroll.isAutoScrollEnabled()).toBe(true);
+
+    // Wheel UP over composer (forwarded by handleMainWheel) immediately disengages auto-scroll.
+    app.handleMainWheel({
+      deltaY: -120,
+      currentTarget: page.root!.shadowRoot!.querySelector('main'),
+      composedPath: () => [],
+    } as unknown as WheelEvent);
+
+    expect(autoScroll.isAutoScrollEnabled()).toBe(false);
+    expect(currentScrollTop).toBe(880);
+
+    // Wheel DOWN back to the bottom re-enables auto-scroll.
+    app.handleMainWheel({
+      deltaY: 120,
+      currentTarget: page.root!.shadowRoot!.querySelector('main'),
+      composedPath: () => [],
+    } as unknown as WheelEvent);
+
+    expect(currentScrollTop).toBe(1000);
+    expect(autoScroll.isAutoScrollEnabled()).toBe(true);
+
+    app.disconnectedCallback();
+  });
 });

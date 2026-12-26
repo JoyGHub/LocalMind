@@ -32,6 +32,7 @@ import { compactionService } from '../../services/compaction.service';
 import type { SearchConversationSelection } from '../../services/conversation-search.service';
 import { isHolidaySeason, isSnowfallActive } from '../../utils/holiday-season';
 import { getWorkflowAnswerText } from '../../utils/workflow-view';
+import { ChatAutoScrollController } from '../../utils/chat-auto-scroll';
 
 @Component({
   tag: 'localmind-app',
@@ -76,6 +77,7 @@ export class LocalMindApp {
   private highlightTimer: ReturnType<typeof setTimeout> | null = null;
   private scrollFrameId: number | null = null;
   private pendingMessageScroll: { conversationId: string; targetMessageId: string; token: number; attempts: number } | null = null;
+  private autoScroll = new ChatAutoScrollController();
 
   @Listen('promptEvent')
   async handlePromptEvent(event: CustomEvent<{ text: string; files: File[] }>) {
@@ -389,6 +391,7 @@ export class LocalMindApp {
   async handleMapWidgetEvent(event: CustomEvent<MapWidgetEventDetail>) {
     try {
       await storeService.appendMapWidgetToMessage(event.detail.messageId, event.detail.mapData);
+      this.autoScroll.scrollToBottom();
     } catch (error) {
       Alert.error(`Could not save map results: ${error instanceof Error ? error.message : String(error)}`);
     }
@@ -461,19 +464,26 @@ export class LocalMindApp {
   }
 
   handleMainWheel(event: WheelEvent) {
-    const scrollableTarget = event.composedPath().find(
-      target =>
-        target instanceof HTMLElement &&
-        target !== event.currentTarget &&
-        getComputedStyle(target).overflowY !== 'visible' &&
-        target.scrollHeight > target.clientHeight &&
-        (event.deltaY < 0 ? target.scrollTop > 0 : target.scrollTop + target.clientHeight < target.scrollHeight),
-    );
+    const scrollableTarget = event.composedPath().find(target => {
+      if (!(target instanceof HTMLElement) || target === event.currentTarget) return false;
+      const overflowY = getComputedStyle(target).overflowY;
+      if (overflowY !== 'auto' && overflowY !== 'scroll' && overflowY !== 'overlay') return false;
+      if (target.scrollHeight <= target.clientHeight + 1) return false;
+      return event.deltaY < 0
+        ? target.scrollTop > 0
+        : target.scrollTop + target.clientHeight < target.scrollHeight - 1;
+    });
     if (scrollableTarget) return;
 
     const messages = this.el.shadowRoot?.querySelector<HTMLElement>('.messages');
     if (messages) {
-      messages.scrollTop += event.deltaY;
+      if (event.deltaY < 0) {
+        this.autoScroll.handleWheelIntent(event.deltaY);
+        messages.scrollTop += event.deltaY;
+      } else if (event.deltaY > 0) {
+        messages.scrollTop += event.deltaY;
+        this.autoScroll.handleWheelIntent(event.deltaY);
+      }
     }
   }
 
@@ -564,6 +574,7 @@ export class LocalMindApp {
   @Listen('newChatEvent')
   handleNewChatEvent() {
     this.clearPendingScrollAndHighlight();
+    this.autoScroll.resetForConversationChange();
     this.cancelActiveRequest();
     this.applyDefaultModel();
   }
@@ -587,6 +598,7 @@ export class LocalMindApp {
   @Listen('projectChangeEvent')
   handleProjectChangeEvent() {
     this.clearPendingScrollAndHighlight();
+    this.autoScroll.resetForConversationChange();
     this.cancelActiveRequest();
   }
 
@@ -606,6 +618,7 @@ export class LocalMindApp {
     }
 
     this.clearPendingScrollAndHighlight();
+    this.autoScroll.resetForConversationChange();
     storeService.startTempChat();
     this.cancelActiveRequest();
     this.applyDefaultModel();
@@ -614,6 +627,7 @@ export class LocalMindApp {
   private exitTemporaryChat() {
     this.showDiscardTempChatModal = false;
     this.clearPendingScrollAndHighlight();
+    this.autoScroll.resetForConversationChange();
     storeService.startNewChat();
     this.cancelActiveRequest();
     this.applyDefaultModel();
@@ -645,6 +659,7 @@ export class LocalMindApp {
   @Listen('conversationChangeEvent')
   handleConversationChangeEvent() {
     this.clearPendingScrollAndHighlight();
+    this.autoScroll.resetForConversationChange();
     this.cancelActiveRequest();
   }
 
@@ -673,6 +688,7 @@ export class LocalMindApp {
 
     if (!targetMessageId) return;
 
+    this.autoScroll.pauseAutoScroll();
     this.pendingMessageScroll = {
       conversationId: detail.conversationId,
       targetMessageId,
@@ -756,7 +772,17 @@ export class LocalMindApp {
     });
   }
 
+  private syncAutoScroll() {
+    const container = this.el.shadowRoot?.querySelector<HTMLElement>('.messages') ?? null;
+    const content = container?.querySelector<HTMLElement>('.messages-content') ?? null;
+    this.autoScroll.attach(container, content);
+    this.autoScroll.setActive(
+      Boolean(this.requestIsPending || this.isWritingAnswer || state.activeWorkflowId || state.isCompacting),
+    );
+  }
+
   componentDidRender() {
+    this.syncAutoScroll();
     if (this.pendingMessageScroll) {
       this.attemptPendingMessageScroll();
     }
@@ -768,6 +794,7 @@ export class LocalMindApp {
   }
 
   componentWillLoad() {
+    chatService.setScrollController(this.autoScroll);
     this.isCurrentlyHolidaySeason = isHolidaySeason();
     this.seasonCheckInterval = setInterval(this.boundSeasonCheck, 60 * 60 * 1000);
     if (typeof document !== 'undefined') {
@@ -928,6 +955,8 @@ export class LocalMindApp {
       document.removeEventListener('visibilitychange', this.boundSeasonCheck);
     }
     this.clearPendingScrollAndHighlight();
+    this.autoScroll.destroy();
+    chatService.setScrollController(null, this.autoScroll);
   }
 
   private async preloadInstalledWhisperModel() {
