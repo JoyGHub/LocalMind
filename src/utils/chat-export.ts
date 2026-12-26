@@ -1,6 +1,7 @@
 import { dbService } from '../services/database.service';
 import type { Conversation, Message, MessagePart, ToolCall } from '../types/interfaces';
 import { getMessageAttachments, getMessageParts } from './message-parts';
+import { formatUnifiedDiff } from './diff';
 import { formatBytes } from './utils';
 
 function makeFence(content: string, info = ''): string {
@@ -205,10 +206,20 @@ export function formatConversationAsMarkdown(
     if (attachments.length > 0) {
       const attLines = attachments.map(att => {
         if (att.type === 'generated-image') {
+          if (att.compression) {
+            return `- Compressed image: \`${att.name}\` (${att.compression.format.toUpperCase()}, ${formatBytes(att.compression.originalBytes)} → ${formatBytes(att.compression.compressedBytes)})`;
+          }
           return `- Generated image: \`${att.name}\`${att.prompt ? ` (prompt: "${att.prompt}")` : ''}`;
         }
         if (att.type === 'diagram') {
           return `- Diagram: **${att.title}**\n\n${makeFence(att.mermaidCode, 'mermaid')}`;
+        }
+        if (att.type === 'diff') {
+          const patch = formatUnifiedDiff(att.before, att.after, {
+            beforeLabel: att.beforeLabel,
+            afterLabel: att.afterLabel,
+          });
+          return `- Diff: **${att.title}** (\`${att.beforeLabel}\` → \`${att.afterLabel}\`, +${att.additions} / -${att.deletions})\n\n${makeFence(patch.trimEnd(), 'diff')}`;
         }
         if (att.type === 'widget') {
           const widgetSections: string[] = [

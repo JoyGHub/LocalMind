@@ -7,11 +7,12 @@
 
 ## Properties
 
-| Property           | Attribute   | Description | Type     | Default              |
-| ------------------ | ----------- | ----------- | -------- | -------------------- |
-| `alt`              | `alt`       |             | `string` | `'Fullscreen image'` |
-| `fileName`         | `file-name` |             | `string` | `undefined`          |
-| `src` _(required)_ | `src`       |             | `string` | `undefined`          |
+| Property                | Attribute                 | Description | Type     | Default              |
+| ----------------------- | ------------------------- | ----------- | -------- | -------------------- |
+| `alt`                   | `alt`                     |             | `string` | `'Fullscreen image'` |
+| `fileName`              | `file-name`               |             | `string` | `undefined`          |
+| `originalDownloadLabel` | `original-download-label` |             | `string` | `undefined`          |
+| `src` _(required)_      | `src`                     |             | `string` | `undefined`          |
 
 
 ## Events

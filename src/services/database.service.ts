@@ -324,6 +324,10 @@ export class DatabaseService {
       .map(result => result.memory);
   }
 
+  async getMemory(id: string): Promise<Memory | undefined> {
+    return db.memories.get(id);
+  }
+
   async addMemory(content: string): Promise<Memory> {
     const memory: Memory = {
       id: crypto.randomUUID(),
@@ -332,6 +336,18 @@ export class DatabaseService {
     };
     await db.memories.add(memory);
     return memory;
+  }
+
+  async updateMemory(id: string, content: string): Promise<Memory | undefined> {
+    const trimmed = content.trim();
+    const existing = await db.memories.get(id);
+    if (!existing) return undefined;
+    const updated: Memory = {
+      ...existing,
+      content: trimmed,
+    };
+    await db.memories.put(updated);
+    return updated;
   }
 
   async deleteMemory(id: string): Promise<void> {

@@ -1,5 +1,5 @@
 import { Component, Event, EventEmitter, h, Listen, Prop, State } from '@stencil/core';
-import { copyImageToClipboard, downloadImageAsFormat, ImageDownloadFormat } from '../../../utils/image-download';
+import { copyImageToClipboard, downloadImageAsFormat, downloadOriginalImage, ImageDownloadFormat } from '../../../utils/image-download';
 
 const IMAGE_DOWNLOAD_FORMATS: ImageDownloadFormat[] = ['png', 'jpg', 'webp', 'bmp', 'gif', 'ico'];
 
@@ -19,6 +19,7 @@ export class LocalMindFullscreenImage {
   @Prop() src!: string;
   @Prop() alt = 'Fullscreen image';
   @Prop() fileName?: string;
+  @Prop() originalDownloadLabel?: string;
 
   @Event() closeFullscreen!: EventEmitter<void>;
 
@@ -89,6 +90,12 @@ export class LocalMindFullscreenImage {
 
     if (value === 'copy') {
       void this.handleCopyImage();
+      return;
+    }
+
+    if (value === 'original') {
+      this.dropdownEl?.hide?.();
+      void downloadOriginalImage(this.src, this.fileName);
       return;
     }
 
@@ -207,6 +214,9 @@ export class LocalMindFullscreenImage {
                 <sl-icon slot="prefix" name="download"></sl-icon>
                 Download
                 <sl-menu slot="submenu">
+                  {this.originalDownloadLabel && (
+                    <sl-menu-item value="original">{this.originalDownloadLabel}</sl-menu-item>
+                  )}
                   {IMAGE_DOWNLOAD_FORMATS.map(format => (
                     <sl-menu-item value={format}>{format.toUpperCase()}</sl-menu-item>
                   ))}

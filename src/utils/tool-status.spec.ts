@@ -48,6 +48,13 @@ describe('tool-status', () => {
     const askPast = getToolStatus({ function: { name: 'ask_user', arguments: { question: 'Favorite color?' } } }, 'past');
     expect(renderParts(askPresent.parts)).toBe('Asking Favorite color?…');
     expect(renderParts(askPast.parts)).toBe('Asked Favorite color?');
+
+    expect(renderParts(getToolStatus({ function: { name: 'update_memory', arguments: {} } }, 'present').parts)).toBe('Updating a memory…');
+    expect(renderParts(getToolStatus({ function: { name: 'update_memory', arguments: {} } }, 'past').parts)).toBe('Updated a memory');
+    expect(renderParts(getToolStatus({ function: { name: 'delete_memory', arguments: {} } }, 'present').parts)).toBe('Deleting a memory…');
+    expect(renderParts(getToolStatus({ function: { name: 'delete_memory', arguments: {} } }, 'past').parts)).toBe('Deleted a memory');
+    expect(renderParts(getToolStatus({ function: { name: 'render_diff', arguments: { title: 'Config update' } } }, 'past').parts)).toBe('Created diff Config update');
+    expect(renderParts(getToolStatus({ function: { name: 'compress_image', arguments: { format: 'webp' } } }, 'past').parts)).toBe('Compressed image as WEBP');
   });
 
   it('handles unknown tools and missing arguments cleanly', () => {

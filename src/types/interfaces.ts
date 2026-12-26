@@ -63,6 +63,38 @@ export interface WidgetAttachment {
   loadError?: string;
 }
 
+export interface DiffAttachment {
+  type: 'diff';
+  id: string;
+  title: string;
+  beforeLabel: string;
+  afterLabel: string;
+  before: string;
+  after: string;
+  language?: string;
+  viewMode?: 'split' | 'unified';
+  additions: number;
+  deletions: number;
+  hunkCount: number;
+  isIdentical: boolean;
+  truncated?: boolean;
+}
+
+export interface CompressedImageMetadata {
+  format: 'webp' | 'jpeg' | 'png';
+  originalFormat?: string;
+  originalBytes: number;
+  compressedBytes: number;
+  savedBytes: number;
+  savedPercent: number;
+  originalWidth: number;
+  originalHeight: number;
+  quality?: number;
+  metadataStripped: boolean;
+  targetSizeKb?: number;
+  targetMet?: boolean;
+}
+
 export type MessageAttachment =
   | {
       type: 'diagram';
@@ -70,6 +102,7 @@ export type MessageAttachment =
       mermaidCode: string;
     }
   | WidgetAttachment
+  | DiffAttachment
   | {
       name: string;
       size?: string;
@@ -83,6 +116,7 @@ export type MessageAttachment =
       steps?: number;
       mode?: 'txt2img' | 'img2img' | 'ref_edit';
       strength?: number;
+      compression?: CompressedImageMetadata;
     }
   | {
       name: string;

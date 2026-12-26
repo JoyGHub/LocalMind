@@ -43,6 +43,7 @@ if __package__:
     load_catalog,
     refresh_catalog,
   )
+  from .image_compression import compress_image
   from .ocr import extract_image_text
   from .reverse_image_search import SerpApiError, get_serpapi_account, search_image_with_serpapi
   from .secrets_store import delete_secret, get_secrets_status, get_storage_backend_name, set_secret
@@ -78,6 +79,7 @@ else:
     load_catalog,
     refresh_catalog,
   )
+  from image_compression import compress_image
   from ocr import extract_image_text
   from reverse_image_search import SerpApiError, get_serpapi_account, search_image_with_serpapi
   from secrets_store import delete_secret, get_secrets_status, get_storage_backend_name, set_secret
@@ -276,6 +278,23 @@ def extract_image_text_route():
   except Exception as error:
     app.logger.exception("OCR extraction failed")
     return jsonify({"error": f"OCR extraction failed: {error}"}), 500
+
+  return jsonify(result)
+
+
+@app.route("/api/tools/compress_image", methods=["POST"])
+def compress_image_route():
+  data = request.get_json(silent=True)
+  if not isinstance(data, dict):
+    return jsonify({"error": "A JSON request body is required"}), 400
+
+  try:
+    result = compress_image(data)
+  except ValueError as error:
+    return jsonify({"error": str(error)}), 400
+  except Exception as error:
+    app.logger.exception("Image compression failed")
+    return jsonify({"error": f"Image compression failed: {error}"}), 500
 
   return jsonify(result)
 

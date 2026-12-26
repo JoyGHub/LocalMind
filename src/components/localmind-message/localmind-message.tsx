@@ -1,5 +1,5 @@
 import { Component, Element, Event, EventEmitter, h, Listen, Prop, State, Watch } from '@stencil/core';
-import { CodeExecutionSandboxMode, Message, MessageAttachment, MessagePart, WidgetAttachment } from '../../types/interfaces';
+import { CodeExecutionSandboxMode, DiffAttachment, Message, MessageAttachment, MessagePart, WidgetAttachment } from '../../types/interfaces';
 import { MarkdownService } from '../../services/markdown.service';
 import { getMessageAttachments } from '../../utils/message-parts';
 import { toImageDataUri } from '../../utils/conversation-images';
@@ -33,7 +33,12 @@ export class LocalMindMessage {
   @State() isEditing = false;
 
   @Event({ bubbles: true, composed: true }) editUserMessageEvent!: EventEmitter<{ messageId: string; content: string }>;
-  @Event({ bubbles: true, composed: true }) fullscreenImageRequested!: EventEmitter<{ src: string; alt: string; fileName?: string }>;
+  @Event({ bubbles: true, composed: true }) fullscreenImageRequested!: EventEmitter<{
+    src: string;
+    alt: string;
+    fileName?: string;
+    originalDownloadLabel?: string;
+  }>;
   @Event({ bubbles: true, composed: true }) fullscreenDiagramRequested!: EventEmitter<{ svg: string; title: string; fileName?: string }>;
 
   previousResponseText: string | null = null;
@@ -62,13 +67,21 @@ export class LocalMindMessage {
     this.editUserMessageEvent.emit({ messageId: this.message.id, content: event.detail });
   };
 
-  openFullscreenImage = (src: string, alt: string, fileName?: string) => {
-    this.fullscreenImageRequested.emit({ src, alt, fileName });
+  openFullscreenImage = (src: string, alt: string, fileName?: string, originalDownloadLabel?: string) => {
+    this.fullscreenImageRequested.emit({ src, alt, fileName, ...(originalDownloadLabel ? { originalDownloadLabel } : {}) });
   };
 
   handleGeneratedImageClick = (event: CustomEvent<Extract<MessageAttachment, { type: 'generated-image' }>>) => {
     const generatedImage = event.detail;
-    this.openFullscreenImage(generatedImage.url, generatedImage.prompt || 'Generated image', generatedImage.name);
+    const originalDownloadLabel = generatedImage.compression
+      ? `Original (${generatedImage.compression.format.toUpperCase()} · ${formatBytes(generatedImage.compression.compressedBytes)})`
+      : undefined;
+    this.openFullscreenImage(
+      generatedImage.url,
+      generatedImage.prompt || 'Generated image',
+      generatedImage.name,
+      originalDownloadLabel,
+    );
   };
 
   handleDiagramFullscreen = (event: CustomEvent<{ svg: string; title: string; fileName: string }>) => {
@@ -241,6 +254,7 @@ export class LocalMindMessage {
     const generatedImages = attachments.filter((attachment): attachment is Extract<MessageAttachment, { type: 'generated-image' }> => attachment.type === 'generated-image');
     const diagrams = attachments.filter((attachment): attachment is Extract<MessageAttachment, { type: 'diagram' }> => attachment.type === 'diagram');
     const widgets = attachments.filter((attachment): attachment is WidgetAttachment => attachment.type === 'widget');
+    const diffs = attachments.filter((attachment): attachment is DiffAttachment => attachment.type === 'diff');
     const attachedImageFiles = (this.message.attachedFiles ?? []).filter(file => file.type?.startsWith('image/'));
     const attachedImageUris = (this.message.images ?? []).map((img, idx) => {
       const fileMeta = attachedImageFiles[idx];
@@ -402,6 +416,13 @@ export class LocalMindMessage {
           ></localmind-widget-card>
         ))}
 
+        {diffs.map((diff, index) => (
+          <localmind-diff-card
+            key={diff.id || `${diff.title}-${index}`}
+            diff={diff}
+          ></localmind-diff-card>
+        ))}
+
         {this.message.toolBudgetPaused && !this.isWritingAnswer && (
           <div class="tool-budget-banner" role="status">
             <div class="tool-budget-info">
@@ -419,7 +440,7 @@ export class LocalMindMessage {
           </div>
         )}
 
-        {this.message.role === 'assistant' && !this.isWritingAnswer && (this.message.content || widgets.length > 0) && (
+        {this.message.role === 'assistant' && !this.isWritingAnswer && (this.message.content || widgets.length > 0 || diffs.length > 0 || generatedImages.length > 0 || diagrams.length > 0) && (
           <localmind-message-actions message={this.message} visible={this.isHovered} isLastMessage={this.isLastMessage}></localmind-message-actions>
         )}
       </div>

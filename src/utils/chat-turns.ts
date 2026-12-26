@@ -106,14 +106,22 @@ function buildUserPromptPreview(message: Message): string {
 
 function summarizeAttachments(attachments: MessageAttachment[], mapCount: number): string {
   if (attachments.length > 0) {
-    const generatedImages = attachments.filter(att => att.type === 'generated-image');
-    if (generatedImages.length === 1) return 'Generated image';
+    const generatedImages = attachments.filter(
+      (att): att is Extract<MessageAttachment, { type: 'generated-image' }> => att.type === 'generated-image',
+    );
+    if (generatedImages.length === 1) return generatedImages[0].compression ? 'Compressed image' : 'Generated image';
     if (generatedImages.length > 1) return `Generated ${generatedImages.length} images`;
 
     const diagram = attachments.find((att): att is Extract<MessageAttachment, { type: 'diagram' }> => att.type === 'diagram');
     if (diagram) {
       const title = collapseWhitespace(diagram.title || '');
       return title ? truncatePreview(`Diagram: ${title}`) : 'Rendered diagram';
+    }
+
+    const diff = attachments.find((att): att is Extract<MessageAttachment, { type: 'diff' }> => att.type === 'diff');
+    if (diff) {
+      const title = collapseWhitespace(diff.title || '');
+      return title ? truncatePreview(`Diff: ${title}`) : 'Rendered diff';
     }
 
     const widget = attachments.find((att): att is Extract<MessageAttachment, { type: 'widget' }> => att.type === 'widget');

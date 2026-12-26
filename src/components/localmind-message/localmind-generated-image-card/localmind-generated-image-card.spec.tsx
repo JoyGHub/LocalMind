@@ -136,4 +136,49 @@ describe('localmind-generated-image-card', () => {
     expect(restoredBackdrop).not.toBeNull();
     expect(restoredBackdrop.getAttribute('src')).toBe('http://localhost:5000/api/image-gen/images/recovered.png');
   });
+
+  it('renders compression summary footer and downloads exact original compressed bytes', async () => {
+    const downloadOriginalSpy = jest.spyOn(imageDownload, 'downloadOriginalImage').mockResolvedValue(undefined);
+    const page = await newSpecPage({
+      components: [LocalMindGeneratedImageCard],
+      html: '<localmind-generated-image-card></localmind-generated-image-card>',
+    });
+
+    page.rootInstance.image = {
+      type: 'generated-image',
+      name: 'photo-compressed.webp',
+      url: 'http://localhost:5000/api/upscale/images/compressed_abc.webp',
+      width: 1200,
+      height: 800,
+      compression: {
+        format: 'webp',
+        originalFormat: 'png',
+        originalBytes: 2_000_000,
+        compressedBytes: 200_000,
+        savedBytes: 1_800_000,
+        savedPercent: 90,
+        originalWidth: 2400,
+        originalHeight: 1600,
+        quality: 80,
+        metadataStripped: true,
+      },
+    };
+    await page.waitForChanges();
+
+    const footer = page.root!.shadowRoot!.querySelector('.compression-footer');
+    expect(footer).not.toBeNull();
+    expect(footer!.textContent).toContain('WEBP');
+    expect(footer!.textContent).toContain('-90.0%');
+    expect(footer!.textContent).toContain('EXIF stripped');
+
+    const btn = footer!.querySelector('.compression-download-btn') as HTMLButtonElement;
+    expect(btn).not.toBeNull();
+    btn.click();
+    expect(downloadOriginalSpy).toHaveBeenCalledWith(
+      'http://localhost:5000/api/upscale/images/compressed_abc.webp',
+      'photo-compressed.webp',
+    );
+
+    downloadOriginalSpy.mockRestore();
+  });
 });

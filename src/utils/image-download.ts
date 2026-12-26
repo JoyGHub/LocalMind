@@ -71,6 +71,25 @@ async function convertImageToBlob(url: string, format: ImageDownloadFormat): Pro
   }
 }
 
+export async function downloadOriginalImage(url: string, fileName?: string): Promise<void> {
+  const response = await fetch(url);
+  if (!response.ok) {
+    throw new Error(`Failed to fetch image (${response.status})`);
+  }
+  const blob = await response.blob();
+  const downloadUrl = URL.createObjectURL(blob);
+  try {
+    const link = document.createElement('a');
+    link.href = downloadUrl;
+    link.download = fileName?.trim() || 'compressed-image';
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+  } finally {
+    URL.revokeObjectURL(downloadUrl);
+  }
+}
+
 export async function downloadImageAsFormat(url: string, format: ImageDownloadFormat, fileName?: string): Promise<void> {
   const convertedBlob = await convertImageToBlob(url, format);
   if (!convertedBlob) return;

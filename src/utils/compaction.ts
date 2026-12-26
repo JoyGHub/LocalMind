@@ -346,6 +346,9 @@ export function serializeMessageForCompaction(
         if (att.type === 'diagram') {
           return `diagram "${att.title}"`;
         }
+        if (att.type === 'diff') {
+          return `diff "${att.title}" (${att.beforeLabel} → ${att.afterLabel}, +${att.additions}/-${att.deletions})`;
+        }
         if (att.type === 'widget') {
           const effectiveState = att.state ?? att.initialState;
           let stateSuffix = '';

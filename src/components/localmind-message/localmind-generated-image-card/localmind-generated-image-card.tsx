@@ -1,6 +1,7 @@
 import { Component, Event, EventEmitter, h, Prop, State, Watch } from '@stencil/core';
 import { MessageAttachment } from '../../../types/interfaces';
-import { downloadImageAsFormat, ImageDownloadFormat } from '../../../utils/image-download';
+import { downloadImageAsFormat, downloadOriginalImage, ImageDownloadFormat } from '../../../utils/image-download';
+import { formatBytes } from '../../../utils/utils';
 
 type GeneratedImageAttachment = Extract<MessageAttachment, { type: 'generated-image' }>;
 
@@ -44,9 +45,19 @@ export class LocalMindGeneratedImageCard {
 
   private handleDownloadSelect = (event: Event) => {
     const customEvent = event as CustomEvent<{ item: { value?: string } }>;
-    const format = customEvent.detail?.item?.value as ImageDownloadFormat | undefined;
-    if (!format || !this.image) return;
-    downloadImageAsFormat(this.image.url, format, this.image.name);
+    const value = customEvent.detail?.item?.value;
+    if (!value || !this.image) return;
+    if (value === 'original') {
+      void downloadOriginalImage(this.image.url, this.image.name);
+      return;
+    }
+    void downloadImageAsFormat(this.image.url, value as ImageDownloadFormat, this.image.name);
+  };
+
+  private handleDirectCompressedDownload = (event: MouseEvent) => {
+    event.stopPropagation();
+    if (!this.image) return;
+    void downloadOriginalImage(this.image.url, this.image.name);
   };
 
   private handleImageClick = () => {
@@ -65,11 +76,22 @@ export class LocalMindGeneratedImageCard {
   render() {
     if (!this.image) return null;
 
+    const compression = this.image.compression;
     const isImg2Img = this.image.mode === 'img2img' || this.image.mode === 'ref_edit';
     const hasResolution = this.image.width !== undefined && this.image.height !== undefined;
     const hasSeed = this.image.seed !== undefined && this.image.seed !== null;
     const hasSteps = this.image.steps !== undefined && this.image.steps !== null;
     const hasDetails = Boolean(this.image.modelName) || isImg2Img || hasResolution || hasSeed || hasSteps;
+    const wasResized = Boolean(
+      compression &&
+        hasResolution &&
+        (compression.originalWidth !== this.image.width || compression.originalHeight !== this.image.height),
+    );
+    const savedPercentText = compression
+      ? compression.savedBytes >= 0
+        ? `-${Math.abs(compression.savedPercent).toFixed(1)}%`
+        : `+${Math.abs(compression.savedPercent).toFixed(1)}%`
+      : '';
 
     return (
       <div class="generated-image-card">
@@ -137,6 +159,11 @@ export class LocalMindGeneratedImageCard {
                   <sl-icon name="download"></sl-icon>
                 </span>
                 <sl-menu ref={this.setDownloadMenuRef}>
+                  {compression && (
+                    <sl-menu-item value="original">
+                      Original ({compression.format.toUpperCase()} · {formatBytes(compression.compressedBytes)})
+                    </sl-menu-item>
+                  )}
                   <sl-menu-item value="png">PNG</sl-menu-item>
                   <sl-menu-item value="jpg">JPG</sl-menu-item>
                   <sl-menu-item value="webp">WEBP</sl-menu-item>
@@ -148,6 +175,48 @@ export class LocalMindGeneratedImageCard {
             </div>
           </div>
         </div>
+        {compression && (
+          <div class="compression-footer">
+            <div class="compression-stats">
+              <span class="compression-format-pill">{compression.format.toUpperCase()}</span>
+              <span class="compression-sizes">
+                {formatBytes(compression.originalBytes)} → <strong>{formatBytes(compression.compressedBytes)}</strong>
+              </span>
+              <span
+                class={{
+                  'compression-delta-pill': true,
+                  'is-saved': compression.savedBytes > 0,
+                  'is-neutral': compression.savedBytes <= 0,
+                }}
+              >
+                {savedPercentText}
+              </span>
+              {hasResolution && (
+                <span class="compression-meta-item">
+                  {wasResized
+                    ? `${compression.originalWidth}×${compression.originalHeight} → ${this.image.width}×${this.image.height}`
+                    : `${this.image.width}×${this.image.height}`}
+                </span>
+              )}
+              {typeof compression.quality === 'number' && compression.format !== 'png' && (
+                <span class="compression-meta-item">Q{compression.quality}</span>
+              )}
+              {compression.metadataStripped && <span class="compression-meta-item">EXIF stripped</span>}
+              {compression.targetMet === false && compression.targetSizeKb !== undefined && (
+                <span class="compression-warn-pill">Target {compression.targetSizeKb} KB not met</span>
+              )}
+            </div>
+            <button
+              type="button"
+              class="compression-download-btn"
+              onClick={this.handleDirectCompressedDownload}
+              aria-label={`Download compressed ${compression.format.toUpperCase()} image`}
+            >
+              <sl-icon name="download" aria-hidden="true"></sl-icon>
+              <span>Download {compression.format.toUpperCase()}</span>
+            </button>
+          </div>
+        )}
       </div>
     );
   }

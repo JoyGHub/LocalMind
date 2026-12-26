@@ -214,6 +214,14 @@ export class ChatService {
         error: customError ?? 'Saving this memory was denied by the user. Do not retry add_memory automatically.',
       };
     }
+    if (toolName === 'delete_memory') {
+      return {
+        status: 'error',
+        success: false,
+        denied: true,
+        error: customError ?? 'Deleting this memory was denied by the user. Do not retry delete_memory automatically.',
+      };
+    }
     if (toolName === 'fetch_web_page') {
       return {
         url: String(call.function.arguments?.url || ''),
@@ -692,7 +700,7 @@ export class ChatService {
         ? 'When the user asks what you remember about them, asks for all saved memories, or wants a complete overview, call get_all_memories once and report the returned memories. Do not make repeated searches, single-letter/common-word queries, or extra tool calls to check completeness. Use search_memories only for a specific factual question that may match a subset of memories; if it returns no results, report that no matching memory was found without trying broad or alternative queries.'
         : '',
       settingsState.saveMemories && memoryToolsAllowed
-        ? 'When the user explicitly asks you to remember something, or shares a useful stable preference or fact, save a concise memory with add_memory. Do not save sensitive information unless the user explicitly asks.'
+        ? 'When the user explicitly asks you to remember something, or shares a useful stable preference or fact, save a concise memory with add_memory. Do not save sensitive information unless the user explicitly asks. When a previously saved memory needs correction or updating, look up its ID with search_memories or get_all_memories and update it with update_memory. When the user asks to forget or remove a saved memory, look up its ID first and call delete_memory (which requires user approval).'
         : '',
     ]
       .filter(Boolean)
@@ -824,9 +832,11 @@ export class ChatService {
               }
             : undefined;
         const ocrActive = Boolean(hasTools);
+        const compressImageActive = Boolean(hasTools);
         const visionHintActions: string[] = [];
         if (imageGenActive) visionHintActions.push('pass the image ID (e.g. "img_1") to `generate_image` when editing or transforming an image');
         if (upscalerActive) visionHintActions.push('call `upscale_image` when asked to upscale or enhance an image');
+        if (compressImageActive) visionHintActions.push('call `compress_image` when asked to compress, shrink, resize, or convert an image');
         if (ocrActive) visionHintActions.push('call `extract_image_text` when asked to read or extract text from an image');
         if (reverseImageSearchActive) visionHintActions.push('call `reverse_image_search` when asked to identify what, who, where, or what source an image is from');
         const visionNote =
@@ -834,13 +844,14 @@ export class ChatService {
             ? ''
             : `\nNote: This chat model cannot inspect image pixels directly; rely on the user request and ${visionHintActions.join(', or ')}.`;
         const imageContextMessage: Message | undefined =
-          (imageGenActive || upscalerActive || ocrActive || reverseImageSearchActive) && conversationImages.length > 0
+          (imageGenActive || upscalerActive || compressImageActive || ocrActive || reverseImageSearchActive) && conversationImages.length > 0
             ? {
                 id: nanoid(),
                 role: 'system',
                 content: `${formatConversationImagesContext(conversationImages, {
                   includeImageGen: imageGenActive,
                   includeUpscaler: upscalerActive,
+                  includeCompress: compressImageActive,
                   includeOcr: ocrActive,
                   includeReverseImageSearch: reverseImageSearchActive,
                 })}${visionNote}`,

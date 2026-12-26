@@ -23,12 +23,12 @@
 
 ## Events
 
-| Event                        | Description | Type                                                              |
-| ---------------------------- | ----------- | ----------------------------------------------------------------- |
-| `continueWorkflowRequested`  |             | `CustomEvent<{ assistantMessageId: string; }>`                    |
-| `editUserMessageEvent`       |             | `CustomEvent<{ messageId: string; content: string; }>`            |
-| `fullscreenDiagramRequested` |             | `CustomEvent<{ svg: string; title: string; fileName?: string; }>` |
-| `fullscreenImageRequested`   |             | `CustomEvent<{ src: string; alt: string; fileName?: string; }>`   |
+| Event                        | Description | Type                                                                                            |
+| ---------------------------- | ----------- | ----------------------------------------------------------------------------------------------- |
+| `continueWorkflowRequested`  |             | `CustomEvent<{ assistantMessageId: string; }>`                                                  |
+| `editUserMessageEvent`       |             | `CustomEvent<{ messageId: string; content: string; }>`                                          |
+| `fullscreenDiagramRequested` |             | `CustomEvent<{ svg: string; title: string; fileName?: string; }>`                               |
+| `fullscreenImageRequested`   |             | `CustomEvent<{ src: string; alt: string; fileName?: string; originalDownloadLabel?: string; }>` |
 
 
 ## Dependencies
@@ -50,6 +50,7 @@
 - [localmind-generated-image-card](localmind-generated-image-card)
 - [localmind-diagram-card](localmind-diagram-card)
 - [localmind-widget-card](localmind-widget-card)
+- [localmind-diff-card](localmind-diff-card)
 
 ### Graph
 ```mermaid
@@ -65,6 +66,7 @@ graph TD;
   localmind-message --> localmind-generated-image-card
   localmind-message --> localmind-diagram-card
   localmind-message --> localmind-widget-card
+  localmind-message --> localmind-diff-card
   localmind-code-execution --> localmind-code-download
   localmind-message-actions --> localmind-message-stats
   localmind-work-summary --> localmind-question-card

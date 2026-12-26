@@ -50,6 +50,14 @@ const PRELOAD_SHOELACE_ICONS = [
   'code-slash',
   'arrows-fullscreen',
   'arrow-counterclockwise',
+  'trash',
+  'pencil-square',
+  'file-diff',
+  'file-earmark-zip',
+  'arrows-expand',
+  'check-lg',
+  'copy',
+  'x-lg',
 ];
 
 registerIconLibrary('default', {

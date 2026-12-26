@@ -8,7 +8,7 @@ import { HTMLStencilElement, JSXBase } from "@stencil/core/internal";
 import { StatusPart } from "./utils/tool-status";
 import { ChatTurn } from "./utils/chat-turns";
 import { TurnSelectDetail } from "./components/localmind-chat-navigator/localmind-chat-navigator";
-import { CodeExecutionSandboxMode, LocalMindSettings, Message, OllamaModel, ProjectSource, SendMessageShortcut, SnowfallMode, ThinkingLevel, ToolCall, TranscriptionComputeType, TranscriptionDeviceType, UnitSystem, WidgetAttachment } from "./types/interfaces";
+import { CodeExecutionSandboxMode, DiffAttachment, LocalMindSettings, Message, OllamaModel, ProjectSource, SendMessageShortcut, SnowfallMode, ThinkingLevel, ToolCall, TranscriptionComputeType, TranscriptionDeviceType, UnitSystem, WidgetAttachment } from "./types/interfaces";
 import { MapWidgetData } from "./utils/utility";
 import { OllamaModel as OllamaModel1 } from "./components";
 import { SearchConversationSelection } from "./services/conversation-search.service";
@@ -16,7 +16,7 @@ import { WorkStep } from "./utils/workflow-view";
 export { StatusPart } from "./utils/tool-status";
 export { ChatTurn } from "./utils/chat-turns";
 export { TurnSelectDetail } from "./components/localmind-chat-navigator/localmind-chat-navigator";
-export { CodeExecutionSandboxMode, LocalMindSettings, Message, OllamaModel, ProjectSource, SendMessageShortcut, SnowfallMode, ThinkingLevel, ToolCall, TranscriptionComputeType, TranscriptionDeviceType, UnitSystem, WidgetAttachment } from "./types/interfaces";
+export { CodeExecutionSandboxMode, DiffAttachment, LocalMindSettings, Message, OllamaModel, ProjectSource, SendMessageShortcut, SnowfallMode, ThinkingLevel, ToolCall, TranscriptionComputeType, TranscriptionDeviceType, UnitSystem, WidgetAttachment } from "./types/interfaces";
 export { MapWidgetData } from "./utils/utility";
 export { OllamaModel as OllamaModel1 } from "./components";
 export { SearchConversationSelection } from "./services/conversation-search.service";
@@ -120,14 +120,24 @@ export namespace Components {
         "diagram": DiagramAttachment;
         "messageId": string;
     }
+    interface LocalmindDiffCard {
+        "diff": DiffAttachment;
+        "fullscreen": boolean;
+        "initialViewMode"?: 'split' | 'unified';
+    }
     interface LocalmindFullscreenDiagram {
         "diagramTitle": string;
         "fileName"?: string;
         "svg": string;
     }
+    interface LocalmindFullscreenDiff {
+        "diff": DiffAttachment;
+        "initialViewMode"?: 'split' | 'unified';
+    }
     interface LocalmindFullscreenImage {
         "alt": string;
         "fileName"?: string;
+        "originalDownloadLabel"?: string;
         "src": string;
     }
     interface LocalmindFullscreenWidget {
@@ -396,9 +406,17 @@ export interface LocalmindDiagramCardCustomEvent<T> extends CustomEvent<T> {
     detail: T;
     target: HTMLLocalmindDiagramCardElement;
 }
+export interface LocalmindDiffCardCustomEvent<T> extends CustomEvent<T> {
+    detail: T;
+    target: HTMLLocalmindDiffCardElement;
+}
 export interface LocalmindFullscreenDiagramCustomEvent<T> extends CustomEvent<T> {
     detail: T;
     target: HTMLLocalmindFullscreenDiagramElement;
+}
+export interface LocalmindFullscreenDiffCustomEvent<T> extends CustomEvent<T> {
+    detail: T;
+    target: HTMLLocalmindFullscreenDiffElement;
 }
 export interface LocalmindFullscreenImageCustomEvent<T> extends CustomEvent<T> {
     detail: T;
@@ -714,6 +732,27 @@ declare global {
         prototype: HTMLLocalmindDiagramCardElement;
         new (): HTMLLocalmindDiagramCardElement;
     };
+    interface HTMLLocalmindDiffCardElementEventMap {
+        "fullscreenDiffRequested": {
+    diff: DiffAttachment;
+    viewMode: 'split' | 'unified';
+  };
+        "closeFullscreen": void;
+    }
+    interface HTMLLocalmindDiffCardElement extends Components.LocalmindDiffCard, HTMLStencilElement {
+        addEventListener<K extends keyof HTMLLocalmindDiffCardElementEventMap>(type: K, listener: (this: HTMLLocalmindDiffCardElement, ev: LocalmindDiffCardCustomEvent<HTMLLocalmindDiffCardElementEventMap[K]>) => any, options?: boolean | AddEventListenerOptions): void;
+        addEventListener<K extends keyof DocumentEventMap>(type: K, listener: (this: Document, ev: DocumentEventMap[K]) => any, options?: boolean | AddEventListenerOptions): void;
+        addEventListener<K extends keyof HTMLElementEventMap>(type: K, listener: (this: HTMLElement, ev: HTMLElementEventMap[K]) => any, options?: boolean | AddEventListenerOptions): void;
+        addEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | AddEventListenerOptions): void;
+        removeEventListener<K extends keyof HTMLLocalmindDiffCardElementEventMap>(type: K, listener: (this: HTMLLocalmindDiffCardElement, ev: LocalmindDiffCardCustomEvent<HTMLLocalmindDiffCardElementEventMap[K]>) => any, options?: boolean | EventListenerOptions): void;
+        removeEventListener<K extends keyof DocumentEventMap>(type: K, listener: (this: Document, ev: DocumentEventMap[K]) => any, options?: boolean | EventListenerOptions): void;
+        removeEventListener<K extends keyof HTMLElementEventMap>(type: K, listener: (this: HTMLElement, ev: HTMLElementEventMap[K]) => any, options?: boolean | EventListenerOptions): void;
+        removeEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | EventListenerOptions): void;
+    }
+    var HTMLLocalmindDiffCardElement: {
+        prototype: HTMLLocalmindDiffCardElement;
+        new (): HTMLLocalmindDiffCardElement;
+    };
     interface HTMLLocalmindFullscreenDiagramElementEventMap {
         "closeFullscreen": void;
     }
@@ -730,6 +769,23 @@ declare global {
     var HTMLLocalmindFullscreenDiagramElement: {
         prototype: HTMLLocalmindFullscreenDiagramElement;
         new (): HTMLLocalmindFullscreenDiagramElement;
+    };
+    interface HTMLLocalmindFullscreenDiffElementEventMap {
+        "closeFullscreen": void;
+    }
+    interface HTMLLocalmindFullscreenDiffElement extends Components.LocalmindFullscreenDiff, HTMLStencilElement {
+        addEventListener<K extends keyof HTMLLocalmindFullscreenDiffElementEventMap>(type: K, listener: (this: HTMLLocalmindFullscreenDiffElement, ev: LocalmindFullscreenDiffCustomEvent<HTMLLocalmindFullscreenDiffElementEventMap[K]>) => any, options?: boolean | AddEventListenerOptions): void;
+        addEventListener<K extends keyof DocumentEventMap>(type: K, listener: (this: Document, ev: DocumentEventMap[K]) => any, options?: boolean | AddEventListenerOptions): void;
+        addEventListener<K extends keyof HTMLElementEventMap>(type: K, listener: (this: HTMLElement, ev: HTMLElementEventMap[K]) => any, options?: boolean | AddEventListenerOptions): void;
+        addEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | AddEventListenerOptions): void;
+        removeEventListener<K extends keyof HTMLLocalmindFullscreenDiffElementEventMap>(type: K, listener: (this: HTMLLocalmindFullscreenDiffElement, ev: LocalmindFullscreenDiffCustomEvent<HTMLLocalmindFullscreenDiffElementEventMap[K]>) => any, options?: boolean | EventListenerOptions): void;
+        removeEventListener<K extends keyof DocumentEventMap>(type: K, listener: (this: Document, ev: DocumentEventMap[K]) => any, options?: boolean | EventListenerOptions): void;
+        removeEventListener<K extends keyof HTMLElementEventMap>(type: K, listener: (this: HTMLElement, ev: HTMLElementEventMap[K]) => any, options?: boolean | EventListenerOptions): void;
+        removeEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | EventListenerOptions): void;
+    }
+    var HTMLLocalmindFullscreenDiffElement: {
+        prototype: HTMLLocalmindFullscreenDiffElement;
+        new (): HTMLLocalmindFullscreenDiffElement;
     };
     interface HTMLLocalmindFullscreenImageElementEventMap {
         "closeFullscreen": void;
@@ -820,7 +876,12 @@ declare global {
     interface HTMLLocalmindMessageElementEventMap {
         "continueWorkflowRequested": { assistantMessageId: string };
         "editUserMessageEvent": { messageId: string; content: string };
-        "fullscreenImageRequested": { src: string; alt: string; fileName?: string };
+        "fullscreenImageRequested": {
+    src: string;
+    alt: string;
+    fileName?: string;
+    originalDownloadLabel?: string;
+  };
         "fullscreenDiagramRequested": { svg: string; title: string; fileName?: string };
     }
     interface HTMLLocalmindMessageElement extends Components.LocalmindMessage, HTMLStencilElement {
@@ -1351,7 +1412,9 @@ declare global {
         "localmind-create-project-modal": HTMLLocalmindCreateProjectModalElement;
         "localmind-delete-modal": HTMLLocalmindDeleteModalElement;
         "localmind-diagram-card": HTMLLocalmindDiagramCardElement;
+        "localmind-diff-card": HTMLLocalmindDiffCardElement;
         "localmind-fullscreen-diagram": HTMLLocalmindFullscreenDiagramElement;
+        "localmind-fullscreen-diff": HTMLLocalmindFullscreenDiffElement;
         "localmind-fullscreen-image": HTMLLocalmindFullscreenImageElement;
         "localmind-fullscreen-widget": HTMLLocalmindFullscreenWidgetElement;
         "localmind-generated-image-card": HTMLLocalmindGeneratedImageCardElement;
@@ -1518,16 +1581,32 @@ declare namespace LocalJSX {
         "messageId"?: string;
         "onFullscreenDiagram"?: (event: LocalmindDiagramCardCustomEvent<{ svg: string; title: string; fileName: string }>) => void;
     }
+    interface LocalmindDiffCard {
+        "diff": DiffAttachment;
+        "fullscreen"?: boolean;
+        "initialViewMode"?: 'split' | 'unified';
+        "onCloseFullscreen"?: (event: LocalmindDiffCardCustomEvent<void>) => void;
+        "onFullscreenDiffRequested"?: (event: LocalmindDiffCardCustomEvent<{
+    diff: DiffAttachment;
+    viewMode: 'split' | 'unified';
+  }>) => void;
+    }
     interface LocalmindFullscreenDiagram {
         "diagramTitle"?: string;
         "fileName"?: string;
         "onCloseFullscreen"?: (event: LocalmindFullscreenDiagramCustomEvent<void>) => void;
         "svg": string;
     }
+    interface LocalmindFullscreenDiff {
+        "diff": DiffAttachment;
+        "initialViewMode"?: 'split' | 'unified';
+        "onCloseFullscreen"?: (event: LocalmindFullscreenDiffCustomEvent<void>) => void;
+    }
     interface LocalmindFullscreenImage {
         "alt"?: string;
         "fileName"?: string;
         "onCloseFullscreen"?: (event: LocalmindFullscreenImageCustomEvent<void>) => void;
+        "originalDownloadLabel"?: string;
         "src": string;
     }
     interface LocalmindFullscreenWidget {
@@ -1567,7 +1646,12 @@ declare namespace LocalJSX {
         "onContinueWorkflowRequested"?: (event: LocalmindMessageCustomEvent<{ assistantMessageId: string }>) => void;
         "onEditUserMessageEvent"?: (event: LocalmindMessageCustomEvent<{ messageId: string; content: string }>) => void;
         "onFullscreenDiagramRequested"?: (event: LocalmindMessageCustomEvent<{ svg: string; title: string; fileName?: string }>) => void;
-        "onFullscreenImageRequested"?: (event: LocalmindMessageCustomEvent<{ src: string; alt: string; fileName?: string }>) => void;
+        "onFullscreenImageRequested"?: (event: LocalmindMessageCustomEvent<{
+    src: string;
+    alt: string;
+    fileName?: string;
+    originalDownloadLabel?: string;
+  }>) => void;
         "projectSourcesCount"?: number;
         "workflowMessages"?: Message[];
     }
@@ -1808,7 +1892,9 @@ declare namespace LocalJSX {
         "localmind-create-project-modal": LocalmindCreateProjectModal;
         "localmind-delete-modal": LocalmindDeleteModal;
         "localmind-diagram-card": LocalmindDiagramCard;
+        "localmind-diff-card": LocalmindDiffCard;
         "localmind-fullscreen-diagram": LocalmindFullscreenDiagram;
+        "localmind-fullscreen-diff": LocalmindFullscreenDiff;
         "localmind-fullscreen-image": LocalmindFullscreenImage;
         "localmind-fullscreen-widget": LocalmindFullscreenWidget;
         "localmind-generated-image-card": LocalmindGeneratedImageCard;
@@ -1881,7 +1967,9 @@ declare module "@stencil/core" {
             "localmind-create-project-modal": LocalJSX.LocalmindCreateProjectModal & JSXBase.HTMLAttributes<HTMLLocalmindCreateProjectModalElement>;
             "localmind-delete-modal": LocalJSX.LocalmindDeleteModal & JSXBase.HTMLAttributes<HTMLLocalmindDeleteModalElement>;
             "localmind-diagram-card": LocalJSX.LocalmindDiagramCard & JSXBase.HTMLAttributes<HTMLLocalmindDiagramCardElement>;
+            "localmind-diff-card": LocalJSX.LocalmindDiffCard & JSXBase.HTMLAttributes<HTMLLocalmindDiffCardElement>;
             "localmind-fullscreen-diagram": LocalJSX.LocalmindFullscreenDiagram & JSXBase.HTMLAttributes<HTMLLocalmindFullscreenDiagramElement>;
+            "localmind-fullscreen-diff": LocalJSX.LocalmindFullscreenDiff & JSXBase.HTMLAttributes<HTMLLocalmindFullscreenDiffElement>;
             "localmind-fullscreen-image": LocalJSX.LocalmindFullscreenImage & JSXBase.HTMLAttributes<HTMLLocalmindFullscreenImageElement>;
             "localmind-fullscreen-widget": LocalJSX.LocalmindFullscreenWidget & JSXBase.HTMLAttributes<HTMLLocalmindFullscreenWidgetElement>;
             "localmind-generated-image-card": LocalJSX.LocalmindGeneratedImageCard & JSXBase.HTMLAttributes<HTMLLocalmindGeneratedImageCardElement>;

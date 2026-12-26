@@ -86,7 +86,16 @@ def _serve_safe_image(directory: Path, filename: str):
     if target.parent != base_dir or not target.is_file():
         return jsonify({"error": "Image not found"}), 404
 
-    mimetype = "image/png" if target.suffix.lower() == ".png" else None
+    suffix = target.suffix.lower()
+    mimetype = (
+        "image/png"
+        if suffix == ".png"
+        else "image/jpeg"
+        if suffix in {".jpg", ".jpeg"}
+        else "image/webp"
+        if suffix == ".webp"
+        else None
+    )
     return send_from_directory(str(base_dir), target.name, mimetype=mimetype)
 
 

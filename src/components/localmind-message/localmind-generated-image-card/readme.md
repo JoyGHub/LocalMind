@@ -7,16 +7,16 @@
 
 ## Properties
 
-| Property             | Attribute | Description | Type                                                                                                                                                                                                                                          | Default     |
-| -------------------- | --------- | ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- |
-| `image` _(required)_ | --        |             | `{ name: string; size?: string; url: string; type: "generated-image"; prompt?: string; modelName?: string; width?: number; height?: number; seed?: number; steps?: number; mode?: "txt2img" \| "img2img" \| "ref_edit"; strength?: number; }` | `undefined` |
+| Property             | Attribute | Description | Type                                                                                                                                                                                                                                                                                 | Default     |
+| -------------------- | --------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------- |
+| `image` _(required)_ | --        |             | `{ name: string; size?: string; url: string; type: "generated-image"; prompt?: string; modelName?: string; width?: number; height?: number; seed?: number; steps?: number; mode?: "txt2img" \| "img2img" \| "ref_edit"; strength?: number; compression?: CompressedImageMetadata; }` | `undefined` |
 
 
 ## Events
 
-| Event        | Description | Type                                                                                                                                                                                                                                                       |
-| ------------ | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `imageClick` |             | `CustomEvent<{ name: string; size?: string; url: string; type: "generated-image"; prompt?: string; modelName?: string; width?: number; height?: number; seed?: number; steps?: number; mode?: "txt2img" \| "img2img" \| "ref_edit"; strength?: number; }>` |
+| Event        | Description | Type                                                                                                                                                                                                                                                                                              |
+| ------------ | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `imageClick` |             | `CustomEvent<{ name: string; size?: string; url: string; type: "generated-image"; prompt?: string; modelName?: string; width?: number; height?: number; seed?: number; steps?: number; mode?: "txt2img" \| "img2img" \| "ref_edit"; strength?: number; compression?: CompressedImageMetadata; }>` |
 
 
 ## Dependencies

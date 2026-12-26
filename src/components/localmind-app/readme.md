@@ -23,6 +23,7 @@
 - [localmind-models](../localmind-models)
 - [localmind-fullscreen-image](../localmind-message/localmind-fullscreen-image)
 - [localmind-fullscreen-diagram](../localmind-message/localmind-fullscreen-diagram)
+- [localmind-fullscreen-diff](../localmind-message/localmind-fullscreen-diff)
 - [localmind-fullscreen-widget](../localmind-message/localmind-fullscreen-widget)
 - [localmind-widget-source-modal](../localmind-message/localmind-widget-source-modal)
 
@@ -43,6 +44,7 @@ graph TD;
   localmind-app --> localmind-models
   localmind-app --> localmind-fullscreen-image
   localmind-app --> localmind-fullscreen-diagram
+  localmind-app --> localmind-fullscreen-diff
   localmind-app --> localmind-fullscreen-widget
   localmind-app --> localmind-widget-source-modal
   localmind-sidebar --> localmind-history
@@ -93,6 +95,7 @@ graph TD;
   localmind-message --> localmind-generated-image-card
   localmind-message --> localmind-diagram-card
   localmind-message --> localmind-widget-card
+  localmind-message --> localmind-diff-card
   localmind-code-execution --> localmind-code-download
   localmind-message-actions --> localmind-message-stats
   localmind-work-summary --> localmind-question-card
@@ -105,6 +108,7 @@ graph TD;
   localmind-models --> localmind-model-catalog
   localmind-models --> localmind-model-download-section
   localmind-models --> localmind-model-delete-dialog
+  localmind-fullscreen-diff --> localmind-diff-card
   style localmind-app fill:#f9f,stroke:#333,stroke-width:4px
 ```
 

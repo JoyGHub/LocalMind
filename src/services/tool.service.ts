@@ -171,13 +171,17 @@ export class ToolService {
         }
       }
 
-      const serializedToolResult =
-        toolResult && typeof toolResult === 'object' && !Array.isArray(toolResult) && toolResult.attachment?.type === 'widget'
-          ? (() => {
-              const { attachment: _omittedAttachment, ...rest } = toolResult;
-              return rest;
-            })()
-          : toolResult;
+      const omitAttachmentFromToolLog =
+        toolResult &&
+        typeof toolResult === 'object' &&
+        !Array.isArray(toolResult) &&
+        (toolResult.attachment?.type === 'widget' || toolResult.attachment?.type === 'diff');
+      const serializedToolResult = omitAttachmentFromToolLog
+        ? (() => {
+            const { attachment: _omittedAttachment, ...rest } = toolResult;
+            return rest;
+          })()
+        : toolResult;
       const content = typeof serializedToolResult === 'string' ? serializedToolResult : JSON.stringify(serializedToolResult);
       await persistToolMessage(content);
     }

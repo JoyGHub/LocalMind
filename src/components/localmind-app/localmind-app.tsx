@@ -2,7 +2,7 @@ import { Component, State, Element, Listen, h } from '@stencil/core';
 import { bytesToGbMb } from '../../utils/utils';
 import { ollamaService } from '../../services/ollama.service';
 import { Alert } from '../../services/alert.service';
-import { Message, OllamaModel, StagedFileInfo, StagedImageInfo, ThinkingLevel } from '../../types/interfaces';
+import { DiffAttachment, Message, OllamaModel, StagedFileInfo, StagedImageInfo, ThinkingLevel } from '../../types/interfaces';
 import { appendMessagePart, getMessageAttachments, getMessageParts } from '../../utils/message-parts';
 import { attachmentService } from '../../services/attachment.service';
 import state, { storeService } from '../../store/store';
@@ -58,8 +58,9 @@ export class LocalMindApp {
   @State() highlightedMessageId: string | null = null;
   @State() showDiscardTempChatModal: boolean = false;
   @State() isCurrentlyHolidaySeason: boolean = isHolidaySeason();
-  @State() fullscreenImage: { src: string; alt: string; fileName?: string } | null = null;
+  @State() fullscreenImage: { src: string; alt: string; fileName?: string; originalDownloadLabel?: string } | null = null;
   @State() fullscreenDiagram: { svg: string; title: string; fileName?: string } | null = null;
+  @State() fullscreenDiff: { diff: DiffAttachment; viewMode?: 'split' | 'unified' } | null = null;
   @State() fullscreenWidgetId: string | null = null;
   @State() sourceWidgetId: string | null = null;
   @State() isAtBottom: boolean = true;
@@ -578,13 +579,19 @@ export class LocalMindApp {
   }
 
   @Listen('fullscreenImageRequested')
-  handleFullscreenImageRequested(event: CustomEvent<{ src: string; alt: string; fileName?: string }>) {
+  handleFullscreenImageRequested(event: CustomEvent<{ src: string; alt: string; fileName?: string; originalDownloadLabel?: string }>) {
     this.fullscreenImage = event.detail;
   }
 
   @Listen('fullscreenDiagramRequested')
   handleFullscreenDiagramRequested(event: CustomEvent<{ svg: string; title: string; fileName?: string }>) {
     this.fullscreenDiagram = event.detail;
+  }
+
+  @Listen('fullscreenDiffRequested')
+  handleFullscreenDiffRequested(event: CustomEvent<{ diff: DiffAttachment; viewMode?: 'split' | 'unified' }>) {
+    if (!event.detail?.diff) return;
+    this.fullscreenDiff = event.detail;
   }
 
   @Listen('widgetStateChange')
@@ -630,6 +637,7 @@ export class LocalMindApp {
   @Listen('newChatEvent')
   handleNewChatEvent() {
     this.conversationEpoch++;
+    this.fullscreenDiff = null;
     this.fullscreenWidgetId = null;
     this.sourceWidgetId = null;
     this.activeTurnId = null;
@@ -729,6 +737,7 @@ export class LocalMindApp {
   @Listen('conversationChangeEvent')
   handleConversationChangeEvent() {
     this.conversationEpoch++;
+    this.fullscreenDiff = null;
     this.fullscreenWidgetId = null;
     this.sourceWidgetId = null;
     this.activeTurnId = null;
@@ -1691,6 +1700,7 @@ export class LocalMindApp {
             src={this.fullscreenImage.src}
             alt={this.fullscreenImage.alt}
             fileName={this.fullscreenImage.fileName}
+            originalDownloadLabel={this.fullscreenImage.originalDownloadLabel}
             onCloseFullscreen={() => (this.fullscreenImage = null)}
           ></localmind-fullscreen-image>
         )}
@@ -1701,6 +1711,13 @@ export class LocalMindApp {
             fileName={this.fullscreenDiagram.fileName}
             onCloseFullscreen={() => (this.fullscreenDiagram = null)}
           ></localmind-fullscreen-diagram>
+        )}
+        {this.fullscreenDiff && (
+          <localmind-fullscreen-diff
+            diff={this.fullscreenDiff.diff}
+            initialViewMode={this.fullscreenDiff.viewMode}
+            onCloseFullscreen={() => (this.fullscreenDiff = null)}
+          ></localmind-fullscreen-diff>
         )}
         {fullscreenWidget && (
           <localmind-fullscreen-widget

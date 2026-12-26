@@ -6,6 +6,7 @@ export const ALWAYS_APPROVAL_REQUIRED_TOOLS = new Set([
   'execute_code',
   'install_code_module',
   'reverse_image_search',
+  'delete_memory',
 ]);
 
 export const CONDITIONAL_APPROVAL_TOOLS = new Set([
@@ -25,6 +26,8 @@ export const TOOL_RISK_TIERS: Record<string, ToolRiskTier> = {
   get_world_time: 'read_only',
   render_diagram: 'read_only',
   render_widget: 'read_only',
+  render_diff: 'read_only',
+  compress_image: 'read_only',
   ask_user: 'read_only',
   get_country_info: 'read_only',
   get_crypto_price: 'read_only',
@@ -43,6 +46,8 @@ export const TOOL_RISK_TIERS: Record<string, ToolRiskTier> = {
   execute_code: 'high_risk',
   install_code_module: 'high_risk',
   add_memory: 'high_risk',
+  update_memory: 'high_risk',
+  delete_memory: 'high_risk',
 };
 
 export const isApprovalRequiredTool = (toolName: string): boolean => ALWAYS_APPROVAL_REQUIRED_TOOLS.has(toolName);
@@ -161,6 +166,12 @@ export function evaluateToolApprovalRequirement(
     return {
       required: true,
       reason: 'Uploads your local image to SerpApi / Google Lens for reverse search.',
+    };
+  }
+  if (toolName === 'delete_memory') {
+    return {
+      required: true,
+      reason: 'Permanently deleting a saved memory requires your approval.',
     };
   }
   if (toolName === 'add_memory') {

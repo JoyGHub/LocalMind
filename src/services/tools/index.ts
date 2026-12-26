@@ -10,6 +10,8 @@ import { calculatorTool } from './calculator.tool';
 import { convertUnitsTool } from './convert-units.tool';
 import { generatePdfTool } from './generate-pdf.tool';
 import { addMemoryTool } from './add-memory.tool';
+import { updateMemoryTool } from './update-memory.tool';
+import { deleteMemoryTool } from './delete-memory.tool';
 import { searchMemoriesTool } from './search-memories.tool';
 import { getAllMemoriesTool } from './get-all-memories.tool';
 import { convertTimestampTool } from './convert-timestamp.tool';
@@ -25,6 +27,8 @@ import { fetchWebPageTool } from './fetch-web-page.tool';
 import { askUserTool } from './ask-user.tool';
 import { renderDiagramTool } from './render-diagram.tool';
 import { renderWidgetTool } from './render-widget.tool';
+import { renderDiffTool } from './render-diff.tool';
+import { compressImageTool } from './compress-image.tool';
 import { extractImageTextTool } from './extract-image-text.tool';
 import { extractVideoFramesTool } from './extract-video-frames.tool';
 import { inspectFileTool } from './inspect-file.tool';
@@ -52,14 +56,18 @@ export const AVAILABLE_TOOLS: ToolDefinition[] = [
   convertTimestampTool,
   generatePdfTool,
   addMemoryTool,
+  updateMemoryTool,
+  deleteMemoryTool,
   searchMemoriesTool,
   getAllMemoriesTool,
   generateImageTool,
   upscaleImageTool,
+  compressImageTool,
   getSystemInfoTool,
   fetchWebPageTool,
   renderDiagramTool,
   renderWidgetTool,
+  renderDiffTool,
   extractImageTextTool,
   inspectFileTool,
   readDocumentTool,
@@ -96,6 +104,8 @@ const toOllamaToolSchema = (tool: ToolDefinition) => ({
 
 export const CLOUD_LOCAL_RESTRICTED_TOOLS = new Set([
   'add_memory',
+  'update_memory',
+  'delete_memory',
   'search_memories',
   'get_all_memories',
   'get_system_info',
@@ -113,7 +123,9 @@ export const getOllamaToolsSchema = (options?: { isCloudModel?: boolean }) =>
     if (options?.isCloudModel && settingsState.blockLocalToolsOnCloud && CLOUD_LOCAL_RESTRICTED_TOOLS.has(tool.name)) {
       return false;
     }
-    if (tool.name === 'add_memory') return settingsState.saveMemories;
+    if (tool.name === 'add_memory' || tool.name === 'update_memory' || tool.name === 'delete_memory') {
+      return settingsState.saveMemories;
+    }
     if (tool.name === 'search_memories' || tool.name === 'get_all_memories') return settingsState.readMemories;
     if (tool.name === 'generate_image') return settingsState.imageGenEnabled;
     if (tool.name === 'upscale_image') return settingsState.upscalerEnabled;

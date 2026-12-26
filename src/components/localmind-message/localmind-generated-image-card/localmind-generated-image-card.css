@@ -158,3 +158,117 @@
   background: var(--lm-status-info-bg);
   color: var(--lm-status-info-text);
 }
+
+.compression-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 10px 14px;
+  border-top: 1px solid var(--lm-settings-divider);
+  background: var(--lm-settings-card-bg);
+  font-family:
+    system-ui,
+    -apple-system,
+    sans-serif;
+  font-size: 0.82rem;
+  line-height: 1.4;
+}
+
+.compression-stats {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.compression-format-pill {
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--lm-settings-control-border);
+  background: var(--lm-settings-nested-bg);
+  color: var(--lm-text-primary);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.74rem;
+  font-weight: 700;
+}
+
+.compression-sizes {
+  color: var(--lm-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.compression-sizes strong {
+  color: var(--lm-text-primary);
+  font-weight: 700;
+}
+
+.compression-delta-pill {
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.74rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.compression-delta-pill.is-saved {
+  background: var(--lm-status-success-bg);
+  color: var(--lm-status-success-text);
+  border: 1px solid var(--lm-status-success-border);
+}
+
+.compression-delta-pill.is-neutral {
+  background: var(--lm-settings-nested-bg);
+  color: var(--lm-text-secondary);
+  border: 1px solid var(--lm-settings-card-border);
+}
+
+.compression-warn-pill {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--lm-status-warning-bg);
+  color: var(--lm-status-warning-text);
+  border: 1px solid var(--lm-status-warning-border);
+  font-size: 0.74rem;
+  font-weight: 600;
+}
+
+.compression-meta-item {
+  color: var(--lm-text-muted);
+  font-size: 0.78rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.compression-download-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+  padding: 6px 12px;
+  border: 1px solid var(--lm-settings-control-border);
+  border-radius: 999px;
+  background: var(--lm-settings-control-bg);
+  color: var(--lm-text-primary);
+  font-family: inherit;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease;
+}
+
+.compression-download-btn:hover {
+  background: var(--lm-settings-control-hover-bg);
+  border-color: var(--lm-settings-control-border-hover);
+  color: var(--lm-accent-text);
+}
+
+.compression-download-btn:focus-visible {
+  outline: 2px solid var(--lm-accent-text);
+  outline-offset: 2px;
+}

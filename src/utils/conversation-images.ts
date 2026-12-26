@@ -295,9 +295,16 @@ export function resolveConversationImage(reference: string, entries: Conversatio
  */
 export function formatConversationImagesContext(
   entries: ConversationImageEntry[],
-  options: { includeImageGen?: boolean; includeUpscaler?: boolean; includeOcr?: boolean; includeReverseImageSearch?: boolean } = {
+  options: {
+    includeImageGen?: boolean;
+    includeUpscaler?: boolean;
+    includeCompress?: boolean;
+    includeOcr?: boolean;
+    includeReverseImageSearch?: boolean;
+  } = {
     includeImageGen: true,
     includeUpscaler: false,
+    includeCompress: false,
     includeOcr: false,
     includeReverseImageSearch: false,
   },
@@ -306,6 +313,7 @@ export function formatConversationImagesContext(
 
   const includeImageGen = options.includeImageGen ?? true;
   const includeUpscaler = options.includeUpscaler ?? false;
+  const includeCompress = options.includeCompress ?? false;
   const includeOcr = options.includeOcr ?? false;
   const includeReverseImageSearch = options.includeReverseImageSearch ?? false;
 
@@ -333,6 +341,9 @@ export function formatConversationImagesContext(
     const activeLabel = active.stagedImageId || active.id;
     const dimsLabel = active.width && active.height ? ` (${active.width}x${active.height})` : '';
     capabilities.push(`AI upscaling via \`upscale_image\` (active image id: "${activeLabel}"${dimsLabel})`);
+  }
+  if (includeCompress) {
+    capabilities.push('local compression, resizing, and format conversion via `compress_image` (`image_id`)');
   }
   if (includeOcr) {
     capabilities.push('text extraction (OCR) via `extract_image_text` (`image_id`)');

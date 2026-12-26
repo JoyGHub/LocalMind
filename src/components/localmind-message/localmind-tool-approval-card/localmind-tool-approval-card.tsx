@@ -1,5 +1,6 @@
-import { Component, Event, EventEmitter, h, Prop, State } from '@stencil/core';
+import { Component, Event, EventEmitter, h, Prop, State, Watch } from '@stencil/core';
 import type { Message, ToolCall } from '../../../types/interfaces';
+import { dbService } from '../../../services/database.service';
 
 interface ToolResolutionPayload {
   denied?: boolean;
@@ -8,6 +9,7 @@ interface ToolResolutionPayload {
   success?: boolean;
   message?: string;
   running?: boolean;
+  deletedContent?: string;
 }
 
 function parseToolPayload(message?: Message): ToolResolutionPayload | null {
@@ -42,6 +44,55 @@ export class LocalMindToolApprovalCard {
   }>;
 
   @State() localDecision: 'approved' | 'denied' | null = null;
+  @State() resolvedMemoryContent: string | null = null;
+  @State() resolvedMemoryMissing: boolean = false;
+
+  private memoryLookupToken = 0;
+  private isDisconnected = false;
+
+  componentWillLoad() {
+    this.isDisconnected = false;
+    void this.loadDeleteMemoryPreview();
+  }
+
+  disconnectedCallback() {
+    this.isDisconnected = true;
+    this.memoryLookupToken++;
+  }
+
+  @Watch('call')
+  handleCallChange() {
+    void this.loadDeleteMemoryPreview();
+  }
+
+  private async loadDeleteMemoryPreview() {
+    const token = ++this.memoryLookupToken;
+    this.resolvedMemoryContent = null;
+    this.resolvedMemoryMissing = false;
+
+    if (this.call?.function?.name !== 'delete_memory') return;
+    const memoryId = String(this.call.function.arguments?.id ?? '').trim();
+    if (!memoryId) return;
+
+    const existingResult = parseToolPayload(this.resultMessage);
+    if (typeof existingResult?.deletedContent === 'string' && existingResult.deletedContent.trim()) {
+      this.resolvedMemoryContent = existingResult.deletedContent;
+      return;
+    }
+
+    try {
+      const memory = await dbService.getMemory(memoryId);
+      if (this.isDisconnected || token !== this.memoryLookupToken) return;
+      if (memory?.content) {
+        this.resolvedMemoryContent = memory.content;
+      } else {
+        this.resolvedMemoryMissing = true;
+      }
+    } catch {
+      if (this.isDisconnected || token !== this.memoryLookupToken) return;
+      this.resolvedMemoryMissing = true;
+    }
+  }
 
   private handleDecision(approved: boolean) {
     if (this.localDecision || !this.assistantMessage?.id || !this.call?.function?.name) return;
@@ -79,6 +130,26 @@ export class LocalMindToolApprovalCard {
         approveLabel: 'Approve save',
         rows: [
           { label: 'Memory', value: memoryText || '(empty)', isCode: false },
+        ],
+      };
+    }
+
+    if (name === 'delete_memory') {
+      const memoryId = String(args.id ?? '').trim();
+      const reasonText = String(args.reason ?? '').trim();
+      const result = parseToolPayload(this.resultMessage);
+      const memoryText =
+        (typeof result?.deletedContent === 'string' && result.deletedContent.trim()) ||
+        this.resolvedMemoryContent ||
+        (this.resolvedMemoryMissing ? '(memory not found)' : memoryId ? 'Loading memory…' : '(missing ID)');
+      return {
+        icon: 'trash',
+        title: 'Delete saved memory',
+        approveLabel: 'Approve delete',
+        rows: [
+          { label: 'Memory', value: memoryText, isCode: false },
+          { label: 'ID', value: memoryId || '(missing ID)', isCode: true },
+          ...(reasonText ? [{ label: 'Reason', value: reasonText, isCode: false }] : []),
         ],
       };
     }

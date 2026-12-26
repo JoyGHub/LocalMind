@@ -128,6 +128,10 @@ export function getToolStatus(call: ToolCall, tense: ToolStatusTense = 'present'
       );
     case 'add_memory':
       return buildStatus('bookmark-plus', [{ text: isPresent ? 'Saving a memory' : 'Saved a memory' }], tense);
+    case 'update_memory':
+      return buildStatus('pencil-square', [{ text: isPresent ? 'Updating a memory' : 'Updated a memory' }], tense);
+    case 'delete_memory':
+      return buildStatus('trash', [{ text: isPresent ? 'Deleting a memory' : 'Deleted a memory' }], tense);
     case 'generate_pdf_report':
       return withDetail('file-earmark-pdf', isPresent ? 'Generating a PDF about ' : 'Generated a PDF about ', getText(args, 'title'), 'your topic', tense);
     case 'generate_image': {
@@ -139,10 +143,20 @@ export function getToolStatus(call: ToolCall, tense: ToolStatusTense = 'present'
     }
     case 'upscale_image':
       return withDetail('arrows-angle-expand', isPresent ? 'Upscaling image ' : 'Upscaled image ', formatScaleLabel(args?.scale), 'locally', tense);
+    case 'compress_image': {
+      const rawFormat = getText(args, 'format');
+      const formatLabel = rawFormat ? rawFormat.toUpperCase() : undefined;
+      if (formatLabel) {
+        return withDetail('file-earmark-zip', isPresent ? 'Compressing image as ' : 'Compressed image as ', formatLabel, 'image', tense);
+      }
+      return buildStatus('file-earmark-zip', [{ text: isPresent ? 'Compressing image' : 'Compressed image' }], tense);
+    }
     case 'render_diagram':
       return withDetail('diagram-3', isPresent ? 'Creating diagram ' : 'Created diagram ', getText(args, 'title'), 'diagram', tense);
     case 'render_widget':
       return withDetail('window', isPresent ? 'Building widget ' : 'Built widget ', getText(args, 'title'), 'interactive widget', tense);
+    case 'render_diff':
+      return withDetail('file-diff', isPresent ? 'Creating diff ' : 'Created diff ', getText(args, 'title'), 'diff', tense);
     case 'calculator': {
       const expression = getText(args, 'expression');
       if (expression) {
