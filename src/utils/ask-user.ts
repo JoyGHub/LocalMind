@@ -18,6 +18,7 @@ export const getAskUserAnswerMessage = (messages: Message[], assistantMessage: M
 export const getPendingAskUserMessage = (messages: Message[]): Message | undefined => {
   for (let index = messages.length - 1; index >= 0; index--) {
     const message = messages[index];
+    if (message.role === 'user') return undefined;
     if (message.role === 'assistant' && isAskUserCall(message) && !getAskUserAnswerMessage(messages, message)) {
       return message;
     }

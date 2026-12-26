@@ -171,6 +171,14 @@
   color: var(--lm-text-muted);
 }
 
+.step-suffix.answered {
+  color: var(--lm-accent-text);
+  font-weight: 500;
+  max-width: 240px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .step-detail {
   margin: 2px 0 10px;
 }

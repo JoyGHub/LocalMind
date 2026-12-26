@@ -125,6 +125,11 @@
   line-height: 1.4;
 }
 
+.pkg-warning sl-icon {
+  flex: 0 0 auto;
+  margin-top: 2px;
+}
+
 .pkg-actions {
   display: flex;
   align-items: center;

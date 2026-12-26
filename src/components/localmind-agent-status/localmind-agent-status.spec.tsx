@@ -90,7 +90,7 @@ describe('localmind-agent-status', () => {
     page.rootInstance.disconnectedCallback();
   });
 
-  it('queues rapid key changes during dwell time and keeps only the latest label', async () => {
+  it('queues rapid live key changes during dwell time and keeps only the latest label', async () => {
     jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask', 'requestAnimationFrame', 'cancelAnimationFrame'] });
     const page = await newSpecPage({
       components: [LocalMindAgentStatus],
@@ -111,9 +111,8 @@ describe('localmind-agent-status', () => {
     await page.waitForChanges();
 
     jest.advanceTimersByTime(50);
-    el.labelKey = 'done';
-    el.label = [{ text: 'Worked for 1s' }];
-    el.shimmer = false;
+    el.labelKey = 'tool:search';
+    el.label = [{ text: 'Searching…' }];
     await page.waitForChanges();
 
     expect(el.shadowRoot!.querySelector('.layer.current')?.textContent).toBe('Thinking…');
@@ -122,9 +121,38 @@ describe('localmind-agent-status', () => {
     await page.waitForChanges();
 
     const current = el.shadowRoot!.querySelector('.layer.current');
-    expect(current?.textContent).toBe('Worked for 1s');
-    expect(current?.classList.contains('shimmer')).toBe(false);
+    expect(current?.textContent).toBe('Searching…');
+    expect(current?.classList.contains('shimmer')).toBe(true);
     expect(el.shadowRoot!.querySelector('.layer.exit')?.textContent).toBe('Thinking…');
+    page.rootInstance.disconnectedCallback();
+  });
+
+  it('bypasses dwell delay immediately when transitioning to a done or paused state', async () => {
+    jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask', 'requestAnimationFrame', 'cancelAnimationFrame'] });
+    const page = await newSpecPage({
+      components: [LocalMindAgentStatus],
+      html: '<localmind-agent-status></localmind-agent-status>',
+    });
+    const el = page.root as HTMLElement & {
+      labelKey: string;
+      label: Array<{ text: string; emphasis?: boolean }>;
+      shimmer: boolean;
+    };
+    el.labelKey = 'tool:search';
+    el.label = [{ text: 'Searching…' }];
+    el.shimmer = true;
+    await page.waitForChanges();
+
+    jest.advanceTimersByTime(100);
+    el.labelKey = 'done:Waiting for approval';
+    el.label = [{ text: 'Waiting for approval' }];
+    el.shimmer = false;
+    await page.waitForChanges();
+
+    const current = el.shadowRoot!.querySelector('.layer.current');
+    expect(current?.textContent).toBe('Waiting for approval');
+    expect(current?.classList.contains('shimmer')).toBe(false);
+    expect(el.shadowRoot!.querySelector('.layer.exit')?.textContent).toBe('Searching…');
     page.rootInstance.disconnectedCallback();
   });
 });

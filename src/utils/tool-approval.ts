@@ -234,6 +234,7 @@ function isToolResolutionRunning(message: Message | undefined): boolean {
 export function getPendingApprovalCalls(messages: Message[], projectSourcesCount = 0): PendingApprovalCall[] {
   for (let index = messages.length - 1; index >= 0; index--) {
     const message = messages[index];
+    if (message.role === 'user') return [];
     if (message.role !== 'assistant' || !message.tool_calls?.length) continue;
 
     for (let callIndex = 0; callIndex < message.tool_calls.length; callIndex++) {

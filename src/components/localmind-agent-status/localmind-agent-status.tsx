@@ -8,7 +8,7 @@ interface StatusSnapshot {
 }
 
 const MIN_DWELL_MS = 450;
-const EXIT_FALLBACK_MS = 180;
+const EXIT_FALLBACK_MS = 160;
 
 function renderStatusParts(parts: StatusPart[]) {
   return parts.map(part => (part.emphasis ? <strong>{part.text}</strong> : part.text));
@@ -76,6 +76,20 @@ export class LocalMindAgentStatus {
       }
       this.queued = null;
       this.current = next;
+      return;
+    }
+
+    const isTerminalTransition =
+      next.key === 'done' ||
+      next.key.startsWith('done:') ||
+      (this.current.shimmer && !next.shimmer);
+    if (isTerminalTransition) {
+      if (this.dwellTimer !== null) {
+        clearTimeout(this.dwellTimer);
+        this.dwellTimer = null;
+      }
+      this.queued = null;
+      this.applySwap(next);
       return;
     }
 

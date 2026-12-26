@@ -300,5 +300,124 @@ describe('workflow-view', () => {
     expect(view.steps[0]).toMatchObject({ kind: 'tool', call: calcCall, state: 'done' });
     expect(view.interactiveCalls).toHaveLength(1);
     expect(view.interactiveCalls[0]).toMatchObject({ call: execCall, pendingApproval: true });
+    expect(getWorkDoneLabel(view, assistantMsg)).toBe('Waiting for approval');
+  });
+
+  it('suppresses interactive cards while streaming (isLive: true) and surfaces them on pause', () => {
+    const askCall: ToolCall = { function: { name: 'ask_user', arguments: { question: 'Pick one?' } } };
+    const execCall: ToolCall = { function: { name: 'execute_code', arguments: { language: 'python', code: 'print(1)' } } };
+
+    const askRound: Message = {
+      id: 'a-ask',
+      role: 'assistant',
+      content: '',
+      timestamp: 1,
+      workflowId: 'wf-live',
+      tool_calls: [askCall, execCall],
+      parts: [
+        { type: 'thinking', content: 'Planning', durationMs: 2000 },
+        { type: 'tool_call', call: askCall },
+        { type: 'tool_call', call: execCall },
+      ],
+    };
+
+    const liveView = buildWorkflowView([askRound], [askRound], { isLive: true, projectSourcesCount: 0 });
+    expect(liveView.interactiveCalls).toEqual([]);
+    expect(liveView.steps).toHaveLength(1);
+    expect(liveView.steps[0].kind).toBe('thinking');
+
+    const pausedView = buildWorkflowView([askRound], [askRound], { isLive: false, projectSourcesCount: 0 });
+    expect(pausedView.interactiveCalls).toHaveLength(1);
+    expect(pausedView.interactiveCalls[0].call).toBe(askCall);
+    expect(pausedView.steps).toHaveLength(1);
+    expect(getWorkDoneLabel(pausedView, askRound)).toBe('Waiting for your answer');
+  });
+
+  it('folds answered ask_user chronologically into steps and moves earlier preamble text out of final answer', () => {
+    const askCall: ToolCall = { function: { name: 'ask_user', arguments: { question: 'Color?', options: ['Red', 'Blue'] } } };
+    const timeCall: ToolCall = { function: { name: 'get_world_time', arguments: { timezone: 'UTC' } } };
+    const round1: Message = {
+      id: 'a1',
+      role: 'assistant',
+      content: 'Quick question first',
+      timestamp: 1,
+      workflowId: 'wf-1',
+      tool_calls: [askCall, timeCall],
+      parts: [
+        { type: 'text', content: 'Quick question first' },
+        { type: 'tool_call', call: askCall },
+        { type: 'tool_call', call: timeCall },
+      ],
+    };
+    const askAnswer: Message = {
+      id: 't-ask',
+      role: 'tool',
+      name: 'ask_user',
+      content: JSON.stringify({ answer: 'Blue' }),
+      timestamp: 2,
+      workflowId: 'wf-1',
+    };
+    const timeResult: Message = {
+      id: 't-time',
+      role: 'tool',
+      name: 'get_world_time',
+      content: JSON.stringify({ time: '12:00' }),
+      timestamp: 3,
+      workflowId: 'wf-1',
+    };
+    const round2: Message = {
+      id: 'a2',
+      role: 'assistant',
+      content: 'All done with Blue!',
+      timestamp: 4,
+      workflowId: 'wf-1',
+      workDurationMs: 9_000,
+      parts: [{ type: 'text', content: 'All done with Blue!' }],
+    };
+
+    const history = [round1, askAnswer, timeResult, round2];
+    const view = buildWorkflowView(history, history, { isLive: false, projectSourcesCount: 0 });
+
+    expect(view.interactiveCalls).toEqual([]);
+    expect(view.steps.map(step => (step.kind === 'tool' ? step.call.function.name : step.kind))).toEqual([
+      'text',
+      'ask_user',
+      'get_world_time',
+    ]);
+    expect(view.answerText).toBe('All done with Blue!');
+    expect(getWorkflowAnswerText(history)).toBe('All done with Blue!');
+    expect(getWorkDoneLabel(view, round2)).toBe('Worked for 9s');
+  });
+
+  it('hides unstarted future tool calls while an earlier tool in the same batch is actively running', () => {
+    const tool1: ToolCall = { function: { name: 'get_world_time', arguments: { timezone: 'UTC' } } };
+    const tool2: ToolCall = { function: { name: 'search_web', arguments: { query: 'cats' } } };
+    const tool3: ToolCall = { function: { name: 'get_weather', arguments: { location: 'Paris' } } };
+    const tool4: ToolCall = { function: { name: 'get_system_info', arguments: {} } };
+
+    const assistantMsg: Message = {
+      id: 'a1',
+      role: 'assistant',
+      content: '',
+      timestamp: 1,
+      workflowId: 'wf-1',
+      tool_calls: [tool1, tool2, tool3, tool4],
+    };
+    const tool1Done: Message = {
+      id: 't1',
+      role: 'tool',
+      name: 'get_world_time',
+      content: JSON.stringify({ time: '12:00' }),
+      timestamp: 2,
+      workflowId: 'wf-1',
+    };
+
+    const history = [assistantMsg, tool1Done];
+    const liveView = buildWorkflowView(history, history, { isLive: true, projectSourcesCount: 0 });
+
+    expect(liveView.steps).toHaveLength(2);
+    expect(liveView.steps[0]).toMatchObject({ kind: 'tool', call: tool1, state: 'done' });
+    expect(liveView.steps[1]).toMatchObject({ kind: 'tool', call: tool2, state: 'running' });
+    expect(getLiveActivity(liveView, assistantMsg)).toMatchObject({ kind: 'tool', call: tool2 });
   });
 });

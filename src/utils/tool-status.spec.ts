@@ -43,6 +43,11 @@ describe('tool-status', () => {
 
     const editImage = getToolStatus({ function: { name: 'generate_image', arguments: { input_image: 'img_1', prompt: 'watercolor' } } }, 'past');
     expect(renderParts(editImage.parts)).toBe('Edited img_1');
+
+    const askPresent = getToolStatus({ function: { name: 'ask_user', arguments: { question: 'Favorite color?' } } }, 'present');
+    const askPast = getToolStatus({ function: { name: 'ask_user', arguments: { question: 'Favorite color?' } } }, 'past');
+    expect(renderParts(askPresent.parts)).toBe('Asking Favorite color?…');
+    expect(renderParts(askPast.parts)).toBe('Asked Favorite color?');
   });
 
   it('handles unknown tools and missing arguments cleanly', () => {

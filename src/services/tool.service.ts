@@ -10,7 +10,7 @@ import { collectConversationImages } from '../utils/conversation-images';
 export class ToolService {
   async executeToolCalls(
     toolCalls: ToolCall[],
-    conversationId: string,
+    conversationId: string | null,
     workflowId?: string,
     signal?: AbortSignal,
     ollamaModelName?: string,
@@ -18,6 +18,7 @@ export class ToolService {
   ): Promise<MessageAttachment[]> {
     const detectedAttachments: MessageAttachment[] = [];
     const targetConversationId = conversationId ?? null;
+    const messageConversationId = conversationId ?? undefined;
     const isActiveConversation = () => state.activeConversationId === targetConversationId;
 
     for (const call of toolCalls) {
@@ -27,7 +28,7 @@ export class ToolService {
       if (!targetTool) {
         const unknownToolMessage: Message = {
           id: nanoid(),
-          conversationId,
+          conversationId: messageConversationId,
           role: 'tool',
           name: call.function.name,
           content: JSON.stringify({ error: `Unknown tool "${call.function.name}"` }),
@@ -57,7 +58,7 @@ export class ToolService {
 
         toolMessage = {
           id: nanoid(),
-          conversationId,
+          conversationId: messageConversationId,
           role: 'tool',
           name: call.function.name,
           content,
@@ -82,7 +83,7 @@ export class ToolService {
         } else {
           const completedToolMessage: Message = {
             id: nanoid(),
-            conversationId,
+            conversationId: messageConversationId,
             role: 'tool',
             name: call.function.name,
             content,

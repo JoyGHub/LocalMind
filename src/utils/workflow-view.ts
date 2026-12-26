@@ -59,7 +59,10 @@ function parseToolPayload(message?: Message): Record<string, unknown> | null {
   }
 }
 
-function collectIndexedParts(workflowMessages: Message[]): {
+function collectIndexedParts(
+  workflowMessages: Message[],
+  history: Message[] = workflowMessages,
+): {
   entries: IndexedPart[];
   lastToolCallPos: number;
   lastRound?: Message;
@@ -79,7 +82,10 @@ function collectIndexedParts(workflowMessages: Message[]): {
         const callIndex = matchedIndex !== undefined && matchedIndex >= 0 ? matchedIndex : fallbackCallIndex;
         fallbackCallIndex++;
 
-        if (part.call.function.name !== 'ask_user') {
+        const isUnansweredAskUser =
+          part.call.function.name === 'ask_user' &&
+          !getToolCallResolutionMessage(history, msg, callIndex);
+        if (!isUnansweredAskUser) {
           lastToolCallPos = entries.length;
         }
         entries.push({ msg, part, partIndex, callIndex });
@@ -153,7 +159,7 @@ export function buildWorkflowView(
   history: Message[],
   options: { isLive: boolean; projectSourcesCount: number },
 ): WorkflowView {
-  const { entries, lastToolCallPos, lastRound } = collectIndexedParts(workflowMessages);
+  const { entries, lastToolCallPos, lastRound } = collectIndexedParts(workflowMessages, history);
   const pendingApprovals = getPendingApprovalCalls(history, options.projectSourcesCount);
   const pendingLookup = new Map<string, { reason?: string }>();
   for (const item of pendingApprovals) {
@@ -167,7 +173,7 @@ export function buildWorkflowView(
 
   const lastRoundParts = lastRound ? getMessageParts(lastRound) : [];
   const lastRoundLastPartIndex = lastRoundParts.length - 1;
-  const pausedAssistantIds = new Set<string>();
+  const blockedAssistantIds = new Set<string>();
 
   entries.forEach((entry, position) => {
     const key = `${entry.msg.id}:${entry.partIndex}`;
@@ -212,36 +218,53 @@ export function buildWorkflowView(
       const pendingMatch = pendingLookup.get(approvalKey);
       const resultMessage = getToolCallResolutionMessage(history, entry.msg, callIndex);
 
-      if (pausedAssistantIds.has(entry.msg.id) && !resultMessage) {
+      if (blockedAssistantIds.has(entry.msg.id) && !resultMessage) {
         return;
       }
 
       if (part.call.function.name === 'ask_user') {
         if (!resultMessage) {
-          pausedAssistantIds.add(entry.msg.id);
+          blockedAssistantIds.add(entry.msg.id);
+          if (!options.isLive) {
+            interactiveCalls.push({
+              call: part.call,
+              assistantMessage: entry.msg,
+              callIndex,
+              pendingApproval: false,
+            });
+          }
+          return;
         }
-        interactiveCalls.push({
+        steps.push({
+          kind: 'tool',
+          key,
           call: part.call,
           assistantMessage: entry.msg,
           callIndex,
-          pendingApproval: false,
+          resultMessage,
+          state: 'done',
         });
         return;
       }
 
       if (pendingMatch) {
-        pausedAssistantIds.add(entry.msg.id);
-        interactiveCalls.push({
-          call: part.call,
-          assistantMessage: entry.msg,
-          callIndex,
-          pendingApproval: true,
-          reason: pendingMatch.reason,
-        });
+        blockedAssistantIds.add(entry.msg.id);
+        if (!options.isLive) {
+          interactiveCalls.push({
+            call: part.call,
+            assistantMessage: entry.msg,
+            callIndex,
+            pendingApproval: true,
+            reason: pendingMatch.reason,
+          });
+        }
         return;
       }
 
       const { state, timedOut } = deriveToolStepState(part.call, resultMessage, options.isLive);
+      if (options.isLive && state === 'running') {
+        blockedAssistantIds.add(entry.msg.id);
+      }
       steps.push({
         kind: 'tool',
         key,
@@ -309,6 +332,13 @@ export function getLiveActivity(view: WorkflowView, lastRound: Message | undefin
 
 export function getWorkDoneLabel(view: WorkflowView, displayMessage: Message): string {
   if (view.steps.length === 0) return '';
+
+  if (view.interactiveCalls.some(item => item.pendingApproval)) {
+    return 'Waiting for approval';
+  }
+  if (view.interactiveCalls.some(item => item.call.function.name === 'ask_user')) {
+    return 'Waiting for your answer';
+  }
 
   const workflowDurationMs =
     typeof displayMessage.workDurationMs === 'number' && Number.isFinite(displayMessage.workDurationMs)

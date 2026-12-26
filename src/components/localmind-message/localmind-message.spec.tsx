@@ -17,6 +17,7 @@ import { LocalMindFullscreenDiagram } from './localmind-fullscreen-diagram/local
 import { LocalMindGeneratedImageCard } from './localmind-generated-image-card/localmind-generated-image-card';
 import { LocalMindCodeExecution } from './localmind-code-execution/localmind-code-execution';
 import { LocalMindDiagramCard } from './localmind-diagram-card/localmind-diagram-card';
+import { LocalMindToolApprovalCard } from './localmind-tool-approval-card/localmind-tool-approval-card';
 import { LocalMindUserMessageEdit } from './localmind-user-message-edit/localmind-user-message-edit';
 import { LocalMindWorkSummary } from './localmind-work-summary/localmind-work-summary';
 import { renderDiagram } from '../../services/diagram.service';
@@ -509,5 +510,75 @@ describe('localmind-message', () => {
     const paragraph = page.root!.shadowRoot!.querySelector('.user-message p');
     expect(paragraph).not.toBeNull();
     expect(paragraph!.textContent).toBe(multilinePrompt);
+  });
+
+  it('folds answered ask_user into work summary and propagates same-batch untrusted warnings without duplicating add_memory warning', async () => {
+    const searchCall = { function: { name: 'search_web', arguments: { query: 'cats' } } };
+    const execCall = { function: { name: 'execute_code', arguments: { language: 'python', code: 'print(1)' } } };
+    const memoryCall = { function: { name: 'add_memory', arguments: { content: 'Cat fact' } } };
+    const askCall = { function: { name: 'ask_user', arguments: { question: 'Color?', options: ['Red'] } } };
+
+    const assistantMsg = {
+      id: 'a-batch',
+      role: 'assistant' as const,
+      content: '',
+      timestamp: 1,
+      workflowId: 'wf-batch',
+      tool_calls: [askCall, searchCall, execCall, memoryCall],
+    };
+    const askToolMsg = {
+      id: 't-ask',
+      role: 'tool' as const,
+      name: 'ask_user',
+      content: JSON.stringify({ answer: 'Red' }),
+      timestamp: 2,
+      workflowId: 'wf-batch',
+    };
+    const searchToolMsg = {
+      id: 't-search',
+      role: 'tool' as const,
+      name: 'search_web',
+      content: JSON.stringify({ results: [{ url: 'https://example.com' }] }),
+      timestamp: 3,
+      workflowId: 'wf-batch',
+    };
+
+    const page = await newSpecPage({
+      components: [LocalMindMessage, LocalMindQuestionCard, LocalMindWorkSummary, LocalMindAgentStatus, LocalMindCodeExecution, LocalMindToolApprovalCard],
+      html: '<localmind-message></localmind-message>',
+    });
+    page.rootInstance.message = assistantMsg;
+    page.rootInstance.workflowMessages = [assistantMsg, askToolMsg, searchToolMsg];
+    page.rootInstance.history = [assistantMsg, askToolMsg, searchToolMsg];
+    await page.waitForChanges();
+
+    // Answered ask_user is folded inside work-summary, not pinned outside
+    expect(page.root!.shadowRoot!.querySelector('.interactive-call-item localmind-question-card')).toBeNull();
+    const summary = page.root!.shadowRoot!.querySelector('localmind-work-summary')!;
+    expect(summary.shadowRoot!.querySelector('localmind-question-card')).not.toBeNull();
+
+    // Pending execute_code receives untrusted warning from same-batch search_web
+    const codeCard = page.root!.shadowRoot!.querySelector<HTMLElement>('localmind-code-execution')!;
+    expect(codeCard).not.toBeNull();
+    expect(codeCard.shadowRoot!.querySelector('.approval-warning')?.textContent).toContain('fetched web content');
+
+    // Now resolve execute_code so add_memory becomes pending
+    const execToolMsg = {
+      id: 't-exec',
+      role: 'tool' as const,
+      name: 'execute_code',
+      content: JSON.stringify({ language: 'python', stdout: '1', stderr: '', exit_code: 0, success: true, duration_ms: 5, running: false }),
+      timestamp: 4,
+      workflowId: 'wf-batch',
+    };
+    page.rootInstance.workflowMessages = [assistantMsg, askToolMsg, searchToolMsg, execToolMsg];
+    page.rootInstance.history = [assistantMsg, askToolMsg, searchToolMsg, execToolMsg];
+    await page.waitForChanges();
+
+    const approvalCard = page.root!.shadowRoot!.querySelector<HTMLElement>('localmind-tool-approval-card')!;
+    expect(approvalCard).not.toBeNull();
+    const warningText = approvalCard.shadowRoot!.querySelector('.approval-warning')?.textContent ?? '';
+    expect(warningText).toContain('fetched web content');
+    expect(warningText).not.toContain('Untrusted content in conversation');
   });
 });

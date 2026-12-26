@@ -28,11 +28,13 @@
 ### Used by
 
  - [localmind-message](..)
+ - [localmind-work-summary](../localmind-work-summary)
 
 ### Graph
 ```mermaid
 graph TD;
   localmind-message --> localmind-question-card
+  localmind-work-summary --> localmind-question-card
   style localmind-question-card fill:#f9f,stroke:#333,stroke-width:4px
 ```
 

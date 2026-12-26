@@ -17,6 +17,21 @@ function parseToolProgress(message?: Message): unknown {
   }
 }
 
+function parseAskUserAnswer(message?: Message): string | undefined {
+  if (!message || message.role !== 'tool' || message.name !== 'ask_user') return undefined;
+  try {
+    const parsed: unknown = JSON.parse(message.content);
+    if (parsed && typeof parsed === 'object' && 'answer' in parsed && typeof (parsed as { answer?: unknown }).answer === 'string') {
+      const answer = (parsed as { answer: string }).answer.trim();
+      return answer || undefined;
+    }
+  } catch {
+    const fallback = message.content.trim();
+    return fallback || undefined;
+  }
+  return undefined;
+}
+
 function renderParts(parts: StatusPart[]) {
   return parts.map(part => (part.emphasis ? <strong>{part.text}</strong> : part.text));
 }
@@ -60,6 +75,16 @@ export class LocalMindWorkSummary {
   private getHistoryBeforeAssistant(assistantMessage: Message): Message[] {
     const index = this.history.findIndex(msg => msg.id === assistantMessage.id);
     return index >= 0 ? this.history.slice(0, index) : this.history;
+  }
+
+  private getHistoryBeforeStep(step: Extract<WorkStep, { kind: 'tool' }>): Message[] {
+    if (step.resultMessage) {
+      const resultIndex = this.history.findIndex(msg => msg.id === step.resultMessage!.id);
+      if (resultIndex >= 0) {
+        return this.history.slice(0, resultIndex);
+      }
+    }
+    return this.getHistoryBeforeAssistant(step.assistantMessage);
   }
 
   private renderThinkingStep(step: Extract<WorkStep, { kind: 'thinking' }>) {
@@ -119,15 +144,28 @@ export class LocalMindWorkSummary {
       ? getToolLiveLabel(step.call, parseToolProgress(step.resultMessage))
       : getToolStatus(step.call, 'past').parts;
 
+    const askUserAnswer = toolName === 'ask_user' ? parseAskUserAnswer(step.resultMessage) : undefined;
     const suffix =
       !isRunning && step.state === 'failed'
         ? { text: step.timedOut ? ' · timed out' : ' · failed', className: 'failed' }
         : !isRunning && step.state === 'denied'
           ? { text: ' · denied', className: 'denied' }
-          : null;
+          : !isRunning && askUserAnswer
+            ? { text: ` · ${askUserAnswer}`, className: 'answered' }
+            : null;
 
     let detailContent: unknown = null;
-    if (toolName === 'execute_code') {
+    if (toolName === 'ask_user') {
+      detailContent = (
+        <localmind-question-card
+          question={String(step.call.function.arguments?.question || '')}
+          options={Array.isArray(step.call.function.arguments?.options) ? step.call.function.arguments.options : []}
+          allowCustom={step.call.function.arguments?.allow_custom !== false}
+          assistantMessage={step.assistantMessage}
+          history={this.history}
+        ></localmind-question-card>
+      );
+    } else if (toolName === 'execute_code') {
       detailContent = (
         <localmind-code-execution
           variant="step"
@@ -139,7 +177,7 @@ export class LocalMindWorkSummary {
         ></localmind-code-execution>
       );
     } else if (toolName === 'install_code_module') {
-      const historyBefore = this.getHistoryBeforeAssistant(step.assistantMessage);
+      const historyBefore = this.getHistoryBeforeStep(step);
       const untrusted = hasUntrustedContext(historyBefore, this.projectSourcesCount);
       detailContent = (
         <localmind-package-install-approval
@@ -152,7 +190,7 @@ export class LocalMindWorkSummary {
         ></localmind-package-install-approval>
       );
     } else if (isGatedApprovalTool(toolName)) {
-      const historyBefore = this.getHistoryBeforeAssistant(step.assistantMessage);
+      const historyBefore = this.getHistoryBeforeStep(step);
       const approvalCheck = evaluateToolApprovalRequirement(step.call, historyBefore, this.projectSourcesCount);
       if (approvalCheck.required || step.state === 'denied') {
         const untrusted = hasUntrustedContext(historyBefore, this.projectSourcesCount);
@@ -208,7 +246,7 @@ export class LocalMindWorkSummary {
     const hasSteps = this.steps.length > 0;
     const singleThinkingStep = this.steps.length === 1 && this.steps[0].kind === 'thinking' ? this.steps[0] : null;
     const statusLabel: StatusPart[] = this.isLive ? this.liveLabel : [{ text: this.doneLabel }];
-    const statusKey = this.isLive ? this.liveLabelKey : 'done';
+    const statusKey = this.isLive ? this.liveLabelKey : this.doneLabel ? `done:${this.doneLabel}` : 'done';
     const isExpanded = hasSteps && this.expanded;
 
     return (

@@ -217,6 +217,10 @@ export class LocalMindApp {
         if (requestId !== this.requestId) return;
       }
 
+      const projectSourcesCount = !state.isTemporaryChat && state.activeProjectId ? state.activeProjectSources.length : 0;
+      await chatService.dismissPendingToolApprovals(projectSourcesCount);
+      if (requestId !== this.requestId) return;
+
       await chatService.addMessage(finalPrompt, true, undefined, {
         images: attachedImages.length > 0 ? attachedImages : undefined,
         stagedImages: stagedImages.length > 0 ? stagedImages : undefined,
@@ -268,6 +272,9 @@ export class LocalMindApp {
       Alert.error('Please select a model first.');
       return;
     }
+    if (chatService.isStreamingAssistantMessage(event.detail.assistantMessageId)) {
+      return;
+    }
 
     const requestId = ++this.requestId;
     this.requestIsPending = true;
@@ -303,6 +310,9 @@ export class LocalMindApp {
   ) {
     if (!this.selectedModel) {
       Alert.error('Please select a model first.');
+      return;
+    }
+    if (chatService.isStreamingAssistantMessage(event.detail.assistantMessageId)) {
       return;
     }
 

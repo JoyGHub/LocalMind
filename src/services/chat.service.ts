@@ -53,12 +53,19 @@ interface ChatStreamResult {
 export class ChatService {
   private autoScrollEnabled = true;
   private trackedScrollContainers = new WeakSet<HTMLElement>();
+  private activeStreamingMessageId: string | null = null;
   chatController!: AbortController | null;
+
+  isStreamingAssistantMessage(assistantMessageId?: string): boolean {
+    if (!this.activeStreamingMessageId) return false;
+    return !assistantMessageId || this.activeStreamingMessageId === assistantMessageId;
+  }
 
   cancelWorkflow() {
     compactionService.cancel();
     const controller = this.chatController;
     this.chatController = null;
+    this.activeStreamingMessageId = null;
     storeService.setActiveWorkflow(null);
     controller?.abort();
   }
@@ -126,7 +133,7 @@ export class ChatService {
 
     const toolMessage: Message = {
       id: nanoid(),
-      conversationId: state.activeConversationId!,
+      conversationId: state.activeConversationId ?? undefined,
       role: 'tool',
       name: 'ask_user',
       content: JSON.stringify({ answer, ...(bypassedCard ? { bypassed_card: true } : {}) }),
@@ -136,6 +143,153 @@ export class ChatService {
     storeService.pushMessageToUI(toolMessage);
     await storeService.commitMessageToDB(toolMessage);
     return toolMessage;
+  }
+
+  private buildDeniedToolPayload(call: ToolCall, customError?: string): Record<string, unknown> {
+    const toolName = call.function.name;
+    if (toolName === 'execute_code') {
+      return {
+        language: String(call.function.arguments?.language || ''),
+        stdout: '',
+        stderr: '',
+        exit_code: null,
+        success: false,
+        denied: true,
+        error:
+          customError ??
+          'Code execution was denied by the user. Do not retry execute_code automatically; explain what happened and ask the user how they would like to proceed.',
+        duration_ms: 0,
+        running: false,
+      };
+    }
+    if (toolName === 'install_code_module') {
+      return {
+        language: String(call.function.arguments?.language || ''),
+        package: String(call.function.arguments?.package || ''),
+        stdout: '',
+        stderr: '',
+        exit_code: null,
+        success: false,
+        denied: true,
+        error:
+          customError ??
+          'Package installation was denied by the user. Do not retry installing packages automatically; proceed without it or ask the user.',
+      };
+    }
+    if (toolName === 'reverse_image_search') {
+      return {
+        status: 'error',
+        success: false,
+        denied: true,
+        error:
+          customError ??
+          'Reverse image search upload was denied by the user. Do not upload the image externally; answer using local information or ask the user.',
+      };
+    }
+    if (toolName === 'add_memory') {
+      return {
+        status: 'error',
+        success: false,
+        denied: true,
+        error: customError ?? 'Saving this memory was denied by the user. Do not retry add_memory automatically.',
+      };
+    }
+    if (toolName === 'fetch_web_page') {
+      return {
+        url: String(call.function.arguments?.url || ''),
+        final_url: String(call.function.arguments?.url || ''),
+        success: false,
+        denied: true,
+        error:
+          customError ??
+          'Fetching this external URL was denied by the user. Do not retry fetch_web_page for this URL automatically.',
+        running: false,
+      };
+    }
+    return {
+      status: 'error',
+      success: false,
+      denied: true,
+      error: customError ?? `Tool "${toolName}" was denied by the user. Do not retry automatically.`,
+    };
+  }
+
+  async dismissPendingToolApprovals(projectSourcesCount = 0): Promise<void> {
+    const pending = getPendingApprovalCalls(state.activeMessages, projectSourcesCount);
+    if (pending.length === 0) return;
+
+    const conversationId = state.activeConversationId ?? undefined;
+    for (const item of pending) {
+      const deniedMessage: Message = {
+        id: nanoid(),
+        conversationId,
+        role: 'tool',
+        name: item.call.function.name,
+        content: JSON.stringify(
+          this.buildDeniedToolPayload(
+            item.call,
+            `Tool "${item.call.function.name}" was cancelled because the user sent a new message.`,
+          ),
+        ),
+        timestamp: Date.now(),
+        workflowId: item.assistantMessage.workflowId,
+      };
+      storeService.pushMessageToUI(deniedMessage);
+      await storeService.commitMessageToDB(deniedMessage);
+    }
+  }
+
+  private async addWorkflowDuration(
+    workflowId: string | undefined,
+    conversationId: string | null,
+    elapsedMs: number,
+  ): Promise<void> {
+    if (!workflowId) return;
+    const targetConversationId = conversationId ?? null;
+    if (state.activeConversationId !== targetConversationId) return;
+
+    const workflowAssistants = state.activeMessages.filter(
+      message => message.role === 'assistant' && message.workflowId === workflowId,
+    );
+    const lastWorkflowAssistantMessage = workflowAssistants[workflowAssistants.length - 1];
+    if (!lastWorkflowAssistantMessage) return;
+
+    const priorDurationMs =
+      [...workflowAssistants]
+        .reverse()
+        .find(message => typeof message.workDurationMs === 'number' && Number.isFinite(message.workDurationMs))
+        ?.workDurationMs ?? 0;
+    const totalWorkDurationMs = Math.max(0, Math.round(priorDurationMs + Math.max(0, elapsedMs)));
+
+    const lastWorkflowStatsMessage = [...workflowAssistants]
+      .reverse()
+      .find(message => message.generationStats);
+
+    const idsToCommit = new Set<string>();
+    storeService.updateMessageInUI(lastWorkflowAssistantMessage.id, { workDurationMs: totalWorkDurationMs });
+    idsToCommit.add(lastWorkflowAssistantMessage.id);
+
+    if (lastWorkflowStatsMessage?.generationStats) {
+      storeService.updateMessageInUI(lastWorkflowStatsMessage.id, {
+        generationStats: {
+          ...lastWorkflowStatsMessage.generationStats,
+          totalDurationSeconds: totalWorkDurationMs / 1000,
+        },
+      });
+      idsToCommit.add(lastWorkflowStatsMessage.id);
+    }
+
+    for (const id of idsToCommit) {
+      const updatedMessage = state.activeMessages.find(message => message.id === id);
+      if (updatedMessage) {
+        try {
+          await storeService.commitMessageToDB(updatedMessage);
+        } catch (error) {
+          const message = error instanceof Error ? error.message : String(error);
+          Alert.error(`Could not save message timing statistics: ${message}`);
+        }
+      }
+    }
   }
 
   private async persistAssistantAttachments(
@@ -168,7 +322,7 @@ export class ChatService {
 
   private async executeRemainingToolCalls(
     assistantMessageId: string,
-    conversationId: string,
+    conversationId: string | null,
     workflowId: string | undefined,
     model: OllamaModel,
     signal: AbortSignal,
@@ -176,7 +330,8 @@ export class ChatService {
     perToolCounts: Record<string, number>,
     onAttachments?: (attachments: MessageAttachment[]) => Promise<void>,
   ): Promise<'completed' | 'paused' | 'aborted'> {
-    const isActiveConversation = () => state.activeConversationId === conversationId;
+    const targetConversationId = conversationId ?? null;
+    const isActiveConversation = () => state.activeConversationId === targetConversationId;
     const assistantMessage = state.activeMessages.find(
       msg => msg.id === assistantMessageId && msg.role === 'assistant',
     );
@@ -198,7 +353,7 @@ export class ChatService {
       if (perToolLimit !== undefined && (perToolCounts[toolName] ?? 0) >= perToolLimit) {
         const limitMessage: Message = {
           id: nanoid(),
-          conversationId,
+          conversationId: conversationId ?? undefined,
           role: 'tool',
           name: toolName,
           content: JSON.stringify({
@@ -247,6 +402,9 @@ export class ChatService {
     assistantMessageId?: string,
     availableModels: OllamaModel[] = [],
   ): Promise<void> {
+    if (this.isStreamingAssistantMessage(assistantMessageId)) {
+      return;
+    }
     if (!answer.trim()) {
       throw new Error('Please provide an answer to the clarifying question.');
     }
@@ -255,9 +413,9 @@ export class ChatService {
       : getPendingAskUserMessage(state.activeMessages);
     await this.recordAskUserAnswer(answer.trim(), false, assistantMessageId);
 
-    if (targetAssistant?.tool_calls?.length && state.activeConversationId) {
+    const workflowId = targetAssistant?.workflowId;
+    if (targetAssistant?.tool_calls?.length) {
       const conversationId = state.activeConversationId;
-      const workflowId = targetAssistant.workflowId;
       const projectSourcesCount = !state.isTemporaryChat && state.activeProjectId ? state.activeProjectSources.length : 0;
       this.chatController?.abort();
       const controller = new AbortController();
@@ -265,7 +423,9 @@ export class ChatService {
       if (workflowId) {
         storeService.setActiveWorkflow(workflowId);
       }
+      const segmentStartedAt = performance.now();
       let resumeStatus: 'completed' | 'paused' | 'aborted' = 'completed';
+      let continuingToWorkflow = false;
       try {
         resumeStatus = await this.executeRemainingToolCalls(
           targetAssistant.id,
@@ -279,6 +439,9 @@ export class ChatService {
             await this.persistAssistantAttachments(targetAssistant.id, attachments, conversationId, targetAssistant);
           },
         );
+        if (resumeStatus === 'completed') {
+          continuingToWorkflow = true;
+        }
       } catch (error: any) {
         if (controller.signal.aborted || error?.name === 'AbortError') {
           onComplete();
@@ -286,7 +449,8 @@ export class ChatService {
         }
         throw error;
       } finally {
-        if (workflowId && state.activeWorkflowId === workflowId) {
+        await this.addWorkflowDuration(workflowId, conversationId, performance.now() - segmentStartedAt);
+        if (!continuingToWorkflow && workflowId && state.activeWorkflowId === workflowId) {
           storeService.setActiveWorkflow(null);
         }
         if (this.chatController === controller) {
@@ -299,7 +463,13 @@ export class ChatService {
       }
     }
 
-    await this.executeWorkflow(model, thinkingLevel, onComplete, availableModels);
+    await this.executeWorkflow(
+      model,
+      thinkingLevel,
+      onComplete,
+      availableModels,
+      workflowId ? { workflowId } : undefined,
+    );
   }
 
   async resolveToolApproval(
@@ -311,6 +481,9 @@ export class ChatService {
     onComplete: () => void,
     availableModels: OllamaModel[] = [],
   ): Promise<void> {
+    if (this.isStreamingAssistantMessage(assistantMessageId)) {
+      return;
+    }
     const assistantMessage = state.activeMessages.find(
       message => message.id === assistantMessageId && message.role === 'assistant',
     );
@@ -328,91 +501,34 @@ export class ChatService {
       throw new Error('This tool call has already been resolved.');
     }
 
-    const conversationId = state.activeConversationId!;
+    const conversationId = state.activeConversationId;
     const workflowId = assistantMessage.workflowId;
 
     if (!approved) {
-      const toolName = targetCall.function.name;
-      let deniedPayload: Record<string, unknown>;
-      if (toolName === 'execute_code') {
-        deniedPayload = {
-          language: String(targetCall.function.arguments?.language || ''),
-          stdout: '',
-          stderr: '',
-          exit_code: null,
-          success: false,
-          denied: true,
-          error:
-            'Code execution was denied by the user. Do not retry execute_code automatically; explain what happened and ask the user how they would like to proceed.',
-          duration_ms: 0,
-          running: false,
-        };
-      } else if (toolName === 'install_code_module') {
-        deniedPayload = {
-          language: String(targetCall.function.arguments?.language || ''),
-          package: String(targetCall.function.arguments?.package || ''),
-          stdout: '',
-          stderr: '',
-          exit_code: null,
-          success: false,
-          denied: true,
-          error:
-            'Package installation was denied by the user. Do not retry installing packages automatically; proceed without it or ask the user.',
-        };
-      } else if (toolName === 'reverse_image_search') {
-        deniedPayload = {
-          status: 'error',
-          success: false,
-          denied: true,
-          error:
-            'Reverse image search upload was denied by the user. Do not upload the image externally; answer using local information or ask the user.',
-        };
-      } else if (toolName === 'add_memory') {
-        deniedPayload = {
-          status: 'error',
-          success: false,
-          denied: true,
-          error:
-            'Saving this memory was denied by the user. Do not retry add_memory automatically.',
-        };
-      } else if (toolName === 'fetch_web_page') {
-        deniedPayload = {
-          url: String(targetCall.function.arguments?.url || ''),
-          final_url: String(targetCall.function.arguments?.url || ''),
-          success: false,
-          denied: true,
-          error:
-            'Fetching this external URL was denied by the user. Do not retry fetch_web_page for this URL automatically.',
-          running: false,
-        };
-      } else {
-        deniedPayload = {
-          status: 'error',
-          success: false,
-          denied: true,
-          error: `Tool "${toolName}" was denied by the user. Do not retry automatically.`,
-        };
-      }
-
       const deniedMessage: Message = {
         id: nanoid(),
-        conversationId,
+        conversationId: conversationId ?? undefined,
         role: 'tool',
         name: targetCall.function.name,
-        content: JSON.stringify(deniedPayload),
+        content: JSON.stringify(this.buildDeniedToolPayload(targetCall)),
         timestamp: Date.now(),
         workflowId,
       };
       storeService.pushMessageToUI(deniedMessage);
       await storeService.commitMessageToDB(deniedMessage);
-    } else {
-      this.chatController?.abort();
-      const controller = new AbortController();
-      this.chatController = controller;
-      if (workflowId) {
-        storeService.setActiveWorkflow(workflowId);
-      }
-      try {
+    }
+
+    this.chatController?.abort();
+    const controller = new AbortController();
+    this.chatController = controller;
+    if (workflowId) {
+      storeService.setActiveWorkflow(workflowId);
+    }
+    const segmentStartedAt = performance.now();
+    let resumeStatus: 'completed' | 'paused' | 'aborted' = 'completed';
+    let continuingToWorkflow = false;
+    try {
+      if (approved) {
         const approvedAttachments = await toolService.executeToolCalls(
           [targetCall],
           conversationId,
@@ -426,71 +542,55 @@ export class ChatService {
           return;
         }
         await this.persistAssistantAttachments(assistantMessageId, approvedAttachments, conversationId, assistantMessage);
-      } catch (error: any) {
-        if (controller.signal.aborted || error?.name === 'AbortError') {
-          onComplete();
-          return;
-        }
-        throw error;
-      } finally {
-        if (workflowId && state.activeWorkflowId === workflowId) {
-          storeService.setActiveWorkflow(null);
-        }
-        if (this.chatController === controller) {
-          this.chatController = null;
-        }
       }
-    }
 
-    // Resume executing any remaining tool calls on this assistant message in order.
-    this.chatController?.abort();
-    const resumeController = new AbortController();
-    this.chatController = resumeController;
-    if (workflowId) {
-      storeService.setActiveWorkflow(workflowId);
-    }
-    let resumeStatus: 'completed' | 'paused' | 'aborted' = 'completed';
-    try {
       resumeStatus = await this.executeRemainingToolCalls(
         assistantMessageId,
         conversationId,
         workflowId,
         model,
-        resumeController.signal,
+        controller.signal,
         projectSourcesCount,
         {},
         async attachments => {
           await this.persistAssistantAttachments(assistantMessageId, attachments, conversationId, assistantMessage);
         },
       );
+      if (resumeStatus === 'completed') {
+        const remainingApprovals = getPendingApprovalCalls(state.activeMessages, projectSourcesCount);
+        const remainingAskUser = getPendingAskUserMessage(state.activeMessages);
+        if (remainingApprovals.length === 0 && !remainingAskUser) {
+          continuingToWorkflow = true;
+        }
+      }
     } catch (error: any) {
-      if (resumeController.signal.aborted || error?.name === 'AbortError') {
+      if (controller.signal.aborted || error?.name === 'AbortError') {
         onComplete();
         return;
       }
       throw error;
     } finally {
-      if (workflowId && state.activeWorkflowId === workflowId) {
+      await this.addWorkflowDuration(workflowId, conversationId, performance.now() - segmentStartedAt);
+      if (!continuingToWorkflow && workflowId && state.activeWorkflowId === workflowId) {
         storeService.setActiveWorkflow(null);
       }
-      if (this.chatController === resumeController) {
+      if (this.chatController === controller) {
         this.chatController = null;
       }
     }
 
-    if (resumeStatus !== 'completed') {
+    if (resumeStatus !== 'completed' || !continuingToWorkflow) {
       onComplete();
       return;
     }
 
-    const remainingApprovals = getPendingApprovalCalls(state.activeMessages, projectSourcesCount);
-    const remainingAskUser = getPendingAskUserMessage(state.activeMessages);
-    if (remainingApprovals.length > 0 || remainingAskUser) {
-      onComplete();
-      return;
-    }
-
-    await this.executeWorkflow(model, thinkingLevel, onComplete, availableModels);
+    await this.executeWorkflow(
+      model,
+      thinkingLevel,
+      onComplete,
+      availableModels,
+      workflowId ? { workflowId } : undefined,
+    );
   }
 
   async continueWorkflow(
@@ -508,7 +608,13 @@ export class ChatService {
         await storeService.commitMessageToDB(updated);
       }
     }
-    await this.executeWorkflow(model, thinkingLevel, onComplete, availableModels);
+    await this.executeWorkflow(
+      model,
+      thinkingLevel,
+      onComplete,
+      availableModels,
+      target?.workflowId ? { workflowId: target.workflowId } : undefined,
+    );
   }
 
   async executeWorkflow(
@@ -516,6 +622,7 @@ export class ChatService {
     thinkingLevel: ThinkingLevel,
     onComplete: () => void,
     availableModels: OllamaModel[] = [],
+    options?: { workflowId?: string },
   ): Promise<void> {
     const workflowStartedAt = performance.now();
     const hasThinking = model.capabilities?.includes('thinking');
@@ -542,7 +649,7 @@ export class ChatService {
     this.chatController = controller;
     const conversationId = state.activeConversationId;
     const isActiveConversation = () => state.activeConversationId === conversationId;
-    const workflowId = nanoid();
+    const workflowId = options?.workflowId ?? nanoid();
     storeService.setActiveWorkflow(workflowId);
     let workflowHasOutput = false;
     let lastAssistantMessage: Message | undefined;
@@ -948,7 +1055,7 @@ export class ChatService {
         if (toolCallsDetected.length > 0) {
           const executionStatus = await this.executeRemainingToolCalls(
             assistantMessageId,
-            conversationId!,
+            conversationId,
             workflowId,
             model,
             controller.signal,
@@ -1047,42 +1154,7 @@ export class ChatService {
         });
       }
     } finally {
-      const workDurationMs = Math.max(0, Math.round(performance.now() - workflowStartedAt));
-      if (isActiveConversation()) {
-        const lastWorkflowAssistantMessage = [...state.activeMessages]
-          .reverse()
-          .find(message => message.role === 'assistant' && message.workflowId === workflowId);
-        const lastWorkflowStatsMessage = [...state.activeMessages]
-          .reverse()
-          .find(message => message.role === 'assistant' && message.workflowId === workflowId && message.generationStats);
-
-        const idsToCommit = new Set<string>();
-        if (lastWorkflowAssistantMessage) {
-          storeService.updateMessageInUI(lastWorkflowAssistantMessage.id, { workDurationMs });
-          idsToCommit.add(lastWorkflowAssistantMessage.id);
-        }
-        if (lastWorkflowStatsMessage?.generationStats) {
-          storeService.updateMessageInUI(lastWorkflowStatsMessage.id, {
-            generationStats: {
-              ...lastWorkflowStatsMessage.generationStats,
-              totalDurationSeconds: workDurationMs / 1000,
-            },
-          });
-          idsToCommit.add(lastWorkflowStatsMessage.id);
-        }
-
-        for (const id of idsToCommit) {
-          const updatedMessage = state.activeMessages.find(message => message.id === id);
-          if (updatedMessage) {
-            try {
-              await storeService.commitMessageToDB(updatedMessage);
-            } catch (error) {
-              const message = error instanceof Error ? error.message : String(error);
-              Alert.error(`Could not save message timing statistics: ${message}`);
-            }
-          }
-        }
-      }
+      await this.addWorkflowDuration(workflowId, conversationId, performance.now() - workflowStartedAt);
 
       if (state.activeWorkflowId === workflowId) {
         storeService.setActiveWorkflow(null);
@@ -1234,6 +1306,7 @@ export class ChatService {
     }
 
     let streamDone = false;
+    this.activeStreamingMessageId = assistantMessageId;
     try {
       while (true) {
         if (signal?.aborted) break;
@@ -1251,6 +1324,9 @@ export class ChatService {
         processChunk(decoder.decode(value, { stream: true }));
       }
     } finally {
+      if (this.activeStreamingMessageId === assistantMessageId) {
+        this.activeStreamingMessageId = null;
+      }
       signal?.removeEventListener('abort', onAbort);
       if (!streamDone) {
         await reader.cancel().catch(() => {});

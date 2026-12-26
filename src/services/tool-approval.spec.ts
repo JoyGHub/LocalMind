@@ -519,4 +519,25 @@ it('requires approval for add_memory when search_web ran earlier in the same too
   expect(pending[0].toolName).toBe('add_memory');
   expect(pending[0].callIndex).toBe(1);
 });
+
+it('does not return pending approvals from an older assistant turn after a new user message', () => {
+  const messages: Message[] = [
+    { id: 'u1', conversationId: 'conv-approval', role: 'user', content: 'Run code', timestamp: 1 },
+    {
+      id: 'a1',
+      conversationId: 'conv-approval',
+      role: 'assistant',
+      content: '',
+      timestamp: 2,
+      workflowId: 'wf-old',
+      tool_calls: [
+        { function: { name: 'execute_code', arguments: { language: 'python', code: 'print(1)' } } },
+        { function: { name: 'fetch_web_page', arguments: { url: 'https://example.com' } } },
+      ],
+    },
+    { id: 'u2', conversationId: 'conv-approval', role: 'user', content: 'Never mind, new topic', timestamp: 3 },
+  ];
+
+  expect(getPendingApprovalCalls(messages)).toEqual([]);
+});
 });

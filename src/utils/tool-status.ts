@@ -178,6 +178,8 @@ export function getToolStatus(call: ToolCall, tense: ToolStatusTense = 'present'
       );
     case 'install_code_module':
       return withDetail('box-seam', isPresent ? 'Installing ' : 'Installed ', getText(args, 'package'), 'package', tense);
+    case 'ask_user':
+      return withDetail('question-circle', isPresent ? 'Asking ' : 'Asked ', getText(args, 'question'), 'a clarifying question', tense);
     default: {
       const readableName = name.replace(/_/g, ' ').trim() || 'tool';
       return buildStatus('gear', [{ text: `${isPresent ? 'Running' : 'Ran'} ${readableName}` }], tense);

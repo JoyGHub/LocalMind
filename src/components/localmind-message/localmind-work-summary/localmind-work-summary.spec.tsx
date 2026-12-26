@@ -7,9 +7,12 @@ jest.mock('../../../services/markdown.service', () => ({
 
 import { LocalMindAgentStatus } from '../../localmind-agent-status/localmind-agent-status';
 import { LocalMindCodeExecution } from '../localmind-code-execution/localmind-code-execution';
+import { LocalMindQuestionCard } from '../localmind-question-card/localmind-question-card';
+import { LocalMindToolApprovalCard } from '../localmind-tool-approval-card/localmind-tool-approval-card';
 import { LocalMindWorkSummary } from './localmind-work-summary';
 import { WorkStep } from '../../../utils/workflow-view';
 import { StatusPart } from '../../../utils/tool-status';
+import { Message } from '../../../types/interfaces';
 
 type WorkSummaryEl = HTMLElement & {
   steps: WorkStep[];
@@ -17,6 +20,7 @@ type WorkSummaryEl = HTMLElement & {
   liveLabel: StatusPart[];
   liveLabelKey: string;
   doneLabel: string;
+  history: Message[];
 };
 
 describe('localmind-work-summary', () => {
@@ -228,5 +232,69 @@ describe('localmind-work-summary', () => {
     expect(rows).toHaveLength(2);
     expect(rows[0].textContent).toContain('Thought for 3s');
     expect(rows[1].textContent).toContain('Thought for 4s');
+  });
+
+  it('renders answered ask_user and same-batch gated add_memory as expandable step rows', async () => {
+    const askCall = { function: { name: 'ask_user', arguments: { question: 'Color?', options: ['Option A', 'Option B'] } } };
+    const searchCall = { function: { name: 'search_web', arguments: { query: 'cats' } } };
+    const memoryCall = { function: { name: 'add_memory', arguments: { content: 'Likes cats' } } };
+    const assistantMsg: Message = {
+      id: 'a1',
+      role: 'assistant',
+      content: '',
+      timestamp: 1,
+      workflowId: 'wf-1',
+      tool_calls: [askCall, searchCall, memoryCall],
+    };
+    const askMsg: Message = {
+      id: 't-ask',
+      role: 'tool',
+      name: 'ask_user',
+      content: JSON.stringify({ answer: 'Option A' }),
+      timestamp: 2,
+      workflowId: 'wf-1',
+    };
+    const searchMsg: Message = {
+      id: 't-search',
+      role: 'tool',
+      name: 'search_web',
+      content: JSON.stringify({ results: [{ url: 'https://example.com' }] }),
+      timestamp: 3,
+      workflowId: 'wf-1',
+    };
+    const memoryMsg: Message = {
+      id: 't-mem',
+      role: 'tool',
+      name: 'add_memory',
+      content: JSON.stringify({ status: 'saved', success: true }),
+      timestamp: 4,
+      workflowId: 'wf-1',
+    };
+
+    const page = await newSpecPage({
+      components: [LocalMindWorkSummary, LocalMindAgentStatus, LocalMindQuestionCard, LocalMindToolApprovalCard],
+      html: '<localmind-work-summary></localmind-work-summary>',
+    });
+    const el = page.root as WorkSummaryEl;
+    el.history = [assistantMsg, askMsg, searchMsg, memoryMsg];
+    el.steps = [
+      { kind: 'tool', key: 'a1:0', call: askCall, assistantMessage: assistantMsg, callIndex: 0, resultMessage: askMsg, state: 'done' },
+      { kind: 'tool', key: 'a1:1', call: searchCall, assistantMessage: assistantMsg, callIndex: 1, resultMessage: searchMsg, state: 'done' },
+      { kind: 'tool', key: 'a1:2', call: memoryCall, assistantMessage: assistantMsg, callIndex: 2, resultMessage: memoryMsg, state: 'done' },
+    ];
+    el.doneLabel = 'Worked for 6s';
+    await page.waitForChanges();
+
+    const stepElements = el.shadowRoot!.querySelectorAll('.step');
+    expect(stepElements).toHaveLength(3);
+    expect(stepElements[0].querySelector('.step-row')?.textContent).toContain('Asked Color?');
+    expect(stepElements[0].querySelector('.step-suffix.answered')?.textContent).toBe(' · Option A');
+    expect(stepElements[0].querySelector('.step-row .chevron')).not.toBeNull();
+    expect(stepElements[0].querySelector('localmind-question-card')).not.toBeNull();
+
+    // add_memory ran after search_web in the same batch, so it must remain inspectable with a chevron
+    expect(stepElements[2].querySelector('.step-row')?.textContent).toContain('Saved a memory');
+    expect(stepElements[2].querySelector('.step-row .chevron')).not.toBeNull();
+    expect(stepElements[2].querySelector('localmind-tool-approval-card')).not.toBeNull();
   });
 });

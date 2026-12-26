@@ -172,12 +172,12 @@ export class LocalMindToolApprovalCard {
           </div>
         )}
 
-        {awaitingApproval && (this.reason || this.untrustedReasons.length > 0) && (
+        {awaitingApproval && (this.reason || (this.untrustedReasons.length > 0 && !(this.call.function.name === 'add_memory' && Boolean(this.reason)))) && (
           <div class="approval-warning">
             <sl-icon name="shield-exclamation" aria-hidden="true"></sl-icon>
             <span>
               {this.reason || ''}
-              {this.untrustedReasons.length > 0
+              {this.untrustedReasons.length > 0 && !(this.call.function.name === 'add_memory' && Boolean(this.reason))
                 ? `${this.reason ? ' ' : ''}Untrusted content in conversation (${this.untrustedReasons.join(', ')}). Verify this action before approving.`
                 : ''}
             </span>

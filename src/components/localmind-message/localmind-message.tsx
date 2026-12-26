@@ -62,11 +62,6 @@ export class LocalMindMessage {
     this.editUserMessageEvent.emit({ messageId: this.message.id, content: event.detail });
   };
 
-  private getHistoryBeforeAssistant(assistantMessage: Message): Message[] {
-    const index = this.history.findIndex(msg => msg.id === assistantMessage.id);
-    return index >= 0 ? this.history.slice(0, index) : this.history;
-  }
-
   openFullscreenImage = (src: string, alt: string, fileName?: string) => {
     this.fullscreenImageRequested.emit({ src, alt, fileName });
   };
@@ -158,8 +153,8 @@ export class LocalMindMessage {
       );
     }
 
-    const historyBefore = this.getHistoryBeforeAssistant(assistantMessage);
-    const untrusted = hasUntrustedContext(historyBefore, this.projectSourcesCount);
+    const historyForApproval = this.history.length > 0 ? this.history : [assistantMessage];
+    const untrusted = hasUntrustedContext(historyForApproval, this.projectSourcesCount);
 
     if (call.function.name === 'execute_code') {
       return (
@@ -189,7 +184,7 @@ export class LocalMindMessage {
       );
     }
 
-    const approvalCheck = evaluateToolApprovalRequirement(call, historyBefore, this.projectSourcesCount);
+    const approvalCheck = evaluateToolApprovalRequirement(call, historyForApproval, this.projectSourcesCount);
     return (
       <localmind-tool-approval-card
         key={`interactive-${assistantMessage.id}-${callIndex}-${index}`}
@@ -332,7 +327,11 @@ export class LocalMindMessage {
           ></localmind-work-summary>
         )}
 
-        {view.interactiveCalls.map((item, index) => this.renderInteractiveCall(item, index))}
+        {view.interactiveCalls.map((item, index) => (
+          <div key={`interactive-wrap-${item.assistantMessage.id}-${item.callIndex}-${index}`} class="interactive-call-item">
+            {this.renderInteractiveCall(item, index)}
+          </div>
+        ))}
 
         {view.answerParts.map((part, index) => this.renderAnswerPart(part, index))}
 

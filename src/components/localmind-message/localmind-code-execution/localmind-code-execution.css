@@ -12,11 +12,13 @@
 .code-execution::part(base) {
   background-color: var(--lm-bg-surface);
   border: 1px solid var(--lm-border-subtle);
-  border-radius: 10px;
+  border-left: 3px solid var(--lm-accent-text);
+  border-radius: 0 8px 8px 0;
 }
 
 .code-execution.code-execution-failed::part(base) {
-  border-color: var(--lm-status-danger-border);
+  border-color: var(--lm-border-subtle);
+  border-left-color: var(--lm-status-danger);
 }
 
 .code-execution::part(header) {
@@ -107,11 +109,13 @@
 }
 
 .code-execution.code-execution-pending::part(base) {
-  border-color: var(--lm-status-warning-border, var(--lm-border-subtle));
+  border-color: var(--lm-border-subtle);
+  border-left-color: var(--lm-status-warning-text, #d97706);
 }
 
 .code-execution.code-execution-denied::part(base) {
   border-color: var(--lm-border-subtle);
+  border-left-color: var(--lm-text-muted);
 }
 
 .approval-panel {

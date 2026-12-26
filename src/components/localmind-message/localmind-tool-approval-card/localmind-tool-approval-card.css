@@ -122,6 +122,11 @@
   line-height: 1.4;
 }
 
+.approval-warning sl-icon {
+  flex: 0 0 auto;
+  margin-top: 2px;
+}
+
 .approval-actions {
   display: flex;
   align-items: center;

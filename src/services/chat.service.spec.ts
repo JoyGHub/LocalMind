@@ -1075,4 +1075,93 @@ describe('ChatService compaction integration', () => {
     expect(typeof assistantMsg?.workDurationMs).toBe('number');
     expect(assistantMsg.workDurationMs).toBeGreaterThanOrEqual(0);
   });
+
+  it('executes remaining tools, reuses workflowId, and accumulates workDurationMs in Temporary Chat after ask_user and tool approval', async () => {
+    mockState.isTemporaryChat = true;
+    mockState.activeConversationId = null;
+
+    const askCall = { function: { name: 'ask_user', arguments: { question: 'Color?', options: ['A', 'B'] } } };
+    const calcCall = { function: { name: 'calculator', arguments: { expression: '1+1' } } };
+    const execCall = { function: { name: 'execute_code', arguments: { language: 'python', code: 'print(2)' } } };
+
+    const assistant1: any = {
+      id: 'a-temp-1',
+      conversationId: undefined,
+      role: 'assistant',
+      content: '',
+      timestamp: 1,
+      workflowId: 'wf-temp',
+      workDurationMs: 4000,
+      tool_calls: [askCall, calcCall, execCall],
+    };
+    mockState.activeMessages = [
+      { id: 'u-temp-1', conversationId: undefined, role: 'user', content: 'Run tools', timestamp: 0 },
+      assistant1,
+    ];
+
+    const executedTools: string[] = [];
+    jest.spyOn(toolService, 'executeToolCalls').mockImplementation(async (calls, convId, wfId) => {
+      for (const call of calls) {
+        executedTools.push(call.function.name);
+        storeService.pushMessageToUI({
+          id: `temp-tool-${executedTools.length}`,
+          conversationId: convId ?? undefined,
+          role: 'tool',
+          name: call.function.name,
+          content: JSON.stringify({ ok: true }),
+          timestamp: Date.now(),
+          workflowId: wfId,
+        });
+      }
+      return [];
+    });
+
+    const chatSpy = jest.spyOn(ollamaService, 'chat').mockResolvedValue(makeReplyStream('Temporary chat done!'));
+    const chatService = new ChatService();
+    jest.spyOn(chatService, 'scrollToBottom').mockImplementation(() => {});
+    const onComplete = jest.fn();
+
+    // 1. Answering ask_user in Temporary Chat (activeConversationId === null) must run calculator and pause at execute_code
+    await chatService.submitUserAnswer('A', localModel, 'off', onComplete, assistant1.id, [localModel]);
+    expect(executedTools).toEqual(['calculator']);
+    expect(chatSpy).not.toHaveBeenCalled();
+
+    // 2. Approving execute_code in Temporary Chat must execute it and resume with the SAME workflowId
+    await chatService.resolveToolApproval(assistant1.id, 2, true, localModel, 'off', onComplete, [localModel]);
+    expect(executedTools).toEqual(['calculator', 'execute_code']);
+    expect(chatSpy).toHaveBeenCalledTimes(1);
+
+    const assistants = mockState.activeMessages.filter((m: any) => m.role === 'assistant');
+    expect(assistants).toHaveLength(2);
+    expect(assistants[0].workflowId).toBe('wf-temp');
+    expect(assistants[1].workflowId).toBe('wf-temp');
+    expect(assistants[1].workDurationMs).toBeGreaterThanOrEqual(4000);
+
+    mockState.isTemporaryChat = false;
+    mockState.activeConversationId = 'conv-1';
+  });
+
+  it('dismisses pending tool approvals cleanly when the user sends a new message', async () => {
+    const execCall = { function: { name: 'execute_code', arguments: { language: 'python', code: 'print(1)' } } };
+    mockState.activeMessages = [
+      { id: 'u1', conversationId: 'conv-1', role: 'user', content: 'Run python', timestamp: 1 },
+      {
+        id: 'a1',
+        conversationId: 'conv-1',
+        role: 'assistant',
+        content: '',
+        timestamp: 2,
+        workflowId: 'wf-dismiss',
+        tool_calls: [execCall],
+      },
+    ];
+
+    const chatService = new ChatService();
+    await chatService.dismissPendingToolApprovals(0);
+
+    const deniedMsg = mockState.activeMessages.find((m: any) => m.role === 'tool' && m.name === 'execute_code');
+    expect(deniedMsg).toBeDefined();
+    expect(JSON.parse(deniedMsg.content).denied).toBe(true);
+    expect(JSON.parse(deniedMsg.content).error).toMatch(/sent a new message/i);
+  });
 });
