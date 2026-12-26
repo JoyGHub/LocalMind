@@ -8,7 +8,7 @@ interface StatusSnapshot {
 }
 
 const MIN_DWELL_MS = 450;
-const EXIT_FALLBACK_MS = 260;
+const EXIT_FALLBACK_MS = 180;
 
 function renderStatusParts(parts: StatusPart[]) {
   return parts.map(part => (part.emphasis ? <strong>{part.text}</strong> : part.text));
@@ -138,7 +138,8 @@ export class LocalMindAgentStatus {
     }, EXIT_FALLBACK_MS);
   }
 
-  private handleExitAnimationEnd = () => {
+  private handleExitAnimationEnd = (event: AnimationEvent) => {
+    if (event.animationName && event.animationName !== 'ticker-out') return;
     if (this.exitTimer !== null) {
       clearTimeout(this.exitTimer);
       this.exitTimer = null;

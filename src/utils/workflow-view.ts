@@ -167,6 +167,7 @@ export function buildWorkflowView(
 
   const lastRoundParts = lastRound ? getMessageParts(lastRound) : [];
   const lastRoundLastPartIndex = lastRoundParts.length - 1;
+  const pausedAssistantIds = new Set<string>();
 
   entries.forEach((entry, position) => {
     const key = `${entry.msg.id}:${entry.partIndex}`;
@@ -209,8 +210,16 @@ export function buildWorkflowView(
       const callIndex = entry.callIndex ?? 0;
       const approvalKey = `${entry.msg.id}:${callIndex}`;
       const pendingMatch = pendingLookup.get(approvalKey);
+      const resultMessage = getToolCallResolutionMessage(history, entry.msg, callIndex);
+
+      if (pausedAssistantIds.has(entry.msg.id) && !resultMessage) {
+        return;
+      }
 
       if (part.call.function.name === 'ask_user') {
+        if (!resultMessage) {
+          pausedAssistantIds.add(entry.msg.id);
+        }
         interactiveCalls.push({
           call: part.call,
           assistantMessage: entry.msg,
@@ -221,6 +230,7 @@ export function buildWorkflowView(
       }
 
       if (pendingMatch) {
+        pausedAssistantIds.add(entry.msg.id);
         interactiveCalls.push({
           call: part.call,
           assistantMessage: entry.msg,
@@ -231,7 +241,6 @@ export function buildWorkflowView(
         return;
       }
 
-      const resultMessage = getToolCallResolutionMessage(history, entry.msg, callIndex);
       const { state, timedOut } = deriveToolStepState(part.call, resultMessage, options.isLive);
       steps.push({
         kind: 'tool',

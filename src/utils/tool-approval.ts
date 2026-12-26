@@ -221,30 +221,54 @@ export function getToolCallResolutionMessage(
   return matchingToolMessages[occurrenceIndex];
 }
 
+function isToolResolutionRunning(message: Message | undefined): boolean {
+  if (!message || message.role !== 'tool') return false;
+  try {
+    const parsed = JSON.parse(message.content);
+    return Boolean(parsed && typeof parsed === 'object' && (parsed as Record<string, unknown>).running === true);
+  } catch {
+    return false;
+  }
+}
+
 export function getPendingApprovalCalls(messages: Message[], projectSourcesCount = 0): PendingApprovalCall[] {
   for (let index = messages.length - 1; index >= 0; index--) {
     const message = messages[index];
     if (message.role !== 'assistant' || !message.tool_calls?.length) continue;
 
-    const historyBeforeAssistant = messages.slice(0, index);
-    const pending: PendingApprovalCall[] = [];
-    message.tool_calls.forEach((call, callIndex) => {
-      const decision = evaluateToolApprovalRequirement(call, historyBeforeAssistant, projectSourcesCount);
-      if (!decision.required) return;
-      if (!getToolCallResolutionMessage(messages, message, callIndex)) {
-        pending.push({
-          assistantMessage: message,
-          call,
-          callIndex,
-          toolName: call.function.name,
-          reason: decision.reason,
-        });
+    for (let callIndex = 0; callIndex < message.tool_calls.length; callIndex++) {
+      const call = message.tool_calls[callIndex];
+      const resolution = getToolCallResolutionMessage(messages, message, callIndex);
+      if (resolution) {
+        if (isToolResolutionRunning(resolution)) {
+          // A tool call is currently running; do not surface later approval cards yet.
+          return [];
+        }
+        continue;
       }
-    });
 
-    if (pending.length > 0) {
-      return pending;
+      if (call.function.name === 'ask_user') {
+        // Paused waiting for ask_user; do not surface later approval cards yet.
+        return [];
+      }
+
+      const decision = evaluateToolApprovalRequirement(call, messages, projectSourcesCount);
+      if (decision.required) {
+        return [
+          {
+            assistantMessage: message,
+            call,
+            callIndex,
+            toolName: call.function.name,
+            reason: decision.reason,
+          },
+        ];
+      }
+
+      // First unstarted call does not require approval (queued to run next).
+      return [];
     }
+
     // Only inspect the most recent assistant message with tool calls
     break;
   }

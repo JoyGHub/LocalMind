@@ -78,7 +78,13 @@ describe('localmind-agent-status', () => {
     expect(current?.classList.contains('enter')).toBe(true);
     expect(current?.querySelector('strong')?.textContent).toBe('Python');
 
-    jest.advanceTimersByTime(260);
+    // Non-exit animations (e.g., shimmer) must not prematurely clear the outgoing layer
+    exit?.dispatchEvent(Object.assign(new Event('animationend'), { animationName: 'shimmer' }));
+    await page.waitForChanges();
+    expect(el.shadowRoot!.querySelector('.layer.exit')).not.toBeNull();
+
+    // Completing ticker-out immediately removes the outgoing layer
+    exit?.dispatchEvent(Object.assign(new Event('animationend'), { animationName: 'ticker-out' }));
     await page.waitForChanges();
     expect(el.shadowRoot!.querySelector('.layer.exit')).toBeNull();
     page.rootInstance.disconnectedCallback();

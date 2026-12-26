@@ -14,6 +14,7 @@ import { getPendingAskUserMessage } from '../utils/ask-user';
 import {
   evaluateToolApprovalRequirement,
   getPendingApprovalCalls,
+  getToolCallResolutionMessage,
   isGatedApprovalTool,
 } from '../utils/tool-approval';
 import { PROMPT_INJECTION_SYSTEM_GUIDANCE, wrapUntrustedData } from '../utils/untrusted-data';
@@ -137,6 +138,107 @@ export class ChatService {
     return toolMessage;
   }
 
+  private async persistAssistantAttachments(
+    assistantMessageId: string,
+    roundAttachments: MessageAttachment[],
+    conversationId: string | null,
+    fallbackMessage?: Message,
+  ): Promise<Message | undefined> {
+    if (roundAttachments.length === 0) return fallbackMessage;
+    const isActiveConversation = () => state.activeConversationId === conversationId;
+    const baseMessage = isActiveConversation()
+      ? (state.activeMessages.find(message => message.id === assistantMessageId) ?? fallbackMessage)
+      : fallbackMessage;
+    if (!baseMessage) return undefined;
+
+    const mergedAttachments = [...getMessageAttachments(baseMessage), ...roundAttachments];
+    const attachmentUpdates: Partial<Message> = {
+      attachment: mergedAttachments[mergedAttachments.length - 1],
+      attachments: mergedAttachments,
+    };
+    if (isActiveConversation()) {
+      storeService.updateMessageInUI(assistantMessageId, attachmentUpdates);
+    }
+    const messageToCommit = isActiveConversation()
+      ? (state.activeMessages.find(message => message.id === assistantMessageId) ?? { ...baseMessage, ...attachmentUpdates })
+      : { ...baseMessage, ...attachmentUpdates };
+    await storeService.commitMessageToDB(messageToCommit);
+    return messageToCommit;
+  }
+
+  private async executeRemainingToolCalls(
+    assistantMessageId: string,
+    conversationId: string,
+    workflowId: string | undefined,
+    model: OllamaModel,
+    signal: AbortSignal,
+    projectSourcesCount: number,
+    perToolCounts: Record<string, number>,
+    onAttachments?: (attachments: MessageAttachment[]) => Promise<void>,
+  ): Promise<'completed' | 'paused' | 'aborted'> {
+    const isActiveConversation = () => state.activeConversationId === conversationId;
+    const assistantMessage = state.activeMessages.find(
+      msg => msg.id === assistantMessageId && msg.role === 'assistant',
+    );
+    const toolCalls = assistantMessage?.tool_calls ?? [];
+    if (!assistantMessage || toolCalls.length === 0) {
+      return 'completed';
+    }
+
+    for (let callIndex = 0; callIndex < toolCalls.length; callIndex++) {
+      if (signal.aborted) return 'aborted';
+
+      if (getToolCallResolutionMessage(state.activeMessages, assistantMessage, callIndex)) {
+        continue;
+      }
+
+      const call = toolCalls[callIndex];
+      const toolName = call.function.name;
+      const perToolLimit = PER_TOOL_CALL_LIMITS[toolName];
+      if (perToolLimit !== undefined && (perToolCounts[toolName] ?? 0) >= perToolLimit) {
+        const limitMessage: Message = {
+          id: nanoid(),
+          conversationId,
+          role: 'tool',
+          name: toolName,
+          content: JSON.stringify({
+            error: `Per-turn call limit reached for ${toolName} (max ${perToolLimit} per turn). Summarize what you have found or ask the user to continue.`,
+            limit_reached: true,
+          }),
+          timestamp: Date.now(),
+          workflowId,
+        };
+        if (isActiveConversation()) {
+          storeService.pushMessageToUI(limitMessage);
+        }
+        await storeService.commitMessageToDB(limitMessage);
+        continue;
+      }
+
+      const needsUserInput =
+        toolName === 'ask_user' ||
+        evaluateToolApprovalRequirement(call, state.activeMessages, projectSourcesCount).required;
+      if (needsUserInput) {
+        return 'paused';
+      }
+
+      perToolCounts[toolName] = (perToolCounts[toolName] ?? 0) + 1;
+      const roundAttachments = await toolService.executeToolCalls(
+        [call],
+        conversationId,
+        workflowId,
+        signal,
+        model.model,
+      );
+      if (signal.aborted) return 'aborted';
+      if (roundAttachments.length > 0 && onAttachments) {
+        await onAttachments(roundAttachments);
+      }
+    }
+
+    return 'completed';
+  }
+
   async submitUserAnswer(
     answer: string,
     model: OllamaModel,
@@ -148,7 +250,55 @@ export class ChatService {
     if (!answer.trim()) {
       throw new Error('Please provide an answer to the clarifying question.');
     }
+    const targetAssistant = assistantMessageId
+      ? state.activeMessages.find(message => message.id === assistantMessageId)
+      : getPendingAskUserMessage(state.activeMessages);
     await this.recordAskUserAnswer(answer.trim(), false, assistantMessageId);
+
+    if (targetAssistant?.tool_calls?.length && state.activeConversationId) {
+      const conversationId = state.activeConversationId;
+      const workflowId = targetAssistant.workflowId;
+      const projectSourcesCount = !state.isTemporaryChat && state.activeProjectId ? state.activeProjectSources.length : 0;
+      this.chatController?.abort();
+      const controller = new AbortController();
+      this.chatController = controller;
+      if (workflowId) {
+        storeService.setActiveWorkflow(workflowId);
+      }
+      let resumeStatus: 'completed' | 'paused' | 'aborted' = 'completed';
+      try {
+        resumeStatus = await this.executeRemainingToolCalls(
+          targetAssistant.id,
+          conversationId,
+          workflowId,
+          model,
+          controller.signal,
+          projectSourcesCount,
+          {},
+          async attachments => {
+            await this.persistAssistantAttachments(targetAssistant.id, attachments, conversationId, targetAssistant);
+          },
+        );
+      } catch (error: any) {
+        if (controller.signal.aborted || error?.name === 'AbortError') {
+          onComplete();
+          return;
+        }
+        throw error;
+      } finally {
+        if (workflowId && state.activeWorkflowId === workflowId) {
+          storeService.setActiveWorkflow(null);
+        }
+        if (this.chatController === controller) {
+          this.chatController = null;
+        }
+      }
+      if (resumeStatus !== 'completed') {
+        onComplete();
+        return;
+      }
+    }
+
     await this.executeWorkflow(model, thinkingLevel, onComplete, availableModels);
   }
 
@@ -263,7 +413,7 @@ export class ChatService {
         storeService.setActiveWorkflow(workflowId);
       }
       try {
-        await toolService.executeToolCalls(
+        const approvedAttachments = await toolService.executeToolCalls(
           [targetCall],
           conversationId,
           workflowId,
@@ -275,6 +425,7 @@ export class ChatService {
           onComplete();
           return;
         }
+        await this.persistAssistantAttachments(assistantMessageId, approvedAttachments, conversationId, assistantMessage);
       } catch (error: any) {
         if (controller.signal.aborted || error?.name === 'AbortError') {
           onComplete();
@@ -289,6 +440,47 @@ export class ChatService {
           this.chatController = null;
         }
       }
+    }
+
+    // Resume executing any remaining tool calls on this assistant message in order.
+    this.chatController?.abort();
+    const resumeController = new AbortController();
+    this.chatController = resumeController;
+    if (workflowId) {
+      storeService.setActiveWorkflow(workflowId);
+    }
+    let resumeStatus: 'completed' | 'paused' | 'aborted' = 'completed';
+    try {
+      resumeStatus = await this.executeRemainingToolCalls(
+        assistantMessageId,
+        conversationId,
+        workflowId,
+        model,
+        resumeController.signal,
+        projectSourcesCount,
+        {},
+        async attachments => {
+          await this.persistAssistantAttachments(assistantMessageId, attachments, conversationId, assistantMessage);
+        },
+      );
+    } catch (error: any) {
+      if (resumeController.signal.aborted || error?.name === 'AbortError') {
+        onComplete();
+        return;
+      }
+      throw error;
+    } finally {
+      if (workflowId && state.activeWorkflowId === workflowId) {
+        storeService.setActiveWorkflow(null);
+      }
+      if (this.chatController === resumeController) {
+        this.chatController = null;
+      }
+    }
+
+    if (resumeStatus !== 'completed') {
+      onComplete();
+      return;
     }
 
     const remainingApprovals = getPendingApprovalCalls(state.activeMessages, projectSourcesCount);
@@ -754,75 +946,19 @@ export class ChatService {
         };
 
         if (toolCallsDetected.length > 0) {
-          const assistantIdx = state.activeMessages.findIndex(msg => msg.id === assistantMessageId);
-          const historyBeforeAssistant = assistantIdx >= 0 ? state.activeMessages.slice(0, assistantIdx) : state.activeMessages;
-
-          const pausedCalls: ToolCall[] = [];
-          const immediateToolCalls: ToolCall[] = [];
-          const limitExceededCalls: Array<{ call: ToolCall; limit: number }> = [];
-
-          for (const call of toolCallsDetected) {
-            const toolName = call.function.name;
-            const perToolLimit = PER_TOOL_CALL_LIMITS[toolName];
-            if (perToolLimit !== undefined && (perToolCounts[toolName] ?? 0) >= perToolLimit) {
-              limitExceededCalls.push({ call, limit: perToolLimit });
-              continue;
-            }
-            const needsApproval =
-              toolName === 'ask_user' ||
-              evaluateToolApprovalRequirement(call, historyBeforeAssistant, projectSourcesCount).required;
-            if (needsApproval) {
-              pausedCalls.push(call);
-            } else {
-              perToolCounts[toolName] = (perToolCounts[toolName] ?? 0) + 1;
-              immediateToolCalls.push(call);
-            }
-          }
-
-          for (const { call, limit } of limitExceededCalls) {
-            const limitMessage: Message = {
-              id: nanoid(),
-              conversationId: conversationId!,
-              role: 'tool',
-              name: call.function.name,
-              content: JSON.stringify({
-                error: `Per-turn call limit reached for ${call.function.name} (max ${limit} per turn). Summarize what you have found or ask the user to continue.`,
-                limit_reached: true,
-              }),
-              timestamp: Date.now(),
-              workflowId,
-            };
-            if (isActiveConversation()) {
-              storeService.pushMessageToUI(limitMessage);
-            }
-            await storeService.commitMessageToDB(limitMessage);
-          }
-
-          if (pausedCalls.length > 0) {
-            if (immediateToolCalls.length > 0) {
-              const roundAttachments = await toolService.executeToolCalls(
-                immediateToolCalls,
-                conversationId!,
-                workflowId,
-                controller.signal,
-                model.model,
-              );
-              if (controller.signal.aborted) return;
-              await persistRoundAttachments(roundAttachments);
-            }
+          const executionStatus = await this.executeRemainingToolCalls(
+            assistantMessageId,
+            conversationId!,
+            workflowId,
+            model,
+            controller.signal,
+            projectSourcesCount,
+            perToolCounts,
+            persistRoundAttachments,
+          );
+          if (executionStatus === 'aborted' || controller.signal.aborted) return;
+          if (executionStatus === 'paused') {
             break;
-          }
-
-          if (immediateToolCalls.length > 0) {
-            const roundAttachments = await toolService.executeToolCalls(
-              immediateToolCalls,
-              conversationId!,
-              workflowId,
-              controller.signal,
-              model.model,
-            );
-            if (controller.signal.aborted) return;
-            await persistRoundAttachments(roundAttachments);
           }
 
           if (agentRounds >= MAX_AGENT_ROUNDS_PER_TURN || workflowToolCalls >= MAX_TOOL_CALLS_PER_TURN) {

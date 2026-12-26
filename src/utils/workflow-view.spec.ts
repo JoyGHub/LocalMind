@@ -269,4 +269,36 @@ describe('workflow-view', () => {
     expect(getWorkDoneLabel(thinkingView, thinkingOnly)).toBe('Thought');
     expect(getWorkDoneLabel(thinkingView, { ...thinkingOnly, workDurationMs: 3_000 })).toBe('Thought for 3s');
   });
+
+  it('hides unstarted tool calls that come after a pending approval call on the same message', () => {
+    const calcCall: ToolCall = { function: { name: 'calculator', arguments: { expression: '1+1' } } };
+    const execCall: ToolCall = { function: { name: 'execute_code', arguments: { language: 'python', code: 'print(1)' } } };
+    const fetchCall: ToolCall = { function: { name: 'fetch_web_page', arguments: { url: 'https://example.com' } } };
+    const unitCall: ToolCall = { function: { name: 'convert_units', arguments: { value: 1, from_unit: 'km', to_unit: 'mi' } } };
+
+    const assistantMsg: Message = {
+      id: 'a1',
+      role: 'assistant',
+      content: '',
+      timestamp: 1,
+      workflowId: 'wf-1',
+      tool_calls: [calcCall, execCall, fetchCall, unitCall],
+    };
+    const calcResult: Message = {
+      id: 't1',
+      role: 'tool',
+      name: 'calculator',
+      content: JSON.stringify({ result: 2 }),
+      timestamp: 2,
+      workflowId: 'wf-1',
+    };
+
+    const history = [assistantMsg, calcResult];
+    const view = buildWorkflowView(history, history, { isLive: false, projectSourcesCount: 0 });
+
+    expect(view.steps).toHaveLength(1);
+    expect(view.steps[0]).toMatchObject({ kind: 'tool', call: calcCall, state: 'done' });
+    expect(view.interactiveCalls).toHaveLength(1);
+    expect(view.interactiveCalls[0]).toMatchObject({ call: execCall, pendingApproval: true });
+  });
 });

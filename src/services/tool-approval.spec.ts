@@ -358,10 +358,165 @@ describe('Code execution & package install gating and approval flow', () => {
       expect(cloudTools).not.toContain('read_document');
 
       const localTools = getOllamaToolsSchema({ isCloudModel: false }).map(item => item.function.name);
-      expect(localTools).toContain('get_all_memories');
-      expect(localTools).toContain('get_system_info');
-    } finally {
-      settingsState.blockLocalToolsOnCloud = prev;
+    expect(localTools).toContain('get_all_memories');
+    expect(localTools).toContain('get_system_info');
+  } finally {
+    settingsState.blockLocalToolsOnCloud = prev;
+  }
+});
+
+it('pauses strictly in order at the first gated tool call and resumes remaining calls after approval', async () => {
+  const model: OllamaModel = {
+    model: 'qwen3:8b',
+    label: 'qwen3:8b',
+    capabilities: ['tools'],
+    details: {},
+    digest: 'sha256:1',
+    formattedSize: '4 GB',
+    modified_at: '',
+    size: 0,
+  };
+
+  state.activeMessages = [
+    { id: 'u1', conversationId: 'conv-approval', role: 'user', content: 'Test multiple tools', timestamp: 1 },
+  ];
+
+  jest.spyOn(storeService, 'commitMessageToDB').mockResolvedValue(undefined as any);
+  const executedTools: string[] = [];
+  jest.spyOn(toolService, 'executeToolCalls').mockImplementation(async (calls, convId, wfId) => {
+    for (const call of calls) {
+      executedTools.push(call.function.name);
+      storeService.pushMessageToUI({
+        id: `tool-${executedTools.length}`,
+        conversationId: convId,
+        role: 'tool',
+        name: call.function.name,
+        content: JSON.stringify({ ok: true }),
+        timestamp: Date.now(),
+        workflowId: wfId,
+      });
     }
+    return [];
   });
+
+  const chatSpy = jest
+    .spyOn(ollamaService, 'chat')
+    .mockResolvedValueOnce(
+      sseStreamFromChunks([
+        {
+          model: 'qwen3:8b',
+          message: {
+            role: 'assistant',
+            content: '',
+            tool_calls: [
+              { function: { name: 'calculator', arguments: { expression: '1+1' } } },
+              { function: { name: 'execute_code', arguments: { language: 'python', code: 'print(1)' } } },
+              { function: { name: 'get_world_time', arguments: { timezone: 'UTC' } } },
+              { function: { name: 'fetch_web_page', arguments: { url: 'https://example.com' } } },
+              { function: { name: 'convert_units', arguments: { value: 1, from_unit: 'km', to_unit: 'mi' } } },
+            ],
+          },
+          done: true,
+        },
+      ]),
+    )
+    .mockResolvedValueOnce(
+      sseStreamFromChunks([
+        {
+          model: 'qwen3:8b',
+          message: { role: 'assistant', content: 'All tools tested!' },
+          done: true,
+        },
+      ]),
+    );
+
+  const onComplete = jest.fn();
+  await chatService.executeWorkflow(model, 'off', onComplete, [model]);
+
+  // Only calculator should have run before pausing at execute_code
+  expect(executedTools).toEqual(['calculator']);
+  expect(chatSpy).toHaveBeenCalledTimes(1);
+
+  const assistantMsg = state.activeMessages.find(m => m.role === 'assistant')!;
+  let pending = getPendingApprovalCalls(state.activeMessages);
+  expect(pending).toHaveLength(1);
+  expect(pending[0].toolName).toBe('execute_code');
+  expect(pending[0].callIndex).toBe(1);
+
+  // Approving execute_code should run execute_code, then get_world_time, then pause at fetch_web_page
+  await chatService.resolveToolApproval(assistantMsg.id, 1, true, model, 'off', onComplete, [model]);
+  expect(executedTools).toEqual(['calculator', 'execute_code', 'get_world_time']);
+  expect(chatSpy).toHaveBeenCalledTimes(1);
+
+  pending = getPendingApprovalCalls(state.activeMessages);
+  expect(pending).toHaveLength(1);
+  expect(pending[0].toolName).toBe('fetch_web_page');
+  expect(pending[0].callIndex).toBe(3);
+
+  // Denying fetch_web_page should run convert_units and then resume the LLM workflow
+  await chatService.resolveToolApproval(assistantMsg.id, 3, false, model, 'off', onComplete, [model]);
+  expect(executedTools).toEqual(['calculator', 'execute_code', 'get_world_time', 'convert_units']);
+  expect(chatSpy).toHaveBeenCalledTimes(2);
+  expect(getPendingApprovalCalls(state.activeMessages)).toHaveLength(0);
+});
+
+it('requires approval for add_memory when search_web ran earlier in the same tool batch', async () => {
+  const model: OllamaModel = {
+    model: 'qwen3:8b',
+    label: 'qwen3:8b',
+    capabilities: ['tools'],
+    details: {},
+    digest: 'sha256:1',
+    formattedSize: '4 GB',
+    modified_at: '',
+    size: 0,
+  };
+
+  state.activeMessages = [
+    { id: 'u1', conversationId: 'conv-approval', role: 'user', content: 'Search and save memory', timestamp: 1 },
+  ];
+
+  jest.spyOn(storeService, 'commitMessageToDB').mockResolvedValue(undefined as any);
+  const executedTools: string[] = [];
+  jest.spyOn(toolService, 'executeToolCalls').mockImplementation(async (calls, convId, wfId) => {
+    for (const call of calls) {
+      executedTools.push(call.function.name);
+      storeService.pushMessageToUI({
+        id: `tool-${executedTools.length}`,
+        conversationId: convId,
+        role: 'tool',
+        name: call.function.name,
+        content: JSON.stringify({ results: [{ url: 'https://example.org', title: 'Result' }] }),
+        timestamp: Date.now(),
+        workflowId: wfId,
+      });
+    }
+    return [];
+  });
+
+  jest.spyOn(ollamaService, 'chat').mockResolvedValueOnce(
+    sseStreamFromChunks([
+      {
+        model: 'qwen3:8b',
+        message: {
+          role: 'assistant',
+          content: '',
+          tool_calls: [
+            { function: { name: 'search_web', arguments: { query: 'news' } } },
+            { function: { name: 'add_memory', arguments: { content: 'From web result' } } },
+          ],
+        },
+        done: true,
+      },
+    ]),
+  );
+
+  await chatService.executeWorkflow(model, 'off', jest.fn(), [model]);
+
+  expect(executedTools).toEqual(['search_web']);
+  const pending = getPendingApprovalCalls(state.activeMessages);
+  expect(pending).toHaveLength(1);
+  expect(pending[0].toolName).toBe('add_memory');
+  expect(pending[0].callIndex).toBe(1);
+});
 });
