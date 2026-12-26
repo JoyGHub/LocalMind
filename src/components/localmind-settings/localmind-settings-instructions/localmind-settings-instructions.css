@@ -1,3 +1,5 @@
+@import '../settings-elevation.css';
+
 :host {
   display: block;
 }
@@ -57,16 +59,16 @@
   font-weight: 400;
   line-height: 1.4;
   color: var(--lm-text-muted);
-  background: var(--lm-bg-recessed);
-  border: 1px solid var(--lm-border-default);
+  background: var(--lm-settings-nested-bg);
+  border: 1px solid var(--lm-settings-control-border);
   border-radius: 4px;
   padding: 1px 6px;
   font-variant-numeric: tabular-nums;
 }
 
 .instructions-card {
-  background: var(--lm-bg-surface);
-  border: 1px solid var(--lm-border-subtle);
+  background: var(--lm-settings-card-bg);
+  border: 1px solid var(--lm-settings-card-border);
   border-radius: 8px;
   overflow: hidden;
   transition:
@@ -88,11 +90,11 @@
 }
 
 .instruction-row + .instruction-row {
-  border-top: 1px solid var(--lm-border-subtle);
+  border-top: 1px solid var(--lm-settings-card-border);
 }
 
 .instruction-row:hover {
-  background: var(--lm-bg-hover);
+  background: var(--lm-settings-card-hover-bg);
 }
 
 .instruction-textarea {
@@ -122,8 +124,8 @@
 
 .instruction-textarea:focus {
   outline: none;
-  background: var(--lm-bg-canvas);
-  border-color: var(--lm-border-default);
+  background: var(--lm-settings-control-bg);
+  border-color: var(--lm-settings-control-border);
   box-shadow: 0 0 0 2px var(--lm-focus-ring);
 }
 

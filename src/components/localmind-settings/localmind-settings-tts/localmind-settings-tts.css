@@ -1,9 +1,7 @@
+@import '../settings-elevation.css';
+
 :host {
   display: block;
-}
-
-sl-option {
-  --sl-color-neutral-0: var(--lm-sl-btn-on-color);
 }
 
 .settings-section {
@@ -23,7 +21,7 @@ sl-option {
 .subsection-header-row {
   margin-top: 12px;
   padding-top: 16px;
-  border-top: 1px solid var(--lm-border-subtle);
+  border-top: 1px solid var(--lm-settings-divider);
 }
 
 .subsection-header-content {
@@ -108,8 +106,8 @@ sl-option {
   align-items: start;
   gap: 16px 28px;
   padding: 20px 24px;
-  background: var(--lm-bg-surface);
-  border: 1px solid var(--lm-border-subtle);
+  background: var(--lm-settings-card-bg);
+  border: 1px solid var(--lm-settings-card-border);
   border-radius: 8px;
   transition:
     background-color 0.2s ease,
@@ -139,8 +137,8 @@ sl-option {
   font-weight: 400;
   line-height: 1.4;
   color: var(--lm-text-muted);
-  background: var(--lm-bg-recessed);
-  border: 1px solid var(--lm-border-default);
+  background: var(--lm-settings-nested-bg);
+  border: 1px solid var(--lm-settings-control-border);
   border-radius: 4px;
   padding: 1px 6px;
 }
@@ -167,8 +165,8 @@ sl-option {
 .param-select::part(listbox),
 .language-filter-select::part(listbox) {
   max-height: 280px;
-  background: var(--lm-bg-elevated);
-  border-color: var(--lm-border-default);
+  background: var(--lm-settings-popover-bg);
+  border-color: var(--lm-settings-control-border);
 }
 
 .param-select::part(expand-icon),
@@ -302,8 +300,8 @@ sl-option {
 }
 
 .voices-table-card {
-  background: var(--lm-bg-surface);
-  border: 1px solid var(--lm-border-subtle);
+  background: var(--lm-settings-card-bg);
+  border: 1px solid var(--lm-settings-card-border);
   border-radius: 8px;
   overflow: hidden;
   transition:
@@ -336,7 +334,7 @@ sl-option {
 }
 
 .voices-table-header {
-  background: var(--lm-bg-recessed);
+  background: var(--lm-settings-table-header-bg);
   color: var(--lm-text-muted);
   font-size: 11px;
   font-weight: 600;
@@ -345,12 +343,12 @@ sl-option {
 }
 
 .voice-row {
-  border-top: 1px solid var(--lm-border-subtle);
+  border-top: 1px solid var(--lm-settings-card-border);
   transition: background-color 0.15s ease;
 }
 
 .voice-row:hover {
-  background: var(--lm-bg-hover);
+  background: var(--lm-settings-card-hover-bg);
 }
 
 .voice-row.is-default {
@@ -387,8 +385,8 @@ sl-option {
   line-height: 1.4;
   white-space: nowrap;
   color: var(--lm-text-muted);
-  background: var(--lm-bg-recessed);
-  border: 1px solid var(--lm-border-default);
+  background: var(--lm-settings-nested-bg);
+  border: 1px solid var(--lm-settings-control-border);
 }
 
 .voice-pill-accent {
@@ -522,7 +520,7 @@ sl-option {
 
 .voice-download-progress sl-progress-bar {
   --height: 6px;
-  --track-color: var(--lm-bg-recessed);
+  --track-color: var(--lm-settings-recessed-bg);
   --indicator-color: var(--lm-accent-primary);
 }
 

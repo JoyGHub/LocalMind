@@ -1,9 +1,7 @@
+@import '../settings-elevation.css';
+
 :host {
   display: block;
-}
-
-sl-switch::part(thumb) {
-  background-color: var(--lm-sl-switch-thumb-bg);
 }
 
 .settings-section {
@@ -24,7 +22,7 @@ sl-switch::part(thumb) {
 .subsection-header-row {
   margin-top: 12px;
   padding-top: 16px;
-  border-top: 1px solid var(--lm-border-subtle);
+  border-top: 1px solid var(--lm-settings-divider);
 }
 
 .settings-subsection-header {
@@ -120,8 +118,8 @@ sl-switch::part(thumb) {
   align-items: start;
   gap: 16px 28px;
   padding: 20px 24px;
-  background: var(--lm-bg-surface);
-  border: 1px solid var(--lm-border-subtle);
+  background: var(--lm-settings-card-bg);
+  border: 1px solid var(--lm-settings-card-border);
   border-radius: 8px;
   transition:
     background-color 0.2s ease,
@@ -163,8 +161,8 @@ sl-switch::part(thumb) {
   font-weight: 400;
   line-height: 1.4;
   color: var(--lm-text-muted);
-  background: var(--lm-bg-recessed);
-  border: 1px solid var(--lm-border-default);
+  background: var(--lm-settings-nested-bg);
+  border: 1px solid var(--lm-settings-control-border);
   border-radius: 4px;
   padding: 1px 6px;
 }
@@ -185,8 +183,8 @@ sl-switch::part(thumb) {
   font-family: var(--sl-font-mono, ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace);
   font-size: 11px;
   color: var(--lm-text-secondary);
-  background: var(--lm-bg-recessed);
-  border: 1px solid var(--lm-border-subtle);
+  background: var(--lm-settings-nested-bg);
+  border: 1px solid var(--lm-settings-card-border);
   border-radius: 3px;
   padding: 0 4px;
 }
@@ -217,8 +215,8 @@ sl-switch::part(thumb) {
   font-size: 11px;
   font-weight: 500;
   line-height: 1.3;
-  border: 1px solid var(--lm-border-default);
-  background: var(--lm-bg-recessed);
+  border: 1px solid var(--lm-settings-control-border);
+  background: var(--lm-settings-nested-bg);
   color: var(--lm-text-muted);
 }
 
@@ -357,7 +355,7 @@ sl-switch::part(thumb) {
 
 .credits-progress {
   --height: 6px;
-  --track-color: var(--lm-bg-recessed);
+  --track-color: var(--lm-settings-recessed-bg);
   --indicator-color: var(--lm-accent-primary);
 }
 
@@ -376,8 +374,8 @@ sl-switch::part(thumb) {
   gap: 2px;
   padding: 2px;
   border-radius: 6px;
-  background: var(--lm-bg-recessed);
-  border: 1px solid var(--lm-border-default);
+  background: var(--lm-settings-recessed-bg);
+  border: 1px solid var(--lm-settings-control-border);
 }
 
 .range-btn {
@@ -407,9 +405,9 @@ sl-switch::part(thumb) {
 }
 
 .range-btn.active {
-  background: var(--lm-bg-surface);
+  background: var(--lm-settings-control-bg);
   color: var(--lm-text-primary);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.14);
 }
 
 .usage-loading {
@@ -453,8 +451,8 @@ sl-switch::part(thumb) {
 
 /* Pricing table card */
 .pricing-card {
-  background: var(--lm-bg-surface);
-  border: 1px solid var(--lm-border-subtle);
+  background: var(--lm-settings-card-bg);
+  border: 1px solid var(--lm-settings-card-border);
   border-radius: 8px;
   overflow: hidden;
   transition:
@@ -489,7 +487,7 @@ sl-switch::part(thumb) {
 }
 
 .pricing-table-header {
-  background: var(--lm-bg-recessed);
+  background: var(--lm-settings-table-header-bg);
   color: var(--lm-text-muted);
   font-size: 11px;
   font-weight: 600;
@@ -498,13 +496,13 @@ sl-switch::part(thumb) {
 }
 
 .pricing-row {
-  border-top: 1px solid var(--lm-border-subtle);
+  border-top: 1px solid var(--lm-settings-card-border);
   color: var(--lm-text-primary);
   transition: background-color 0.15s ease;
 }
 
 .pricing-row:hover {
-  background: var(--lm-bg-hover);
+  background: var(--lm-settings-card-hover-bg);
 }
 
 .pricing-model-name {
@@ -532,8 +530,8 @@ sl-switch::part(thumb) {
   line-height: 1.25;
   white-space: nowrap;
   color: var(--lm-text-muted);
-  background: var(--lm-bg-recessed);
-  border: 1px solid var(--lm-border-default);
+  background: var(--lm-settings-nested-bg);
+  border: 1px solid var(--lm-settings-control-border);
 }
 
 .empty-state {

@@ -1,13 +1,7 @@
+@import '../settings-elevation.css';
+
 :host {
   display: block;
-}
-
-sl-option {
-  --sl-color-neutral-0: var(--lm-sl-btn-on-color);
-}
-
-sl-switch::part(thumb) {
-  background-color: var(--lm-sl-switch-thumb-bg);
 }
 
 .settings-section {
@@ -30,7 +24,7 @@ sl-switch::part(thumb) {
   color: var(--lm-text-primary);
   margin-top: 12px;
   padding-top: 16px;
-  border-top: 1px solid var(--lm-border-subtle);
+  border-top: 1px solid var(--lm-settings-divider);
 }
 
 .settings-grid {
@@ -87,8 +81,8 @@ sl-switch::part(thumb) {
   align-items: start;
   gap: 16px 28px;
   padding: 20px 24px;
-  background: var(--lm-bg-surface);
-  border: 1px solid var(--lm-border-subtle);
+  background: var(--lm-settings-card-bg);
+  border: 1px solid var(--lm-settings-card-border);
   border-radius: 8px;
   transition:
     background-color 0.2s ease,
@@ -118,8 +112,8 @@ sl-switch::part(thumb) {
   font-weight: 400;
   line-height: 1.4;
   color: var(--lm-text-muted);
-  background: var(--lm-bg-recessed);
-  border: 1px solid var(--lm-border-default);
+  background: var(--lm-settings-nested-bg);
+  border: 1px solid var(--lm-settings-control-border);
   border-radius: 4px;
   padding: 1px 6px;
 }
@@ -140,8 +134,8 @@ sl-switch::part(thumb) {
   font-family: var(--sl-font-mono, ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace);
   font-size: 11px;
   color: var(--lm-text-secondary);
-  background: var(--lm-bg-recessed);
-  border: 1px solid var(--lm-border-subtle);
+  background: var(--lm-settings-nested-bg);
+  border: 1px solid var(--lm-settings-card-border);
   border-radius: 3px;
   padding: 0 4px;
 }
@@ -174,8 +168,8 @@ sl-switch::part(thumb) {
 .threshold-select::part(listbox),
 .compaction-model-select::part(listbox) {
   max-height: 280px;
-  background: var(--lm-bg-elevated);
-  border-color: var(--lm-border-default);
+  background: var(--lm-settings-popover-bg);
+  border-color: var(--lm-settings-control-border);
 }
 
 .models-dropdown::part(expand-icon),
@@ -207,8 +201,8 @@ sl-switch::part(thumb) {
   font-size: 11px;
   line-height: 1.2;
   color: var(--lm-text-muted);
-  background: var(--lm-bg-recessed);
-  border: 1px solid var(--lm-border-default);
+  background: var(--lm-settings-nested-bg);
+  border: 1px solid var(--lm-settings-control-border);
   border-radius: 999px;
   padding: 2px 8px;
   white-space: nowrap;
@@ -240,7 +234,7 @@ sl-switch::part(thumb) {
 .param-range {
   width: 100%;
   --track-color-active: var(--lm-accent-primary);
-  --track-color-inactive: var(--lm-border-default);
+  --track-color-inactive: var(--lm-settings-control-border);
   --track-height: 6px;
   --thumb-size: 16px;
   --sl-color-primary-600: var(--lm-accent-primary);

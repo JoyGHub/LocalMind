@@ -1,13 +1,7 @@
+@import '../settings-elevation.css';
+
 :host {
   display: block;
-}
-
-sl-button[variant='primary']:not([outline])::part(base) {
-  color: var(--lm-sl-btn-on-color);
-}
-
-sl-option {
-  --sl-color-neutral-0: var(--lm-sl-btn-on-color);
 }
 
 .provider-section,
@@ -23,7 +17,7 @@ sl-option {
   color: var(--lm-text-primary);
   margin-top: 12px;
   padding-top: 16px;
-  border-top: 1px solid var(--lm-border-subtle);
+  border-top: 1px solid var(--lm-settings-divider);
 }
 
 .settings-grid {
@@ -52,8 +46,8 @@ sl-option {
   align-items: start;
   gap: 16px 28px;
   padding: 20px 24px;
-  background: var(--lm-bg-surface);
-  border: 1px solid var(--lm-border-subtle);
+  background: var(--lm-settings-card-bg);
+  border: 1px solid var(--lm-settings-card-border);
   border-radius: 8px;
   transition:
     background-color 0.2s ease,
@@ -109,8 +103,8 @@ sl-option {
 
 .param-select::part(listbox) {
   max-height: 280px;
-  background: var(--lm-bg-elevated);
-  border-color: var(--lm-border-default);
+  background: var(--lm-settings-popover-bg);
+  border-color: var(--lm-settings-control-border);
 }
 
 .param-select::part(expand-icon) {
@@ -231,8 +225,8 @@ sl-option {
   font-size: 11px;
   font-weight: 500;
   line-height: 1.3;
-  border: 1px solid var(--lm-border-default);
-  background: var(--lm-bg-recessed);
+  border: 1px solid var(--lm-settings-control-border);
+  background: var(--lm-settings-nested-bg);
   color: var(--lm-text-muted);
 }
 
@@ -408,7 +402,7 @@ sl-option {
 
 .progress-block sl-progress-bar {
   --height: 6px;
-  --track-color: var(--lm-bg-recessed);
+  --track-color: var(--lm-settings-recessed-bg);
   --indicator-color: var(--lm-accent-primary);
 }
 

@@ -17,7 +17,7 @@
 }
 
 .tab-container:hover {
-  background-color: var(--lm-bg-hover);
+  background-color: var(--lm-settings-card-bg);
 }
 
 .tab-container.active {
