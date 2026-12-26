@@ -39,6 +39,7 @@ export interface Message {
   mapWidgets?: MapWidgetData[];
   hiddenContext?: string;
   workflowId?: string;
+  workDurationMs?: number;
   isCompactionSummary?: boolean;
   compaction?: CompactionMetadata;
   toolBudgetPaused?: {
@@ -189,7 +190,7 @@ export interface ToolCall {
 }
 
 export type MessagePart =
-  | { type: 'thinking'; content: string }
+  | { type: 'thinking'; content: string; durationMs?: number }
   | { type: 'text'; content: string }
   | { type: 'tool_call'; call: ToolCall }
   | { type: 'map'; mapData: MapWidgetData };
@@ -326,6 +327,8 @@ export interface LocalMindState {
   activeProjectId: string | null;
   activeConversationId: string | null;
   activeMessages: Message[];
+  activeWorkflowId: string | null;
+  activeWorkflowStartedAt: number | null;
   isGenerating: boolean;
   isCompacting: boolean;
   isTemporaryChat: boolean;

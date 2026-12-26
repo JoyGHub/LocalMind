@@ -42,6 +42,7 @@ export class LocalMindCodeExecution {
   @Prop() pendingApproval: boolean = false;
   @Prop() untrustedReasons: string[] = [];
   @Prop() sandboxMode: CodeExecutionSandboxMode = 'wasm';
+  @Prop() variant: 'card' | 'step' = 'card';
 
   @Event({ bubbles: true, composed: true }) toolApprovalDecided!: EventEmitter<{
     assistantMessageId: string;
@@ -226,6 +227,71 @@ export class LocalMindCodeExecution {
     );
   }
 
+  private getStepFooterStatus(result: CodeExecutionResult | null): string {
+    if (!result || result.running) return 'Running…';
+    const hasDuration = typeof result.duration_ms === 'number' && Number.isFinite(result.duration_ms);
+    const durationSuffix = hasDuration ? ` · ${result.duration_ms} ms` : '';
+    if (result.exit_code === null) return `Timed out${durationSuffix}`;
+    if (typeof result.exit_code === 'number') return `Exit code ${result.exit_code}${durationSuffix}`;
+    return result.success ? `Completed${durationSuffix}` : `Failed${durationSuffix}`;
+  }
+
+  private renderStepVariant(
+    language: string,
+    safeLanguage: string,
+    code: string,
+    executionResult: CodeExecutionResult | null,
+    isRunning: boolean,
+    isFailed: boolean,
+    isDenied: boolean,
+  ) {
+    const stdout = sanitizeTerminalOutput(executionResult?.stdout ?? '');
+    const stderr = sanitizeTerminalOutput(executionResult?.stderr ?? '');
+    const error = sanitizeTerminalOutput(executionResult?.error ?? '');
+    const hasOutput = Boolean(stdout || stderr || error || executionResult?.denied);
+
+    return (
+      <div
+        class={{
+          'code-step': true,
+          'is-running': isRunning,
+          'is-failed': isFailed,
+          'is-denied': isDenied,
+        }}
+      >
+        <div class="code-step-code-wrap">
+          <div class="code-step-actions">
+            <localmind-code-download code={encodeURIComponent(code)} extension={safeLanguage || 'txt'}></localmind-code-download>
+            <sl-copy-button value={code}></sl-copy-button>
+          </div>
+          <pre class="code-step-pre">
+            <code class={safeLanguage ? `hljs ${safeLanguage}` : 'hljs'} innerHTML={this.highlightCode(code, safeLanguage || language)}></code>
+          </pre>
+        </div>
+        <div class="code-step-divider"></div>
+        {executionResult?.denied ? (
+          <div class="code-step-output">
+            <p class="execution-denied-note">{sanitizeTerminalOutput(executionResult.error || 'Code execution was denied by the user.')}</p>
+          </div>
+        ) : (
+          <div class="code-step-output">
+            {hasOutput && (
+              <div class="code-step-streams">
+                {stdout && <pre class="code-step-out-pre">{stdout}</pre>}
+                {stderr && <pre class="code-step-out-pre is-stderr">{stderr}</pre>}
+                {error && <p class="execution-error">{error}</p>}
+              </div>
+            )}
+            <div class="code-step-footer">
+              {isRunning && <sl-spinner></sl-spinner>}
+              <span>{this.getStepFooterStatus(executionResult)}</span>
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  }
+
   render() {
     if (!this.call) return null;
 
@@ -240,6 +306,10 @@ export class LocalMindCodeExecution {
     const isDenied = Boolean(executionResult?.denied || (!executionResult && this.localDecision === 'denied'));
     const isRunning = !awaitingApproval && !isDenied && (!executionResult || Boolean(executionResult.running));
     const isFailed = Boolean(!isDenied && executionResult && !executionResult.running && !executionResult.success);
+
+    if (this.variant === 'step') {
+      return this.renderStepVariant(language, safeLanguage, code, executionResult, isRunning, isFailed, isDenied);
+    }
 
     return (
       <sl-details

@@ -14,6 +14,8 @@ const mockState: any = {
   activeProjectSources: [],
   projectConversations: [],
   projects: [],
+  activeWorkflowId: null,
+  activeWorkflowStartedAt: null,
   isTemporaryChat: false,
   activeMessages: [],
 };
@@ -22,6 +24,10 @@ jest.mock('../../store/store', () => ({
   __esModule: true,
   default: mockState,
   storeService: {
+    setActiveWorkflow: jest.fn((id: string | null) => {
+      mockState.activeWorkflowId = id;
+      mockState.activeWorkflowStartedAt = id ? Date.now() : null;
+    }),
     initApp: jest.fn(async () => {}),
     createNewConversation: jest.fn(async () => {}),
     appendMapWidgetToMessage: jest.fn(async () => {}),
@@ -643,6 +649,47 @@ describe('LocalMindApp tool-enabled prompts', () => {
     await page.waitForChanges();
     expect(page.root!.shadowRoot!.querySelector('.bottom-fade')).not.toBeNull();
 
+    app.disconnectedCallback();
+  });
+
+  it('uses answer-only content for grouped messages with preamble and tool calls', async () => {
+    const page = await newSpecPage({
+      components: [LocalMindApp],
+      html: '<localmind-app></localmind-app>',
+    });
+    const app = page.rootInstance as LocalMindApp;
+    const searchCall = { function: { name: 'search_web', arguments: { query: 'tokyo' } } };
+    mockState.activeMessages = [
+      {
+        id: 'a1',
+        conversationId: 'conv-1',
+        role: 'assistant',
+        content: 'Let me search.',
+        timestamp: 1,
+        workflowId: 'wf-1',
+        tool_calls: [searchCall],
+        parts: [
+          { type: 'text', content: 'Let me search.' },
+          { type: 'tool_call', call: searchCall },
+        ],
+      },
+      { id: 't1', conversationId: 'conv-1', role: 'tool', name: 'search_web', content: '{}', timestamp: 2, workflowId: 'wf-1' },
+      {
+        id: 'a2',
+        conversationId: 'conv-1',
+        role: 'assistant',
+        content: 'Tokyo is sunny.',
+        timestamp: 3,
+        workflowId: 'wf-1',
+        workDurationMs: 5400,
+        parts: [{ type: 'text', content: 'Tokyo is sunny.' }],
+      },
+    ];
+
+    const displayed = app.getDisplayMessages();
+    expect(displayed).toHaveLength(1);
+    expect(displayed[0].content).toBe('Tokyo is sunny.');
+    expect(displayed[0].workDurationMs).toBe(5400);
     app.disconnectedCallback();
   });
 });

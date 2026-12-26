@@ -206,6 +206,21 @@ describe('StoreService BUG-08 race-condition fixes', () => {
     expect(state.activeMessages).toEqual([]);
   });
 
+  it('tracks and resets activeWorkflowId on conversation transitions', () => {
+    storeService.setActiveWorkflow('wf-123');
+    expect(state.activeWorkflowId).toBe('wf-123');
+    expect(typeof state.activeWorkflowStartedAt).toBe('number');
+
+    storeService.startNewChat();
+    expect(state.activeWorkflowId).toBeNull();
+    expect(state.activeWorkflowStartedAt).toBeNull();
+
+    storeService.setActiveWorkflow('wf-456');
+    storeService.startTempChat();
+    expect(state.activeWorkflowId).toBeNull();
+    expect(state.activeWorkflowStartedAt).toBeNull();
+  });
+
   it('commits based on message.conversationId and updates conversation ordering in memory without reloading DB', async () => {
     state.conversations = [
       { id: 'conv-2', name: 'Newer', createdAt: 10, updatedAt: 20, isTemporary: false },

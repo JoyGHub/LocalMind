@@ -1,0 +1,124 @@
+import { afterEach, describe, expect, it, jest } from '@jest/globals';
+import { newSpecPage } from '@stencil/core/testing';
+import { LocalMindAgentStatus } from './localmind-agent-status';
+
+describe('localmind-agent-status', () => {
+  afterEach(() => {
+    jest.restoreAllMocks();
+    jest.useRealTimers();
+  });
+
+  it('does not play the enter animation on first render', async () => {
+    const page = await newSpecPage({
+      components: [LocalMindAgentStatus],
+      html: '<localmind-agent-status></localmind-agent-status>',
+    });
+    const el = page.root as HTMLElement & {
+      labelKey: string;
+      label: Array<{ text: string; emphasis?: boolean }>;
+      shimmer: boolean;
+    };
+    el.labelKey = 'thinking';
+    el.label = [{ text: 'Thinking…' }];
+    await page.waitForChanges();
+
+    const current = el.shadowRoot!.querySelector('.layer.current')!;
+    expect(current.classList.contains('enter')).toBe(false);
+    expect(current.classList.contains('shimmer')).toBe(true);
+    expect(el.shadowRoot!.querySelector('.layer.exit')).toBeNull();
+    expect(el.shadowRoot!.querySelector('.sr-only')?.textContent).toBe('Thinking…');
+  });
+
+  it('updates text in place when labelKey does not change', async () => {
+    const page = await newSpecPage({
+      components: [LocalMindAgentStatus],
+      html: '<localmind-agent-status></localmind-agent-status>',
+    });
+    const el = page.root as HTMLElement & {
+      labelKey: string;
+      label: Array<{ text: string; emphasis?: boolean }>;
+      shimmer: boolean;
+    };
+    el.labelKey = 'tool:a1:0';
+    el.label = [{ text: 'Generating image (12/20)…' }];
+    await page.waitForChanges();
+
+    el.label = [{ text: 'Generating image (13/20)…' }];
+    await page.waitForChanges();
+
+    expect(el.shadowRoot!.querySelector('.layer.exit')).toBeNull();
+    expect(el.shadowRoot!.querySelector('.layer.current')?.classList.contains('enter')).toBe(false);
+    expect(el.shadowRoot!.querySelector('.layer.current')?.textContent).toBe('Generating image (13/20)…');
+  });
+
+  it('swipes between two layers on key change and removes the outgoing layer after exit', async () => {
+    jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask', 'requestAnimationFrame', 'cancelAnimationFrame'] });
+    const page = await newSpecPage({
+      components: [LocalMindAgentStatus],
+      html: '<localmind-agent-status></localmind-agent-status>',
+    });
+    const el = page.root as HTMLElement & {
+      labelKey: string;
+      label: Array<{ text: string; emphasis?: boolean }>;
+      shimmer: boolean;
+    };
+    el.labelKey = 'thinking';
+    el.label = [{ text: 'Thinking…' }];
+    await page.waitForChanges();
+
+    jest.advanceTimersByTime(500);
+    el.labelKey = 'tool:a1:0';
+    el.label = [{ text: 'Running ' }, { text: 'Python', emphasis: true }, { text: '…' }];
+    await page.waitForChanges();
+
+    const exit = el.shadowRoot!.querySelector('.layer.exit');
+    const current = el.shadowRoot!.querySelector('.layer.current');
+    expect(exit?.textContent).toBe('Thinking…');
+    expect(current?.textContent).toBe('Running Python…');
+    expect(current?.classList.contains('enter')).toBe(true);
+    expect(current?.querySelector('strong')?.textContent).toBe('Python');
+
+    jest.advanceTimersByTime(260);
+    await page.waitForChanges();
+    expect(el.shadowRoot!.querySelector('.layer.exit')).toBeNull();
+    page.rootInstance.disconnectedCallback();
+  });
+
+  it('queues rapid key changes during dwell time and keeps only the latest label', async () => {
+    jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask', 'requestAnimationFrame', 'cancelAnimationFrame'] });
+    const page = await newSpecPage({
+      components: [LocalMindAgentStatus],
+      html: '<localmind-agent-status></localmind-agent-status>',
+    });
+    const el = page.root as HTMLElement & {
+      labelKey: string;
+      label: Array<{ text: string; emphasis?: boolean }>;
+      shimmer: boolean;
+    };
+    el.labelKey = 'thinking';
+    el.label = [{ text: 'Thinking…' }];
+    await page.waitForChanges();
+
+    jest.advanceTimersByTime(100);
+    el.labelKey = 'tool:calc';
+    el.label = [{ text: 'Calculating…' }];
+    await page.waitForChanges();
+
+    jest.advanceTimersByTime(50);
+    el.labelKey = 'done';
+    el.label = [{ text: 'Worked for 1s' }];
+    el.shimmer = false;
+    await page.waitForChanges();
+
+    expect(el.shadowRoot!.querySelector('.layer.current')?.textContent).toBe('Thinking…');
+
+    jest.advanceTimersByTime(300);
+    await page.waitForChanges();
+
+    const current = el.shadowRoot!.querySelector('.layer.current');
+    expect(current?.textContent).toBe('Worked for 1s');
+    expect(current?.classList.contains('shimmer')).toBe(false);
+    expect(el.shadowRoot!.querySelector('.layer.exit')?.textContent).toBe('Thinking…');
+    page.rootInstance.disconnectedCallback();
+  });
+});

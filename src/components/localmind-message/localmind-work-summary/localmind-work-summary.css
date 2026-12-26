@@ -1,0 +1,249 @@
+:host {
+  display: block;
+}
+
+.header-collapse {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 220ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+.header-collapse[data-open='true'] {
+  grid-template-rows: 1fr;
+}
+
+.header-inner {
+  overflow: hidden;
+}
+
+.work-summary {
+  margin: 0 0 6px;
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+.work-header {
+  all: unset;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  padding: 4px 0;
+  cursor: pointer;
+  color: var(--lm-text-muted);
+  border-radius: 6px;
+  transition: color 120ms ease;
+}
+
+.work-header:hover {
+  color: var(--lm-text-primary);
+}
+
+.work-header.static {
+  cursor: default;
+}
+
+.work-header.static:hover {
+  color: var(--lm-text-muted);
+}
+
+.work-header:focus-visible,
+.step-row:focus-visible,
+.step-text-row:focus-visible {
+  outline: 2px solid var(--lm-focus-ring);
+  outline-offset: 2px;
+}
+
+.chevron {
+  flex: 0 0 auto;
+  font-size: 0.7rem;
+  transition: transform 160ms ease;
+  opacity: 0.8;
+}
+
+[aria-expanded='true'] > .chevron {
+  transform: rotate(90deg);
+}
+
+.steps-collapse,
+.detail-collapse {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 220ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+.steps-collapse[data-open='true'],
+.detail-collapse[data-open='true'] {
+  grid-template-rows: 1fr;
+}
+
+.steps-inner {
+  overflow: hidden;
+  padding-left: 14px;
+}
+
+.detail-inner {
+  overflow: hidden;
+}
+
+.step-row {
+  all: unset;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 30px;
+  max-width: 100%;
+  color: var(--lm-text-muted);
+  cursor: pointer;
+  border-radius: 6px;
+  transition: color 120ms ease;
+}
+
+.step-row:hover {
+  color: var(--lm-text-primary);
+}
+
+.step-label {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.step-row strong {
+  color: var(--lm-text-secondary);
+  font-weight: 600;
+}
+
+.step-label.is-shimmer {
+  background: linear-gradient(
+    90deg,
+    var(--lm-text-muted) 0%,
+    var(--lm-text-muted) 40%,
+    var(--lm-text-primary) 50%,
+    var(--lm-text-muted) 60%,
+    var(--lm-text-muted) 100%
+  );
+  background-size: 250% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: step-shimmer 1.8s linear infinite;
+}
+
+.step-label.is-shimmer strong {
+  color: inherit;
+}
+
+@keyframes step-shimmer {
+  from {
+    background-position: 125% 0;
+  }
+
+  to {
+    background-position: -125% 0;
+  }
+}
+
+.step-row.static {
+  cursor: default;
+}
+
+.step-row.static:hover {
+  color: var(--lm-text-muted);
+}
+
+.step-suffix {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+.step-suffix.failed {
+  color: var(--lm-status-danger-text);
+}
+
+.step-suffix.denied {
+  color: var(--lm-text-muted);
+}
+
+.step-detail {
+  margin: 2px 0 10px;
+}
+
+.thinking-detail {
+  padding: 2px 0 2px 12px;
+  border-left: 1px solid var(--lm-border-subtle);
+  color: var(--lm-text-muted);
+  font-size: 0.8125rem;
+  line-height: 1.6;
+  max-height: 360px;
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--lm-scrollbar-thumb) transparent;
+}
+
+.thinking-detail :first-child {
+  margin-top: 0;
+}
+
+.thinking-detail :last-child {
+  margin-bottom: 0;
+}
+
+.step-text-row {
+  all: unset;
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 4px 0;
+  cursor: pointer;
+  border-radius: 6px;
+}
+
+.step-text-row:hover .step-text {
+  color: var(--lm-text-primary);
+}
+
+.step-text {
+  color: var(--lm-text-muted);
+  font-size: 0.875rem;
+  line-height: 1.5;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  transition: color 120ms ease;
+}
+
+.step-text-row.is-expanded .step-text {
+  display: block;
+  -webkit-line-clamp: unset;
+  overflow: visible;
+}
+
+.step-text :first-child {
+  margin-top: 0;
+}
+
+.step-text :last-child {
+  margin-bottom: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chevron,
+  .header-collapse,
+  .steps-collapse,
+  .detail-collapse,
+  .work-header,
+  .step-row,
+  .step-text {
+    transition: none;
+  }
+
+  .step-label.is-shimmer {
+    animation: none;
+    color: var(--lm-text-muted);
+    background: none;
+  }
+}

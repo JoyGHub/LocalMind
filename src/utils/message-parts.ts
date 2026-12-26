@@ -24,6 +24,20 @@ export function getMessageParts(message: MessagePartSource): MessagePart[] {
 export function appendMessagePart(parts: MessagePart[], part: MessagePart): MessagePart[] {
   const previousPart = parts[parts.length - 1];
   if ((part.type === 'text' || part.type === 'thinking') && previousPart?.type === part.type) {
+    if (part.type === 'thinking' && previousPart.type === 'thinking') {
+      const durationMs =
+        previousPart.durationMs !== undefined && part.durationMs !== undefined
+          ? previousPart.durationMs + part.durationMs
+          : (previousPart.durationMs ?? part.durationMs);
+      return [
+        ...parts.slice(0, -1),
+        {
+          ...previousPart,
+          content: previousPart.content + part.content,
+          ...(durationMs !== undefined ? { durationMs } : {}),
+        },
+      ];
+    }
     return [...parts.slice(0, -1), { ...previousPart, content: previousPart.content + part.content }];
   }
   return [...parts, part];

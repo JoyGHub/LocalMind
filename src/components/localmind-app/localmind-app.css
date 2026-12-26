@@ -277,6 +277,14 @@ main {
   margin: 0 auto;
 }
 
+.agent-status-placeholder {
+  padding: 24px 0 20px;
+  font-family: 'Inter', serif;
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.5;
+}
+
 pre[class*='language-'] {
   margin: 0.5em 0;
   padding: 1em;

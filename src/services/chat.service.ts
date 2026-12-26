@@ -58,6 +58,7 @@ export class ChatService {
     compactionService.cancel();
     const controller = this.chatController;
     this.chatController = null;
+    storeService.setActiveWorkflow(null);
     controller?.abort();
   }
 
@@ -258,6 +259,9 @@ export class ChatService {
       this.chatController?.abort();
       const controller = new AbortController();
       this.chatController = controller;
+      if (workflowId) {
+        storeService.setActiveWorkflow(workflowId);
+      }
       try {
         await toolService.executeToolCalls(
           [targetCall],
@@ -278,6 +282,9 @@ export class ChatService {
         }
         throw error;
       } finally {
+        if (workflowId && state.activeWorkflowId === workflowId) {
+          storeService.setActiveWorkflow(null);
+        }
         if (this.chatController === controller) {
           this.chatController = null;
         }
@@ -344,6 +351,7 @@ export class ChatService {
     const conversationId = state.activeConversationId;
     const isActiveConversation = () => state.activeConversationId === conversationId;
     const workflowId = nanoid();
+    storeService.setActiveWorkflow(workflowId);
     let workflowHasOutput = false;
     let lastAssistantMessage: Message | undefined;
     const detectedAttachments: MessageAttachment[] = [];
@@ -903,18 +911,32 @@ export class ChatService {
         });
       }
     } finally {
+      const workDurationMs = Math.max(0, Math.round(performance.now() - workflowStartedAt));
       if (isActiveConversation()) {
-        const lastWorkflowMessage = [...state.activeMessages]
+        const lastWorkflowAssistantMessage = [...state.activeMessages]
+          .reverse()
+          .find(message => message.role === 'assistant' && message.workflowId === workflowId);
+        const lastWorkflowStatsMessage = [...state.activeMessages]
           .reverse()
           .find(message => message.role === 'assistant' && message.workflowId === workflowId && message.generationStats);
-        if (lastWorkflowMessage?.generationStats) {
-          storeService.updateMessageInUI(lastWorkflowMessage.id, {
+
+        const idsToCommit = new Set<string>();
+        if (lastWorkflowAssistantMessage) {
+          storeService.updateMessageInUI(lastWorkflowAssistantMessage.id, { workDurationMs });
+          idsToCommit.add(lastWorkflowAssistantMessage.id);
+        }
+        if (lastWorkflowStatsMessage?.generationStats) {
+          storeService.updateMessageInUI(lastWorkflowStatsMessage.id, {
             generationStats: {
-              ...lastWorkflowMessage.generationStats,
-              totalDurationSeconds: (performance.now() - workflowStartedAt) / 1000,
+              ...lastWorkflowStatsMessage.generationStats,
+              totalDurationSeconds: workDurationMs / 1000,
             },
           });
-          const updatedMessage = state.activeMessages.find(message => message.id === lastWorkflowMessage.id);
+          idsToCommit.add(lastWorkflowStatsMessage.id);
+        }
+
+        for (const id of idsToCommit) {
+          const updatedMessage = state.activeMessages.find(message => message.id === id);
           if (updatedMessage) {
             try {
               await storeService.commitMessageToDB(updatedMessage);
@@ -924,6 +946,10 @@ export class ChatService {
             }
           }
         }
+      }
+
+      if (state.activeWorkflowId === workflowId) {
+        storeService.setActiveWorkflow(null);
       }
 
       if (this.chatController === controller) {
@@ -955,6 +981,14 @@ export class ChatService {
     let doneReason: string | undefined;
     let generationMetrics: ChatStreamResult['generationMetrics'] = {};
     let firstContentAt: number | undefined;
+    let thinkingRunStartedAt: number | undefined;
+
+    const finalizeThinkingDuration = (parts: MessagePart[], runStartedAt: number): MessagePart[] => {
+      const lastPart = parts[parts.length - 1];
+      if (lastPart?.type !== 'thinking' || lastPart.durationMs !== undefined) return parts;
+      const durationMs = Math.max(0, Math.round(performance.now() - runStartedAt));
+      return [...parts.slice(0, -1), { ...lastPart, durationMs }];
+    };
 
     const readMetric = (value: unknown): number | undefined => (typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : undefined);
 
@@ -1000,6 +1034,9 @@ export class ChatService {
 
       const updates: Partial<Message> = {};
       if (typeof json.message?.thinking === 'string' && json.message.thinking) {
+        if (thinkingRunStartedAt === undefined) {
+          thinkingRunStartedAt = messageParts.length === 0 ? startedAt : performance.now();
+        }
         thinkingText += json.message.thinking;
         messageParts = appendMessagePart(messageParts, { type: 'thinking', content: json.message.thinking });
         updates.thinking = thinkingText;
@@ -1007,6 +1044,10 @@ export class ChatService {
       }
 
       if (typeof json.message?.content === 'string' && json.message.content) {
+        if (thinkingRunStartedAt !== undefined) {
+          messageParts = finalizeThinkingDuration(messageParts, thinkingRunStartedAt);
+          thinkingRunStartedAt = undefined;
+        }
         firstContentAt ??= performance.now();
         responseText += json.message.content;
         messageParts = appendMessagePart(messageParts, { type: 'text', content: json.message.content });
@@ -1018,6 +1059,10 @@ export class ChatService {
       }
 
       if (Array.isArray(json.message?.tool_calls) && json.message.tool_calls.length > 0) {
+        if (thinkingRunStartedAt !== undefined) {
+          messageParts = finalizeThinkingDuration(messageParts, thinkingRunStartedAt);
+          thinkingRunStartedAt = undefined;
+        }
         accumulatedToolCalls = [...accumulatedToolCalls, ...json.message.tool_calls];
         for (const call of json.message.tool_calls as ToolCall[]) {
           messageParts = appendMessagePart(messageParts, { type: 'tool_call', call });
@@ -1075,6 +1120,17 @@ export class ChatService {
         await reader.cancel().catch(() => {});
       }
       reader.releaseLock();
+    }
+
+    if (thinkingRunStartedAt !== undefined) {
+      const finalizedParts = finalizeThinkingDuration(messageParts, thinkingRunStartedAt);
+      thinkingRunStartedAt = undefined;
+      if (finalizedParts !== messageParts) {
+        messageParts = finalizedParts;
+        if (isActiveConversation()) {
+          storeService.updateMessageInUI(assistantMessageId, { parts: messageParts });
+        }
+      }
     }
 
     if (firstContentAt !== undefined) {

@@ -4,6 +4,8 @@ const mockState: any = {
   activeConversationId: 'conv-1',
   activeProjectId: null,
   activeProjectSources: [],
+  activeWorkflowId: null,
+  activeWorkflowStartedAt: null,
   isTemporaryChat: false,
   activeMessages: [],
 };
@@ -12,6 +14,10 @@ jest.mock('../store/store', () => ({
   __esModule: true,
   default: mockState,
   storeService: {
+    setActiveWorkflow: jest.fn((id: string | null) => {
+      mockState.activeWorkflowId = id;
+      mockState.activeWorkflowStartedAt = id ? Date.now() : null;
+    }),
     updateMessageInUI: jest.fn((id: string, updates: any) => {
       mockState.activeMessages = mockState.activeMessages.map((msg: any) => (msg.id === id ? { ...msg, ...updates } : msg));
     }),
@@ -99,12 +105,28 @@ describe('ChatService.readChatStream', () => {
 
     const lastUpdate = updates.mock.calls[updates.mock.calls.length - 1][1];
     expect(lastUpdate.parts).toEqual([
-      { type: 'thinking', content: 'first thought' },
+      { type: 'thinking', content: 'first thought', durationMs: expect.any(Number) },
       { type: 'text', content: 'first answer' },
-      { type: 'thinking', content: 'second thought' },
+      { type: 'thinking', content: 'second thought', durationMs: expect.any(Number) },
       { type: 'text', content: 'second answer' },
       { type: 'tool_call', call: { function: { name: 'search_web', arguments: { query: 'example' } } } },
     ]);
+  });
+
+  it('records durationMs on a trailing thinking part when the stream ends', async () => {
+    const updates = jest.spyOn(storeService, 'updateMessageInUI').mockImplementation(() => {});
+    const stream = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(new TextEncoder().encode(`data: ${JSON.stringify({ message: { thinking: 'only thought' }, done: true })}\n\n`));
+        controller.close();
+      },
+    });
+
+    const chatService = new ChatService();
+    await chatService.readChatStream(stream, 'assistant-message');
+
+    const lastUpdate = updates.mock.calls[updates.mock.calls.length - 1][1];
+    expect(lastUpdate.parts).toEqual([{ type: 'thinking', content: 'only thought', durationMs: expect.any(Number) }]);
   });
 });
 
@@ -1030,5 +1052,27 @@ describe('ChatService compaction integration', () => {
 
     expect(mockState.activeMessages.some((m: any) => m.id === 'c1')).toBe(true);
     expect(mockState.activeMessages.some((m: any) => m.id === 'a2')).toBe(false);
+  });
+
+  it('sets activeWorkflowId during executeWorkflow, writes workDurationMs, and clears it on completion', async () => {
+    mockState.activeMessages = [{ id: 'u1', conversationId: 'conv-1', role: 'user', content: 'Hi', timestamp: 1 }];
+    let activeDuringChat: string | null = null;
+    jest.spyOn(ollamaService, 'chat').mockImplementation(async () => {
+      activeDuringChat = mockState.activeWorkflowId;
+      return makeReplyStream('Hello!');
+    });
+
+    const chatService = new ChatService();
+    jest.spyOn(chatService, 'scrollToBottom').mockImplementation(() => {});
+    const onComplete = jest.fn();
+
+    await chatService.executeWorkflow(localModel, 'off', onComplete, [localModel]);
+
+    expect(activeDuringChat).toEqual(expect.any(String));
+    expect(mockState.activeWorkflowId).toBeNull();
+    expect(onComplete).toHaveBeenCalledTimes(1);
+    const assistantMsg = mockState.activeMessages.find((m: any) => m.role === 'assistant');
+    expect(typeof assistantMsg?.workDurationMs).toBe('number');
+    expect(assistantMsg.workDurationMs).toBeGreaterThanOrEqual(0);
   });
 });

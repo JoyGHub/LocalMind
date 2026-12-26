@@ -31,6 +31,7 @@ import { secretsService } from '../../services/secrets.service';
 import { compactionService } from '../../services/compaction.service';
 import type { SearchConversationSelection } from '../../services/conversation-search.service';
 import { isHolidaySeason, isSnowfallActive } from '../../utils/holiday-season';
+import { getWorkflowAnswerText } from '../../utils/workflow-view';
 
 @Component({
   tag: 'localmind-app',
@@ -973,8 +974,25 @@ export class LocalMindApp {
     }
   }
 
-  getDisplayMessages(): Message[] {
+  private buildWorkflowMessagesMap(): Map<string, Message[]> {
+    const workflowMessagesById = new Map<string, Message[]>();
+    for (const message of state.activeMessages) {
+      if (!message.workflowId || (message.role !== 'assistant' && message.role !== 'tool')) {
+        continue;
+      }
+      const existing = workflowMessagesById.get(message.workflowId);
+      if (existing) {
+        existing.push(message);
+      } else {
+        workflowMessagesById.set(message.workflowId, [message]);
+      }
+    }
+    return workflowMessagesById;
+  }
+
+  getDisplayMessages(workflowMessagesById?: Map<string, Message[]>): Message[] {
     const displayMessages: Message[] = [];
+    const workflowMap = workflowMessagesById ?? this.buildWorkflowMessagesMap();
 
     for (const message of state.activeMessages) {
       if (message.role === 'tool' || isCompactionSummaryMessage(message)) {
@@ -1007,6 +1025,9 @@ export class LocalMindApp {
             groupedMessage.tool_calls = [...(groupedMessage.tool_calls ?? []), ...message.tool_calls];
           }
           groupedMessage.parts = incomingParts.reduce((parts, part) => appendMessagePart(parts, part), groupedParts);
+          if (message.workDurationMs !== undefined) {
+            groupedMessage.workDurationMs = message.workDurationMs;
+          }
           if (message.generationStats) {
             const previousWorkflowCost = groupedMessage.generationStats?.workflowCost ?? groupedMessage.generationStats?.cost;
             const incomingCost = message.generationStats.cost;
@@ -1044,16 +1065,28 @@ export class LocalMindApp {
       }
     }
 
+    for (const message of displayMessages) {
+      if (message.role !== 'assistant') continue;
+      if (message.workflowId || message.tool_calls?.length || message.parts?.some(part => part.type === 'tool_call')) {
+        const wfMessages = message.workflowId ? (workflowMap.get(message.workflowId) ?? [message]) : [message];
+        message.content = getWorkflowAnswerText(wfMessages);
+      }
+    }
+
     return displayMessages;
   }
 
   render() {
-    const displayableMessages = this.getDisplayMessages();
+    const workflowMessagesById = this.buildWorkflowMessagesMap();
+    const displayableMessages = this.getDisplayMessages(workflowMessagesById);
     const activeCompaction = getActiveCompactionMessage(state.activeMessages);
     const compactionAnchorId = activeCompaction
       ? getDisplayAnchorMessageIdForCompaction(state.activeMessages, displayableMessages, activeCompaction)
       : null;
     const isCompacting = Boolean(state.isCompacting);
+    const hasActiveWorkflowDisplay =
+      Boolean(state.activeWorkflowId) && displayableMessages.some(message => message.workflowId === state.activeWorkflowId);
+    const showPendingPlaceholder = isCompacting || (this.requestIsPending && !hasActiveWorkflowDisplay);
     const controlsDisabled = this.requestIsPending || this.isWritingAnswer || isCompacting;
     const snowfallActive =
       settingsState.snowfallMode === 'always'
@@ -1122,16 +1155,8 @@ export class LocalMindApp {
                         data-message-id={message.id}
                         message={message}
                         history={state.activeMessages}
-                        executionMessages={
-                          message.workflowId
-                            ? state.activeMessages.filter(
-                                toolMessage =>
-                                  toolMessage.role === 'tool' &&
-                                  toolMessage.name === 'execute_code' &&
-                                  toolMessage.workflowId === message.workflowId,
-                              )
-                            : []
-                        }
+                        workflowMessages={message.workflowId ? (workflowMessagesById.get(message.workflowId) ?? [message]) : [message]}
+                        isWorkflowLive={Boolean(message.workflowId) && message.workflowId === state.activeWorkflowId}
                         isWritingAnswer={this.isWritingAnswer && index === displayableMessages.length - 1 && message.role === 'assistant'}
                         isLastMessage={index === displayableMessages.length - 1}
                         projectSourcesCount={state.activeProjectSources?.length ?? 0}
@@ -1147,10 +1172,15 @@ export class LocalMindApp {
                         ></localmind-compaction-divider>
                       ) : null,
                     ])}
-                    <localmind-request-spinner
-                      requestIsPending={this.requestIsPending || isCompacting}
-                      label={isCompacting ? 'Compacting context...' : undefined}
-                    ></localmind-request-spinner>
+                    {showPendingPlaceholder && (
+                      <div class="agent-status-placeholder">
+                        <localmind-agent-status
+                          label={[{ text: isCompacting ? 'Compacting context…' : 'Thinking…' }]}
+                          labelKey={isCompacting ? 'compacting' : 'thinking'}
+                          shimmer={true}
+                        ></localmind-agent-status>
+                      </div>
+                    )}
                   </div>
                   {displayableMessages.length > 0 && <div class="bottom-fade"></div>}
                 </div>

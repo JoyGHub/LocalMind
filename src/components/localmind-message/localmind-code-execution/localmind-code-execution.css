@@ -12,12 +12,11 @@
 .code-execution::part(base) {
   background-color: var(--lm-bg-surface);
   border: 1px solid var(--lm-border-subtle);
-  border-left: 3px solid var(--lm-accent-text);
-  border-radius: 0 8px 8px 0;
+  border-radius: 10px;
 }
 
 .code-execution.code-execution-failed::part(base) {
-  border-left-color: var(--lm-status-danger);
+  border-color: var(--lm-status-danger-border);
 }
 
 .code-execution::part(header) {
@@ -108,11 +107,11 @@
 }
 
 .code-execution.code-execution-pending::part(base) {
-  border-left-color: var(--lm-status-warning-text, #d97706);
+  border-color: var(--lm-status-warning-border, var(--lm-border-subtle));
 }
 
 .code-execution.code-execution-denied::part(base) {
-  border-left-color: var(--lm-text-muted);
+  border-color: var(--lm-border-subtle);
 }
 
 .approval-panel {
@@ -387,4 +386,132 @@
 
 .hljs-strong {
   font-weight: 700;
+}
+
+/* ==========================================================================
+   Compact Step Variant
+   ========================================================================== */
+
+.code-step {
+  border: 1px solid var(--lm-code-border);
+  border-radius: 8px;
+  background: var(--lm-code-bg);
+  overflow: hidden;
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  max-width: 100%;
+}
+
+.code-step.is-failed {
+  border-color: var(--lm-status-danger-border);
+}
+
+.code-step-code-wrap {
+  position: relative;
+}
+
+.code-step-actions {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 6px;
+  background: var(--lm-code-header-bg);
+  opacity: 0;
+  transition: opacity 140ms ease;
+  z-index: 1;
+}
+
+.code-step-code-wrap:hover .code-step-actions,
+.code-step-code-wrap:focus-within .code-step-actions {
+  opacity: 1;
+}
+
+.code-step-actions sl-copy-button {
+  --sl-font-size-medium: 0.85rem;
+  color: var(--lm-text-secondary);
+}
+
+.code-step-pre {
+  margin: 0;
+  padding: 10px 12px;
+  max-height: 280px;
+  overflow: auto;
+  background: transparent;
+  color: var(--lm-hljs-base);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace;
+  font-size: inherit;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  scrollbar-width: thin;
+  scrollbar-color: var(--lm-scrollbar-thumb) transparent;
+}
+
+.code-step-pre code,
+.code-step-pre .hljs {
+  background: transparent;
+  padding: 0;
+  font-family: inherit;
+}
+
+.code-step-divider {
+  border-top: 1px solid var(--lm-border-subtle);
+}
+
+.code-step-output {
+  display: flex;
+  flex-direction: column;
+}
+
+.code-step-output .execution-denied-note {
+  margin: 8px 12px;
+}
+
+.code-step-streams {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 12px 2px;
+}
+
+.code-step-out-pre {
+  margin: 0;
+  max-height: 220px;
+  overflow: auto;
+  color: var(--lm-text-primary);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace;
+  font-size: inherit;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  scrollbar-width: thin;
+  scrollbar-color: var(--lm-scrollbar-thumb) transparent;
+}
+
+.code-step-out-pre.is-stderr {
+  color: var(--lm-status-danger-text);
+}
+
+.code-step-footer {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  color: var(--lm-text-muted);
+  font-size: 0.75rem;
+}
+
+.code-step-footer sl-spinner {
+  font-size: 0.85em;
+  --track-width: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .code-step-actions {
+    transition: none;
+  }
 }

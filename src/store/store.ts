@@ -15,6 +15,8 @@ const { state } = createStore<LocalMindState>({
   activeProjectId: null,
   activeConversationId: null,
   activeMessages: [],
+  activeWorkflowId: null,
+  activeWorkflowStartedAt: null,
   isGenerating: false,
   isCompacting: false,
   isTemporaryChat: false,
@@ -23,6 +25,11 @@ const { state } = createStore<LocalMindState>({
 export class StoreService {
   conversationSelectionId = 0;
   projectSelectionId = 0;
+
+  setActiveWorkflow(id: string | null) {
+    state.activeWorkflowId = id;
+    state.activeWorkflowStartedAt = id ? Date.now() : null;
+  }
 
   async initApp() {
     await this.loadConversations();
@@ -57,6 +64,8 @@ export class StoreService {
     state.activeProjectId = projectId;
     state.activeConversationId = null;
     state.activeMessages = [];
+    state.activeWorkflowId = null;
+    state.activeWorkflowStartedAt = null;
     state.isTemporaryChat = false;
     state.projectConversations = [];
     state.activeProjectSources = [];
@@ -116,6 +125,8 @@ export class StoreService {
     state.activeProjectSources = [];
     state.activeConversationId = null;
     state.activeMessages = [];
+    state.activeWorkflowId = null;
+    state.activeWorkflowStartedAt = null;
     state.projectConversations = [];
     state.isTemporaryChat = false;
   }
@@ -129,6 +140,8 @@ export class StoreService {
     state.activeProjectSources = [];
     state.activeConversationId = null;
     state.activeMessages = [];
+    state.activeWorkflowId = null;
+    state.activeWorkflowStartedAt = null;
     state.isTemporaryChat = true;
   }
 
@@ -138,6 +151,8 @@ export class StoreService {
     state.activeConversationId = id;
     state.isTemporaryChat = false;
     state.activeMessages = [];
+    state.activeWorkflowId = null;
+    state.activeWorkflowStartedAt = null;
     if (state.activeProjectId !== projectId) {
       const projectSelectionId = ++this.projectSelectionId;
       state.activeProjectId = projectId;
@@ -186,6 +201,8 @@ export class StoreService {
         this.conversationSelectionId++;
         state.activeConversationId = null;
         state.activeMessages = [];
+        state.activeWorkflowId = null;
+        state.activeWorkflowStartedAt = null;
         state.isTemporaryChat = false;
       }
     }
@@ -234,6 +251,8 @@ export class StoreService {
       this.conversationSelectionId++;
       state.activeConversationId = null;
       state.activeMessages = [];
+      state.activeWorkflowId = null;
+      state.activeWorkflowStartedAt = null;
     }
 
     const removed = [...deletedMessages, ...activeMessagesSnapshot];

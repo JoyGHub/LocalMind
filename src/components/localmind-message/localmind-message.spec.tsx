@@ -11,19 +11,29 @@ jest.mock('../../services/diagram.service', () => ({
   sanitizeDiagramSvg: jest.fn((svg: string) => svg),
 }));
 
+import { LocalMindAgentStatus } from '../localmind-agent-status/localmind-agent-status';
 import { LocalMindMessage } from './localmind-message';
 import { LocalMindFullscreenDiagram } from './localmind-fullscreen-diagram/localmind-fullscreen-diagram';
 import { LocalMindGeneratedImageCard } from './localmind-generated-image-card/localmind-generated-image-card';
 import { LocalMindCodeExecution } from './localmind-code-execution/localmind-code-execution';
 import { LocalMindDiagramCard } from './localmind-diagram-card/localmind-diagram-card';
-import { LocalMindToolIndicator } from './localmind-tool-indicator/localmind-tool-indicator';
 import { LocalMindUserMessageEdit } from './localmind-user-message-edit/localmind-user-message-edit';
+import { LocalMindWorkSummary } from './localmind-work-summary/localmind-work-summary';
 import { renderDiagram } from '../../services/diagram.service';
 
 describe('localmind-message', () => {
-  it('associates a grouped ask-user card with the original assistant message', async () => {
+  it('associates a grouped ask-user card with the original assistant message and keeps it outside work summary', async () => {
     const searchCall = { function: { name: 'search_web', arguments: { query: 'logo palettes' } } };
     const askUserCall = { function: { name: 'ask_user', arguments: { question: 'Which colors?', options: ['Bright pink'] } } };
+    const firstMessage = {
+      id: 'assistant-first',
+      role: 'assistant' as const,
+      content: 'Searching...',
+      timestamp: 1,
+      workflowId: 'workflow-1',
+      tool_calls: [searchCall],
+      parts: [{ type: 'tool_call' as const, call: searchCall }],
+    };
     const questionMessage = {
       id: 'assistant-question',
       role: 'assistant' as const,
@@ -31,40 +41,32 @@ describe('localmind-message', () => {
       timestamp: 2,
       workflowId: 'workflow-1',
       tool_calls: [askUserCall],
+      parts: [{ type: 'tool_call' as const, call: askUserCall }],
     };
     const page = await newSpecPage({
-      components: [LocalMindMessage, LocalMindQuestionCard],
+      components: [LocalMindMessage, LocalMindQuestionCard, LocalMindWorkSummary, LocalMindAgentStatus],
       html: '<localmind-message></localmind-message>',
     });
     page.rootInstance.message = {
-      id: 'assistant-first',
-      role: 'assistant',
-      content: 'Searching...',
-      timestamp: 1,
-      workflowId: 'workflow-1',
+      ...firstMessage,
       tool_calls: [searchCall, askUserCall],
-      parts: [{ type: 'tool_call', call: searchCall }, { type: 'tool_call', call: askUserCall }],
     };
-    page.rootInstance.history = [
-      {
-        id: 'assistant-first',
-        role: 'assistant',
-        content: 'Searching...',
-        timestamp: 1,
-        workflowId: 'workflow-1',
-        tool_calls: [searchCall],
-      },
-      questionMessage,
-    ];
+    page.rootInstance.workflowMessages = [firstMessage, questionMessage];
+    page.rootInstance.history = [firstMessage, questionMessage];
     await page.waitForChanges();
 
+    const summary = page.root!.shadowRoot!.querySelector('localmind-work-summary');
+    expect(summary).not.toBeNull();
+    expect(summary!.shadowRoot!.querySelector('.steps-collapse')?.getAttribute('data-open')).toBe('false');
     const questionCard = page.root!.shadowRoot!.querySelector('localmind-question-card') as HTMLLocalmindQuestionCardElement;
+    expect(questionCard).not.toBeNull();
     expect(questionCard.assistantMessage.id).toBe('assistant-question');
+    expect(summary!.shadowRoot!.querySelector('localmind-question-card')).toBeNull();
   });
 
-  it('renders interleaved message parts in their original order', async () => {
+  it('moves thinking and intermediate text into work summary and keeps maps and final answer outside', async () => {
     const page = await newSpecPage({
-      components: [LocalMindMessage],
+      components: [LocalMindMessage, LocalMindWorkSummary, LocalMindAgentStatus],
       html: '<localmind-message></localmind-message>',
     });
     page.rootInstance.message = {
@@ -73,23 +75,27 @@ describe('localmind-message', () => {
       content: 'first answer second answer',
       timestamp: 0,
       parts: [
-        { type: 'thinking', content: 'first thought' },
+        { type: 'thinking', content: 'first thought', durationMs: 3000 },
         { type: 'text', content: 'first answer' },
         { type: 'map', mapData: { center: [0, 0], userLocation: null, places: [] } },
-        { type: 'thinking', content: 'second thought' },
+        { type: 'thinking', content: 'second thought', durationMs: 4000 },
         { type: 'text', content: 'second answer' },
       ],
     };
     await page.waitForChanges();
 
-    const renderedOrder = Array.from(
-      page.root!.shadowRoot!.querySelectorAll('.thinking-block, .assistant-response-content, .map-widgets'),
-    ).map(element => {
-      if (element.classList.contains('thinking-block')) return 'thinking';
-      if (element.classList.contains('map-widgets')) return 'map';
-      return 'text';
-    });
-    expect(renderedOrder).toEqual(['thinking', 'text', 'map', 'thinking', 'text']);
+    expect(page.root!.shadowRoot!.querySelector('.thinking-block')).toBeNull();
+    const summary = page.root!.shadowRoot!.querySelector('localmind-work-summary')!;
+    expect(summary).not.toBeNull();
+    expect(summary.shadowRoot!.querySelector('localmind-agent-status')?.shadowRoot?.querySelector('.layer.current')?.textContent).toBe(
+      'Thought for 7s',
+    );
+    expect(summary.shadowRoot!.querySelectorAll('.step')).toHaveLength(2);
+
+    const answerOrder = Array.from(
+      page.root!.shadowRoot!.querySelectorAll('.assistant-response-content, .map-widgets'),
+    ).map(element => (element.classList.contains('map-widgets') ? 'map' : 'text'));
+    expect(answerOrder).toEqual(['text', 'map', 'text']);
   });
 
   it('renders diagram attachments through Mermaid without changing Markdown rendering', async () => {
@@ -129,34 +135,54 @@ describe('localmind-message', () => {
     expect(fullscreenDiagram?.shadowRoot?.querySelector('.fullscreen-diagram svg.rendered-diagram')).not.toBeNull();
   });
 
-  it('shows tool calls even when the assistant also returned text', async () => {
+  it('shows tool calls inside work summary steps even when the assistant also returned preamble text', async () => {
     const page = await newSpecPage({
-      components: [LocalMindMessage, LocalMindToolIndicator],
+      components: [LocalMindMessage, LocalMindWorkSummary, LocalMindAgentStatus],
       html: '<localmind-message></localmind-message>',
     });
-    page.rootInstance.message = {
+    const searchCall = { function: { name: 'search_web', arguments: { query: 'example' } } };
+    const assistantMsg = {
       id: 'assistant-message',
-      role: 'assistant',
+      role: 'assistant' as const,
       content: 'I will look that up.',
       timestamp: 0,
-      tool_calls: [{ function: { name: 'search_web', arguments: { query: 'example' } } }],
+      workflowId: 'wf-1',
+      tool_calls: [searchCall],
+      parts: [
+        { type: 'text' as const, content: 'I will look that up.' },
+        { type: 'tool_call' as const, call: searchCall },
+      ],
     };
+    const toolMsg = {
+      id: 'tool-1',
+      role: 'tool' as const,
+      name: 'search_web',
+      content: JSON.stringify({ results: [] }),
+      timestamp: 1,
+      workflowId: 'wf-1',
+    };
+    page.rootInstance.message = assistantMsg;
+    page.rootInstance.workflowMessages = [assistantMsg, toolMsg];
+    page.rootInstance.history = [assistantMsg, toolMsg];
     await page.waitForChanges();
 
-    const indicator = page.root!.shadowRoot!.querySelector('localmind-tool-indicator')?.shadowRoot?.querySelector('.tool-indicator');
-    expect(indicator?.textContent).toContain('Searching for example...');
-    expect(indicator?.querySelector('strong')?.textContent).toBe('example');
-    expect(indicator?.querySelector('sl-icon')?.getAttribute('name')).toBe('search');
+    expect(page.root!.shadowRoot!.querySelector('.assistant-response-content')).toBeNull();
+    const summary = page.root!.shadowRoot!.querySelector('localmind-work-summary')!;
+    const rows = summary.shadowRoot!.querySelectorAll('.step');
+    expect(rows).toHaveLength(2);
+    expect(rows[0].textContent).toContain('I will look that up.');
+    expect(rows[1].textContent).toContain('Searched for example');
+    expect(rows[1].querySelector('strong')?.textContent).toBe('example');
   });
 
-  it('formats tool arguments into clear status messages', async () => {
+  it('formats tool arguments into past-tense step labels', async () => {
     const page = await newSpecPage({
-      components: [LocalMindMessage, LocalMindToolIndicator],
+      components: [LocalMindMessage, LocalMindWorkSummary, LocalMindAgentStatus],
       html: '<localmind-message></localmind-message>',
     });
-    page.rootInstance.message = {
+    const msg = {
       id: 'assistant-message',
-      role: 'assistant',
+      role: 'assistant' as const,
       content: '',
       timestamp: 0,
       tool_calls: [
@@ -164,180 +190,184 @@ describe('localmind-message', () => {
         { function: { name: 'generate_pdf_report', arguments: { title: 'A guide to gardening' } } },
       ],
     };
+    page.rootInstance.message = msg;
+    page.rootInstance.workflowMessages = [msg];
+    page.rootInstance.history = [msg];
     await page.waitForChanges();
 
-    const indicators = Array.from(page.root!.shadowRoot!.querySelectorAll('localmind-tool-indicator')).map(el =>
-      el.shadowRoot!.querySelector('.tool-indicator')!,
-    );
-    expect(indicators[0].textContent).toContain('Converting from km to mi...');
-    expect(Array.from(indicators[0].querySelectorAll('strong')).map(element => element.textContent)).toEqual(['km', 'mi']);
-    expect(indicators[1].textContent).toContain('Generating a PDF about A guide to gardening...');
-    expect(indicators[1].querySelector('strong')?.textContent).toBe('A guide to gardening');
+    const rows = Array.from(page.root!.shadowRoot!.querySelector('localmind-work-summary')!.shadowRoot!.querySelectorAll('.step-row'));
+    expect(rows[0].textContent).toContain('Converted km to mi');
+    expect(Array.from(rows[0].querySelectorAll('strong')).map(element => element.textContent)).toEqual(['km', 'mi']);
+    expect(rows[1].textContent).toContain('Generated a PDF about A guide to gardening');
+    expect(rows[1].querySelector('strong')?.textContent).toBe('A guide to gardening');
   });
 
-  it('updates code execution output as progress messages arrive', async () => {
+  it('updates code execution output as progress messages arrive inside a step', async () => {
     const page = await newSpecPage({
-      components: [LocalMindMessage, LocalMindCodeExecution],
+      components: [LocalMindMessage, LocalMindWorkSummary, LocalMindAgentStatus, LocalMindCodeExecution],
       html: '<localmind-message></localmind-message>',
     });
-    page.rootInstance.message = {
+    const assistantMsg = {
       id: 'assistant-message',
-      role: 'assistant',
+      role: 'assistant' as const,
       content: '',
       timestamp: 0,
       workflowId: 'workflow-1',
       tool_calls: [{ function: { name: 'execute_code', arguments: { language: 'python', code: 'print("hello")' } } }],
     };
-    page.rootInstance.executionMessages = [
-      {
-        id: 'tool-message',
-        role: 'tool',
-        name: 'execute_code',
-        content: JSON.stringify({
-          language: 'python',
-          stdout: 'hello',
-          stderr: '',
-          exit_code: null,
-          success: false,
-          error: null,
-          duration_ms: 0,
-          running: true,
-        }),
-        timestamp: 0,
-        workflowId: 'workflow-1',
-      },
-    ];
+    const runningToolMsg = {
+      id: 'tool-message',
+      role: 'tool' as const,
+      name: 'execute_code',
+      content: JSON.stringify({
+        language: 'python',
+        stdout: 'hello',
+        stderr: '',
+        exit_code: null,
+        success: false,
+        error: null,
+        duration_ms: 0,
+        running: true,
+      }),
+      timestamp: 0,
+      workflowId: 'workflow-1',
+    };
+    page.rootInstance.message = assistantMsg;
+    page.rootInstance.isWorkflowLive = true;
+    page.rootInstance.workflowMessages = [assistantMsg, runningToolMsg];
+    page.rootInstance.history = [assistantMsg, runningToolMsg];
     await page.waitForChanges();
 
-    const codeExecution = page.root!.shadowRoot!.querySelector('localmind-code-execution')?.shadowRoot?.querySelector('.code-execution');
-    expect(codeExecution?.hasAttribute('open')).toBe(true);
-    expect(codeExecution?.textContent).toContain('Run Python');
-    expect(codeExecution?.textContent).toContain('print("hello")');
-    expect(codeExecution?.textContent).toContain('Output');
-    expect(codeExecution?.textContent).not.toContain('stdout');
-    expect(codeExecution?.textContent).toContain('hello');
-    expect(codeExecution?.textContent).toContain('Execution in progress...');
+    const summary = page.root!.shadowRoot!.querySelector('localmind-work-summary')!;
+    const codeStep = summary.shadowRoot!.querySelector('localmind-code-execution')?.shadowRoot?.querySelector('.code-step');
+    expect(codeStep).not.toBeNull();
+    expect(codeStep?.textContent).toContain('print("hello")');
+    expect(codeStep?.textContent).toContain('hello');
+    expect(codeStep?.textContent).toContain('Running…');
 
-    page.rootInstance.executionMessages = [
-      {
-        ...page.rootInstance.executionMessages[0],
-        content: JSON.stringify({
-          language: 'python',
-          stdout: 'hello world 🚀',
-          stderr: '',
-          exit_code: 0,
-          success: true,
-          error: null,
-          duration_ms: 12,
-          running: false,
-        }),
-      },
-    ];
+    const completedToolMsg = {
+      ...runningToolMsg,
+      content: JSON.stringify({
+        language: 'python',
+        stdout: 'hello world 🚀',
+        stderr: '',
+        exit_code: 0,
+        success: true,
+        error: null,
+        duration_ms: 12,
+        running: false,
+      }),
+    };
+    page.rootInstance.isWorkflowLive = false;
+    page.rootInstance.workflowMessages = [assistantMsg, completedToolMsg];
+    page.rootInstance.history = [assistantMsg, completedToolMsg];
     await page.waitForChanges();
 
-    expect(codeExecution?.textContent).toContain('hello world 🚀');
-    expect(codeExecution?.textContent).not.toContain('stdout');
-    expect(codeExecution?.textContent).toContain('Completed · 12 ms');
-    expect(codeExecution?.textContent).toContain('Exit code: 0');
+    expect(codeStep?.textContent).toContain('hello world 🚀');
+    expect(codeStep?.textContent).toContain('Exit code 0 · 12 ms');
   });
 
   it('strips ANSI escape sequences from stderr and marks failed executions', async () => {
     const page = await newSpecPage({
-      components: [LocalMindMessage, LocalMindCodeExecution],
+      components: [LocalMindMessage, LocalMindWorkSummary, LocalMindAgentStatus, LocalMindCodeExecution],
       html: '<localmind-message></localmind-message>',
     });
-    page.rootInstance.message = {
+    const assistantMsg = {
       id: 'assistant-message',
-      role: 'assistant',
+      role: 'assistant' as const,
       content: '',
       timestamp: 0,
       workflowId: 'workflow-1',
       tool_calls: [{ function: { name: 'execute_code', arguments: { language: 'python', code: 'value = 1 / 0' } } }],
     };
-    page.rootInstance.executionMessages = [
-      {
-        id: 'tool-message',
-        role: 'tool',
-        name: 'execute_code',
-        content: JSON.stringify({
-          language: 'python',
-          stdout: '',
-          stderr:
-            'Traceback (most recent call last):\r\n' +
-            '  File \u001b[35m"main.py"\u001b[0m, line \u001b[35m1\u001b[0m, in \u001b[35m<module>\u001b[0m\r\n' +
-            '    \u001b[31m1\u001b[0m\u001b[1;31m/\u001b[0m\u001b[31m0\u001b[0m\r\n' +
-            '\u001b[1;35mZeroDivisionError\u001b[0m: \u001b[35mdivision by zero\u001b[0m\r\n',
-          exit_code: 1,
-          success: false,
-          error: null,
-          duration_ms: 45,
-          running: false,
-        }),
-        timestamp: 0,
-        workflowId: 'workflow-1',
-      },
-    ];
+    const toolMsg = {
+      id: 'tool-message',
+      role: 'tool' as const,
+      name: 'execute_code',
+      content: JSON.stringify({
+        language: 'python',
+        stdout: '',
+        stderr:
+          'Traceback (most recent call last):\r\n' +
+          '  File \u001b[35m"main.py"\u001b[0m, line \u001b[35m1\u001b[0m, in \u001b[35m<module>\u001b[0m\r\n' +
+          '    \u001b[31m1\u001b[0m\u001b[1;31m/\u001b[0m\u001b[31m0\u001b[0m\r\n' +
+          '\u001b[1;35mZeroDivisionError\u001b[0m: \u001b[35mdivision by zero\u001b[0m\r\n',
+        exit_code: 1,
+        success: false,
+        error: null,
+        duration_ms: 45,
+        running: false,
+      }),
+      timestamp: 0,
+      workflowId: 'workflow-1',
+    };
+    page.rootInstance.message = assistantMsg;
+    page.rootInstance.workflowMessages = [assistantMsg, toolMsg];
+    page.rootInstance.history = [assistantMsg, toolMsg];
     await page.waitForChanges();
 
-    const codeExecution = page.root!.shadowRoot!.querySelector('localmind-code-execution')?.shadowRoot?.querySelector('.code-execution');
-    expect(codeExecution?.classList.contains('code-execution-failed')).toBe(true);
-    expect(codeExecution?.textContent).toContain('stderr');
-    expect(codeExecution?.textContent).not.toContain('Output');
-    expect(codeExecution?.textContent).toContain('File "main.py", line 1, in <module>');
-    expect(codeExecution?.textContent).toContain('ZeroDivisionError: division by zero');
-    expect(codeExecution?.textContent).not.toContain('[35m');
-    expect(codeExecution?.textContent).not.toContain('[0m');
-    expect(codeExecution?.textContent).toContain('Failed (exit 1) · 45 ms');
-    expect(codeExecution?.textContent).toContain('Exit code: 1');
+    const summary = page.root!.shadowRoot!.querySelector('localmind-work-summary')!;
+    expect(summary.shadowRoot!.querySelector('.step-row')?.textContent).toContain('Ran Python · failed');
+
+    const codeStep = summary.shadowRoot!.querySelector('localmind-code-execution')?.shadowRoot?.querySelector('.code-step');
+    expect(codeStep?.classList.contains('is-failed')).toBe(true);
+    expect(codeStep?.textContent).toContain('File "main.py", line 1, in <module>');
+    expect(codeStep?.textContent).toContain('ZeroDivisionError: division by zero');
+    expect(codeStep?.textContent).not.toContain('[35m');
+    expect(codeStep?.textContent).not.toContain('[0m');
+    expect(codeStep?.textContent).toContain('Exit code 1 · 45 ms');
   });
 
   it('renders clean failure status when execute_code fails without exit_code or duration_ms', async () => {
     const page = await newSpecPage({
-      components: [LocalMindMessage, LocalMindCodeExecution],
+      components: [LocalMindMessage, LocalMindWorkSummary, LocalMindAgentStatus, LocalMindCodeExecution],
       html: '<localmind-message></localmind-message>',
     });
-    page.rootInstance.message = {
+    const assistantMsg = {
       id: 'assistant-message',
-      role: 'assistant',
+      role: 'assistant' as const,
       content: '',
       timestamp: 0,
       workflowId: 'workflow-1',
       tool_calls: [{ function: { name: 'execute_code', arguments: { language: 'python', code: 'import time; time.sleep(20)' } } }],
     };
-    page.rootInstance.executionMessages = [
-      {
-        id: 'tool-message',
-        role: 'tool',
-        name: 'execute_code',
-        content: JSON.stringify({ error: 'network error', running: false }),
-        timestamp: 0,
-        workflowId: 'workflow-1',
-      },
-    ];
+    const toolMsg = {
+      id: 'tool-message',
+      role: 'tool' as const,
+      name: 'execute_code',
+      content: JSON.stringify({ error: 'network error', running: false }),
+      timestamp: 0,
+      workflowId: 'workflow-1',
+    };
+    page.rootInstance.message = assistantMsg;
+    page.rootInstance.workflowMessages = [assistantMsg, toolMsg];
+    page.rootInstance.history = [assistantMsg, toolMsg];
     await page.waitForChanges();
 
-    const codeExecution = page.root!.shadowRoot!.querySelector('localmind-code-execution')?.shadowRoot?.querySelector('.code-execution');
-    expect(codeExecution?.classList.contains('code-execution-failed')).toBe(true);
-    expect(codeExecution?.classList.contains('code-execution-running')).toBe(false);
-    expect(codeExecution?.textContent).toContain('network error');
-    expect(codeExecution?.textContent).toContain('Execution failed');
-    expect(codeExecution?.textContent).not.toContain('undefined');
-    expect(codeExecution?.querySelector('.code-execution-badge')?.textContent?.trim()).toBe('Failed');
+    const codeStep = page.root!.shadowRoot!.querySelector('localmind-work-summary')!.shadowRoot!.querySelector('localmind-code-execution')?.shadowRoot?.querySelector('.code-step');
+    expect(codeStep?.classList.contains('is-failed')).toBe(true);
+    expect(codeStep?.classList.contains('is-running')).toBe(false);
+    expect(codeStep?.textContent).toContain('network error');
+    expect(codeStep?.textContent).not.toContain('undefined');
+    expect(codeStep?.querySelector('.code-step-footer')?.textContent?.trim()).toBe('Failed');
   });
 
-  it('preserves user collapse state across execution updates', async () => {
+  it('preserves user collapse state on pending card variant across updates', async () => {
     const page = await newSpecPage({
       components: [LocalMindMessage, LocalMindCodeExecution],
       html: '<localmind-message></localmind-message>',
     });
-    page.rootInstance.message = {
+    const assistantMsg = {
       id: 'assistant-message',
-      role: 'assistant',
+      role: 'assistant' as const,
       content: '',
       timestamp: 0,
       workflowId: 'workflow-1',
       tool_calls: [{ function: { name: 'execute_code', arguments: { language: 'python', code: 'print(1)' } } }],
     };
+    page.rootInstance.message = assistantMsg;
+    page.rootInstance.workflowMessages = [assistantMsg];
+    page.rootInstance.history = [assistantMsg];
     await page.waitForChanges();
 
     const codeExecution = page.root!.shadowRoot!.querySelector('localmind-code-execution')!.shadowRoot!.querySelector('.code-execution')!;
@@ -347,33 +377,14 @@ describe('localmind-message', () => {
     await page.waitForChanges();
     expect(codeExecution.hasAttribute('open')).toBe(false);
 
-    page.rootInstance.executionMessages = [
-      {
-        id: 'tool-message',
-        role: 'tool',
-        name: 'execute_code',
-        content: JSON.stringify({
-          language: 'python',
-          stdout: '1\n',
-          stderr: '',
-          exit_code: 0,
-          success: true,
-          error: null,
-          duration_ms: 8,
-          running: false,
-        }),
-        timestamp: 0,
-        workflowId: 'workflow-1',
-      },
-    ];
+    page.rootInstance.isHovered = true;
     await page.waitForChanges();
-
     expect(codeExecution.hasAttribute('open')).toBe(false);
   });
 
   it('renders user-uploaded images as previews and shows Image-to-Image badge on edited results', async () => {
     const page = await newSpecPage({
-      components: [LocalMindMessage, LocalMindGeneratedImageCard, LocalMindToolIndicator, LocalMindUserMessageEdit],
+      components: [LocalMindMessage, LocalMindGeneratedImageCard, LocalMindWorkSummary, LocalMindAgentStatus, LocalMindUserMessageEdit],
       html: '<localmind-message></localmind-message>',
     });
     page.rootInstance.message = {
@@ -396,27 +407,30 @@ describe('localmind-message', () => {
     expect(fileCards).toHaveLength(1);
     expect(fileCards[0].textContent).toContain('notes.txt');
 
-    page.rootInstance.message = {
+    const assistantMsg = {
       id: 'assistant-msg',
-      role: 'assistant',
+      role: 'assistant' as const,
       content: 'Done.',
       timestamp: 1,
       tool_calls: [{ function: { name: 'generate_image', arguments: { prompt: 'watercolor cat', input_image: 'img_1' } } }],
       attachment: {
-        type: 'generated-image',
+        type: 'generated-image' as const,
         name: 'out.png',
         url: 'http://localhost:5000/api/image-gen/images/out.png',
         prompt: 'watercolor cat',
         modelName: 'SD Turbo',
         width: 512,
         height: 512,
-        mode: 'img2img',
+        mode: 'img2img' as const,
       },
     };
+    page.rootInstance.message = assistantMsg;
+    page.rootInstance.workflowMessages = [assistantMsg];
+    page.rootInstance.history = [assistantMsg];
     await page.waitForChanges();
 
-    const indicator = page.root!.shadowRoot!.querySelector('localmind-tool-indicator')?.shadowRoot?.querySelector('.tool-indicator');
-    expect(indicator?.textContent).toContain('Editing img_1: watercolor cat...');
+    const stepRow = page.root!.shadowRoot!.querySelector('localmind-work-summary')!.shadowRoot!.querySelector('.step-row');
+    expect(stepRow?.textContent).toContain('Edited img_1');
     const imageCard = page.root!.shadowRoot!.querySelector('localmind-generated-image-card');
     expect(imageCard).not.toBeNull();
     const modeBadge = imageCard!.shadowRoot!.querySelector('.generated-image-mode-badge');

@@ -1,0 +1,319 @@
+import { Message, MessagePart, ToolCall } from '../types/interfaces';
+import { formatWorkDuration } from './duration-format';
+import { getMessageParts } from './message-parts';
+import { getPendingApprovalCalls, getToolCallResolutionMessage } from './tool-approval';
+
+export type ToolStepState = 'running' | 'done' | 'failed' | 'denied' | 'awaiting-approval';
+
+export type WorkStep =
+  | { kind: 'thinking'; key: string; content: string; durationMs?: number; live: boolean }
+  | { kind: 'text'; key: string; content: string }
+  | {
+      kind: 'tool';
+      key: string;
+      call: ToolCall;
+      assistantMessage: Message;
+      callIndex: number;
+      resultMessage?: Message;
+      state: ToolStepState;
+      timedOut?: boolean;
+    };
+
+export interface InteractiveCallItem {
+  call: ToolCall;
+  assistantMessage: Message;
+  callIndex: number;
+  pendingApproval: boolean;
+  reason?: string;
+}
+
+export interface WorkflowView {
+  steps: WorkStep[];
+  answerParts: MessagePart[];
+  answerText: string;
+  interactiveCalls: InteractiveCallItem[];
+  hasToolOrTextSteps: boolean;
+  thinkingDurationMs?: number;
+  lastRound?: Message;
+}
+
+export type LiveActivity =
+  | { kind: 'thinking' }
+  | { kind: 'tool'; call: ToolCall; key: string; progress?: unknown }
+  | { kind: 'writing' };
+
+interface IndexedPart {
+  msg: Message;
+  part: MessagePart;
+  partIndex: number;
+  callIndex?: number;
+}
+
+function parseToolPayload(message?: Message): Record<string, unknown> | null {
+  if (!message || message.role !== 'tool') return null;
+  try {
+    const parsed: unknown = JSON.parse(message.content);
+    return parsed && typeof parsed === 'object' ? (parsed as Record<string, unknown>) : null;
+  } catch {
+    return null;
+  }
+}
+
+function collectIndexedParts(workflowMessages: Message[]): {
+  entries: IndexedPart[];
+  lastToolCallPos: number;
+  lastRound?: Message;
+} {
+  const assistantMessages = workflowMessages.filter(msg => msg.role === 'assistant');
+  const lastRound = assistantMessages[assistantMessages.length - 1];
+  const entries: IndexedPart[] = [];
+  let lastToolCallPos = -1;
+
+  for (const msg of assistantMessages) {
+    const parts = getMessageParts(msg);
+    let fallbackCallIndex = 0;
+
+    parts.forEach((part, partIndex) => {
+      if (part.type === 'tool_call') {
+        const matchedIndex = msg.tool_calls?.indexOf(part.call);
+        const callIndex = matchedIndex !== undefined && matchedIndex >= 0 ? matchedIndex : fallbackCallIndex;
+        fallbackCallIndex++;
+
+        if (part.call.function.name !== 'ask_user') {
+          lastToolCallPos = entries.length;
+        }
+        entries.push({ msg, part, partIndex, callIndex });
+        return;
+      }
+
+      entries.push({ msg, part, partIndex });
+    });
+  }
+
+  return { entries, lastToolCallPos, lastRound };
+}
+
+function deriveToolStepState(
+  call: ToolCall,
+  resultMessage: Message | undefined,
+  isLive: boolean,
+): { state: ToolStepState; timedOut?: boolean } {
+  if (!resultMessage) {
+    return { state: isLive ? 'running' : 'done' };
+  }
+
+  const parsed = parseToolPayload(resultMessage);
+  if (parsed?.running === true) {
+    return { state: isLive ? 'running' : 'done' };
+  }
+  if (parsed?.denied === true) {
+    return { state: 'denied' };
+  }
+  if (parsed?.error || parsed?.success === false) {
+    const timedOut = call.function.name === 'execute_code' && parsed.exit_code === null;
+    return { state: 'failed', ...(timedOut ? { timedOut: true } : {}) };
+  }
+  return { state: 'done' };
+}
+
+function joinAnswerText(items: Array<{ msgId: string; content: string }>): string {
+  if (items.length === 0) return '';
+  const groupedByMessage: string[] = [];
+  let prevMsgId: string | undefined;
+
+  for (const item of items) {
+    if (groupedByMessage.length === 0) {
+      groupedByMessage.push(item.content.replace(/^\r?\n+/, ''));
+    } else if (prevMsgId === item.msgId) {
+      groupedByMessage[groupedByMessage.length - 1] += item.content;
+    } else {
+      groupedByMessage.push(item.content);
+    }
+    prevMsgId = item.msgId;
+  }
+
+  return groupedByMessage.join('\n\n');
+}
+
+export function getWorkflowAnswerText(workflowMessages: Message[]): string {
+  const { entries, lastToolCallPos } = collectIndexedParts(workflowMessages);
+  const answerTextItems: Array<{ msgId: string; content: string }> = [];
+
+  entries.forEach((entry, position) => {
+    if (entry.part.type === 'text' && position > lastToolCallPos) {
+      answerTextItems.push({ msgId: entry.msg.id, content: entry.part.content });
+    }
+  });
+
+  return joinAnswerText(answerTextItems);
+}
+
+export function buildWorkflowView(
+  workflowMessages: Message[],
+  history: Message[],
+  options: { isLive: boolean; projectSourcesCount: number },
+): WorkflowView {
+  const { entries, lastToolCallPos, lastRound } = collectIndexedParts(workflowMessages);
+  const pendingApprovals = getPendingApprovalCalls(history, options.projectSourcesCount);
+  const pendingLookup = new Map<string, { reason?: string }>();
+  for (const item of pendingApprovals) {
+    pendingLookup.set(`${item.assistantMessage.id}:${item.callIndex}`, { reason: item.reason });
+  }
+
+  const steps: WorkStep[] = [];
+  const answerParts: MessagePart[] = [];
+  const answerTextItems: Array<{ msgId: string; content: string }> = [];
+  const interactiveCalls: InteractiveCallItem[] = [];
+
+  const lastRoundParts = lastRound ? getMessageParts(lastRound) : [];
+  const lastRoundLastPartIndex = lastRoundParts.length - 1;
+
+  entries.forEach((entry, position) => {
+    const key = `${entry.msg.id}:${entry.partIndex}`;
+    const part = entry.part;
+
+    if (part.type === 'thinking') {
+      const isLastPartOfLastRound = Boolean(
+        lastRound && entry.msg.id === lastRound.id && entry.partIndex === lastRoundLastPartIndex,
+      );
+      steps.push({
+        kind: 'thinking',
+        key,
+        content: part.content,
+        durationMs: part.durationMs,
+        live: options.isLive && isLastPartOfLastRound,
+      });
+      return;
+    }
+
+    if (part.type === 'text') {
+      if (position > lastToolCallPos) {
+        answerParts.push(part);
+        answerTextItems.push({ msgId: entry.msg.id, content: part.content });
+      } else if (part.content.trim().length > 0) {
+        steps.push({
+          kind: 'text',
+          key,
+          content: part.content,
+        });
+      }
+      return;
+    }
+
+    if (part.type === 'map') {
+      answerParts.push(part);
+      return;
+    }
+
+    if (part.type === 'tool_call') {
+      const callIndex = entry.callIndex ?? 0;
+      const approvalKey = `${entry.msg.id}:${callIndex}`;
+      const pendingMatch = pendingLookup.get(approvalKey);
+
+      if (part.call.function.name === 'ask_user') {
+        interactiveCalls.push({
+          call: part.call,
+          assistantMessage: entry.msg,
+          callIndex,
+          pendingApproval: false,
+        });
+        return;
+      }
+
+      if (pendingMatch) {
+        interactiveCalls.push({
+          call: part.call,
+          assistantMessage: entry.msg,
+          callIndex,
+          pendingApproval: true,
+          reason: pendingMatch.reason,
+        });
+        return;
+      }
+
+      const resultMessage = getToolCallResolutionMessage(history, entry.msg, callIndex);
+      const { state, timedOut } = deriveToolStepState(part.call, resultMessage, options.isLive);
+      steps.push({
+        kind: 'tool',
+        key,
+        call: part.call,
+        assistantMessage: entry.msg,
+        callIndex,
+        resultMessage,
+        state,
+        ...(timedOut ? { timedOut: true } : {}),
+      });
+    }
+  });
+
+  const hasToolOrTextSteps = steps.some(step => step.kind === 'tool' || step.kind === 'text');
+  const thinkingSteps = steps.filter((step): step is Extract<WorkStep, { kind: 'thinking' }> => step.kind === 'thinking');
+  const thinkingDurationMs =
+    thinkingSteps.length > 0 && thinkingSteps.every(step => typeof step.durationMs === 'number' && Number.isFinite(step.durationMs))
+      ? thinkingSteps.reduce((sum, step) => sum + step.durationMs!, 0)
+      : undefined;
+
+  return {
+    steps,
+    answerParts,
+    answerText: joinAnswerText(answerTextItems),
+    interactiveCalls,
+    hasToolOrTextSteps,
+    ...(thinkingDurationMs !== undefined ? { thinkingDurationMs } : {}),
+    lastRound,
+  };
+}
+
+export function getLiveActivity(view: WorkflowView, lastRound: Message | undefined): LiveActivity {
+  if (!lastRound) {
+    return { kind: 'thinking' };
+  }
+
+  const parts = getMessageParts(lastRound);
+  if (parts.length === 0) {
+    return { kind: 'thinking' };
+  }
+
+  const lastPart = parts[parts.length - 1];
+  if (lastPart.type === 'thinking') {
+    return { kind: 'thinking' };
+  }
+  if (lastPart.type === 'text' || lastPart.type === 'map') {
+    return { kind: 'writing' };
+  }
+
+  const runningStep = view.steps.find(
+    (step): step is Extract<WorkStep, { kind: 'tool' }> =>
+      step.kind === 'tool' && step.assistantMessage.id === lastRound.id && step.state === 'running',
+  );
+  if (runningStep) {
+    return {
+      kind: 'tool',
+      call: runningStep.call,
+      key: `tool:${runningStep.key}`,
+      progress: parseToolPayload(runningStep.resultMessage) ?? undefined,
+    };
+  }
+
+  return { kind: 'thinking' };
+}
+
+export function getWorkDoneLabel(view: WorkflowView, displayMessage: Message): string {
+  if (view.steps.length === 0) return '';
+
+  const fallbackWorkflowDurationMs =
+    typeof displayMessage.workDurationMs === 'number' && Number.isFinite(displayMessage.workDurationMs)
+      ? displayMessage.workDurationMs
+      : displayMessage.generationStats?.totalDurationSeconds !== undefined &&
+          Number.isFinite(displayMessage.generationStats.totalDurationSeconds) &&
+          ((displayMessage.generationStats.agentRounds ?? 0) > 1 || view.steps.some(step => step.kind === 'tool'))
+        ? displayMessage.generationStats.totalDurationSeconds * 1000
+        : undefined;
+
+  if (view.hasToolOrTextSteps) {
+    return fallbackWorkflowDurationMs !== undefined ? `Worked for ${formatWorkDuration(fallbackWorkflowDurationMs)}` : 'Worked';
+  }
+
+  const thinkingMs = view.thinkingDurationMs ?? fallbackWorkflowDurationMs;
+  return thinkingMs !== undefined ? `Thought for ${formatWorkDuration(thinkingMs)}` : 'Thought';
+}

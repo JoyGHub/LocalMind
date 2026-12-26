@@ -30,11 +30,13 @@
 ### Used by
 
  - [localmind-message](..)
+ - [localmind-work-summary](../localmind-work-summary)
 
 ### Graph
 ```mermaid
 graph TD;
   localmind-message --> localmind-tool-approval-card
+  localmind-work-summary --> localmind-tool-approval-card
   style localmind-tool-approval-card fill:#f9f,stroke:#333,stroke-width:4px
 ```
 

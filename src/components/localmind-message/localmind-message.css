@@ -323,42 +323,6 @@
 }
 
 /* ==========================================================================
-   Thinking Block
-   ========================================================================== */
-
-.thinking-block {
-  padding-bottom: 15px;
-}
-
-.thinking-block::part(base) {
-  background-color: var(--lm-bg-surface);
-  border: 1px solid var(--lm-border-subtle);
-  border-left: 3px solid var(--lm-accent-text);
-  border-radius: 0 8px 8px 0;
-}
-
-.thinking-block::part(header) {
-  padding: 12px 16px;
-}
-
-.thinking-block::part(summary) {
-  color: var(--lm-text-primary);
-  font-size: 0.85em;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-}
-
-.thinking-block::part(content) {
-  padding: 0 16px 12px 16px;
-  color: var(--lm-text-secondary);
-  font-size: 0.95em;
-  line-height: 1.6;
-  white-space: pre-wrap;
-  font-style: italic;
-}
-
-/* ==========================================================================
    File Attachment Card
    ========================================================================== */
 

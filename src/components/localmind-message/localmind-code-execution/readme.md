@@ -17,6 +17,7 @@
 | `result`            | --                 |             | `{ language: string; stdout: string; stderr: string; exit_code: number; success: boolean; error: string; duration_ms: number; running?: boolean; denied?: boolean; sandbox?: string; }` | `null`      |
 | `sandboxMode`       | `sandbox-mode`     |             | `"auto" \| "container" \| "local" \| "wasm"`                                                                                                                                            | `'wasm'`    |
 | `untrustedReasons`  | --                 |             | `string[]`                                                                                                                                                                              | `[]`        |
+| `variant`           | `variant`          |             | `"card" \| "step"`                                                                                                                                                                      | `'card'`    |
 
 
 ## Events
@@ -31,6 +32,7 @@
 ### Used by
 
  - [localmind-message](..)
+ - [localmind-work-summary](../localmind-work-summary)
 
 ### Depends on
 
@@ -41,6 +43,7 @@
 graph TD;
   localmind-code-execution --> localmind-code-download
   localmind-message --> localmind-code-execution
+  localmind-work-summary --> localmind-code-execution
   style localmind-code-execution fill:#f9f,stroke:#333,stroke-width:4px
 ```
 

@@ -16,7 +16,7 @@
 - [localmind-project-view](../localmind-project-view)
 - [localmind-compaction-divider](../localmind-message/localmind-compaction-divider)
 - [localmind-message](../localmind-message)
-- [localmind-request-spinner](../localmind-request-spinner)
+- [localmind-agent-status](../localmind-agent-status)
 - [localmind-composer](../localmind-composer)
 - [localmind-listen-card](../localmind-listen-card)
 - [localmind-models](../localmind-models)
@@ -32,7 +32,7 @@ graph TD;
   localmind-app --> localmind-project-view
   localmind-app --> localmind-compaction-divider
   localmind-app --> localmind-message
-  localmind-app --> localmind-request-spinner
+  localmind-app --> localmind-agent-status
   localmind-app --> localmind-composer
   localmind-app --> localmind-listen-card
   localmind-app --> localmind-models
@@ -78,16 +78,20 @@ graph TD;
   localmind-message --> localmind-code-execution
   localmind-message --> localmind-package-install-approval
   localmind-message --> localmind-tool-approval-card
-  localmind-message --> localmind-tool-indicator
   localmind-message --> localmind-map
   localmind-message --> localmind-user-message-edit
   localmind-message --> localmind-message-actions
+  localmind-message --> localmind-work-summary
   localmind-message --> localmind-generated-image-card
   localmind-message --> localmind-diagram-card
   localmind-message --> localmind-fullscreen-diagram
   localmind-code-execution --> localmind-code-download
   localmind-message-actions --> localmind-message-stats
   localmind-message-actions --> localmind-message-share-card
+  localmind-work-summary --> localmind-code-execution
+  localmind-work-summary --> localmind-package-install-approval
+  localmind-work-summary --> localmind-tool-approval-card
+  localmind-work-summary --> localmind-agent-status
   localmind-models --> localmind-model-overview
   localmind-models --> localmind-model-table
   localmind-models --> localmind-model-catalog

@@ -5,19 +5,28 @@
  * It contains typing information for all components that exist in this project.
  */
 import { HTMLStencilElement, JSXBase } from "@stencil/core/internal";
+import { StatusPart } from "./utils/tool-status";
 import { CodeExecutionSandboxMode, LocalMindSettings, Message, OllamaModel, ProjectSource, SendMessageShortcut, SnowfallMode, ThinkingLevel, ToolCall, TranscriptionComputeType, TranscriptionDeviceType, UnitSystem } from "./types/interfaces";
 import { MapWidgetData } from "./utils/utility";
 import { OllamaModel as OllamaModel1 } from "./components";
 import { SearchConversationSelection } from "./services/conversation-search.service";
+import { WorkStep } from "./utils/workflow-view";
+export { StatusPart } from "./utils/tool-status";
 export { CodeExecutionSandboxMode, LocalMindSettings, Message, OllamaModel, ProjectSource, SendMessageShortcut, SnowfallMode, ThinkingLevel, ToolCall, TranscriptionComputeType, TranscriptionDeviceType, UnitSystem } from "./types/interfaces";
 export { MapWidgetData } from "./utils/utility";
 export { OllamaModel as OllamaModel1 } from "./components";
 export { SearchConversationSelection } from "./services/conversation-search.service";
+export { WorkStep } from "./utils/workflow-view";
 export namespace Components {
     interface LocalmindAboutModal {
         "hide": () => Promise<void>;
         "open": boolean;
         "show": () => Promise<void>;
+    }
+    interface LocalmindAgentStatus {
+        "label": StatusPart[];
+        "labelKey": string;
+        "shimmer": boolean;
     }
     interface LocalmindApp {
     }
@@ -49,6 +58,7 @@ export namespace Components {
         "result": CodeExecutionResult | null;
         "sandboxMode": CodeExecutionSandboxMode;
         "untrustedReasons": string[];
+        "variant": 'card' | 'step';
     }
     interface LocalmindCompactionDivider {
         "disabled": boolean;
@@ -126,14 +136,15 @@ export namespace Components {
     }
     interface LocalmindMessage {
         "codeExecutionSandboxMode": CodeExecutionSandboxMode;
-        "executionMessages": Message[];
         "highlighted": boolean;
         "history": Message[];
         "isLastMessage": boolean;
         "isTemporary": boolean;
+        "isWorkflowLive": boolean;
         "isWritingAnswer": boolean;
         "message": Message;
         "projectSourcesCount": number;
+        "workflowMessages": Message[];
     }
     interface LocalmindMessageActions {
         "isLastMessage": boolean;
@@ -225,10 +236,6 @@ export namespace Components {
         "open": boolean;
         "show": (id: string, currentName: string) => Promise<void>;
     }
-    interface LocalmindRequestSpinner {
-        "label"?: string;
-        "requestIsPending": boolean;
-    }
     interface LocalmindSearchConversationsModal {
         "hide": () => Promise<void>;
         "open": boolean;
@@ -311,9 +318,6 @@ export namespace Components {
         "resultMessage"?: Message;
         "untrustedReasons": string[];
     }
-    interface LocalmindToolIndicator {
-        "call": ToolCall;
-    }
     interface LocalmindUserMessageEdit {
         "hasAttachments": boolean;
         "initialContent": string;
@@ -322,6 +326,17 @@ export namespace Components {
         "attachedFiles": File[];
         "chatHistory": Message[];
         "isTemporary": boolean;
+    }
+    interface LocalmindWorkSummary {
+        "codeExecutionSandboxMode": CodeExecutionSandboxMode;
+        "doneLabel": string;
+        "history": Message[];
+        "isLive": boolean;
+        "liveLabel": StatusPart[];
+        "liveLabelKey": string;
+        "projectSourcesCount": number;
+        "steps": WorkStep[];
+        "visible": boolean;
     }
 }
 export interface LocalmindAttachedFilesCustomEvent<T> extends CustomEvent<T> {
@@ -458,6 +473,12 @@ declare global {
     var HTMLLocalmindAboutModalElement: {
         prototype: HTMLLocalmindAboutModalElement;
         new (): HTMLLocalmindAboutModalElement;
+    };
+    interface HTMLLocalmindAgentStatusElement extends Components.LocalmindAgentStatus, HTMLStencilElement {
+    }
+    var HTMLLocalmindAgentStatusElement: {
+        prototype: HTMLLocalmindAgentStatusElement;
+        new (): HTMLLocalmindAgentStatusElement;
     };
     interface HTMLLocalmindAppElement extends Components.LocalmindApp, HTMLStencilElement {
     }
@@ -1019,12 +1040,6 @@ declare global {
         prototype: HTMLLocalmindRenameModalElement;
         new (): HTMLLocalmindRenameModalElement;
     };
-    interface HTMLLocalmindRequestSpinnerElement extends Components.LocalmindRequestSpinner, HTMLStencilElement {
-    }
-    var HTMLLocalmindRequestSpinnerElement: {
-        prototype: HTMLLocalmindRequestSpinnerElement;
-        new (): HTMLLocalmindRequestSpinnerElement;
-    };
     interface HTMLLocalmindSearchConversationsModalElementEventMap {
         "searchConversationSelected": SearchConversationSelection;
     }
@@ -1198,12 +1213,6 @@ declare global {
         prototype: HTMLLocalmindToolApprovalCardElement;
         new (): HTMLLocalmindToolApprovalCardElement;
     };
-    interface HTMLLocalmindToolIndicatorElement extends Components.LocalmindToolIndicator, HTMLStencilElement {
-    }
-    var HTMLLocalmindToolIndicatorElement: {
-        prototype: HTMLLocalmindToolIndicatorElement;
-        new (): HTMLLocalmindToolIndicatorElement;
-    };
     interface HTMLLocalmindUserMessageEditElementEventMap {
         "saveEdit": string;
         "cancelEdit": void;
@@ -1228,8 +1237,15 @@ declare global {
         prototype: HTMLLocalmindWelcomeElement;
         new (): HTMLLocalmindWelcomeElement;
     };
+    interface HTMLLocalmindWorkSummaryElement extends Components.LocalmindWorkSummary, HTMLStencilElement {
+    }
+    var HTMLLocalmindWorkSummaryElement: {
+        prototype: HTMLLocalmindWorkSummaryElement;
+        new (): HTMLLocalmindWorkSummaryElement;
+    };
     interface HTMLElementTagNameMap {
         "localmind-about-modal": HTMLLocalmindAboutModalElement;
+        "localmind-agent-status": HTMLLocalmindAgentStatusElement;
         "localmind-app": HTMLLocalmindAppElement;
         "localmind-attached-files": HTMLLocalmindAttachedFilesElement;
         "localmind-attachment-overlay": HTMLLocalmindAttachmentOverlayElement;
@@ -1267,7 +1283,6 @@ declare global {
         "localmind-project-view": HTMLLocalmindProjectViewElement;
         "localmind-question-card": HTMLLocalmindQuestionCardElement;
         "localmind-rename-modal": HTMLLocalmindRenameModalElement;
-        "localmind-request-spinner": HTMLLocalmindRequestSpinnerElement;
         "localmind-search-conversations-modal": HTMLLocalmindSearchConversationsModalElement;
         "localmind-setting-tab": HTMLLocalmindSettingTabElement;
         "localmind-settings": HTMLLocalmindSettingsElement;
@@ -1290,14 +1305,19 @@ declare global {
         "localmind-snowfall": HTMLLocalmindSnowfallElement;
         "localmind-splash": HTMLLocalmindSplashElement;
         "localmind-tool-approval-card": HTMLLocalmindToolApprovalCardElement;
-        "localmind-tool-indicator": HTMLLocalmindToolIndicatorElement;
         "localmind-user-message-edit": HTMLLocalmindUserMessageEditElement;
         "localmind-welcome": HTMLLocalmindWelcomeElement;
+        "localmind-work-summary": HTMLLocalmindWorkSummaryElement;
     }
 }
 declare namespace LocalJSX {
     interface LocalmindAboutModal {
         "open"?: boolean;
+    }
+    interface LocalmindAgentStatus {
+        "label"?: StatusPart[];
+        "labelKey"?: string;
+        "shimmer"?: boolean;
     }
     interface LocalmindApp {
     }
@@ -1336,6 +1356,7 @@ declare namespace LocalJSX {
         "result"?: CodeExecutionResult | null;
         "sandboxMode"?: CodeExecutionSandboxMode;
         "untrustedReasons"?: string[];
+        "variant"?: 'card' | 'step';
     }
     interface LocalmindCompactionDivider {
         "disabled"?: boolean;
@@ -1425,17 +1446,18 @@ declare namespace LocalJSX {
     }
     interface LocalmindMessage {
         "codeExecutionSandboxMode"?: CodeExecutionSandboxMode;
-        "executionMessages"?: Message[];
         "highlighted"?: boolean;
         "history"?: Message[];
         "isLastMessage": boolean;
         "isTemporary"?: boolean;
+        "isWorkflowLive"?: boolean;
         "isWritingAnswer": boolean;
         "message": Message;
         "onContinueWorkflowRequested"?: (event: LocalmindMessageCustomEvent<{ assistantMessageId: string }>) => void;
         "onEditUserMessageEvent"?: (event: LocalmindMessageCustomEvent<{ messageId: string; content: string }>) => void;
         "onFullscreenImageRequested"?: (event: LocalmindMessageCustomEvent<{ src: string; alt: string; fileName?: string }>) => void;
         "projectSourcesCount"?: number;
+        "workflowMessages"?: Message[];
     }
     interface LocalmindMessageActions {
         "isLastMessage"?: boolean;
@@ -1545,10 +1567,6 @@ declare namespace LocalJSX {
         "onRenameConfirm"?: (event: LocalmindRenameModalCustomEvent<{ id: string; newName: string }>) => void;
         "open"?: boolean;
     }
-    interface LocalmindRequestSpinner {
-        "label"?: string;
-        "requestIsPending"?: boolean;
-    }
     interface LocalmindSearchConversationsModal {
         "onSearchConversationSelected"?: (event: LocalmindSearchConversationsModalCustomEvent<SearchConversationSelection>) => void;
         "open"?: boolean;
@@ -1628,9 +1646,6 @@ declare namespace LocalJSX {
         "resultMessage"?: Message;
         "untrustedReasons"?: string[];
     }
-    interface LocalmindToolIndicator {
-        "call": ToolCall;
-    }
     interface LocalmindUserMessageEdit {
         "hasAttachments"?: boolean;
         "initialContent"?: string;
@@ -1642,8 +1657,20 @@ declare namespace LocalJSX {
         "chatHistory"?: Message[];
         "isTemporary"?: boolean;
     }
+    interface LocalmindWorkSummary {
+        "codeExecutionSandboxMode"?: CodeExecutionSandboxMode;
+        "doneLabel"?: string;
+        "history"?: Message[];
+        "isLive"?: boolean;
+        "liveLabel"?: StatusPart[];
+        "liveLabelKey"?: string;
+        "projectSourcesCount"?: number;
+        "steps"?: WorkStep[];
+        "visible"?: boolean;
+    }
     interface IntrinsicElements {
         "localmind-about-modal": LocalmindAboutModal;
+        "localmind-agent-status": LocalmindAgentStatus;
         "localmind-app": LocalmindApp;
         "localmind-attached-files": LocalmindAttachedFiles;
         "localmind-attachment-overlay": LocalmindAttachmentOverlay;
@@ -1681,7 +1708,6 @@ declare namespace LocalJSX {
         "localmind-project-view": LocalmindProjectView;
         "localmind-question-card": LocalmindQuestionCard;
         "localmind-rename-modal": LocalmindRenameModal;
-        "localmind-request-spinner": LocalmindRequestSpinner;
         "localmind-search-conversations-modal": LocalmindSearchConversationsModal;
         "localmind-setting-tab": LocalmindSettingTab;
         "localmind-settings": LocalmindSettings;
@@ -1704,9 +1730,9 @@ declare namespace LocalJSX {
         "localmind-snowfall": LocalmindSnowfall;
         "localmind-splash": LocalmindSplash;
         "localmind-tool-approval-card": LocalmindToolApprovalCard;
-        "localmind-tool-indicator": LocalmindToolIndicator;
         "localmind-user-message-edit": LocalmindUserMessageEdit;
         "localmind-welcome": LocalmindWelcome;
+        "localmind-work-summary": LocalmindWorkSummary;
     }
 }
 export { LocalJSX as JSX };
@@ -1714,6 +1740,7 @@ declare module "@stencil/core" {
     export namespace JSX {
         interface IntrinsicElements {
             "localmind-about-modal": LocalJSX.LocalmindAboutModal & JSXBase.HTMLAttributes<HTMLLocalmindAboutModalElement>;
+            "localmind-agent-status": LocalJSX.LocalmindAgentStatus & JSXBase.HTMLAttributes<HTMLLocalmindAgentStatusElement>;
             "localmind-app": LocalJSX.LocalmindApp & JSXBase.HTMLAttributes<HTMLLocalmindAppElement>;
             "localmind-attached-files": LocalJSX.LocalmindAttachedFiles & JSXBase.HTMLAttributes<HTMLLocalmindAttachedFilesElement>;
             "localmind-attachment-overlay": LocalJSX.LocalmindAttachmentOverlay & JSXBase.HTMLAttributes<HTMLLocalmindAttachmentOverlayElement>;
@@ -1751,7 +1778,6 @@ declare module "@stencil/core" {
             "localmind-project-view": LocalJSX.LocalmindProjectView & JSXBase.HTMLAttributes<HTMLLocalmindProjectViewElement>;
             "localmind-question-card": LocalJSX.LocalmindQuestionCard & JSXBase.HTMLAttributes<HTMLLocalmindQuestionCardElement>;
             "localmind-rename-modal": LocalJSX.LocalmindRenameModal & JSXBase.HTMLAttributes<HTMLLocalmindRenameModalElement>;
-            "localmind-request-spinner": LocalJSX.LocalmindRequestSpinner & JSXBase.HTMLAttributes<HTMLLocalmindRequestSpinnerElement>;
             "localmind-search-conversations-modal": LocalJSX.LocalmindSearchConversationsModal & JSXBase.HTMLAttributes<HTMLLocalmindSearchConversationsModalElement>;
             "localmind-setting-tab": LocalJSX.LocalmindSettingTab & JSXBase.HTMLAttributes<HTMLLocalmindSettingTabElement>;
             "localmind-settings": LocalJSX.LocalmindSettings & JSXBase.HTMLAttributes<HTMLLocalmindSettingsElement>;
@@ -1774,9 +1800,9 @@ declare module "@stencil/core" {
             "localmind-snowfall": LocalJSX.LocalmindSnowfall & JSXBase.HTMLAttributes<HTMLLocalmindSnowfallElement>;
             "localmind-splash": LocalJSX.LocalmindSplash & JSXBase.HTMLAttributes<HTMLLocalmindSplashElement>;
             "localmind-tool-approval-card": LocalJSX.LocalmindToolApprovalCard & JSXBase.HTMLAttributes<HTMLLocalmindToolApprovalCardElement>;
-            "localmind-tool-indicator": LocalJSX.LocalmindToolIndicator & JSXBase.HTMLAttributes<HTMLLocalmindToolIndicatorElement>;
             "localmind-user-message-edit": LocalJSX.LocalmindUserMessageEdit & JSXBase.HTMLAttributes<HTMLLocalmindUserMessageEditElement>;
             "localmind-welcome": LocalJSX.LocalmindWelcome & JSXBase.HTMLAttributes<HTMLLocalmindWelcomeElement>;
+            "localmind-work-summary": LocalJSX.LocalmindWorkSummary & JSXBase.HTMLAttributes<HTMLLocalmindWorkSummaryElement>;
         }
     }
 }

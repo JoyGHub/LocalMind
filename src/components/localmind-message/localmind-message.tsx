@@ -1,15 +1,11 @@
 import { Component, Element, Event, EventEmitter, h, Listen, Prop, State, Watch } from '@stencil/core';
-import { CodeExecutionSandboxMode, Message, MessageAttachment, MessagePart, ToolCall } from '../../types/interfaces';
+import { CodeExecutionSandboxMode, Message, MessageAttachment, MessagePart } from '../../types/interfaces';
 import { MarkdownService } from '../../services/markdown.service';
-import { getMessageAttachments, getMessageParts } from '../../utils/message-parts';
+import { getMessageAttachments } from '../../utils/message-parts';
 import { toImageDataUri } from '../../utils/conversation-images';
-import {
-  evaluateToolApprovalRequirement,
-  getPendingApprovalCalls,
-  getToolCallResolutionMessage,
-  hasUntrustedContext,
-  isGatedApprovalTool,
-} from '../../utils/tool-approval';
+import { evaluateToolApprovalRequirement, hasUntrustedContext } from '../../utils/tool-approval';
+import { getToolLiveLabel, StatusPart } from '../../utils/tool-status';
+import { buildWorkflowView, getLiveActivity, getWorkDoneLabel, InteractiveCallItem } from '../../utils/workflow-view';
 import { formatBytes, getIconForFile } from '../../utils/utils';
 
 @Component({
@@ -22,7 +18,8 @@ export class LocalMindMessage {
   @Element() el!: HTMLElement;
   @Prop() message!: Message;
   @Prop() history: Message[] = [];
-  @Prop() executionMessages: Message[] = [];
+  @Prop() workflowMessages: Message[] = [];
+  @Prop() isWorkflowLive: boolean = false;
   @Prop() isWritingAnswer!: boolean;
   @Prop() isLastMessage!: boolean;
   @Prop() highlighted: boolean = false;
@@ -65,8 +62,9 @@ export class LocalMindMessage {
     this.editUserMessageEvent.emit({ messageId: this.message.id, content: event.detail });
   };
 
-  getAssistantMessageForToolCall(call: ToolCall): Message {
-    return this.history.find(message => message.role === 'assistant' && message.tool_calls?.includes(call)) ?? this.message;
+  private getHistoryBeforeAssistant(assistantMessage: Message): Message[] {
+    const index = this.history.findIndex(msg => msg.id === assistantMessage.id);
+    return index >= 0 ? this.history.slice(0, index) : this.history;
   }
 
   openFullscreenImage = (src: string, alt: string, fileName?: string) => {
@@ -88,7 +86,10 @@ export class LocalMindMessage {
 
   componentDidRender() {
     const contentElements = this.el.shadowRoot?.querySelectorAll('.assistant-response-content');
-    if (!contentElements?.length) return;
+    if (!contentElements?.length) {
+      this.previousResponseText = '';
+      return;
+    }
 
     const currentText = Array.from(contentElements)
       .map(content => content.textContent || '')
@@ -142,144 +143,83 @@ export class LocalMindMessage {
     }
   }
 
-  renderPart(part: MessagePart, index: number, executionMessage?: Message) {
-    switch (part.type) {
-      case 'thinking':
-        return (
-          <sl-details key={index} summary="Thinking..." class="thinking-block">
-            {part.content}
-          </sl-details>
-        );
-      case 'text':
-        return <div key={index} class="assistant-response-content" innerHTML={MarkdownService.render(part.content)}></div>;
-      case 'tool_call': {
-        if (part.call.function.name === 'ask_user') {
-          return (
-            <localmind-question-card
-              key={index}
-              question={String(part.call.function.arguments.question || '')}
-              options={Array.isArray(part.call.function.arguments.options) ? part.call.function.arguments.options : []}
-              allowCustom={part.call.function.arguments.allow_custom !== false}
-              assistantMessage={this.getAssistantMessageForToolCall(part.call)}
-              history={this.history}
-            ></localmind-question-card>
-          );
-        }
-
-        if (part.call.function.name === 'execute_code') {
-          const assistantMessage = this.getAssistantMessageForToolCall(part.call);
-          const callIndex = assistantMessage.tool_calls?.indexOf(part.call) ?? -1;
-          const resolvedMsg =
-            executionMessage ??
-            (callIndex >= 0 ? getToolCallResolutionMessage(this.history, assistantMessage, callIndex) : undefined);
-          const pendingApprovals = getPendingApprovalCalls(this.history, this.projectSourcesCount);
-          const isPendingApproval = Boolean(
-            !resolvedMsg &&
-              callIndex >= 0 &&
-              pendingApprovals.some(
-                item => item.assistantMessage.id === assistantMessage.id && item.callIndex === callIndex,
-              ),
-          );
-          const untrusted = hasUntrustedContext(this.history, this.projectSourcesCount);
-
-          return (
-            <localmind-code-execution
-              key={index}
-              call={part.call}
-              executionMessage={resolvedMsg}
-              assistantMessage={assistantMessage}
-              callIndex={callIndex >= 0 ? callIndex : 0}
-              pendingApproval={isPendingApproval}
-              untrustedReasons={untrusted.reasons}
-              sandboxMode={this.codeExecutionSandboxMode}
-            ></localmind-code-execution>
-          );
-        }
-
-        if (part.call.function.name === 'install_code_module') {
-          const assistantMessage = this.getAssistantMessageForToolCall(part.call);
-          const callIndex = assistantMessage.tool_calls?.indexOf(part.call) ?? -1;
-          const resultMessage =
-            callIndex >= 0 ? getToolCallResolutionMessage(this.history, assistantMessage, callIndex) : undefined;
-          const pendingApprovals = getPendingApprovalCalls(this.history, this.projectSourcesCount);
-          const isPendingApproval = Boolean(
-            !resultMessage &&
-              callIndex >= 0 &&
-              pendingApprovals.some(
-                item => item.assistantMessage.id === assistantMessage.id && item.callIndex === callIndex,
-              ),
-          );
-          const untrusted = hasUntrustedContext(this.history, this.projectSourcesCount);
-
-          return (
-            <localmind-package-install-approval
-              key={index}
-              call={part.call}
-              resultMessage={resultMessage}
-              assistantMessage={assistantMessage}
-              callIndex={callIndex >= 0 ? callIndex : 0}
-              pendingApproval={isPendingApproval}
-              untrustedReasons={untrusted.reasons}
-            ></localmind-package-install-approval>
-          );
-        }
-
-        if (isGatedApprovalTool(part.call.function.name)) {
-          const assistantMessage = this.getAssistantMessageForToolCall(part.call);
-          const callIndex = assistantMessage.tool_calls?.indexOf(part.call) ?? -1;
-          const assistantIdx = this.history.findIndex(msg => msg.id === assistantMessage.id);
-          const historyBeforeAssistant = assistantIdx >= 0 ? this.history.slice(0, assistantIdx) : this.history;
-          const approvalCheck = evaluateToolApprovalRequirement(part.call, historyBeforeAssistant, this.projectSourcesCount);
-          const resultMessage =
-            callIndex >= 0 ? getToolCallResolutionMessage(this.history, assistantMessage, callIndex) : undefined;
-          const pendingApprovals = getPendingApprovalCalls(this.history, this.projectSourcesCount);
-          const pendingMatch =
-            !resultMessage && callIndex >= 0
-              ? pendingApprovals.find(item => item.assistantMessage.id === assistantMessage.id && item.callIndex === callIndex)
-              : undefined;
-          const wasDenied = Boolean(
-            resultMessage &&
-              (() => {
-                try {
-                  return JSON.parse(resultMessage.content)?.denied === true;
-                } catch {
-                  return false;
-                }
-              })(),
-          );
-          if (pendingMatch || approvalCheck.required || wasDenied) {
-            const untrusted = hasUntrustedContext(historyBeforeAssistant, this.projectSourcesCount);
-            return (
-              <localmind-tool-approval-card
-                key={index}
-                call={part.call}
-                resultMessage={resultMessage}
-                assistantMessage={assistantMessage}
-                callIndex={callIndex >= 0 ? callIndex : 0}
-                pendingApproval={Boolean(pendingMatch)}
-                reason={pendingMatch?.reason || approvalCheck.reason}
-                untrustedReasons={untrusted.reasons}
-              ></localmind-tool-approval-card>
-            );
-          }
-        }
-
-        return <localmind-tool-indicator key={index} call={part.call}></localmind-tool-indicator>;
-      }
-      case 'map':
-        return (
-          <div key={index} class="map-widgets">
-            <localmind-map mapData={part.mapData}></localmind-map>
-          </div>
-        );
+  renderInteractiveCall(item: InteractiveCallItem, index: number) {
+    const { call, assistantMessage, callIndex, pendingApproval, reason } = item;
+    if (call.function.name === 'ask_user') {
+      return (
+        <localmind-question-card
+          key={`interactive-${assistantMessage.id}-${callIndex}-${index}`}
+          question={String(call.function.arguments.question || '')}
+          options={Array.isArray(call.function.arguments.options) ? call.function.arguments.options : []}
+          allowCustom={call.function.arguments.allow_custom !== false}
+          assistantMessage={assistantMessage}
+          history={this.history}
+        ></localmind-question-card>
+      );
     }
+
+    const historyBefore = this.getHistoryBeforeAssistant(assistantMessage);
+    const untrusted = hasUntrustedContext(historyBefore, this.projectSourcesCount);
+
+    if (call.function.name === 'execute_code') {
+      return (
+        <localmind-code-execution
+          key={`interactive-${assistantMessage.id}-${callIndex}-${index}`}
+          variant="card"
+          call={call}
+          assistantMessage={assistantMessage}
+          callIndex={callIndex}
+          pendingApproval={pendingApproval}
+          untrustedReasons={untrusted.reasons}
+          sandboxMode={this.codeExecutionSandboxMode}
+        ></localmind-code-execution>
+      );
+    }
+
+    if (call.function.name === 'install_code_module') {
+      return (
+        <localmind-package-install-approval
+          key={`interactive-${assistantMessage.id}-${callIndex}-${index}`}
+          call={call}
+          assistantMessage={assistantMessage}
+          callIndex={callIndex}
+          pendingApproval={pendingApproval}
+          untrustedReasons={untrusted.reasons}
+        ></localmind-package-install-approval>
+      );
+    }
+
+    const approvalCheck = evaluateToolApprovalRequirement(call, historyBefore, this.projectSourcesCount);
+    return (
+      <localmind-tool-approval-card
+        key={`interactive-${assistantMessage.id}-${callIndex}-${index}`}
+        call={call}
+        assistantMessage={assistantMessage}
+        callIndex={callIndex}
+        pendingApproval={pendingApproval}
+        reason={reason || approvalCheck.reason}
+        untrustedReasons={untrusted.reasons}
+      ></localmind-tool-approval-card>
+    );
+  }
+
+  renderAnswerPart(part: MessagePart, index: number) {
+    if (part.type === 'map') {
+      return (
+        <div key={`map-${index}`} class="map-widgets">
+          <localmind-map mapData={part.mapData}></localmind-map>
+        </div>
+      );
+    }
+    if (part.type === 'text') {
+      return <div key={`text-${index}`} class="assistant-response-content" innerHTML={MarkdownService.render(part.content)}></div>;
+    }
+    return null;
   }
 
   render() {
     if (!this.message) return null;
 
-    const messageParts = getMessageParts(this.message);
-    let codeExecutionIndex = 0;
     const attachments = getMessageAttachments(this.message);
     const generatedImages = attachments.filter((attachment): attachment is Extract<MessageAttachment, { type: 'generated-image' }> => attachment.type === 'generated-image');
     const diagrams = attachments.filter((attachment): attachment is Extract<MessageAttachment, { type: 'diagram' }> => attachment.type === 'diagram');
@@ -346,6 +286,27 @@ export class LocalMindMessage {
       );
     }
 
+    const effectiveWorkflowMessages = this.workflowMessages.length > 0 ? this.workflowMessages : [this.message];
+    const effectiveHistory = this.history.length > 0 ? this.history : effectiveWorkflowMessages;
+    const view = buildWorkflowView(effectiveWorkflowMessages, effectiveHistory, {
+      isLive: this.isWorkflowLive,
+      projectSourcesCount: this.projectSourcesCount,
+    });
+    const shouldMountSummary = view.steps.length > 0 || this.isWorkflowLive;
+    const showSummaryHeader = view.steps.length > 0 || (this.isWorkflowLive && view.answerText.length === 0);
+    const liveActivity = this.isWorkflowLive ? getLiveActivity(view, view.lastRound) : null;
+
+    let liveLabel: StatusPart[] = [{ text: 'Thinking…' }];
+    let liveLabelKey = 'thinking';
+    if (liveActivity?.kind === 'tool') {
+      liveLabel = getToolLiveLabel(liveActivity.call, liveActivity.progress);
+      liveLabelKey = liveActivity.key;
+    } else if (liveActivity?.kind === 'writing') {
+      liveLabel = [{ text: 'Writing response…' }];
+      liveLabelKey = 'writing';
+    }
+    const doneLabel = getWorkDoneLabel(view, this.message);
+
     return (
       <div
         class={{
@@ -357,10 +318,23 @@ export class LocalMindMessage {
         onMouseLeave={() => (this.isHovered = false)}
         id={this.message.id}
       >
-        {messageParts.map((part, index) => {
-          const executionMessage = part.type === 'tool_call' && part.call.function.name === 'execute_code' ? this.executionMessages[codeExecutionIndex++] : undefined;
-          return this.renderPart(part, index, executionMessage);
-        })}
+        {shouldMountSummary && (
+          <localmind-work-summary
+            steps={view.steps}
+            isLive={this.isWorkflowLive}
+            liveLabel={liveLabel}
+            liveLabelKey={liveLabelKey}
+            doneLabel={doneLabel}
+            visible={showSummaryHeader}
+            history={effectiveHistory}
+            projectSourcesCount={this.projectSourcesCount}
+            codeExecutionSandboxMode={this.codeExecutionSandboxMode}
+          ></localmind-work-summary>
+        )}
+
+        {view.interactiveCalls.map((item, index) => this.renderInteractiveCall(item, index))}
+
+        {view.answerParts.map((part, index) => this.renderAnswerPart(part, index))}
 
         {generatedImages.map((generatedImage, index) => (
           <localmind-generated-image-card
