@@ -491,4 +491,23 @@ describe('localmind-message', () => {
     });
     expect(page.root!.shadowRoot!.querySelector('localmind-fullscreen-image')).toBeNull();
   });
+
+  it('preserves line breaks in user message content', async () => {
+    const page = await newSpecPage({
+      components: [LocalMindMessage],
+      html: '<localmind-message></localmind-message>',
+    });
+    const multilinePrompt = 'Test only the following tool calls:\nask_user\nget_world_time\nsearch_web';
+    page.rootInstance.message = {
+      id: 'user-multiline',
+      role: 'user',
+      content: multilinePrompt,
+      timestamp: 0,
+    };
+    await page.waitForChanges();
+
+    const paragraph = page.root!.shadowRoot!.querySelector('.user-message p');
+    expect(paragraph).not.toBeNull();
+    expect(paragraph!.textContent).toBe(multilinePrompt);
+  });
 });

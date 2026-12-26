@@ -68,6 +68,9 @@
 
 .user-message p {
   margin: 3px;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  line-height: 1.5;
 }
 
 .user-message.highlighted {
