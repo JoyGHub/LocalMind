@@ -16,6 +16,7 @@ const mockState: any = {
   projects: [],
   activeWorkflowId: null,
   activeWorkflowStartedAt: null,
+  isLoadingConversation: false,
   isTemporaryChat: false,
   activeMessages: [],
 };
@@ -125,6 +126,8 @@ import { upscalerService } from '../../services/upscaler.service';
 import { LocalMindApp } from './localmind-app';
 import { LocalMindFullscreenImage } from '../localmind-message/localmind-fullscreen-image/localmind-fullscreen-image';
 import { LocalMindFullscreenDiagram } from '../localmind-message/localmind-fullscreen-diagram/localmind-fullscreen-diagram';
+import { LocalMindComposer } from '../localmind-composer/localmind-composer';
+import { LocalMindWelcome } from '../localmind-welcome/localmind-welcome';
 import { storeService } from '../../store/store';
 import { settingsService, settingsState } from '../../services/settings.service';
 import { ollamaService } from '../../services/ollama.service';
@@ -137,6 +140,8 @@ describe('LocalMindApp tool-enabled prompts', () => {
     mockState.activeMessages = [];
     mockState.activeConversationId = 'conv-1';
     mockState.activeProjectId = null;
+    mockState.isLoadingConversation = false;
+    mockState.isTemporaryChat = false;
   });
 
   it('does not download a Whisper model on startup when none is installed', async () => {
@@ -867,6 +872,133 @@ describe('LocalMindApp tool-enabled prompts', () => {
     expect(button.hasAttribute('disabled')).toBe(true);
     expect(button.getAttribute('tabindex')).toBe('-1');
 
+    app.disconnectedCallback();
+  });
+
+  it('opens an existing conversation scrolled to the bottom once its messages load', async () => {
+    const page = await newSpecPage({
+      components: [LocalMindApp],
+      html: '<localmind-app></localmind-app>',
+    });
+    const app = page.rootInstance as LocalMindApp;
+
+    const messagesEl = page.root!.shadowRoot!.querySelector<HTMLElement>('.messages')!;
+    let currentScrollTop = 0;
+    let currentScrollHeight = 500;
+    Object.defineProperty(messagesEl, 'scrollHeight', { configurable: true, get: () => currentScrollHeight });
+    Object.defineProperty(messagesEl, 'clientHeight', { configurable: true, get: () => 500 });
+    Object.defineProperty(messagesEl, 'scrollTop', {
+      configurable: true,
+      get: () => currentScrollTop,
+      set: (value: number) => {
+        const max = Math.max(0, currentScrollHeight - 500);
+        currentScrollTop = Math.max(0, Math.min(max, value));
+      },
+    });
+
+    // Simulate entering another conversation: conversationChangeEvent fires before messages load asynchronously.
+    app.handleConversationChangeEvent();
+    mockState.activeConversationId = 'conv-2';
+    mockState.activeMessages = [];
+    forceUpdate(app);
+    await page.waitForChanges();
+    expect(currentScrollTop).toBe(0);
+
+    // Messages finish loading from DB and expand scrollHeight -> view snaps immediately to bottom.
+    currentScrollHeight = 2200;
+    mockState.activeMessages = [
+      { id: 'u1', conversationId: 'conv-2', role: 'user', content: 'First prompt', timestamp: 1 },
+      { id: 'a1', conversationId: 'conv-2', role: 'assistant', content: 'First answer', timestamp: 2 },
+      { id: 'u2', conversationId: 'conv-2', role: 'user', content: 'Latest prompt', timestamp: 3 },
+      { id: 'a2', conversationId: 'conv-2', role: 'assistant', content: 'Latest answer', timestamp: 4 },
+    ];
+    forceUpdate(app);
+    await page.waitForChanges();
+
+    expect(currentScrollTop).toBe(1700);
+    expect(app.isAtBottom).toBe(true);
+    app.disconnectedCallback();
+  });
+
+  it('opens a conversation at the bottom on title-only searchConversationSelected (no target message)', async () => {
+    const page = await newSpecPage({
+      components: [LocalMindApp],
+      html: '<localmind-app></localmind-app>',
+    });
+    const app = page.rootInstance as LocalMindApp;
+
+    const messagesEl = page.root!.shadowRoot!.querySelector<HTMLElement>('.messages')!;
+    let currentScrollTop = 0;
+    let currentScrollHeight = 2000;
+    Object.defineProperty(messagesEl, 'scrollHeight', { configurable: true, get: () => currentScrollHeight });
+    Object.defineProperty(messagesEl, 'clientHeight', { configurable: true, get: () => 500 });
+    Object.defineProperty(messagesEl, 'scrollTop', {
+      configurable: true,
+      get: () => currentScrollTop,
+      set: (value: number) => {
+        const max = Math.max(0, currentScrollHeight - 500);
+        currentScrollTop = Math.max(0, Math.min(max, value));
+      },
+    });
+
+    mockState.activeConversationId = 'conv-old';
+    mockState.activeMessages = [
+      { id: 'u1', conversationId: 'conv-new', role: 'user', content: 'Hello', timestamp: 1 },
+      { id: 'a1', conversationId: 'conv-new', role: 'assistant', content: 'Hi there', timestamp: 2 },
+    ];
+
+    await app.handleSearchConversationSelected(
+      new CustomEvent('searchConversationSelected', {
+        detail: {
+          conversationId: 'conv-new',
+          projectId: null,
+          messageId: null,
+          displayMessageId: null,
+          query: 'conv-new',
+        },
+      }),
+    );
+    forceUpdate(app);
+    await page.waitForChanges();
+
+    expect(currentScrollTop).toBe(1500);
+    expect(app.isAtBottom).toBe(true);
+    await new Promise(resolve => setTimeout(resolve, 10));
+    app.disconnectedCallback();
+  });
+
+  it('keeps composer anchored at bottom and hides temporary chat toggle and welcome text while switching conversations', async () => {
+    const page = await newSpecPage({
+      components: [LocalMindApp, LocalMindComposer, LocalMindWelcome],
+      html: '<localmind-app></localmind-app>',
+    });
+    const app = page.rootInstance as LocalMindApp;
+
+    mockState.activeConversationId = 'conv-2';
+    mockState.isTemporaryChat = false;
+    mockState.isLoadingConversation = true;
+    mockState.activeMessages = [];
+    forceUpdate(app);
+    await page.waitForChanges();
+
+    expect(page.root!.shadowRoot!.querySelector('.temp-chat-toggle')).toBeNull();
+    const composer = page.root!.shadowRoot!.querySelector('localmind-composer')!;
+    expect(composer.shadowRoot!.querySelector('.wrapper')!.classList.contains('at-bottom')).toBe(true);
+    const welcome = composer.shadowRoot!.querySelector('localmind-welcome')!;
+    expect(welcome.shadowRoot!.querySelector('.animated-text')).toBeNull();
+
+    // Returning to an empty new chat restores the temporary chat toggle, centered composer, and welcome text.
+    mockState.activeConversationId = null;
+    mockState.isLoadingConversation = false;
+    mockState.activeMessages = [];
+    forceUpdate(app);
+    await page.waitForChanges();
+
+    expect(page.root!.shadowRoot!.querySelector('.temp-chat-toggle')).not.toBeNull();
+    expect(composer.shadowRoot!.querySelector('.wrapper')!.classList.contains('at-bottom')).toBe(false);
+    expect(welcome.shadowRoot!.querySelector('.animated-text')).not.toBeNull();
+
+    await new Promise(resolve => setTimeout(resolve, 10));
     app.disconnectedCallback();
   });
 });

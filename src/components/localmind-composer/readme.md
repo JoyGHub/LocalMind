@@ -7,19 +7,20 @@
 
 ## Properties
 
-| Property                        | Attribute            | Description | Type                                   | Default     |
-| ------------------------------- | -------------------- | ----------- | -------------------------------------- | ----------- |
-| `chatHistory` _(required)_      | --                   |             | `Message[]`                            | `undefined` |
-| `inline`                        | `inline`             |             | `boolean`                              | `false`     |
-| `isCompacting`                  | `is-compacting`      |             | `boolean`                              | `false`     |
-| `isTemporary`                   | `is-temporary`       |             | `boolean`                              | `false`     |
-| `isWritingAnswer` _(required)_  | `is-writing-answer`  |             | `boolean`                              | `undefined` |
-| `models` _(required)_           | --                   |             | `OllamaModel[]`                        | `undefined` |
-| `ollamaRunning`                 | `ollama-running`     |             | `boolean`                              | `undefined` |
-| `projectSources`                | --                   |             | `ProjectSource[]`                      | `[]`        |
-| `requestIsPending` _(required)_ | `request-is-pending` |             | `boolean`                              | `undefined` |
-| `selectedModel` _(required)_    | --                   |             | `OllamaModel`                          | `undefined` |
-| `thinkingLevel`                 | `thinking-level`     |             | `"high" \| "low" \| "medium" \| "off"` | `'off'`     |
+| Property                        | Attribute                 | Description | Type                                   | Default     |
+| ------------------------------- | ------------------------- | ----------- | -------------------------------------- | ----------- |
+| `chatHistory` _(required)_      | --                        |             | `Message[]`                            | `undefined` |
+| `inline`                        | `inline`                  |             | `boolean`                              | `false`     |
+| `isCompacting`                  | `is-compacting`           |             | `boolean`                              | `false`     |
+| `isLoadingConversation`         | `is-loading-conversation` |             | `boolean`                              | `false`     |
+| `isTemporary`                   | `is-temporary`            |             | `boolean`                              | `false`     |
+| `isWritingAnswer` _(required)_  | `is-writing-answer`       |             | `boolean`                              | `undefined` |
+| `models` _(required)_           | --                        |             | `OllamaModel[]`                        | `undefined` |
+| `ollamaRunning`                 | `ollama-running`          |             | `boolean`                              | `undefined` |
+| `projectSources`                | --                        |             | `ProjectSource[]`                      | `[]`        |
+| `requestIsPending` _(required)_ | `request-is-pending`      |             | `boolean`                              | `undefined` |
+| `selectedModel` _(required)_    | --                        |             | `OllamaModel`                          | `undefined` |
+| `thinkingLevel`                 | `thinking-level`          |             | `"high" \| "low" \| "medium" \| "off"` | `'off'`     |
 
 
 ## Events

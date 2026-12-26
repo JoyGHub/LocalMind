@@ -65,6 +65,8 @@ export class LocalMindApp {
   private seasonCheckInterval: ReturnType<typeof setInterval> | null = null;
   private conversationEpoch = 0;
   private latestChatTurns: ChatTurn[] = [];
+  private latestDisplayMessageCount = 0;
+  private pendingConversationBottomScroll = false;
   private observedMessagesContainer: HTMLElement | null = null;
   private observedMessagesContent: HTMLElement | null = null;
   private turnResizeObserver: ResizeObserver | null = null;
@@ -259,6 +261,7 @@ export class LocalMindApp {
         hiddenContext: hiddenContext
       });
       messageCommitted = true;
+      this.pendingConversationBottomScroll = false;
       this.clearTurnScrollPin();
       if (requestId !== this.requestId) return;
 
@@ -607,6 +610,7 @@ export class LocalMindApp {
   handleNewChatEvent() {
     this.conversationEpoch++;
     this.activeTurnId = null;
+    this.pendingConversationBottomScroll = false;
     this.clearPendingScrollAndHighlight();
     this.autoScroll.resetForConversationChange();
     this.cancelActiveRequest();
@@ -633,6 +637,7 @@ export class LocalMindApp {
   handleProjectChangeEvent() {
     this.conversationEpoch++;
     this.activeTurnId = null;
+    this.pendingConversationBottomScroll = false;
     this.clearPendingScrollAndHighlight();
     this.autoScroll.resetForConversationChange();
     this.cancelActiveRequest();
@@ -655,6 +660,7 @@ export class LocalMindApp {
 
     this.conversationEpoch++;
     this.activeTurnId = null;
+    this.pendingConversationBottomScroll = false;
     this.clearPendingScrollAndHighlight();
     this.autoScroll.resetForConversationChange();
     storeService.startTempChat();
@@ -666,6 +672,7 @@ export class LocalMindApp {
     this.showDiscardTempChatModal = false;
     this.conversationEpoch++;
     this.activeTurnId = null;
+    this.pendingConversationBottomScroll = false;
     this.clearPendingScrollAndHighlight();
     this.autoScroll.resetForConversationChange();
     storeService.startNewChat();
@@ -703,12 +710,14 @@ export class LocalMindApp {
     this.clearPendingScrollAndHighlight();
     this.autoScroll.resetForConversationChange();
     this.cancelActiveRequest();
+    this.pendingConversationBottomScroll = true;
   }
 
   @Listen('turnSelectEvent')
   handleTurnSelectEvent(event: CustomEvent<TurnSelectDetail>) {
     const detail = event.detail;
     if (!detail?.messageId) return;
+    this.pendingConversationBottomScroll = false;
     this.scrollToTurn(detail);
   }
 
@@ -719,6 +728,7 @@ export class LocalMindApp {
 
     const targetMessageId = detail.displayMessageId || detail.messageId || null;
     this.clearPendingScrollAndHighlight();
+    this.pendingConversationBottomScroll = !targetMessageId;
     const token = this.scrollToken;
 
     const needsSwitch = state.activeConversationId !== detail.conversationId || state.isTemporaryChat;
@@ -1066,7 +1076,20 @@ export class LocalMindApp {
       this.autoScroll.setActive(
         Boolean(this.requestIsPending || this.isWritingAnswer || state.activeWorkflowId || state.isCompacting),
       );
-      this.autoScroll.syncBottomState();
+      if (
+        this.pendingConversationBottomScroll &&
+        container &&
+        state.activeConversationId &&
+        !state.isTemporaryChat &&
+        !state.isLoadingConversation &&
+        this.latestDisplayMessageCount > 0 &&
+        !this.pendingMessageScroll
+      ) {
+        this.pendingConversationBottomScroll = false;
+        this.autoScroll.snapToBottomForConversationOpen();
+      } else {
+        this.autoScroll.syncBottomState();
+      }
       this.attachTurnTracking(container, content);
     } finally {
       this.isSyncingAfterRender = false;
@@ -1219,6 +1242,7 @@ export class LocalMindApp {
     this.applyDefaultModel();
 
     await secretsService.loadStatus();
+    if (this.isDisconnected) return;
 
     if (
       settingsState.ollamaCloudApiKey ||
@@ -1233,9 +1257,11 @@ export class LocalMindApp {
     }
 
     setTimeout(() => {
+      if (this.isDisconnected) return;
       this.isAppReady = true;
 
       setTimeout(() => {
+        if (this.isDisconnected) return;
         this.showSplash = false;
       }, 0);
     }, 0);
@@ -1438,6 +1464,7 @@ export class LocalMindApp {
       isGenerating: Boolean(this.requestIsPending || this.isWritingAnswer || state.activeWorkflowId),
     });
     this.latestChatTurns = chatTurns;
+    this.latestDisplayMessageCount = displayableMessages.length;
     const navigatorConversationKey = `${state.isTemporaryChat ? 'temp' : (state.activeConversationId ?? 'new')}:${this.conversationEpoch}`;
     const snowfallActive =
       settingsState.snowfallMode === 'always'
@@ -1470,8 +1497,8 @@ export class LocalMindApp {
             ></localmind-project-view>
           ) : (
             <div class="chat-layout">
-              {(state.isTemporaryChat || displayableMessages.length === 0) && (
-                <div class="chat-toolbar">
+              {(state.isTemporaryChat || (!state.isLoadingConversation && displayableMessages.length === 0)) && (
+                <div key="chat-toolbar" class="chat-toolbar">
                   <sl-tooltip content={state.isTemporaryChat ? 'Turn off temporary chat' : 'Turn on temporary chat'} placement="bottom-end">
                     <button
                       type="button"
@@ -1490,7 +1517,7 @@ export class LocalMindApp {
                   </sl-tooltip>
                 </div>
               )}
-              <div class="current-chat">
+              <div key="current-chat" class="current-chat">
                 <div class="messages">
                   <div class="messages-content">
                     {activeCompaction && !compactionAnchorId && (
@@ -1537,7 +1564,7 @@ export class LocalMindApp {
                 </div>
               </div>
               {chatTurns.length >= 2 && (
-                <div class="chat-navigator-layer">
+                <div key="chat-navigator-layer" class="chat-navigator-layer">
                   <localmind-chat-navigator
                     turns={chatTurns}
                     activeTurnId={this.activeTurnId}
@@ -1546,7 +1573,7 @@ export class LocalMindApp {
                 </div>
               )}
               {displayableMessages.length > 0 && (
-                <div class="scroll-to-bottom-layer">
+                <div key="scroll-to-bottom-layer" class="scroll-to-bottom-layer">
                   <div
                     class={{ 'scroll-to-bottom-anchor': true, visible: showScrollToBottom }}
                     aria-hidden={showScrollToBottom ? undefined : 'true'}
@@ -1579,6 +1606,7 @@ export class LocalMindApp {
                 </div>
               )}
               <localmind-composer
+                key="composer"
                 models={this.models}
                 selectedModel={this.selectedModel}
                 chatHistory={state.activeMessages}
@@ -1589,6 +1617,7 @@ export class LocalMindApp {
                 thinkingLevel={this.thinkingLevel}
                 projectSources={state.activeProjectId ? state.activeProjectSources : []}
                 isTemporary={state.isTemporaryChat}
+                isLoadingConversation={Boolean(state.isLoadingConversation)}
               ></localmind-composer>
             </div>
           )}

@@ -14,6 +14,7 @@ export class LocalMindWelcome {
   @Prop() chatHistory: Message[] = [];
   @Prop() attachedFiles: File[] = [];
   @Prop() isTemporary: boolean = false;
+  @Prop() hideWelcome: boolean = false;
   @State() visibleIndices: number[] = [];
 
   text: string = '';
@@ -56,7 +57,7 @@ export class LocalMindWelcome {
   }
 
   render() {
-    if (this.chatHistory?.length || this.attachedFiles?.length) return null;
+    if (this.hideWelcome || this.chatHistory?.length || this.attachedFiles?.length) return null;
 
     return (
       <div>

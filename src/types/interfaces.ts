@@ -331,6 +331,7 @@ export interface LocalMindState {
   activeWorkflowStartedAt: number | null;
   isGenerating: boolean;
   isCompacting: boolean;
+  isLoadingConversation: boolean;
   isTemporaryChat: boolean;
 }
 

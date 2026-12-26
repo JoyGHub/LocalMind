@@ -11,6 +11,7 @@
 | --------------- | -------------- | ----------- | ----------- | ------- |
 | `attachedFiles` | --             |             | `File[]`    | `[]`    |
 | `chatHistory`   | --             |             | `Message[]` | `[]`    |
+| `hideWelcome`   | `hide-welcome` |             | `boolean`   | `false` |
 | `isTemporary`   | `is-temporary` |             | `boolean`   | `false` |
 
 

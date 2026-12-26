@@ -19,6 +19,7 @@ const { state } = createStore<LocalMindState>({
   activeWorkflowStartedAt: null,
   isGenerating: false,
   isCompacting: false,
+  isLoadingConversation: false,
   isTemporaryChat: false,
 });
 
@@ -66,6 +67,7 @@ export class StoreService {
     state.activeMessages = [];
     state.activeWorkflowId = null;
     state.activeWorkflowStartedAt = null;
+    state.isLoadingConversation = false;
     state.isTemporaryChat = false;
     state.projectConversations = [];
     state.activeProjectSources = [];
@@ -128,6 +130,7 @@ export class StoreService {
     state.activeWorkflowId = null;
     state.activeWorkflowStartedAt = null;
     state.projectConversations = [];
+    state.isLoadingConversation = false;
     state.isTemporaryChat = false;
   }
 
@@ -142,36 +145,46 @@ export class StoreService {
     state.activeMessages = [];
     state.activeWorkflowId = null;
     state.activeWorkflowStartedAt = null;
+    state.isLoadingConversation = false;
     state.isTemporaryChat = true;
   }
 
   async switchConversation(id: string, projectId: string | null) {
     this.cleanupTemporaryChatImages();
     const selectionId = ++this.conversationSelectionId;
+    state.isLoadingConversation = true;
     state.activeConversationId = id;
     state.isTemporaryChat = false;
     state.activeMessages = [];
     state.activeWorkflowId = null;
     state.activeWorkflowStartedAt = null;
-    if (state.activeProjectId !== projectId) {
-      const projectSelectionId = ++this.projectSelectionId;
-      state.activeProjectId = projectId;
-      state.projectConversations = [];
-      state.activeProjectSources = [];
-      if (projectId) {
-        const [conversations, sources] = await Promise.all([
-          dbService.getProjectConversations(projectId),
-          dbService.getProjectSources(projectId),
-        ]);
-        if (projectSelectionId === this.projectSelectionId && state.activeProjectId === projectId) {
-          state.projectConversations = conversations;
-          state.activeProjectSources = sources;
+    try {
+      if (state.activeProjectId !== projectId) {
+        const projectSelectionId = ++this.projectSelectionId;
+        state.activeProjectId = projectId;
+        state.projectConversations = [];
+        state.activeProjectSources = [];
+        if (projectId) {
+          const [conversations, sources] = await Promise.all([
+            dbService.getProjectConversations(projectId),
+            dbService.getProjectSources(projectId),
+          ]);
+          if (projectSelectionId === this.projectSelectionId && state.activeProjectId === projectId) {
+            state.projectConversations = conversations;
+            state.activeProjectSources = sources;
+          }
         }
       }
-    }
-    const messages = await dbService.getMessagesForConversation(id);
-    if (selectionId === this.conversationSelectionId && state.activeConversationId === id) {
-      state.activeMessages = messages;
+      const messages = await dbService.getMessagesForConversation(id);
+      if (selectionId === this.conversationSelectionId && state.activeConversationId === id) {
+        state.activeMessages = messages;
+        state.isLoadingConversation = false;
+      }
+    } catch (error) {
+      if (selectionId === this.conversationSelectionId) {
+        state.isLoadingConversation = false;
+      }
+      throw error;
     }
   }
 
@@ -203,6 +216,7 @@ export class StoreService {
         state.activeMessages = [];
         state.activeWorkflowId = null;
         state.activeWorkflowStartedAt = null;
+        state.isLoadingConversation = false;
         state.isTemporaryChat = false;
       }
     }
@@ -253,6 +267,7 @@ export class StoreService {
       state.activeMessages = [];
       state.activeWorkflowId = null;
       state.activeWorkflowStartedAt = null;
+      state.isLoadingConversation = false;
     }
 
     const removed = [...deletedMessages, ...activeMessagesSnapshot];
@@ -275,6 +290,7 @@ export class StoreService {
     if (selectionId === this.conversationSelectionId) {
       state.activeConversationId = id;
       state.activeMessages = [];
+      state.isLoadingConversation = false;
     }
 
     return id;

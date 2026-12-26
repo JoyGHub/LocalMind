@@ -222,6 +222,15 @@ export class ChatAutoScrollController {
     this.updateAtBottomState();
   }
 
+  snapToBottomForConversationOpen(): void {
+    this.autoScrollEnabled = true;
+    this.clearSmoothScrolling();
+    this.cancelPendingScrollFrame();
+    this.scrollToBottomNow();
+    this.startSettleWindow();
+    this.scheduleScrollToBottom();
+  }
+
   scrollToBottom(options?: { force?: boolean; behavior?: ScrollBehavior }): void {
     if (options?.force) {
       this.autoScrollEnabled = true;

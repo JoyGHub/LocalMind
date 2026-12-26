@@ -77,6 +77,7 @@ export namespace Components {
         "chatHistory": Message[];
         "inline": boolean;
         "isCompacting": boolean;
+        "isLoadingConversation": boolean;
         "isTemporary": boolean;
         "isWritingAnswer": boolean;
         "models": OllamaModel[];
@@ -328,6 +329,7 @@ export namespace Components {
     interface LocalmindWelcome {
         "attachedFiles": File[];
         "chatHistory": Message[];
+        "hideWelcome": boolean;
         "isTemporary": boolean;
     }
     interface LocalmindWorkSummary {
@@ -1377,6 +1379,7 @@ declare namespace LocalJSX {
         "chatHistory": Message[];
         "inline"?: boolean;
         "isCompacting"?: boolean;
+        "isLoadingConversation"?: boolean;
         "isTemporary"?: boolean;
         "isWritingAnswer": boolean;
         "models": OllamaModel[];
@@ -1661,6 +1664,7 @@ declare namespace LocalJSX {
     interface LocalmindWelcome {
         "attachedFiles"?: File[];
         "chatHistory"?: Message[];
+        "hideWelcome"?: boolean;
         "isTemporary"?: boolean;
     }
     interface LocalmindWorkSummary {

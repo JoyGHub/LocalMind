@@ -825,4 +825,39 @@ describe('ChatAutoScrollController', () => {
 
     controller.destroy();
   });
+
+  it('snaps immediately to bottom on conversation open, follows brief settle layout growth, and stops on user wheel', () => {
+    jest.useFakeTimers({
+      doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask', 'requestAnimationFrame', 'cancelAnimationFrame'],
+    });
+    const controller = new ChatAutoScrollController();
+    const { container, content, setScrollHeight } = createFakeContainer({
+      scrollHeight: 1800,
+      clientHeight: 500,
+      scrollTop: 0,
+    });
+
+    controller.attach(container, content);
+    expect(container.scrollTop).toBe(0);
+    expect(controller.isAtBottom()).toBe(false);
+
+    controller.snapToBottomForConversationOpen();
+    expect(container.scrollTop).toBe(1300);
+    expect(controller.isAtBottom()).toBe(true);
+
+    // Late-rendering diagrams/images during initial settle keep the view pinned to bottom.
+    setScrollHeight(2050);
+    triggerResize();
+    expect(container.scrollTop).toBe(1550);
+
+    // User wheel upward immediately cancels settle follow.
+    container.dispatchEvent(createFakeEvent('wheel', { deltaY: -120, target: container }));
+    container.scrollTop = 1430;
+    container.dispatchEvent(createFakeEvent('scroll', { target: container }));
+    setScrollHeight(2250);
+    triggerResize();
+    expect(container.scrollTop).toBe(1430);
+
+    controller.destroy();
+  });
 });

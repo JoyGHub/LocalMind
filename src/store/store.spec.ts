@@ -47,6 +47,7 @@ describe('StoreService image cleanup on chat & project deletion', () => {
     state.activeConversationId = null;
     state.activeMessages = [];
     state.isGenerating = false;
+    state.isLoadingConversation = false;
     state.isTemporaryChat = false;
   });
 
@@ -77,6 +78,42 @@ describe('StoreService image cleanup on chat & project deletion', () => {
     expect(fileCleanupService.deleteFilesForMessages).toHaveBeenCalledWith([...deletedMsgs, ...deletedMsgs]);
     expect(state.activeConversationId).toBeNull();
     expect(state.activeMessages).toEqual([]);
+    expect(state.isLoadingConversation).toBe(false);
+  });
+
+  it('tracks isLoadingConversation across rapid switchConversation calls and resets on failure', async () => {
+    let resolveConv1!: (msgs: Message[]) => void;
+    let resolveConv2!: (msgs: Message[]) => void;
+    (dbService.getMessagesForConversation as jest.MockedFunction<typeof dbService.getMessagesForConversation>)
+      .mockImplementationOnce(() => new Promise(resolve => { resolveConv1 = resolve; }))
+      .mockImplementationOnce(() => new Promise(resolve => { resolveConv2 = resolve; }));
+
+    const p1 = storeService.switchConversation('conv-1', null);
+    expect(state.isLoadingConversation).toBe(true);
+    expect(state.activeConversationId).toBe('conv-1');
+
+    const p2 = storeService.switchConversation('conv-2', null);
+    expect(state.isLoadingConversation).toBe(true);
+    expect(state.activeConversationId).toBe('conv-2');
+
+    // Stale conv-1 resolves first -> ignored, still loading conv-2
+    resolveConv1([{ id: 'm1', conversationId: 'conv-1', role: 'user', content: 'Old', timestamp: 1 }]);
+    await p1;
+    expect(state.isLoadingConversation).toBe(true);
+    expect(state.activeMessages).toEqual([]);
+
+    // Active conv-2 resolves -> populates messages and clears loading flag
+    const conv2Msgs: Message[] = [{ id: 'm2', conversationId: 'conv-2', role: 'user', content: 'New', timestamp: 2 }];
+    resolveConv2(conv2Msgs);
+    await p2;
+    expect(state.isLoadingConversation).toBe(false);
+    expect(state.activeMessages).toEqual(conv2Msgs);
+
+    // DB failure clears loading flag cleanly
+    (dbService.getMessagesForConversation as jest.MockedFunction<typeof dbService.getMessagesForConversation>)
+      .mockRejectedValueOnce(new Error('DB error'));
+    await expect(storeService.switchConversation('conv-3', null)).rejects.toThrow('DB error');
+    expect(state.isLoadingConversation).toBe(false);
   });
 
   it('deletes project chat images only when deleteConversations is true', async () => {
@@ -165,6 +202,7 @@ describe('StoreService BUG-08 race-condition fixes', () => {
     state.activeConversationId = null;
     state.activeMessages = [];
     state.isGenerating = false;
+    state.isLoadingConversation = false;
     state.isTemporaryChat = false;
   });
 
@@ -204,6 +242,42 @@ describe('StoreService BUG-08 race-condition fixes', () => {
 
     expect(state.activeConversationId).toBeNull();
     expect(state.activeMessages).toEqual([]);
+    expect(state.isLoadingConversation).toBe(false);
+  });
+
+  it('tracks isLoadingConversation across rapid switchConversation calls and resets on failure', async () => {
+    let resolveConv1!: (msgs: Message[]) => void;
+    let resolveConv2!: (msgs: Message[]) => void;
+    (dbService.getMessagesForConversation as jest.MockedFunction<typeof dbService.getMessagesForConversation>)
+      .mockImplementationOnce(() => new Promise(resolve => { resolveConv1 = resolve; }))
+      .mockImplementationOnce(() => new Promise(resolve => { resolveConv2 = resolve; }));
+
+    const p1 = storeService.switchConversation('conv-1', null);
+    expect(state.isLoadingConversation).toBe(true);
+    expect(state.activeConversationId).toBe('conv-1');
+
+    const p2 = storeService.switchConversation('conv-2', null);
+    expect(state.isLoadingConversation).toBe(true);
+    expect(state.activeConversationId).toBe('conv-2');
+
+    // Stale conv-1 resolves first -> ignored, still loading conv-2
+    resolveConv1([{ id: 'm1', conversationId: 'conv-1', role: 'user', content: 'Old', timestamp: 1 }]);
+    await p1;
+    expect(state.isLoadingConversation).toBe(true);
+    expect(state.activeMessages).toEqual([]);
+
+    // Active conv-2 resolves -> populates messages and clears loading flag
+    const conv2Msgs: Message[] = [{ id: 'm2', conversationId: 'conv-2', role: 'user', content: 'New', timestamp: 2 }];
+    resolveConv2(conv2Msgs);
+    await p2;
+    expect(state.isLoadingConversation).toBe(false);
+    expect(state.activeMessages).toEqual(conv2Msgs);
+
+    // DB failure clears loading flag cleanly
+    (dbService.getMessagesForConversation as jest.MockedFunction<typeof dbService.getMessagesForConversation>)
+      .mockRejectedValueOnce(new Error('DB error'));
+    await expect(storeService.switchConversation('conv-3', null)).rejects.toThrow('DB error');
+    expect(state.isLoadingConversation).toBe(false);
   });
 
   it('tracks and resets activeWorkflowId on conversation transitions', () => {
@@ -253,6 +327,7 @@ describe('StoreService.removeMessagesFrom', () => {
     state.activeConversationId = null;
     state.activeMessages = [];
     state.isGenerating = false;
+    state.isLoadingConversation = false;
     state.isTemporaryChat = false;
   });
 

@@ -27,6 +27,7 @@ export class LocalMindComposer {
   @Prop() inline: boolean = false;
   @Prop() projectSources: ProjectSource[] = [];
   @Prop() isTemporary: boolean = false;
+  @Prop() isLoadingConversation: boolean = false;
 
   @State() promptText: string = '';
   @State() attachedFiles!: File[];
@@ -458,7 +459,7 @@ export class LocalMindComposer {
   }
 
   render() {
-    const hasHistory = this.chatHistory && this.chatHistory.length > 0;
+    const hasHistory = this.isLoadingConversation || (this.chatHistory && this.chatHistory.length > 0);
     const canAttachImages = this.canAttachImages();
     const baseString = ACCEPTED_FILE_EXTENSIONS.map(ext => `.${ext}`).join(',');
     const acceptedFileTypes = canAttachImages ? `image/*,${baseString}` : baseString;
@@ -479,6 +480,7 @@ export class LocalMindComposer {
             chatHistory={this.chatHistory}
             attachedFiles={this.attachedFiles}
             isTemporary={this.isTemporary}
+            hideWelcome={this.isLoadingConversation}
           ></localmind-welcome>
         )}
         <localmind-attached-files files={this.attachedFiles} onRemoveFileEvent={e => this.handleRemoveFile(e)}></localmind-attached-files>
