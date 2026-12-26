@@ -6,17 +6,17 @@
  */
 import { HTMLStencilElement, JSXBase } from "@stencil/core/internal";
 import { StatusPart } from "./utils/tool-status";
+import { ChartAttachment, CodeExecutionSandboxMode, DiffAttachment, LocalMindSettings, MathPlotAttachment, Message, OllamaModel, ProjectSource, SendMessageShortcut, SnowfallMode, ThinkingLevel, ToolCall, TranscriptionComputeType, TranscriptionDeviceType, UnitSystem, WidgetAttachment } from "./types/interfaces";
 import { ChatTurn } from "./utils/chat-turns";
 import { TurnSelectDetail } from "./components/localmind-chat-navigator/localmind-chat-navigator";
-import { CodeExecutionSandboxMode, DiffAttachment, LocalMindSettings, Message, OllamaModel, ProjectSource, SendMessageShortcut, SnowfallMode, ThinkingLevel, ToolCall, TranscriptionComputeType, TranscriptionDeviceType, UnitSystem, WidgetAttachment } from "./types/interfaces";
 import { MapWidgetData } from "./utils/utility";
 import { OllamaModel as OllamaModel1 } from "./components";
 import { SearchConversationSelection } from "./services/conversation-search.service";
 import { WorkStep } from "./utils/workflow-view";
 export { StatusPart } from "./utils/tool-status";
+export { ChartAttachment, CodeExecutionSandboxMode, DiffAttachment, LocalMindSettings, MathPlotAttachment, Message, OllamaModel, ProjectSource, SendMessageShortcut, SnowfallMode, ThinkingLevel, ToolCall, TranscriptionComputeType, TranscriptionDeviceType, UnitSystem, WidgetAttachment } from "./types/interfaces";
 export { ChatTurn } from "./utils/chat-turns";
 export { TurnSelectDetail } from "./components/localmind-chat-navigator/localmind-chat-navigator";
-export { CodeExecutionSandboxMode, DiffAttachment, LocalMindSettings, Message, OllamaModel, ProjectSource, SendMessageShortcut, SnowfallMode, ThinkingLevel, ToolCall, TranscriptionComputeType, TranscriptionDeviceType, UnitSystem, WidgetAttachment } from "./types/interfaces";
 export { MapWidgetData } from "./utils/utility";
 export { OllamaModel as OllamaModel1 } from "./components";
 export { SearchConversationSelection } from "./services/conversation-search.service";
@@ -48,6 +48,10 @@ export namespace Components {
           * Whether the visualizer is actively animating.
          */
         "isActive": boolean;
+    }
+    interface LocalmindChartCard {
+        "chart": ChartAttachment;
+        "fullscreen": boolean;
     }
     interface LocalmindChatNavigator {
         "activeTurnId": string | null;
@@ -125,6 +129,9 @@ export namespace Components {
         "fullscreen": boolean;
         "initialViewMode"?: 'split' | 'unified';
     }
+    interface LocalmindFullscreenChart {
+        "chart": ChartAttachment;
+    }
     interface LocalmindFullscreenDiagram {
         "diagramTitle": string;
         "fileName"?: string;
@@ -139,6 +146,9 @@ export namespace Components {
         "fileName"?: string;
         "originalDownloadLabel"?: string;
         "src": string;
+    }
+    interface LocalmindFullscreenMathPlot {
+        "plot": MathPlotAttachment;
     }
     interface LocalmindFullscreenWidget {
         "suppressEscape": boolean;
@@ -157,6 +167,10 @@ export namespace Components {
     }
     interface LocalmindMap {
         "mapData": MapWidgetData;
+    }
+    interface LocalmindMathPlotCard {
+        "fullscreen": boolean;
+        "plot": MathPlotAttachment;
     }
     interface LocalmindMessage {
         "codeExecutionSandboxMode": CodeExecutionSandboxMode;
@@ -370,6 +384,10 @@ export interface LocalmindAttachedFilesCustomEvent<T> extends CustomEvent<T> {
     detail: T;
     target: HTMLLocalmindAttachedFilesElement;
 }
+export interface LocalmindChartCardCustomEvent<T> extends CustomEvent<T> {
+    detail: T;
+    target: HTMLLocalmindChartCardElement;
+}
 export interface LocalmindChatNavigatorCustomEvent<T> extends CustomEvent<T> {
     detail: T;
     target: HTMLLocalmindChatNavigatorElement;
@@ -410,6 +428,10 @@ export interface LocalmindDiffCardCustomEvent<T> extends CustomEvent<T> {
     detail: T;
     target: HTMLLocalmindDiffCardElement;
 }
+export interface LocalmindFullscreenChartCustomEvent<T> extends CustomEvent<T> {
+    detail: T;
+    target: HTMLLocalmindFullscreenChartElement;
+}
 export interface LocalmindFullscreenDiagramCustomEvent<T> extends CustomEvent<T> {
     detail: T;
     target: HTMLLocalmindFullscreenDiagramElement;
@@ -422,6 +444,10 @@ export interface LocalmindFullscreenImageCustomEvent<T> extends CustomEvent<T> {
     detail: T;
     target: HTMLLocalmindFullscreenImageElement;
 }
+export interface LocalmindFullscreenMathPlotCustomEvent<T> extends CustomEvent<T> {
+    detail: T;
+    target: HTMLLocalmindFullscreenMathPlotElement;
+}
 export interface LocalmindFullscreenWidgetCustomEvent<T> extends CustomEvent<T> {
     detail: T;
     target: HTMLLocalmindFullscreenWidgetElement;
@@ -433,6 +459,10 @@ export interface LocalmindGeneratedImageCardCustomEvent<T> extends CustomEvent<T
 export interface LocalmindHistoryCustomEvent<T> extends CustomEvent<T> {
     detail: T;
     target: HTMLLocalmindHistoryElement;
+}
+export interface LocalmindMathPlotCardCustomEvent<T> extends CustomEvent<T> {
+    detail: T;
+    target: HTMLLocalmindMathPlotCardElement;
 }
 export interface LocalmindMessageCustomEvent<T> extends CustomEvent<T> {
     detail: T;
@@ -561,6 +591,24 @@ declare global {
     var HTMLLocalmindAudioVisualizerElement: {
         prototype: HTMLLocalmindAudioVisualizerElement;
         new (): HTMLLocalmindAudioVisualizerElement;
+    };
+    interface HTMLLocalmindChartCardElementEventMap {
+        "fullscreenChartRequested": { chart: ChartAttachment };
+        "closeFullscreen": void;
+    }
+    interface HTMLLocalmindChartCardElement extends Components.LocalmindChartCard, HTMLStencilElement {
+        addEventListener<K extends keyof HTMLLocalmindChartCardElementEventMap>(type: K, listener: (this: HTMLLocalmindChartCardElement, ev: LocalmindChartCardCustomEvent<HTMLLocalmindChartCardElementEventMap[K]>) => any, options?: boolean | AddEventListenerOptions): void;
+        addEventListener<K extends keyof DocumentEventMap>(type: K, listener: (this: Document, ev: DocumentEventMap[K]) => any, options?: boolean | AddEventListenerOptions): void;
+        addEventListener<K extends keyof HTMLElementEventMap>(type: K, listener: (this: HTMLElement, ev: HTMLElementEventMap[K]) => any, options?: boolean | AddEventListenerOptions): void;
+        addEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | AddEventListenerOptions): void;
+        removeEventListener<K extends keyof HTMLLocalmindChartCardElementEventMap>(type: K, listener: (this: HTMLLocalmindChartCardElement, ev: LocalmindChartCardCustomEvent<HTMLLocalmindChartCardElementEventMap[K]>) => any, options?: boolean | EventListenerOptions): void;
+        removeEventListener<K extends keyof DocumentEventMap>(type: K, listener: (this: Document, ev: DocumentEventMap[K]) => any, options?: boolean | EventListenerOptions): void;
+        removeEventListener<K extends keyof HTMLElementEventMap>(type: K, listener: (this: HTMLElement, ev: HTMLElementEventMap[K]) => any, options?: boolean | EventListenerOptions): void;
+        removeEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | EventListenerOptions): void;
+    }
+    var HTMLLocalmindChartCardElement: {
+        prototype: HTMLLocalmindChartCardElement;
+        new (): HTMLLocalmindChartCardElement;
     };
     interface HTMLLocalmindChatNavigatorElementEventMap {
         "turnSelectEvent": TurnSelectDetail;
@@ -753,6 +801,23 @@ declare global {
         prototype: HTMLLocalmindDiffCardElement;
         new (): HTMLLocalmindDiffCardElement;
     };
+    interface HTMLLocalmindFullscreenChartElementEventMap {
+        "closeFullscreen": void;
+    }
+    interface HTMLLocalmindFullscreenChartElement extends Components.LocalmindFullscreenChart, HTMLStencilElement {
+        addEventListener<K extends keyof HTMLLocalmindFullscreenChartElementEventMap>(type: K, listener: (this: HTMLLocalmindFullscreenChartElement, ev: LocalmindFullscreenChartCustomEvent<HTMLLocalmindFullscreenChartElementEventMap[K]>) => any, options?: boolean | AddEventListenerOptions): void;
+        addEventListener<K extends keyof DocumentEventMap>(type: K, listener: (this: Document, ev: DocumentEventMap[K]) => any, options?: boolean | AddEventListenerOptions): void;
+        addEventListener<K extends keyof HTMLElementEventMap>(type: K, listener: (this: HTMLElement, ev: HTMLElementEventMap[K]) => any, options?: boolean | AddEventListenerOptions): void;
+        addEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | AddEventListenerOptions): void;
+        removeEventListener<K extends keyof HTMLLocalmindFullscreenChartElementEventMap>(type: K, listener: (this: HTMLLocalmindFullscreenChartElement, ev: LocalmindFullscreenChartCustomEvent<HTMLLocalmindFullscreenChartElementEventMap[K]>) => any, options?: boolean | EventListenerOptions): void;
+        removeEventListener<K extends keyof DocumentEventMap>(type: K, listener: (this: Document, ev: DocumentEventMap[K]) => any, options?: boolean | EventListenerOptions): void;
+        removeEventListener<K extends keyof HTMLElementEventMap>(type: K, listener: (this: HTMLElement, ev: HTMLElementEventMap[K]) => any, options?: boolean | EventListenerOptions): void;
+        removeEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | EventListenerOptions): void;
+    }
+    var HTMLLocalmindFullscreenChartElement: {
+        prototype: HTMLLocalmindFullscreenChartElement;
+        new (): HTMLLocalmindFullscreenChartElement;
+    };
     interface HTMLLocalmindFullscreenDiagramElementEventMap {
         "closeFullscreen": void;
     }
@@ -803,6 +868,23 @@ declare global {
     var HTMLLocalmindFullscreenImageElement: {
         prototype: HTMLLocalmindFullscreenImageElement;
         new (): HTMLLocalmindFullscreenImageElement;
+    };
+    interface HTMLLocalmindFullscreenMathPlotElementEventMap {
+        "closeFullscreen": void;
+    }
+    interface HTMLLocalmindFullscreenMathPlotElement extends Components.LocalmindFullscreenMathPlot, HTMLStencilElement {
+        addEventListener<K extends keyof HTMLLocalmindFullscreenMathPlotElementEventMap>(type: K, listener: (this: HTMLLocalmindFullscreenMathPlotElement, ev: LocalmindFullscreenMathPlotCustomEvent<HTMLLocalmindFullscreenMathPlotElementEventMap[K]>) => any, options?: boolean | AddEventListenerOptions): void;
+        addEventListener<K extends keyof DocumentEventMap>(type: K, listener: (this: Document, ev: DocumentEventMap[K]) => any, options?: boolean | AddEventListenerOptions): void;
+        addEventListener<K extends keyof HTMLElementEventMap>(type: K, listener: (this: HTMLElement, ev: HTMLElementEventMap[K]) => any, options?: boolean | AddEventListenerOptions): void;
+        addEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | AddEventListenerOptions): void;
+        removeEventListener<K extends keyof HTMLLocalmindFullscreenMathPlotElementEventMap>(type: K, listener: (this: HTMLLocalmindFullscreenMathPlotElement, ev: LocalmindFullscreenMathPlotCustomEvent<HTMLLocalmindFullscreenMathPlotElementEventMap[K]>) => any, options?: boolean | EventListenerOptions): void;
+        removeEventListener<K extends keyof DocumentEventMap>(type: K, listener: (this: Document, ev: DocumentEventMap[K]) => any, options?: boolean | EventListenerOptions): void;
+        removeEventListener<K extends keyof HTMLElementEventMap>(type: K, listener: (this: HTMLElement, ev: HTMLElementEventMap[K]) => any, options?: boolean | EventListenerOptions): void;
+        removeEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | EventListenerOptions): void;
+    }
+    var HTMLLocalmindFullscreenMathPlotElement: {
+        prototype: HTMLLocalmindFullscreenMathPlotElement;
+        new (): HTMLLocalmindFullscreenMathPlotElement;
     };
     interface HTMLLocalmindFullscreenWidgetElementEventMap {
         "closeFullscreen": void;
@@ -872,6 +954,24 @@ declare global {
     var HTMLLocalmindMapElement: {
         prototype: HTMLLocalmindMapElement;
         new (): HTMLLocalmindMapElement;
+    };
+    interface HTMLLocalmindMathPlotCardElementEventMap {
+        "fullscreenMathPlotRequested": { plot: MathPlotAttachment };
+        "closeFullscreen": void;
+    }
+    interface HTMLLocalmindMathPlotCardElement extends Components.LocalmindMathPlotCard, HTMLStencilElement {
+        addEventListener<K extends keyof HTMLLocalmindMathPlotCardElementEventMap>(type: K, listener: (this: HTMLLocalmindMathPlotCardElement, ev: LocalmindMathPlotCardCustomEvent<HTMLLocalmindMathPlotCardElementEventMap[K]>) => any, options?: boolean | AddEventListenerOptions): void;
+        addEventListener<K extends keyof DocumentEventMap>(type: K, listener: (this: Document, ev: DocumentEventMap[K]) => any, options?: boolean | AddEventListenerOptions): void;
+        addEventListener<K extends keyof HTMLElementEventMap>(type: K, listener: (this: HTMLElement, ev: HTMLElementEventMap[K]) => any, options?: boolean | AddEventListenerOptions): void;
+        addEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | AddEventListenerOptions): void;
+        removeEventListener<K extends keyof HTMLLocalmindMathPlotCardElementEventMap>(type: K, listener: (this: HTMLLocalmindMathPlotCardElement, ev: LocalmindMathPlotCardCustomEvent<HTMLLocalmindMathPlotCardElementEventMap[K]>) => any, options?: boolean | EventListenerOptions): void;
+        removeEventListener<K extends keyof DocumentEventMap>(type: K, listener: (this: Document, ev: DocumentEventMap[K]) => any, options?: boolean | EventListenerOptions): void;
+        removeEventListener<K extends keyof HTMLElementEventMap>(type: K, listener: (this: HTMLElement, ev: HTMLElementEventMap[K]) => any, options?: boolean | EventListenerOptions): void;
+        removeEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | EventListenerOptions): void;
+    }
+    var HTMLLocalmindMathPlotCardElement: {
+        prototype: HTMLLocalmindMathPlotCardElement;
+        new (): HTMLLocalmindMathPlotCardElement;
     };
     interface HTMLLocalmindMessageElementEventMap {
         "continueWorkflowRequested": { assistantMessageId: string };
@@ -1402,6 +1502,7 @@ declare global {
         "localmind-attached-files": HTMLLocalmindAttachedFilesElement;
         "localmind-attachment-overlay": HTMLLocalmindAttachmentOverlayElement;
         "localmind-audio-visualizer": HTMLLocalmindAudioVisualizerElement;
+        "localmind-chart-card": HTMLLocalmindChartCardElement;
         "localmind-chat-navigator": HTMLLocalmindChatNavigatorElement;
         "localmind-code-download": HTMLLocalmindCodeDownloadElement;
         "localmind-code-execution": HTMLLocalmindCodeExecutionElement;
@@ -1413,14 +1514,17 @@ declare global {
         "localmind-delete-modal": HTMLLocalmindDeleteModalElement;
         "localmind-diagram-card": HTMLLocalmindDiagramCardElement;
         "localmind-diff-card": HTMLLocalmindDiffCardElement;
+        "localmind-fullscreen-chart": HTMLLocalmindFullscreenChartElement;
         "localmind-fullscreen-diagram": HTMLLocalmindFullscreenDiagramElement;
         "localmind-fullscreen-diff": HTMLLocalmindFullscreenDiffElement;
         "localmind-fullscreen-image": HTMLLocalmindFullscreenImageElement;
+        "localmind-fullscreen-math-plot": HTMLLocalmindFullscreenMathPlotElement;
         "localmind-fullscreen-widget": HTMLLocalmindFullscreenWidgetElement;
         "localmind-generated-image-card": HTMLLocalmindGeneratedImageCardElement;
         "localmind-history": HTMLLocalmindHistoryElement;
         "localmind-listen-card": HTMLLocalmindListenCardElement;
         "localmind-map": HTMLLocalmindMapElement;
+        "localmind-math-plot-card": HTMLLocalmindMathPlotCardElement;
         "localmind-message": HTMLLocalmindMessageElement;
         "localmind-message-actions": HTMLLocalmindMessageActionsElement;
         "localmind-message-stats": HTMLLocalmindMessageStatsElement;
@@ -1493,6 +1597,12 @@ declare namespace LocalJSX {
           * Whether the visualizer is actively animating.
          */
         "isActive"?: boolean;
+    }
+    interface LocalmindChartCard {
+        "chart": ChartAttachment;
+        "fullscreen"?: boolean;
+        "onCloseFullscreen"?: (event: LocalmindChartCardCustomEvent<void>) => void;
+        "onFullscreenChartRequested"?: (event: LocalmindChartCardCustomEvent<{ chart: ChartAttachment }>) => void;
     }
     interface LocalmindChatNavigator {
         "activeTurnId"?: string | null;
@@ -1591,6 +1701,10 @@ declare namespace LocalJSX {
     viewMode: 'split' | 'unified';
   }>) => void;
     }
+    interface LocalmindFullscreenChart {
+        "chart": ChartAttachment;
+        "onCloseFullscreen"?: (event: LocalmindFullscreenChartCustomEvent<void>) => void;
+    }
     interface LocalmindFullscreenDiagram {
         "diagramTitle"?: string;
         "fileName"?: string;
@@ -1608,6 +1722,10 @@ declare namespace LocalJSX {
         "onCloseFullscreen"?: (event: LocalmindFullscreenImageCustomEvent<void>) => void;
         "originalDownloadLabel"?: string;
         "src": string;
+    }
+    interface LocalmindFullscreenMathPlot {
+        "onCloseFullscreen"?: (event: LocalmindFullscreenMathPlotCustomEvent<void>) => void;
+        "plot": MathPlotAttachment;
     }
     interface LocalmindFullscreenWidget {
         "onCloseFullscreen"?: (event: LocalmindFullscreenWidgetCustomEvent<void>) => void;
@@ -1633,6 +1751,12 @@ declare namespace LocalJSX {
     }
     interface LocalmindMap {
         "mapData": MapWidgetData;
+    }
+    interface LocalmindMathPlotCard {
+        "fullscreen"?: boolean;
+        "onCloseFullscreen"?: (event: LocalmindMathPlotCardCustomEvent<void>) => void;
+        "onFullscreenMathPlotRequested"?: (event: LocalmindMathPlotCardCustomEvent<{ plot: MathPlotAttachment }>) => void;
+        "plot": MathPlotAttachment;
     }
     interface LocalmindMessage {
         "codeExecutionSandboxMode"?: CodeExecutionSandboxMode;
@@ -1882,6 +2006,7 @@ declare namespace LocalJSX {
         "localmind-attached-files": LocalmindAttachedFiles;
         "localmind-attachment-overlay": LocalmindAttachmentOverlay;
         "localmind-audio-visualizer": LocalmindAudioVisualizer;
+        "localmind-chart-card": LocalmindChartCard;
         "localmind-chat-navigator": LocalmindChatNavigator;
         "localmind-code-download": LocalmindCodeDownload;
         "localmind-code-execution": LocalmindCodeExecution;
@@ -1893,14 +2018,17 @@ declare namespace LocalJSX {
         "localmind-delete-modal": LocalmindDeleteModal;
         "localmind-diagram-card": LocalmindDiagramCard;
         "localmind-diff-card": LocalmindDiffCard;
+        "localmind-fullscreen-chart": LocalmindFullscreenChart;
         "localmind-fullscreen-diagram": LocalmindFullscreenDiagram;
         "localmind-fullscreen-diff": LocalmindFullscreenDiff;
         "localmind-fullscreen-image": LocalmindFullscreenImage;
+        "localmind-fullscreen-math-plot": LocalmindFullscreenMathPlot;
         "localmind-fullscreen-widget": LocalmindFullscreenWidget;
         "localmind-generated-image-card": LocalmindGeneratedImageCard;
         "localmind-history": LocalmindHistory;
         "localmind-listen-card": LocalmindListenCard;
         "localmind-map": LocalmindMap;
+        "localmind-math-plot-card": LocalmindMathPlotCard;
         "localmind-message": LocalmindMessage;
         "localmind-message-actions": LocalmindMessageActions;
         "localmind-message-stats": LocalmindMessageStats;
@@ -1957,6 +2085,7 @@ declare module "@stencil/core" {
             "localmind-attached-files": LocalJSX.LocalmindAttachedFiles & JSXBase.HTMLAttributes<HTMLLocalmindAttachedFilesElement>;
             "localmind-attachment-overlay": LocalJSX.LocalmindAttachmentOverlay & JSXBase.HTMLAttributes<HTMLLocalmindAttachmentOverlayElement>;
             "localmind-audio-visualizer": LocalJSX.LocalmindAudioVisualizer & JSXBase.HTMLAttributes<HTMLLocalmindAudioVisualizerElement>;
+            "localmind-chart-card": LocalJSX.LocalmindChartCard & JSXBase.HTMLAttributes<HTMLLocalmindChartCardElement>;
             "localmind-chat-navigator": LocalJSX.LocalmindChatNavigator & JSXBase.HTMLAttributes<HTMLLocalmindChatNavigatorElement>;
             "localmind-code-download": LocalJSX.LocalmindCodeDownload & JSXBase.HTMLAttributes<HTMLLocalmindCodeDownloadElement>;
             "localmind-code-execution": LocalJSX.LocalmindCodeExecution & JSXBase.HTMLAttributes<HTMLLocalmindCodeExecutionElement>;
@@ -1968,14 +2097,17 @@ declare module "@stencil/core" {
             "localmind-delete-modal": LocalJSX.LocalmindDeleteModal & JSXBase.HTMLAttributes<HTMLLocalmindDeleteModalElement>;
             "localmind-diagram-card": LocalJSX.LocalmindDiagramCard & JSXBase.HTMLAttributes<HTMLLocalmindDiagramCardElement>;
             "localmind-diff-card": LocalJSX.LocalmindDiffCard & JSXBase.HTMLAttributes<HTMLLocalmindDiffCardElement>;
+            "localmind-fullscreen-chart": LocalJSX.LocalmindFullscreenChart & JSXBase.HTMLAttributes<HTMLLocalmindFullscreenChartElement>;
             "localmind-fullscreen-diagram": LocalJSX.LocalmindFullscreenDiagram & JSXBase.HTMLAttributes<HTMLLocalmindFullscreenDiagramElement>;
             "localmind-fullscreen-diff": LocalJSX.LocalmindFullscreenDiff & JSXBase.HTMLAttributes<HTMLLocalmindFullscreenDiffElement>;
             "localmind-fullscreen-image": LocalJSX.LocalmindFullscreenImage & JSXBase.HTMLAttributes<HTMLLocalmindFullscreenImageElement>;
+            "localmind-fullscreen-math-plot": LocalJSX.LocalmindFullscreenMathPlot & JSXBase.HTMLAttributes<HTMLLocalmindFullscreenMathPlotElement>;
             "localmind-fullscreen-widget": LocalJSX.LocalmindFullscreenWidget & JSXBase.HTMLAttributes<HTMLLocalmindFullscreenWidgetElement>;
             "localmind-generated-image-card": LocalJSX.LocalmindGeneratedImageCard & JSXBase.HTMLAttributes<HTMLLocalmindGeneratedImageCardElement>;
             "localmind-history": LocalJSX.LocalmindHistory & JSXBase.HTMLAttributes<HTMLLocalmindHistoryElement>;
             "localmind-listen-card": LocalJSX.LocalmindListenCard & JSXBase.HTMLAttributes<HTMLLocalmindListenCardElement>;
             "localmind-map": LocalJSX.LocalmindMap & JSXBase.HTMLAttributes<HTMLLocalmindMapElement>;
+            "localmind-math-plot-card": LocalJSX.LocalmindMathPlotCard & JSXBase.HTMLAttributes<HTMLLocalmindMathPlotCardElement>;
             "localmind-message": LocalJSX.LocalmindMessage & JSXBase.HTMLAttributes<HTMLLocalmindMessageElement>;
             "localmind-message-actions": LocalJSX.LocalmindMessageActions & JSXBase.HTMLAttributes<HTMLLocalmindMessageActionsElement>;
             "localmind-message-stats": LocalJSX.LocalmindMessageStats & JSXBase.HTMLAttributes<HTMLLocalmindMessageStatsElement>;

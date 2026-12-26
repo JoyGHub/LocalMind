@@ -49,6 +49,8 @@
 - [localmind-work-summary](localmind-work-summary)
 - [localmind-generated-image-card](localmind-generated-image-card)
 - [localmind-diagram-card](localmind-diagram-card)
+- [localmind-chart-card](localmind-chart-card)
+- [localmind-math-plot-card](localmind-math-plot-card)
 - [localmind-widget-card](localmind-widget-card)
 - [localmind-diff-card](localmind-diff-card)
 
@@ -65,6 +67,8 @@ graph TD;
   localmind-message --> localmind-work-summary
   localmind-message --> localmind-generated-image-card
   localmind-message --> localmind-diagram-card
+  localmind-message --> localmind-chart-card
+  localmind-message --> localmind-math-plot-card
   localmind-message --> localmind-widget-card
   localmind-message --> localmind-diff-card
   localmind-code-execution --> localmind-code-download

@@ -80,6 +80,254 @@ export interface DiffAttachment {
   truncated?: boolean;
 }
 
+export type ChartType =
+  | 'bar'
+  | 'horizontal_bar'
+  | 'line'
+  | 'area'
+  | 'combo'
+  | 'pie'
+  | 'donut'
+  | 'scatter'
+  | 'bubble'
+  | 'histogram'
+  | 'boxplot'
+  | 'heatmap'
+  | 'waterfall'
+  | 'funnel'
+  | 'radar';
+
+export type ChartValueFormat = 'number' | 'currency' | 'percent' | 'compact';
+
+export interface ChartSeries {
+  name: string;
+  data: Array<number | null>;
+  type?: 'bar' | 'line' | 'area';
+  yAxis?: 'left' | 'right';
+  color?: string;
+  dashed?: boolean;
+}
+
+export interface ChartSlice {
+  label: string;
+  value: number;
+  color?: string;
+}
+
+export interface ChartScatterPoint {
+  x: number;
+  y: number;
+  size?: number;
+  label?: string;
+}
+
+export interface ChartScatterSeries {
+  name: string;
+  points: ChartScatterPoint[];
+  color?: string;
+}
+
+export interface ChartHistogramSeries {
+  name: string;
+  values: number[];
+  color?: string;
+}
+
+export interface ChartBoxplotStats {
+  min: number;
+  q1: number;
+  median: number;
+  q3: number;
+  max: number;
+  mean?: number;
+  count?: number;
+  outliers?: number[];
+}
+
+export interface ChartBoxplotGroup {
+  label: string;
+  values?: number[];
+  stats?: ChartBoxplotStats;
+  color?: string;
+}
+
+export interface ChartHeatmapData {
+  xLabels: string[];
+  yLabels: string[];
+  values: Array<Array<number | null>>;
+  min?: number;
+  max?: number;
+}
+
+export interface ChartWaterfallItem {
+  label: string;
+  value?: number;
+  kind?: 'delta' | 'subtotal' | 'total';
+}
+
+export interface ChartReferenceLine {
+  axis: 'x' | 'y' | 'y2';
+  value: number | string;
+  label?: string;
+  color?: string;
+}
+
+export interface ChartComputedSummary {
+  metrics: Array<{ label: string; value: string }>;
+  regression?: {
+    slope: number;
+    intercept: number;
+    rSquared: number;
+    r: number;
+    equation: string;
+  };
+}
+
+export interface ChartAttachment {
+  type: 'chart';
+  id: string;
+  chartType: ChartType;
+  title: string;
+  subtitle?: string;
+  xLabel?: string;
+  yLabel?: string;
+  y2Label?: string;
+  valueFormat?: ChartValueFormat;
+  y2ValueFormat?: ChartValueFormat;
+  currencySymbol?: string;
+  unit?: string;
+  y2Unit?: string;
+  stacked?: boolean;
+  smooth?: boolean;
+  showValues?: boolean;
+  showLegend?: boolean;
+  showGrid?: boolean;
+  showTrendline?: boolean;
+  showKde?: boolean;
+  bins?: number;
+  colorScheme?: 'default' | 'sequential' | 'diverging';
+  categories?: string[];
+  series?: ChartSeries[];
+  slices?: ChartSlice[];
+  scatterSeries?: ChartScatterSeries[];
+  histogramSeries?: ChartHistogramSeries[];
+  boxplotGroups?: ChartBoxplotGroup[];
+  heatmap?: ChartHeatmapData;
+  waterfallItems?: ChartWaterfallItem[];
+  referenceLines?: ChartReferenceLine[];
+  sourceNote?: string;
+  computedSummary?: ChartComputedSummary;
+}
+
+export type MathPlotType =
+  | '2d_explicit'
+  | '2d_parametric'
+  | '2d_polar'
+  | '2d_implicit'
+  | '2d_vector_field'
+  | '3d_surface'
+  | '3d_parametric';
+
+export type MathColormapName = 'viridis' | 'coolwarm' | 'plasma' | 'accent';
+
+export interface MathPlotExpression {
+  id: string;
+  label: string;
+  expr?: string;
+  xExpr?: string;
+  yExpr?: string;
+  zExpr?: string;
+  dxExpr?: string;
+  dyExpr?: string;
+  color: string;
+  dashed?: boolean;
+  latex?: string;
+  simplified?: string;
+  simplifiedLatex?: string;
+  derivative?: string;
+  derivativeLatex?: string;
+  secondDerivative?: string;
+  secondDerivativeLatex?: string;
+  partialX?: string;
+  partialXLatex?: string;
+  partialY?: string;
+  partialYLatex?: string;
+}
+
+export interface MathPlotParameter {
+  name: string;
+  value: number;
+  min: number;
+  max: number;
+  step: number;
+  label?: string;
+}
+
+export interface MathPlotPoint {
+  x: number;
+  y: number;
+  z?: number;
+  label?: string;
+  color?: string;
+}
+
+export interface MathPlotKeyPoint {
+  x: number;
+  y: number;
+  kind: 'root' | 'min' | 'max' | 'inflection' | 'intersection';
+  expressionIndex: number;
+  otherExpressionIndex?: number;
+  label: string;
+}
+
+export interface MathPlotAnalysis {
+  roots?: Array<{ x: number; expressionIndex: number; label: string }>;
+  extrema?: Array<{ x: number; y: number; kind: 'min' | 'max'; expressionIndex: number; label: string }>;
+  inflections?: Array<{ x: number; y: number; expressionIndex: number; label: string }>;
+  intersections?: Array<{ x: number; y: number; expressions: [number, number] }>;
+  integral?: { from: number; to: number; expressionIndex: number; value: number };
+  tangent?: { at: number; y: number; slope: number; equation: string; expressionIndex: number };
+  zStats?: {
+    min: number;
+    max: number;
+    minAt?: [number, number];
+    maxAt?: [number, number];
+  };
+}
+
+export interface MathPlotAttachment {
+  type: 'math-plot';
+  id: string;
+  plotType: MathPlotType;
+  title: string;
+  subtitle?: string;
+  expressions: MathPlotExpression[];
+  xRange: [number, number];
+  yRange?: [number, number];
+  zRange?: [number, number];
+  tRange?: [number, number];
+  uRange?: [number, number];
+  vRange?: [number, number];
+  xLabel?: string;
+  yLabel?: string;
+  zLabel?: string;
+  equalAspect?: boolean;
+  showGrid?: boolean;
+  showDerivatives?: boolean;
+  showSecondDerivatives?: boolean;
+  showKeyPoints?: boolean;
+  integral?: { from: number; to: number; expressionIndex?: number };
+  tangent?: { at: number; expressionIndex?: number };
+  points?: MathPlotPoint[];
+  parameters?: MathPlotParameter[];
+  resolution?: number;
+  colormap?: MathColormapName;
+  wireframe?: boolean;
+  showContours?: boolean;
+  camera?: { azimuth: number; elevation: number; zoom: number };
+  analysis?: MathPlotAnalysis;
+}
+
 export interface CompressedImageMetadata {
   format: 'webp' | 'jpeg' | 'png';
   originalFormat?: string;
@@ -103,6 +351,8 @@ export type MessageAttachment =
     }
   | WidgetAttachment
   | DiffAttachment
+  | ChartAttachment
+  | MathPlotAttachment
   | {
       name: string;
       size?: string;

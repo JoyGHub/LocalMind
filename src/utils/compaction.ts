@@ -346,6 +346,12 @@ export function serializeMessageForCompaction(
         if (att.type === 'diagram') {
           return `diagram "${att.title}"`;
         }
+        if (att.type === 'chart') {
+          return `${att.chartType} chart "${att.title}"`;
+        }
+        if (att.type === 'math-plot') {
+          return `${att.plotType} math plot "${att.title}"`;
+        }
         if (att.type === 'diff') {
           return `diff "${att.title}" (${att.beforeLabel} → ${att.afterLabel}, +${att.additions}/-${att.deletions})`;
         }

@@ -1,6 +1,7 @@
 import { dbService } from '../services/database.service';
 import type { Conversation, Message, MessagePart, ToolCall } from '../types/interfaces';
 import { getMessageAttachments, getMessageParts } from './message-parts';
+import { chartAttachmentToCsv } from './chart-stats';
 import { formatUnifiedDiff } from './diff';
 import { formatBytes } from './utils';
 
@@ -213,6 +214,24 @@ export function formatConversationAsMarkdown(
         }
         if (att.type === 'diagram') {
           return `- Diagram: **${att.title}**\n\n${makeFence(att.mermaidCode, 'mermaid')}`;
+        }
+        if (att.type === 'chart') {
+          const csv = chartAttachmentToCsv(att);
+          const parts = [`- Chart (${att.chartType}): **${att.title}**${att.subtitle ? ` — ${att.subtitle}` : ''}`];
+          if (csv) {
+            parts.push(makeFence(csv, 'csv'));
+          }
+          return parts.join('\n\n');
+        }
+        if (att.type === 'math-plot') {
+          const exprLines = att.expressions.map(e => {
+            const extras: string[] = [];
+            if (e.derivative) extras.push(`f'(x) = ${e.derivative}`);
+            if (e.partialX) extras.push(`∂z/∂x = ${e.partialX}`);
+            if (e.partialY) extras.push(`∂z/∂y = ${e.partialY}`);
+            return `  - \`${e.label}\`${extras.length ? ` (${extras.join(', ')})` : ''}`;
+          });
+          return `- Math Plot (${att.plotType}): **${att.title}**${att.subtitle ? ` — ${att.subtitle}` : ''}\n${exprLines.join('\n')}`;
         }
         if (att.type === 'diff') {
           const patch = formatUnifiedDiff(att.before, att.after, {

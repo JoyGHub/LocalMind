@@ -118,6 +118,18 @@ function summarizeAttachments(attachments: MessageAttachment[], mapCount: number
       return title ? truncatePreview(`Diagram: ${title}`) : 'Rendered diagram';
     }
 
+    const chart = attachments.find((att): att is Extract<MessageAttachment, { type: 'chart' }> => att.type === 'chart');
+    if (chart) {
+      const title = collapseWhitespace(chart.title || '');
+      return title ? truncatePreview(`Chart: ${title}`) : 'Rendered chart';
+    }
+
+    const mathPlot = attachments.find((att): att is Extract<MessageAttachment, { type: 'math-plot' }> => att.type === 'math-plot');
+    if (mathPlot) {
+      const title = collapseWhitespace(mathPlot.title || '');
+      return title ? truncatePreview(`Math plot: ${title}`) : 'Rendered math plot';
+    }
+
     const diff = attachments.find((att): att is Extract<MessageAttachment, { type: 'diff' }> => att.type === 'diff');
     if (diff) {
       const title = collapseWhitespace(diff.title || '');

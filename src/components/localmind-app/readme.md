@@ -24,6 +24,8 @@
 - [localmind-fullscreen-image](../localmind-message/localmind-fullscreen-image)
 - [localmind-fullscreen-diagram](../localmind-message/localmind-fullscreen-diagram)
 - [localmind-fullscreen-diff](../localmind-message/localmind-fullscreen-diff)
+- [localmind-fullscreen-chart](../localmind-message/localmind-fullscreen-chart)
+- [localmind-fullscreen-math-plot](../localmind-message/localmind-fullscreen-math-plot)
 - [localmind-fullscreen-widget](../localmind-message/localmind-fullscreen-widget)
 - [localmind-widget-source-modal](../localmind-message/localmind-widget-source-modal)
 
@@ -45,6 +47,8 @@ graph TD;
   localmind-app --> localmind-fullscreen-image
   localmind-app --> localmind-fullscreen-diagram
   localmind-app --> localmind-fullscreen-diff
+  localmind-app --> localmind-fullscreen-chart
+  localmind-app --> localmind-fullscreen-math-plot
   localmind-app --> localmind-fullscreen-widget
   localmind-app --> localmind-widget-source-modal
   localmind-sidebar --> localmind-history
@@ -94,6 +98,8 @@ graph TD;
   localmind-message --> localmind-work-summary
   localmind-message --> localmind-generated-image-card
   localmind-message --> localmind-diagram-card
+  localmind-message --> localmind-chart-card
+  localmind-message --> localmind-math-plot-card
   localmind-message --> localmind-widget-card
   localmind-message --> localmind-diff-card
   localmind-code-execution --> localmind-code-download
@@ -109,6 +115,8 @@ graph TD;
   localmind-models --> localmind-model-download-section
   localmind-models --> localmind-model-delete-dialog
   localmind-fullscreen-diff --> localmind-diff-card
+  localmind-fullscreen-chart --> localmind-chart-card
+  localmind-fullscreen-math-plot --> localmind-math-plot-card
   style localmind-app fill:#f9f,stroke:#333,stroke-width:4px
 ```
 

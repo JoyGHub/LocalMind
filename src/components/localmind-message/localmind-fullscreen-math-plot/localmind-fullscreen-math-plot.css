@@ -1,0 +1,30 @@
+@import '../../../global/modal-animations.css';
+
+.fullscreen-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: var(--lm-backdrop);
+  backdrop-filter: blur(4px);
+}
+
+.fullscreen-shell {
+  display: flex;
+  flex-direction: column;
+  width: min(1160px, 94vw);
+  height: min(840px, 91vh);
+  overflow: hidden;
+  border: 1px solid var(--lm-settings-shell-border);
+  border-radius: 16px;
+  background: var(--lm-settings-chrome-bg);
+  box-shadow: var(--lm-shadow-card);
+}
+
+.fullscreen-shell localmind-math-plot-card {
+  height: 100%;
+  min-height: 0;
+}

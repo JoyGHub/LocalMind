@@ -2,7 +2,7 @@ import { Component, State, Element, Listen, h } from '@stencil/core';
 import { bytesToGbMb } from '../../utils/utils';
 import { ollamaService } from '../../services/ollama.service';
 import { Alert } from '../../services/alert.service';
-import { DiffAttachment, Message, OllamaModel, StagedFileInfo, StagedImageInfo, ThinkingLevel } from '../../types/interfaces';
+import { ChartAttachment, DiffAttachment, MathPlotAttachment, Message, OllamaModel, StagedFileInfo, StagedImageInfo, ThinkingLevel } from '../../types/interfaces';
 import { appendMessagePart, getMessageAttachments, getMessageParts } from '../../utils/message-parts';
 import { attachmentService } from '../../services/attachment.service';
 import state, { storeService } from '../../store/store';
@@ -61,6 +61,8 @@ export class LocalMindApp {
   @State() fullscreenImage: { src: string; alt: string; fileName?: string; originalDownloadLabel?: string } | null = null;
   @State() fullscreenDiagram: { svg: string; title: string; fileName?: string } | null = null;
   @State() fullscreenDiff: { diff: DiffAttachment; viewMode?: 'split' | 'unified' } | null = null;
+  @State() fullscreenChart: ChartAttachment | null = null;
+  @State() fullscreenMathPlot: MathPlotAttachment | null = null;
   @State() fullscreenWidgetId: string | null = null;
   @State() sourceWidgetId: string | null = null;
   @State() isAtBottom: boolean = true;
@@ -594,6 +596,18 @@ export class LocalMindApp {
     this.fullscreenDiff = event.detail;
   }
 
+  @Listen('fullscreenChartRequested')
+  handleFullscreenChartRequested(event: CustomEvent<{ chart: ChartAttachment }>) {
+    if (!event.detail?.chart) return;
+    this.fullscreenChart = event.detail.chart;
+  }
+
+  @Listen('fullscreenMathPlotRequested')
+  handleFullscreenMathPlotRequested(event: CustomEvent<{ plot: MathPlotAttachment }>) {
+    if (!event.detail?.plot) return;
+    this.fullscreenMathPlot = event.detail.plot;
+  }
+
   @Listen('widgetStateChange')
   handleWidgetStateChange(event: CustomEvent<{ widgetId: string; state: Record<string, unknown> | undefined }>) {
     if (!event.detail?.widgetId) return;
@@ -638,6 +652,8 @@ export class LocalMindApp {
   handleNewChatEvent() {
     this.conversationEpoch++;
     this.fullscreenDiff = null;
+    this.fullscreenChart = null;
+    this.fullscreenMathPlot = null;
     this.fullscreenWidgetId = null;
     this.sourceWidgetId = null;
     this.activeTurnId = null;
@@ -738,6 +754,8 @@ export class LocalMindApp {
   handleConversationChangeEvent() {
     this.conversationEpoch++;
     this.fullscreenDiff = null;
+    this.fullscreenChart = null;
+    this.fullscreenMathPlot = null;
     this.fullscreenWidgetId = null;
     this.sourceWidgetId = null;
     this.activeTurnId = null;
@@ -1718,6 +1736,18 @@ export class LocalMindApp {
             initialViewMode={this.fullscreenDiff.viewMode}
             onCloseFullscreen={() => (this.fullscreenDiff = null)}
           ></localmind-fullscreen-diff>
+        )}
+        {this.fullscreenChart && (
+          <localmind-fullscreen-chart
+            chart={this.fullscreenChart}
+            onCloseFullscreen={() => (this.fullscreenChart = null)}
+          ></localmind-fullscreen-chart>
+        )}
+        {this.fullscreenMathPlot && (
+          <localmind-fullscreen-math-plot
+            plot={this.fullscreenMathPlot}
+            onCloseFullscreen={() => (this.fullscreenMathPlot = null)}
+          ></localmind-fullscreen-math-plot>
         )}
         {fullscreenWidget && (
           <localmind-fullscreen-widget

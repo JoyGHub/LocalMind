@@ -26,6 +26,8 @@ import { getSystemInfoTool } from './system-info.tool';
 import { fetchWebPageTool } from './fetch-web-page.tool';
 import { askUserTool } from './ask-user.tool';
 import { renderDiagramTool } from './render-diagram.tool';
+import { renderChartTool } from './render-chart.tool';
+import { plotMathTool } from './plot-math.tool';
 import { renderWidgetTool } from './render-widget.tool';
 import { renderDiffTool } from './render-diff.tool';
 import { compressImageTool } from './compress-image.tool';
@@ -66,6 +68,8 @@ export const AVAILABLE_TOOLS: ToolDefinition[] = [
   getSystemInfoTool,
   fetchWebPageTool,
   renderDiagramTool,
+  renderChartTool,
+  plotMathTool,
   renderWidgetTool,
   renderDiffTool,
   extractImageTextTool,

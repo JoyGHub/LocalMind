@@ -153,6 +153,10 @@ export function getToolStatus(call: ToolCall, tense: ToolStatusTense = 'present'
     }
     case 'render_diagram':
       return withDetail('diagram-3', isPresent ? 'Creating diagram ' : 'Created diagram ', getText(args, 'title'), 'diagram', tense);
+    case 'render_chart':
+      return withDetail('bar-chart-line', isPresent ? 'Creating chart ' : 'Created chart ', getText(args, 'title'), 'chart', tense);
+    case 'plot_math':
+      return withDetail('graph-up', isPresent ? 'Plotting ' : 'Plotted ', getText(args, 'title'), 'math function', tense);
     case 'render_widget':
       return withDetail('window', isPresent ? 'Building widget ' : 'Built widget ', getText(args, 'title'), 'interactive widget', tense);
     case 'render_diff':
