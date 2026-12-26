@@ -785,4 +785,88 @@ describe('LocalMindApp tool-enabled prompts', () => {
 
     app.disconnectedCallback();
   });
+
+  it('shows the bottom-right scroll-to-bottom button only when scrolled away from the bottom and smooth-scrolls on click', async () => {
+    const page = await newSpecPage({
+      components: [LocalMindApp],
+      html: '<localmind-app></localmind-app>',
+    });
+    const app = page.rootInstance as LocalMindApp;
+
+    // Empty chat: no scroll-to-bottom button rendered.
+    mockState.activeMessages = [];
+    forceUpdate(app);
+    await page.waitForChanges();
+    expect(page.root!.shadowRoot!.querySelector('.scroll-to-bottom-button')).toBeNull();
+
+    // Active conversation at bottom: button exists in layer but is hidden and disabled.
+    mockState.activeMessages = [
+      { id: 'u1', conversationId: 'conv-1', role: 'user', content: 'Hello', timestamp: 1 },
+      { id: 'a1', conversationId: 'conv-1', role: 'assistant', content: 'Long answer', timestamp: 2 },
+    ];
+    forceUpdate(app);
+    await page.waitForChanges();
+
+    const messagesEl = page.root!.shadowRoot!.querySelector<HTMLElement>('.messages')!;
+    let currentScrollTop = 1000;
+    Object.defineProperty(messagesEl, 'scrollHeight', { configurable: true, get: () => 1500 });
+    Object.defineProperty(messagesEl, 'clientHeight', { configurable: true, get: () => 500 });
+    Object.defineProperty(messagesEl, 'scrollTop', {
+      configurable: true,
+      get: () => currentScrollTop,
+      set: (value: number) => {
+        currentScrollTop = Math.max(0, Math.min(1000, value));
+      },
+    });
+    const scrollToMock = jest.fn((options?: ScrollToOptions) => {
+      if (typeof options?.top === 'number') {
+        currentScrollTop = Math.max(0, Math.min(1000, options.top));
+      }
+    });
+    (messagesEl as any).scrollTo = scrollToMock;
+
+    (app as any).autoScroll.syncBottomState();
+    await page.waitForChanges();
+
+    let anchor = page.root!.shadowRoot!.querySelector<HTMLElement>('.scroll-to-bottom-anchor')!;
+    let button = page.root!.shadowRoot!.querySelector<HTMLButtonElement>('.scroll-to-bottom-button')!;
+    expect(anchor.classList.contains('visible')).toBe(false);
+    expect(button.hasAttribute('disabled')).toBe(true);
+    expect(button.getAttribute('tabindex')).toBe('-1');
+
+    // Scroll upward away from bottom via main wheel -> button becomes visible & enabled.
+    app.isWritingAnswer = true;
+    forceUpdate(app);
+    await page.waitForChanges();
+
+    app.handleMainWheel({
+      deltaY: -200,
+      currentTarget: page.root!.shadowRoot!.querySelector('main'),
+      composedPath: () => [],
+    } as unknown as WheelEvent);
+    await page.waitForChanges();
+
+    anchor = page.root!.shadowRoot!.querySelector<HTMLElement>('.scroll-to-bottom-anchor')!;
+    button = page.root!.shadowRoot!.querySelector<HTMLButtonElement>('.scroll-to-bottom-button')!;
+    expect(currentScrollTop).toBe(800);
+    expect(anchor.classList.contains('visible')).toBe(true);
+    expect(button.hasAttribute('disabled')).toBe(false);
+    expect(button.getAttribute('tabindex')).toBe('0');
+    expect((app as any).autoScroll.isAutoScrollEnabled()).toBe(false);
+
+    // Clicking the button smooth-scrolls to bottom, re-enables auto-follow, and hides the button.
+    button.click();
+    await page.waitForChanges();
+
+    expect(scrollToMock).toHaveBeenCalledWith({ top: 1000, behavior: 'smooth' });
+    expect(currentScrollTop).toBe(1000);
+    expect((app as any).autoScroll.isAutoScrollEnabled()).toBe(true);
+    anchor = page.root!.shadowRoot!.querySelector<HTMLElement>('.scroll-to-bottom-anchor')!;
+    button = page.root!.shadowRoot!.querySelector<HTMLButtonElement>('.scroll-to-bottom-button')!;
+    expect(anchor.classList.contains('visible')).toBe(false);
+    expect(button.hasAttribute('disabled')).toBe(true);
+    expect(button.getAttribute('tabindex')).toBe('-1');
+
+    app.disconnectedCallback();
+  });
 });

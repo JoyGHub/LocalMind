@@ -57,6 +57,7 @@ export class LocalMindApp {
   @State() isCurrentlyHolidaySeason: boolean = isHolidaySeason();
   @State() fullscreenImage: { src: string; alt: string; fileName?: string } | null = null;
   @State() fullscreenDiagram: { svg: string; title: string; fileName?: string } | null = null;
+  @State() isAtBottom: boolean = true;
   private isDiscardModalMouseDownOnBackdrop: boolean = false;
   private seasonCheckInterval: ReturnType<typeof setInterval> | null = null;
 
@@ -77,7 +78,21 @@ export class LocalMindApp {
   private highlightTimer: ReturnType<typeof setTimeout> | null = null;
   private scrollFrameId: number | null = null;
   private pendingMessageScroll: { conversationId: string; targetMessageId: string; token: number; attempts: number } | null = null;
-  private autoScroll = new ChatAutoScrollController();
+  private isSyncingAfterRender = false;
+  private isDisconnected = false;
+  private autoScroll = new ChatAutoScrollController({
+    onAtBottomChange: isAtBottom => {
+      if (this.isSyncingAfterRender) {
+        queueMicrotask(() => {
+          if (!this.isDisconnected) {
+            this.isAtBottom = this.autoScroll.isAtBottom();
+          }
+        });
+        return;
+      }
+      this.isAtBottom = isAtBottom;
+    },
+  });
 
   @Listen('promptEvent')
   async handlePromptEvent(event: CustomEvent<{ text: string; files: File[] }>) {
@@ -480,6 +495,7 @@ export class LocalMindApp {
       if (event.deltaY < 0) {
         this.autoScroll.handleWheelIntent(event.deltaY);
         messages.scrollTop += event.deltaY;
+        this.autoScroll.syncBottomState();
       } else if (event.deltaY > 0) {
         messages.scrollTop += event.deltaY;
         this.autoScroll.handleWheelIntent(event.deltaY);
@@ -772,13 +788,24 @@ export class LocalMindApp {
     });
   }
 
+  private handleScrollToBottomClick() {
+    this.clearPendingScrollAndHighlight();
+    this.autoScroll.scrollToBottom({ force: true, behavior: 'smooth' });
+  }
+
   private syncAutoScroll() {
-    const container = this.el.shadowRoot?.querySelector<HTMLElement>('.messages') ?? null;
-    const content = container?.querySelector<HTMLElement>('.messages-content') ?? null;
-    this.autoScroll.attach(container, content);
-    this.autoScroll.setActive(
-      Boolean(this.requestIsPending || this.isWritingAnswer || state.activeWorkflowId || state.isCompacting),
-    );
+    this.isSyncingAfterRender = true;
+    try {
+      const container = this.el.shadowRoot?.querySelector<HTMLElement>('.messages') ?? null;
+      const content = container?.querySelector<HTMLElement>('.messages-content') ?? null;
+      this.autoScroll.attach(container, content);
+      this.autoScroll.setActive(
+        Boolean(this.requestIsPending || this.isWritingAnswer || state.activeWorkflowId || state.isCompacting),
+      );
+      this.autoScroll.syncBottomState();
+    } finally {
+      this.isSyncingAfterRender = false;
+    }
   }
 
   componentDidRender() {
@@ -794,6 +821,7 @@ export class LocalMindApp {
   }
 
   componentWillLoad() {
+    this.isDisconnected = false;
     chatService.setScrollController(this.autoScroll);
     this.isCurrentlyHolidaySeason = isHolidaySeason();
     this.seasonCheckInterval = setInterval(this.boundSeasonCheck, 60 * 60 * 1000);
@@ -944,6 +972,7 @@ export class LocalMindApp {
   }
 
   disconnectedCallback() {
+    this.isDisconnected = true;
     if (this.pollInterval) {
       clearInterval(this.pollInterval);
     }
@@ -1132,6 +1161,7 @@ export class LocalMindApp {
     const hasActiveWorkflowDisplay =
       Boolean(state.activeWorkflowId) && displayableMessages.some(message => message.workflowId === state.activeWorkflowId);
     const showPendingPlaceholder = isCompacting || (this.requestIsPending && !hasActiveWorkflowDisplay);
+    const showScrollToBottom = !this.isAtBottom && displayableMessages.length > 0;
     const controlsDisabled = this.requestIsPending || this.isWritingAnswer || isCompacting;
     const snowfallActive =
       settingsState.snowfallMode === 'always'
@@ -1230,6 +1260,39 @@ export class LocalMindApp {
                   {displayableMessages.length > 0 && <div class="bottom-fade"></div>}
                 </div>
               </div>
+              {displayableMessages.length > 0 && (
+                <div class="scroll-to-bottom-layer">
+                  <div
+                    class={{ 'scroll-to-bottom-anchor': true, visible: showScrollToBottom }}
+                    aria-hidden={showScrollToBottom ? undefined : 'true'}
+                  >
+                    <sl-tooltip content="Scroll to bottom" placement="top-end" disabled={!showScrollToBottom}>
+                      <button
+                        type="button"
+                        class="scroll-to-bottom-button"
+                        tabIndex={showScrollToBottom ? 0 : -1}
+                        disabled={!showScrollToBottom}
+                        aria-label="Scroll to bottom"
+                        onClick={() => this.handleScrollToBottomClick()}
+                      >
+                        <svg
+                          class="scroll-to-bottom-icon"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="2"
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                          aria-hidden="true"
+                        >
+                          <path d="M12 5v14" />
+                          <path d="m19 12-7 7-7-7" />
+                        </svg>
+                      </button>
+                    </sl-tooltip>
+                  </div>
+                </div>
+              )}
               <localmind-composer
                 models={this.models}
                 selectedModel={this.selectedModel}

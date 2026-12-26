@@ -3,6 +3,8 @@ import {
   AT_BOTTOM_REENABLE_THRESHOLD_PX,
   ChatAutoScrollController,
   POST_ACTIVE_SETTLE_MS,
+  SMOOTH_SCROLL_IDLE_TIMEOUT_MS,
+  SMOOTH_SCROLL_INITIAL_TIMEOUT_MS,
 } from './chat-auto-scroll';
 
 interface FakeScrollContainer extends HTMLElement {
@@ -625,8 +627,202 @@ describe('ChatAutoScrollController', () => {
 
     controller.destroy();
     expect(container.listenerCount('scroll')).toBe(0);
+    expect(container.listenerCount('scrollend')).toBe(0);
     expect(container.listenerCount('wheel')).toBe(0);
     expect(fakeWindow.listenerCount('keydown')).toBe(0);
     expect(resizeCallbacks).toHaveLength(0);
+  });
+
+  it('tracks isAtBottom across scroll, idle content growth, active streaming, and detach', () => {
+    const changes: boolean[] = [];
+    const controller = new ChatAutoScrollController({
+      onAtBottomChange: atBottom => changes.push(atBottom),
+    });
+    const { container, content, setScrollHeight } = createFakeContainer({
+      scrollHeight: 1500,
+      clientHeight: 500,
+      scrollTop: 1000,
+    });
+
+    controller.attach(container, content);
+    expect(controller.isAtBottom()).toBe(true);
+    expect(changes).toEqual([]);
+
+    // Scrolling up within threshold keeps isAtBottom true.
+    container.scrollTop = 1000 - AT_BOTTOM_REENABLE_THRESHOLD_PX;
+    container.dispatchEvent(createFakeEvent('scroll', { target: container }));
+    expect(controller.isAtBottom()).toBe(true);
+    expect(changes).toEqual([]);
+
+    // Scrolling past threshold flips isAtBottom to false.
+    container.scrollTop = 1000 - (AT_BOTTOM_REENABLE_THRESHOLD_PX + 20);
+    container.dispatchEvent(createFakeEvent('scroll', { target: container }));
+    expect(controller.isAtBottom()).toBe(false);
+    expect(changes).toEqual([false]);
+
+    // Scrolling further up does not emit duplicate callbacks.
+    container.scrollTop = 400;
+    container.dispatchEvent(createFakeEvent('scroll', { target: container }));
+    expect(controller.isAtBottom()).toBe(false);
+    expect(changes).toEqual([false]);
+
+    // Scrolling back into bottom zone flips isAtBottom back to true.
+    container.scrollTop = 1000 - (AT_BOTTOM_REENABLE_THRESHOLD_PX - 10);
+    container.dispatchEvent(createFakeEvent('scroll', { target: container }));
+    expect(controller.isAtBottom()).toBe(true);
+    expect(changes).toEqual([false, true]);
+
+    // Expanding content while idle pushes bottom away -> isAtBottom becomes false.
+    setScrollHeight(1800);
+    triggerResize();
+    expect(controller.isAtBottom()).toBe(false);
+    expect(changes).toEqual([false, true, false]);
+
+    // Shrinking content back -> isAtBottom becomes true.
+    setScrollHeight(1500);
+    triggerResize();
+    expect(controller.isAtBottom()).toBe(true);
+    expect(changes).toEqual([false, true, false, true]);
+
+    // While actively streaming and auto-following, growth before next frame must not flicker false.
+    controller.setActive(true);
+    flushAnimationFrames();
+    setScrollHeight(1900);
+    controller.syncBottomState();
+    expect(controller.isAtBottom()).toBe(true);
+    expect(changes).toEqual([false, true, false, true]);
+
+    // Detaching while scrolled up resets isAtBottom to true.
+    container.dispatchEvent(createFakeEvent('wheel', { deltaY: -300, target: container }));
+    container.scrollTop = 600;
+    container.dispatchEvent(createFakeEvent('scroll', { target: container }));
+    expect(controller.isAtBottom()).toBe(false);
+
+    controller.detach();
+    expect(controller.isAtBottom()).toBe(true);
+    expect(changes).toEqual([false, true, false, true, false, true]);
+
+    controller.destroy();
+  });
+
+  it('smoothly scrolls to bottom, preserves smooth animation during streaming, and catches up on scrollend', () => {
+    const changes: boolean[] = [];
+    const controller = new ChatAutoScrollController({
+      onAtBottomChange: atBottom => changes.push(atBottom),
+    });
+    const { container, content, setScrollHeight } = createFakeContainer({
+      scrollHeight: 2000,
+      clientHeight: 500,
+      scrollTop: 1500,
+    });
+    const scrollToSpy = jest.fn();
+    (container as any).scrollTo = scrollToSpy;
+
+    controller.attach(container, content);
+    controller.setActive(true);
+    flushAnimationFrames();
+
+    // User scrolls up to read earlier messages while streaming.
+    container.dispatchEvent(createFakeEvent('wheel', { deltaY: -600, target: container }));
+    container.scrollTop = 900;
+    container.dispatchEvent(createFakeEvent('scroll', { target: container }));
+    expect(controller.isAutoScrollEnabled()).toBe(false);
+    expect(controller.isAtBottom()).toBe(false);
+
+    // User clicks Scroll to bottom -> smooth scroll begins and auto-scroll re-enables.
+    controller.scrollToBottom({ force: true, behavior: 'smooth' });
+    expect(controller.isAutoScrollEnabled()).toBe(true);
+    expect(scrollToSpy).toHaveBeenCalledWith({ top: 1500, behavior: 'smooth' });
+    expect(controller.isAtBottom()).toBe(false);
+
+    // Streaming adds more content mid-animation -> must NOT abruptly overwrite scrollTop!
+    setScrollHeight(2250);
+    triggerResize();
+    controller.scrollToBottom();
+    flushAnimationFrames();
+    expect(container.scrollTop).toBe(900);
+
+    // Smooth scroll animates downward toward the original target (1500), then finishes with scrollend.
+    container.scrollTop = 1200;
+    container.dispatchEvent(createFakeEvent('scroll', { target: container }));
+    container.scrollTop = 1500;
+    container.dispatchEvent(createFakeEvent('scroll', { target: container }));
+    container.dispatchEvent(createFakeEvent('scrollend', { target: container }));
+
+    // After scrollend, controller catches up to the new bottom (1750) and stays pinned.
+    flushAnimationFrames();
+    expect(container.scrollTop).toBe(1750);
+    expect(controller.isAtBottom()).toBe(true);
+
+    setScrollHeight(2400);
+    triggerResize();
+    expect(container.scrollTop).toBe(1900);
+
+    controller.destroy();
+  });
+
+  it('cancels smooth scroll on upward user wheel and supports fallback timer when scrollend is absent', () => {
+    jest.useFakeTimers({
+      doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask', 'requestAnimationFrame', 'cancelAnimationFrame'],
+    });
+    const controller = new ChatAutoScrollController();
+    const { container, content, setScrollHeight } = createFakeContainer({
+      scrollHeight: 2000,
+      clientHeight: 500,
+      scrollTop: 500,
+    });
+    const scrollToSpy = jest.fn();
+    (container as any).scrollTo = scrollToSpy;
+
+    controller.attach(container, content);
+    controller.setActive(true);
+    controller.pauseAutoScroll();
+
+    // Start smooth scroll, then interrupt with upward wheel mid-flight.
+    controller.scrollToBottom({ force: true, behavior: 'smooth' });
+    expect(controller.isAutoScrollEnabled()).toBe(true);
+
+    container.dispatchEvent(createFakeEvent('wheel', { deltaY: -80, target: container }));
+    expect(controller.isAutoScrollEnabled()).toBe(false);
+    expect(controller.isAtBottom()).toBe(false);
+
+    // Fallback timer must NOT snap back to bottom after user interrupted.
+    jest.advanceTimersByTime(SMOOTH_SCROLL_INITIAL_TIMEOUT_MS + 50);
+    flushAnimationFrames();
+    expect(container.scrollTop).toBe(500);
+
+    // Trigger smooth scroll again without firing scrollend -> idle timeout finishes and catches up.
+    controller.scrollToBottom({ force: true, behavior: 'smooth' });
+    setScrollHeight(2100);
+    container.scrollTop = 1300;
+    container.dispatchEvent(createFakeEvent('scroll', { target: container }));
+    jest.advanceTimersByTime(SMOOTH_SCROLL_IDLE_TIMEOUT_MS + 20);
+    flushAnimationFrames();
+    expect(container.scrollTop).toBe(1600);
+    expect(controller.isAtBottom()).toBe(true);
+
+    controller.destroy();
+  });
+
+  it('falls back to instant scroll when prefers-reduced-motion is enabled', () => {
+    const controller = new ChatAutoScrollController();
+    const { container, content } = createFakeContainer({
+      scrollHeight: 2000,
+      clientHeight: 500,
+      scrollTop: 400,
+    });
+    const scrollToSpy = jest.fn();
+    (container as any).scrollTo = scrollToSpy;
+    (fakeWindow as any).matchMedia = jest.fn(() => ({ matches: true }));
+
+    controller.attach(container, content);
+    expect(controller.isAtBottom()).toBe(false);
+
+    controller.scrollToBottom({ force: true, behavior: 'smooth' });
+    expect(scrollToSpy).not.toHaveBeenCalled();
+    expect(container.scrollTop).toBe(1500);
+    expect(controller.isAtBottom()).toBe(true);
+
+    controller.destroy();
   });
 });
