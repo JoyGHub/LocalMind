@@ -141,4 +141,92 @@ describe('localmind-work-summary', () => {
     expect(rows[1].textContent).toContain('Searched for x · failed');
     expect(rows[2].textContent).toContain('Ran JavaScript · denied');
   });
+
+  it('inlines a single completed thinking step without a nested toggle row', async () => {
+    const page = await newSpecPage({
+      components: [LocalMindWorkSummary, LocalMindAgentStatus],
+      html: '<localmind-work-summary></localmind-work-summary>',
+    });
+    const el = page.root as WorkSummaryEl;
+    el.steps = [{ kind: 'thinking', key: 'a1:0', content: 'Simple greeting.', durationMs: 2000, live: false }];
+    el.isLive = false;
+    el.doneLabel = 'Thought for 2s';
+    await page.waitForChanges();
+
+    const header = el.shadowRoot!.querySelector<HTMLButtonElement>('.work-header')!;
+    const stepsInner = el.shadowRoot!.querySelector('.steps-inner')!;
+    expect(stepsInner.classList.contains('is-single-thinking')).toBe(true);
+    expect(stepsInner.querySelector('.step-row')).toBeNull();
+    expect(stepsInner.querySelector('.thinking-detail')?.innerHTML).toBe('Simple greeting.');
+    expect(header.getAttribute('aria-expanded')).toBe('false');
+
+    header.click();
+    await page.waitForChanges();
+
+    expect(header.getAttribute('aria-expanded')).toBe('true');
+    expect(el.shadowRoot!.querySelector('.steps-collapse')?.getAttribute('data-open')).toBe('true');
+    expect(stepsInner.querySelector('.step-row')).toBeNull();
+  });
+
+  it('inlines a live single thinking step and switches to step rows when another step arrives', async () => {
+    const page = await newSpecPage({
+      components: [LocalMindWorkSummary, LocalMindAgentStatus],
+      html: '<localmind-work-summary></localmind-work-summary>',
+    });
+    const el = page.root as WorkSummaryEl;
+    el.steps = [{ kind: 'thinking', key: 'a1:0', content: 'Reasoning...', live: true }];
+    el.isLive = true;
+    el.liveLabelKey = 'thinking';
+    el.liveLabel = [{ text: 'Thinking…' }];
+    await page.waitForChanges();
+
+    el.shadowRoot!.querySelector<HTMLButtonElement>('.work-header')!.click();
+    await page.waitForChanges();
+
+    let stepsInner = el.shadowRoot!.querySelector('.steps-inner')!;
+    expect(stepsInner.classList.contains('is-single-thinking')).toBe(true);
+    expect(stepsInner.querySelector('.step-row')).toBeNull();
+    expect(stepsInner.querySelector('.thinking-detail')?.innerHTML).toBe('Reasoning...');
+
+    const assistantMsg = { id: 'a1', role: 'assistant' as const, content: '', timestamp: 1 };
+    el.steps = [
+      { kind: 'thinking', key: 'a1:0', content: 'Reasoning...', durationMs: 1500, live: false },
+      {
+        kind: 'tool',
+        key: 'a1:1',
+        call: { function: { name: 'search_web', arguments: { query: 'test' } } },
+        assistantMessage: assistantMsg,
+        callIndex: 0,
+        state: 'running',
+      },
+    ];
+    await page.waitForChanges();
+
+    stepsInner = el.shadowRoot!.querySelector('.steps-inner')!;
+    expect(stepsInner.classList.contains('is-single-thinking')).toBe(false);
+    expect(stepsInner.querySelectorAll('.step')).toHaveLength(2);
+    expect(stepsInner.querySelector('.step-row')?.textContent).toContain('Thought for 2s');
+  });
+
+  it('keeps nested rows when there are multiple thinking-only steps', async () => {
+    const page = await newSpecPage({
+      components: [LocalMindWorkSummary, LocalMindAgentStatus],
+      html: '<localmind-work-summary></localmind-work-summary>',
+    });
+    const el = page.root as WorkSummaryEl;
+    el.steps = [
+      { kind: 'thinking', key: 'a1:0', content: 'First thought', durationMs: 3000, live: false },
+      { kind: 'thinking', key: 'a1:1', content: 'Second thought', durationMs: 4000, live: false },
+    ];
+    el.isLive = false;
+    el.doneLabel = 'Thought for 7s';
+    await page.waitForChanges();
+
+    const stepsInner = el.shadowRoot!.querySelector('.steps-inner')!;
+    expect(stepsInner.classList.contains('is-single-thinking')).toBe(false);
+    const rows = stepsInner.querySelectorAll('.step-row');
+    expect(rows).toHaveLength(2);
+    expect(rows[0].textContent).toContain('Thought for 3s');
+    expect(rows[1].textContent).toContain('Thought for 4s');
+  });
 });

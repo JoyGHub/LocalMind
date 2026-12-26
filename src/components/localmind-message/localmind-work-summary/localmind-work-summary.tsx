@@ -206,6 +206,7 @@ export class LocalMindWorkSummary {
 
   render() {
     const hasSteps = this.steps.length > 0;
+    const singleThinkingStep = this.steps.length === 1 && this.steps[0].kind === 'thinking' ? this.steps[0] : null;
     const statusLabel: StatusPart[] = this.isLive ? this.liveLabel : [{ text: this.doneLabel }];
     const statusKey = this.isLive ? this.liveLabelKey : 'done';
     const isExpanded = hasSteps && this.expanded;
@@ -226,12 +227,18 @@ export class LocalMindWorkSummary {
               {hasSteps && <sl-icon name="chevron-right" class="chevron" aria-hidden="true"></sl-icon>}
             </button>
             <div class="steps-collapse" data-open={String(isExpanded)} aria-hidden={isExpanded ? undefined : 'true'}>
-              <div class="steps-inner" id={this.stepsId}>
-                {this.steps.map(step => {
-                  if (step.kind === 'thinking') return this.renderThinkingStep(step);
-                  if (step.kind === 'text') return this.renderTextStep(step);
-                  return this.renderToolStep(step);
-                })}
+              <div class={{ 'steps-inner': true, 'is-single-thinking': Boolean(singleThinkingStep) }} id={this.stepsId}>
+                {singleThinkingStep ? (
+                  <div class="step-detail">
+                    <div class="thinking-detail" innerHTML={MarkdownService.render(singleThinkingStep.content)}></div>
+                  </div>
+                ) : (
+                  this.steps.map(step => {
+                    if (step.kind === 'thinking') return this.renderThinkingStep(step);
+                    if (step.kind === 'text') return this.renderTextStep(step);
+                    return this.renderToolStep(step);
+                  })
+                )}
               </div>
             </div>
           </div>

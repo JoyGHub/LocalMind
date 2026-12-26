@@ -240,4 +240,33 @@ describe('workflow-view', () => {
     const betweenRoundsView = buildWorkflowView([round, doneMsg], [round, doneMsg], { isLive: true, projectSourcesCount: 0 });
     expect(getLiveActivity(betweenRoundsView, round)).toEqual({ kind: 'thinking' });
   });
+
+  it('uses workDurationMs without falling back to generationStats.totalDurationSeconds', () => {
+    const searchCall: ToolCall = { function: { name: 'search_web', arguments: { query: 'test' } } };
+    const toolRound: Message = {
+      id: 'a1',
+      role: 'assistant',
+      content: '',
+      timestamp: 1,
+      workflowId: 'wf-1',
+      tool_calls: [searchCall],
+      generationStats: { model: 'test-model', toolSchemaCount: 1, toolCalls: 1, totalDurationSeconds: 12, agentRounds: 2 },
+    };
+    const toolView = buildWorkflowView([toolRound], [toolRound], { isLive: false, projectSourcesCount: 0 });
+    expect(getWorkDoneLabel(toolView, toolRound)).toBe('Worked');
+    expect(getWorkDoneLabel(toolView, { ...toolRound, workDurationMs: 5_000 })).toBe('Worked for 5s');
+
+    const thinkingOnly: Message = {
+      id: 'a2',
+      role: 'assistant',
+      content: 'Done',
+      timestamp: 2,
+      workflowId: 'wf-2',
+      parts: [{ type: 'thinking', content: 'Hmm' }],
+      generationStats: { model: 'test-model', toolSchemaCount: 0, toolCalls: 0, totalDurationSeconds: 9, agentRounds: 2 },
+    };
+    const thinkingView = buildWorkflowView([thinkingOnly], [thinkingOnly], { isLive: false, projectSourcesCount: 0 });
+    expect(getWorkDoneLabel(thinkingView, thinkingOnly)).toBe('Thought');
+    expect(getWorkDoneLabel(thinkingView, { ...thinkingOnly, workDurationMs: 3_000 })).toBe('Thought for 3s');
+  });
 });

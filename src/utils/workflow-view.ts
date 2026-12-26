@@ -301,19 +301,15 @@ export function getLiveActivity(view: WorkflowView, lastRound: Message | undefin
 export function getWorkDoneLabel(view: WorkflowView, displayMessage: Message): string {
   if (view.steps.length === 0) return '';
 
-  const fallbackWorkflowDurationMs =
+  const workflowDurationMs =
     typeof displayMessage.workDurationMs === 'number' && Number.isFinite(displayMessage.workDurationMs)
       ? displayMessage.workDurationMs
-      : displayMessage.generationStats?.totalDurationSeconds !== undefined &&
-          Number.isFinite(displayMessage.generationStats.totalDurationSeconds) &&
-          ((displayMessage.generationStats.agentRounds ?? 0) > 1 || view.steps.some(step => step.kind === 'tool'))
-        ? displayMessage.generationStats.totalDurationSeconds * 1000
-        : undefined;
+      : undefined;
 
   if (view.hasToolOrTextSteps) {
-    return fallbackWorkflowDurationMs !== undefined ? `Worked for ${formatWorkDuration(fallbackWorkflowDurationMs)}` : 'Worked';
+    return workflowDurationMs !== undefined ? `Worked for ${formatWorkDuration(workflowDurationMs)}` : 'Worked';
   }
 
-  const thinkingMs = view.thinkingDurationMs ?? fallbackWorkflowDurationMs;
+  const thinkingMs = view.thinkingDurationMs ?? workflowDurationMs;
   return thinkingMs !== undefined ? `Thought for ${formatWorkDuration(thinkingMs)}` : 'Thought';
 }

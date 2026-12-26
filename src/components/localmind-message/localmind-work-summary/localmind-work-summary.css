@@ -82,6 +82,10 @@
   padding-left: 14px;
 }
 
+.steps-inner.is-single-thinking {
+  padding-left: 0;
+}
+
 .detail-inner {
   overflow: hidden;
 }
