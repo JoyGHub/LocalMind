@@ -26,9 +26,18 @@ function getMimeType(format: ImageDownloadFormat): string {
   }
 }
 
-export async function downloadImageAsFormat(url: string, format: ImageDownloadFormat, fileName?: string): Promise<void> {
+async function convertImageToBlob(url: string, format: ImageDownloadFormat): Promise<Blob | null> {
   const response = await fetch(url);
+  if (!response.ok) {
+    throw new Error(`Failed to fetch image (${response.status})`);
+  }
   const blob = await response.blob();
+  const mimeType = getMimeType(format);
+
+  if (format === 'png' && blob.type === 'image/png') {
+    return blob;
+  }
+
   const objectUrl = URL.createObjectURL(blob);
 
   try {
@@ -46,7 +55,7 @@ export async function downloadImageAsFormat(url: string, format: ImageDownloadFo
     canvas.height = img.naturalHeight || img.height;
 
     const ctx = canvas.getContext('2d');
-    if (!ctx) return;
+    if (!ctx) return null;
 
     if (format === 'jpg') {
       ctx.fillStyle = '#ffffff';
@@ -55,22 +64,39 @@ export async function downloadImageAsFormat(url: string, format: ImageDownloadFo
 
     ctx.drawImage(img, 0, 0);
 
-    const mimeType = getMimeType(format);
     const quality = format === 'png' ? undefined : 0.92;
+    return await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, mimeType, quality));
+  } finally {
+    URL.revokeObjectURL(objectUrl);
+  }
+}
 
-    const convertedBlob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, mimeType, quality));
+export async function downloadImageAsFormat(url: string, format: ImageDownloadFormat, fileName?: string): Promise<void> {
+  const convertedBlob = await convertImageToBlob(url, format);
+  if (!convertedBlob) return;
 
-    if (!convertedBlob) return;
-
-    const downloadUrl = URL.createObjectURL(convertedBlob);
+  const downloadUrl = URL.createObjectURL(convertedBlob);
+  try {
     const link = document.createElement('a');
     link.href = downloadUrl;
     link.download = `${getBaseFileName(fileName)}.${format}`;
     document.body.appendChild(link);
     link.click();
     link.remove();
-    URL.revokeObjectURL(downloadUrl);
   } finally {
-    URL.revokeObjectURL(objectUrl);
+    URL.revokeObjectURL(downloadUrl);
   }
+}
+
+export async function copyImageToClipboard(url: string): Promise<void> {
+  if (typeof navigator === 'undefined' || !navigator.clipboard?.write || typeof ClipboardItem === 'undefined') {
+    throw new Error('Image copy is not supported in this browser');
+  }
+
+  const pngBlob = await convertImageToBlob(url, 'png');
+  if (!pngBlob) {
+    throw new Error('Failed to prepare image for clipboard');
+  }
+
+  await navigator.clipboard.write([new ClipboardItem({ 'image/png': pngBlob })]);
 }

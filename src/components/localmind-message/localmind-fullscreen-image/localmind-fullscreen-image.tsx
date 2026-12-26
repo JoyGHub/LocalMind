@@ -1,5 +1,14 @@
 import { Component, Event, EventEmitter, h, Listen, Prop, State } from '@stencil/core';
-import { downloadImageAsFormat, ImageDownloadFormat } from '../../../utils/image-download';
+import { copyImageToClipboard, downloadImageAsFormat, ImageDownloadFormat } from '../../../utils/image-download';
+
+const IMAGE_DOWNLOAD_FORMATS: ImageDownloadFormat[] = ['png', 'jpg', 'webp', 'bmp', 'gif', 'ico'];
+
+type ToastVariant = 'success' | 'error';
+
+interface FullscreenToast {
+  variant: ToastVariant;
+  message: string;
+}
 
 @Component({
   tag: 'localmind-fullscreen-image',
@@ -17,13 +26,17 @@ export class LocalMindFullscreenImage {
   @State() panX = 0;
   @State() panY = 0;
   @State() isDragging = false;
+  @State() toast: FullscreenToast | null = null;
 
+  dropdownEl?: HTMLElement & { open?: boolean; hide?: () => Promise<void> | void };
   menuEl!: HTMLElement;
   stageEl!: HTMLElement;
   minScale = 0.25;
   maxScale = 5;
   scaleStep = 0.15;
   private dragStart?: { pointerId: number; x: number; y: number; panX: number; panY: number };
+  private toastTimer?: ReturnType<typeof setTimeout>;
+  private isDisconnected = false;
 
   componentDidLoad() {
     if (this.menuEl) {
@@ -32,16 +45,57 @@ export class LocalMindFullscreenImage {
   }
 
   disconnectedCallback() {
+    this.isDisconnected = true;
+    if (this.toastTimer) {
+      clearTimeout(this.toastTimer);
+      this.toastTimer = undefined;
+    }
     if (this.menuEl) {
       this.menuEl.removeEventListener('sl-select', this.boundHandleMenuSelect);
     }
   }
 
+  private showToast(variant: ToastVariant, message: string, durationMs = 2500) {
+    if (this.isDisconnected) return;
+    if (this.toastTimer) {
+      clearTimeout(this.toastTimer);
+    }
+    this.toast = { variant, message };
+    this.toastTimer = setTimeout(() => {
+      this.toastTimer = undefined;
+      if (!this.isDisconnected) {
+        this.toast = null;
+      }
+    }, durationMs);
+  }
+
+  private async handleCopyImage() {
+    this.dropdownEl?.hide?.();
+    try {
+      await copyImageToClipboard(this.src);
+      this.showToast('success', 'Image copied to clipboard');
+    } catch {
+      this.showToast('error', 'Failed to copy image', 3000);
+    }
+  }
+
   boundHandleMenuSelect = (event: Event) => {
-    const customEvent = event as CustomEvent<{ item: { value?: string } }>;
-    const format = customEvent.detail?.item?.value as ImageDownloadFormat | undefined;
-    if (!format) return;
-    downloadImageAsFormat(this.src, format, this.fileName);
+    const customEvent = event as CustomEvent<{ item?: { value?: string; disabled?: boolean } }>;
+    const item = customEvent.detail?.item;
+    if (!item || item.disabled) return;
+
+    const value = item.value;
+    if (!value) return;
+
+    if (value === 'copy') {
+      void this.handleCopyImage();
+      return;
+    }
+
+    if (IMAGE_DOWNLOAD_FORMATS.includes(value as ImageDownloadFormat)) {
+      this.dropdownEl?.hide?.();
+      void downloadImageAsFormat(this.src, value as ImageDownloadFormat, this.fileName);
+    }
   };
 
   handleWheel = (event: WheelEvent) => {
@@ -83,6 +137,10 @@ export class LocalMindFullscreenImage {
   handleKeyDown(event: KeyboardEvent) {
     if (event.key === 'Escape' && !event.defaultPrevented) {
       event.preventDefault();
+      if (this.dropdownEl?.open) {
+        this.dropdownEl.hide?.();
+        return;
+      }
       this.closeFullscreen.emit();
     }
   }
@@ -93,7 +151,7 @@ export class LocalMindFullscreenImage {
     }
   };
 
-  handleDownloadTriggerClick = (event: MouseEvent) => {
+  handleActionsClick = (event: MouseEvent) => {
     event.stopPropagation();
   };
 
@@ -121,25 +179,61 @@ export class LocalMindFullscreenImage {
 
         <div class="zoom-indicator">{zoomPercent}%</div>
 
-        <button class="fullscreen-close-button" type="button" aria-label="Close fullscreen" onClick={() => this.closeFullscreen.emit()}>
-          <sl-icon name="x"></sl-icon>
-        </button>
-
-        <div class="fullscreen-download-control" onClick={this.handleDownloadTriggerClick}>
-          <sl-dropdown placement="top-end" hoist>
-            <span slot="trigger" class="download-icon-trigger" role="button" tabindex={0} aria-label="Download image">
-              <sl-icon name="download"></sl-icon>
-            </span>
+        <div class="fullscreen-top-actions" onClick={this.handleActionsClick}>
+          <sl-dropdown
+            class="fullscreen-actions-dropdown"
+            placement="bottom-end"
+            hoist
+            ref={(el: any) => (this.dropdownEl = el)}
+          >
+            <button
+              slot="trigger"
+              type="button"
+              class="fullscreen-action-button"
+              aria-label="Image options"
+            >
+              <sl-icon name="three-dots-vertical"></sl-icon>
+            </button>
             <sl-menu ref={(el: any) => (this.menuEl = el as any)}>
-              <sl-menu-item value="png">PNG</sl-menu-item>
-              <sl-menu-item value="jpg">JPG</sl-menu-item>
-              <sl-menu-item value="webp">WEBP</sl-menu-item>
-              <sl-menu-item value="bmp">BMP</sl-menu-item>
-              <sl-menu-item value="gif">GIF</sl-menu-item>
-              <sl-menu-item value="ico">ICO</sl-menu-item>
+              <sl-menu-item value="share" disabled>
+                <sl-icon slot="prefix" name="share"></sl-icon>
+                Share
+              </sl-menu-item>
+              <sl-menu-item value="copy">
+                <sl-icon slot="prefix" name="copy"></sl-icon>
+                Copy
+              </sl-menu-item>
+              <sl-menu-item>
+                <sl-icon slot="prefix" name="download"></sl-icon>
+                Download
+                <sl-menu slot="submenu">
+                  {IMAGE_DOWNLOAD_FORMATS.map(format => (
+                    <sl-menu-item value={format}>{format.toUpperCase()}</sl-menu-item>
+                  ))}
+                </sl-menu>
+              </sl-menu-item>
             </sl-menu>
           </sl-dropdown>
+
+          <button class="fullscreen-close-button" type="button" aria-label="Close fullscreen" onClick={() => this.closeFullscreen.emit()}>
+            <sl-icon name="x"></sl-icon>
+          </button>
         </div>
+
+        {this.toast && (
+          <div
+            class={{
+              'fullscreen-toast': true,
+              'is-success': this.toast.variant === 'success',
+              'is-error': this.toast.variant === 'error',
+            }}
+            role="status"
+            aria-live="polite"
+          >
+            <sl-icon name={this.toast.variant === 'success' ? 'check-circle' : 'exclamation-triangle'}></sl-icon>
+            <span>{this.toast.message}</span>
+          </div>
+        )}
       </div>
     );
   }
