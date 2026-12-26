@@ -1,7 +1,7 @@
 .fullscreen-backdrop {
   position: fixed;
   inset: 0;
-  z-index: 9999;
+  z-index: 10000;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -52,7 +52,8 @@
 .zoom-indicator {
   position: fixed;
   top: 20px;
-  right: 20px;
+  left: 50%;
+  transform: translateX(-50%);
   padding: 6px 12px;
   border-radius: 999px;
   background: var(--lm-overlay-scrim);
@@ -61,9 +62,17 @@
   font-weight: 600;
 }
 
+.fullscreen-top-actions {
+  position: fixed;
+  top: 20px;
+  right: 20px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
 .fullscreen-close-button,
 .fullscreen-download-button {
-  position: fixed;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -82,16 +91,6 @@
 .fullscreen-download-button:focus-visible {
   outline: 2px solid var(--lm-accent-text);
   outline-offset: 3px;
-}
-
-.fullscreen-close-button {
-  top: 20px;
-  left: 20px;
-}
-
-.fullscreen-download-button {
-  right: 20px;
-  bottom: 20px;
 }
 
 .fullscreen-close-button:hover,

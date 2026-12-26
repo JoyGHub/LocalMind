@@ -743,6 +743,7 @@ declare global {
         "continueWorkflowRequested": { assistantMessageId: string };
         "editUserMessageEvent": { messageId: string; content: string };
         "fullscreenImageRequested": { src: string; alt: string; fileName?: string };
+        "fullscreenDiagramRequested": { svg: string; title: string; fileName?: string };
     }
     interface HTMLLocalmindMessageElement extends Components.LocalmindMessage, HTMLStencilElement {
         addEventListener<K extends keyof HTMLLocalmindMessageElementEventMap>(type: K, listener: (this: HTMLLocalmindMessageElement, ev: LocalmindMessageCustomEvent<HTMLLocalmindMessageElementEventMap[K]>) => any, options?: boolean | AddEventListenerOptions): void;
@@ -1427,6 +1428,7 @@ declare namespace LocalJSX {
         "message": Message;
         "onContinueWorkflowRequested"?: (event: LocalmindMessageCustomEvent<{ assistantMessageId: string }>) => void;
         "onEditUserMessageEvent"?: (event: LocalmindMessageCustomEvent<{ messageId: string; content: string }>) => void;
+        "onFullscreenDiagramRequested"?: (event: LocalmindMessageCustomEvent<{ svg: string; title: string; fileName?: string }>) => void;
         "onFullscreenImageRequested"?: (event: LocalmindMessageCustomEvent<{ src: string; alt: string; fileName?: string }>) => void;
         "projectSourcesCount"?: number;
         "workflowMessages"?: Message[];

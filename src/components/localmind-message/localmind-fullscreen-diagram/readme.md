@@ -25,12 +25,12 @@
 
 ### Used by
 
- - [localmind-message](..)
+ - [localmind-app](../../localmind-app)
 
 ### Graph
 ```mermaid
 graph TD;
-  localmind-message --> localmind-fullscreen-diagram
+  localmind-app --> localmind-fullscreen-diagram
   style localmind-fullscreen-diagram fill:#f9f,stroke:#333,stroke-width:4px
 ```
 

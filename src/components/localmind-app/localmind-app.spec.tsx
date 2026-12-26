@@ -124,6 +124,7 @@ import { imageGenService } from '../../services/image-gen.service';
 import { upscalerService } from '../../services/upscaler.service';
 import { LocalMindApp } from './localmind-app';
 import { LocalMindFullscreenImage } from '../localmind-message/localmind-fullscreen-image/localmind-fullscreen-image';
+import { LocalMindFullscreenDiagram } from '../localmind-message/localmind-fullscreen-diagram/localmind-fullscreen-diagram';
 import { storeService } from '../../store/store';
 import { settingsService, settingsState } from '../../services/settings.service';
 import { ollamaService } from '../../services/ollama.service';
@@ -626,6 +627,46 @@ describe('LocalMindApp tool-enabled prompts', () => {
     viewer!.dispatchEvent(new CustomEvent('closeFullscreen'));
     await page.waitForChanges();
     expect(page.root!.shadowRoot!.querySelector('localmind-fullscreen-image')).toBeNull();
+
+    app.disconnectedCallback();
+  });
+
+  it('renders localmind-fullscreen-diagram at the app root level and closes it on Escape or closeFullscreen', async () => {
+    const page = await newSpecPage({
+      components: [LocalMindApp, LocalMindFullscreenDiagram],
+      html: '<localmind-app></localmind-app>',
+    });
+    const app = page.rootInstance as LocalMindApp;
+
+    page.root!.dispatchEvent(
+      new CustomEvent('fullscreenDiagramRequested', {
+        bubbles: true,
+        composed: true,
+        detail: {
+          svg: '<svg class="rendered-diagram"><rect width="10" height="10"></rect></svg>',
+          title: 'Service architecture',
+          fileName: 'Service architecture',
+        },
+      }),
+    );
+    await page.waitForChanges();
+
+    const viewer = page.root!.shadowRoot!.querySelector('.wrapper > localmind-fullscreen-diagram') as (HTMLElement & {
+      svg: string;
+      diagramTitle: string;
+      fileName?: string;
+    }) | null;
+    expect(viewer).not.toBeNull();
+    expect(viewer!.svg).toContain('<svg class="rendered-diagram">');
+    expect(viewer!.diagramTitle).toBe('Service architecture');
+    expect(viewer!.fileName).toBe('Service architecture');
+    expect(viewer!.shadowRoot!.querySelector('.fullscreen-diagram svg.rendered-diagram')).not.toBeNull();
+
+    const escapeEvent = new KeyboardEvent('keydown', { key: 'Escape', cancelable: true });
+    page.win.dispatchEvent(escapeEvent);
+    await page.waitForChanges();
+    expect(escapeEvent.defaultPrevented).toBe(true);
+    expect(page.root!.shadowRoot!.querySelector('localmind-fullscreen-diagram')).toBeNull();
 
     app.disconnectedCallback();
   });

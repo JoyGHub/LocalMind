@@ -30,11 +30,11 @@ export class LocalMindMessage {
   @Event({ bubbles: true, composed: true }) continueWorkflowRequested!: EventEmitter<{ assistantMessageId: string }>;
 
   @State() isHovered = false;
-  @State() fullscreenDiagram: { svg: string; title: string; fileName: string } | null = null;
   @State() isEditing = false;
 
   @Event({ bubbles: true, composed: true }) editUserMessageEvent!: EventEmitter<{ messageId: string; content: string }>;
   @Event({ bubbles: true, composed: true }) fullscreenImageRequested!: EventEmitter<{ src: string; alt: string; fileName?: string }>;
+  @Event({ bubbles: true, composed: true }) fullscreenDiagramRequested!: EventEmitter<{ svg: string; title: string; fileName?: string }>;
 
   previousResponseText: string | null = null;
 
@@ -72,11 +72,7 @@ export class LocalMindMessage {
   };
 
   handleDiagramFullscreen = (event: CustomEvent<{ svg: string; title: string; fileName: string }>) => {
-    this.fullscreenDiagram = event.detail;
-  };
-
-  handleCloseFullscreen = () => {
-    this.fullscreenDiagram = null;
+    this.fullscreenDiagramRequested.emit(event.detail);
   };
 
   componentDidRender() {
@@ -351,15 +347,6 @@ export class LocalMindMessage {
             onFullscreenDiagram={this.handleDiagramFullscreen}
           ></localmind-diagram-card>
         ))}
-
-        {this.fullscreenDiagram && (
-          <localmind-fullscreen-diagram
-            svg={this.fullscreenDiagram.svg}
-            diagramTitle={this.fullscreenDiagram.title}
-            fileName={this.fullscreenDiagram.fileName}
-            onCloseFullscreen={this.handleCloseFullscreen}
-          ></localmind-fullscreen-diagram>
-        )}
 
         {this.message.toolBudgetPaused && !this.isWritingAnswer && (
           <div class="tool-budget-banner" role="status">

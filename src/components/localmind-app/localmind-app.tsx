@@ -55,6 +55,7 @@ export class LocalMindApp {
   @State() showDiscardTempChatModal: boolean = false;
   @State() isCurrentlyHolidaySeason: boolean = isHolidaySeason();
   @State() fullscreenImage: { src: string; alt: string; fileName?: string } | null = null;
+  @State() fullscreenDiagram: { svg: string; title: string; fileName?: string } | null = null;
   private isDiscardModalMouseDownOnBackdrop: boolean = false;
   private seasonCheckInterval: ReturnType<typeof setInterval> | null = null;
 
@@ -531,6 +532,11 @@ export class LocalMindApp {
   @Listen('fullscreenImageRequested')
   handleFullscreenImageRequested(event: CustomEvent<{ src: string; alt: string; fileName?: string }>) {
     this.fullscreenImage = event.detail;
+  }
+
+  @Listen('fullscreenDiagramRequested')
+  handleFullscreenDiagramRequested(event: CustomEvent<{ svg: string; title: string; fileName?: string }>) {
+    this.fullscreenDiagram = event.detail;
   }
 
   @Listen('retryRequestedEvent')
@@ -1249,6 +1255,14 @@ export class LocalMindApp {
             fileName={this.fullscreenImage.fileName}
             onCloseFullscreen={() => (this.fullscreenImage = null)}
           ></localmind-fullscreen-image>
+        )}
+        {this.fullscreenDiagram && (
+          <localmind-fullscreen-diagram
+            svg={this.fullscreenDiagram.svg}
+            diagramTitle={this.fullscreenDiagram.title}
+            fileName={this.fullscreenDiagram.fileName}
+            onCloseFullscreen={() => (this.fullscreenDiagram = null)}
+          ></localmind-fullscreen-diagram>
         )}
       </div>
     );

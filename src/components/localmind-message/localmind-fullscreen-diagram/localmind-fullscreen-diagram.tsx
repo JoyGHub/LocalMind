@@ -1,4 +1,4 @@
-import { Component, Event, EventEmitter, h, Prop, State, Watch } from '@stencil/core';
+import { Component, Event, EventEmitter, h, Listen, Prop, State, Watch } from '@stencil/core';
 import { sanitizeDiagramSvg } from '../../../services/diagram.service';
 import { downloadSvg } from '../../../utils/diagram-download';
 
@@ -74,8 +74,20 @@ export class LocalMindFullscreenDiagram {
     this.isDragging = false;
   };
 
+  @Listen('keydown', { target: 'window' })
+  handleKeyDown(event: KeyboardEvent) {
+    if (event.key === 'Escape' && !event.defaultPrevented) {
+      event.preventDefault();
+      this.closeFullscreen.emit();
+    }
+  }
+
   handleBackdropClick = (event: MouseEvent) => {
     if (event.target === event.currentTarget) this.closeFullscreen.emit();
+  };
+
+  handleActionsClick = (event: MouseEvent) => {
+    event.stopPropagation();
   };
 
   handleDownload = () => {
@@ -106,13 +118,15 @@ export class LocalMindFullscreenDiagram {
 
         <div class="zoom-indicator">{zoomPercent}%</div>
 
-        <button class="fullscreen-close-button" type="button" aria-label="Close fullscreen" onClick={() => this.closeFullscreen.emit()}>
-          <sl-icon name="x"></sl-icon>
-        </button>
+        <div class="fullscreen-top-actions" onClick={this.handleActionsClick}>
+          <button class="fullscreen-download-button" type="button" aria-label="Download diagram as SVG" onClick={this.handleDownload}>
+            <sl-icon name="download"></sl-icon>
+          </button>
 
-        <button class="fullscreen-download-button" type="button" aria-label="Download diagram as SVG" onClick={this.handleDownload}>
-          <sl-icon name="download"></sl-icon>
-        </button>
+          <button class="fullscreen-close-button" type="button" aria-label="Close fullscreen" onClick={() => this.closeFullscreen.emit()}>
+            <sl-icon name="x"></sl-icon>
+          </button>
+        </div>
       </div>
     );
   }

@@ -13,7 +13,6 @@ jest.mock('../../services/diagram.service', () => ({
 
 import { LocalMindAgentStatus } from '../localmind-agent-status/localmind-agent-status';
 import { LocalMindMessage } from './localmind-message';
-import { LocalMindFullscreenDiagram } from './localmind-fullscreen-diagram/localmind-fullscreen-diagram';
 import { LocalMindGeneratedImageCard } from './localmind-generated-image-card/localmind-generated-image-card';
 import { LocalMindCodeExecution } from './localmind-code-execution/localmind-code-execution';
 import { LocalMindDiagramCard } from './localmind-diagram-card/localmind-diagram-card';
@@ -101,9 +100,11 @@ describe('localmind-message', () => {
 
   it('renders diagram attachments through Mermaid without changing Markdown rendering', async () => {
     const page = await newSpecPage({
-      components: [LocalMindMessage, LocalMindDiagramCard, LocalMindFullscreenDiagram],
+      components: [LocalMindMessage, LocalMindDiagramCard],
       html: '<localmind-message></localmind-message>',
     });
+    const fullscreenHandler = jest.fn<(event: Event) => void>();
+    page.root!.addEventListener('fullscreenDiagramRequested', fullscreenHandler);
     page.rootInstance.message = {
       id: 'diagram-message',
       role: 'assistant',
@@ -130,10 +131,13 @@ describe('localmind-message', () => {
 
     diagramCard.shadowRoot!.querySelector<HTMLButtonElement>('[aria-label="View diagram fullscreen"]')!.click();
     await page.waitForChanges();
-    const fullscreenDiagram = page.root!.shadowRoot!.querySelector('localmind-fullscreen-diagram') as (HTMLElement & { svg: string; diagramTitle: string }) | null;
-    expect(fullscreenDiagram?.svg).toContain('<svg class="rendered-diagram"></svg>');
-    expect(fullscreenDiagram?.diagramTitle).toBe('Service architecture');
-    expect(fullscreenDiagram?.shadowRoot?.querySelector('.fullscreen-diagram svg.rendered-diagram')).not.toBeNull();
+    expect(fullscreenHandler).toHaveBeenCalledTimes(1);
+    expect((fullscreenHandler.mock.calls[0][0] as CustomEvent).detail).toEqual({
+      svg: '<svg class="rendered-diagram"></svg>',
+      title: 'Service architecture',
+      fileName: 'Service architecture',
+    });
+    expect(page.root!.shadowRoot!.querySelector('localmind-fullscreen-diagram')).toBeNull();
   });
 
   it('shows tool calls inside work summary steps even when the assistant also returned preamble text', async () => {

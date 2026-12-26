@@ -23,11 +23,12 @@
 
 ## Events
 
-| Event                       | Description | Type                                                            |
-| --------------------------- | ----------- | --------------------------------------------------------------- |
-| `continueWorkflowRequested` |             | `CustomEvent<{ assistantMessageId: string; }>`                  |
-| `editUserMessageEvent`      |             | `CustomEvent<{ messageId: string; content: string; }>`          |
-| `fullscreenImageRequested`  |             | `CustomEvent<{ src: string; alt: string; fileName?: string; }>` |
+| Event                        | Description | Type                                                              |
+| ---------------------------- | ----------- | ----------------------------------------------------------------- |
+| `continueWorkflowRequested`  |             | `CustomEvent<{ assistantMessageId: string; }>`                    |
+| `editUserMessageEvent`       |             | `CustomEvent<{ messageId: string; content: string; }>`            |
+| `fullscreenDiagramRequested` |             | `CustomEvent<{ svg: string; title: string; fileName?: string; }>` |
+| `fullscreenImageRequested`   |             | `CustomEvent<{ src: string; alt: string; fileName?: string; }>`   |
 
 
 ## Dependencies
@@ -48,7 +49,6 @@
 - [localmind-work-summary](localmind-work-summary)
 - [localmind-generated-image-card](localmind-generated-image-card)
 - [localmind-diagram-card](localmind-diagram-card)
-- [localmind-fullscreen-diagram](localmind-fullscreen-diagram)
 
 ### Graph
 ```mermaid
@@ -63,7 +63,6 @@ graph TD;
   localmind-message --> localmind-work-summary
   localmind-message --> localmind-generated-image-card
   localmind-message --> localmind-diagram-card
-  localmind-message --> localmind-fullscreen-diagram
   localmind-code-execution --> localmind-code-download
   localmind-message-actions --> localmind-message-stats
   localmind-work-summary --> localmind-question-card
