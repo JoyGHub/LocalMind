@@ -1,5 +1,14 @@
 @import '../../global/modal-animations.css';
 
+:host {
+  --sl-input-background-color: var(--lm-settings-control-bg);
+  --sl-input-background-color-hover: var(--lm-settings-control-hover-bg);
+  --sl-input-background-color-focus: var(--lm-settings-control-bg);
+  --sl-input-background-color-disabled: var(--lm-settings-card-bg);
+  --sl-input-border-color: var(--lm-settings-control-border);
+  --sl-input-border-color-hover: var(--lm-settings-control-border-hover);
+}
+
 .backdrop {
   position: fixed;
   inset: 0;
@@ -14,8 +23,8 @@
 }
 
 .modal-card {
-  background: var(--lm-bg-surface);
-  border: 1px solid var(--lm-border-subtle);
+  background: var(--lm-settings-chrome-bg);
+  border: 1px solid var(--lm-settings-shell-border);
   border-radius: 16px;
   box-shadow: var(--lm-shadow-card);
   width: calc(100% - 32px);
@@ -50,13 +59,15 @@
 
 .modal-header sl-icon-button::part(base) {
   border-radius: 8px;
+  background: var(--lm-settings-close-bg);
+  color: var(--lm-text-secondary);
   transition:
     background-color 0.15s ease,
     color 0.15s ease;
 }
 
 .modal-header sl-icon-button:hover::part(base) {
-  background-color: var(--lm-bg-hover);
+  background-color: var(--lm-settings-close-hover-bg);
   color: var(--lm-text-primary);
 }
 

@@ -1,5 +1,16 @@
 @import '../../global/modal-animations.css';
 
+:host {
+  --sl-input-background-color: var(--lm-settings-control-bg);
+  --sl-input-background-color-hover: var(--lm-settings-control-hover-bg);
+  --sl-input-background-color-focus: var(--lm-settings-control-bg);
+  --sl-input-background-color-disabled: var(--lm-settings-card-bg);
+  --sl-input-border-color: var(--lm-settings-control-border);
+  --sl-input-border-color-hover: var(--lm-settings-control-border-hover);
+  --sl-panel-background-color: var(--lm-settings-popover-bg);
+  --sl-panel-border-color: var(--lm-settings-control-border);
+}
+
 .backdrop {
   position: fixed;
   inset: 0;
@@ -20,9 +31,9 @@
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  border: 1px solid var(--lm-border-subtle);
+  border: 1px solid var(--lm-settings-shell-border);
   border-radius: 16px;
-  background: var(--lm-bg-surface);
+  background: var(--lm-settings-chrome-bg);
   box-shadow: var(--lm-shadow-card);
   color: var(--lm-text-primary);
   font-family:
@@ -41,6 +52,22 @@
   justify-content: space-between;
   padding: 22px 24px 18px;
   flex-shrink: 0;
+  background: var(--lm-settings-chrome-bg);
+  border-bottom: 1px solid var(--lm-settings-divider);
+}
+
+.modal-header sl-icon-button::part(base) {
+  border-radius: 8px;
+  background: var(--lm-settings-close-bg);
+  color: var(--lm-text-secondary);
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease;
+}
+
+.modal-header sl-icon-button:hover::part(base) {
+  background: var(--lm-settings-close-hover-bg);
+  color: var(--lm-text-primary);
 }
 
 .title-group {
@@ -86,9 +113,10 @@
 }
 
 .modal-body {
-  padding: 0 24px 20px;
+  padding: 20px 24px;
   overflow-y: auto;
   min-height: 0;
+  background: var(--lm-settings-main-bg);
   scrollbar-width: thin;
   scrollbar-color: var(--lm-scrollbar-thumb) transparent;
 }
@@ -138,7 +166,7 @@
 .callout-text code {
   padding: 1px 5px;
   border-radius: 5px;
-  background: var(--lm-bg-recessed);
+  background: var(--lm-settings-recessed-bg);
   border: 1px solid var(--lm-status-danger-border);
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   font-size: 12px;
@@ -180,7 +208,7 @@
   gap: 4px;
   padding: 8px 10px;
   border-radius: 8px;
-  background: var(--lm-bg-recessed);
+  background: var(--lm-settings-recessed-bg);
   border: 1px solid var(--lm-status-danger-border);
 }
 
@@ -219,9 +247,9 @@
   flex-direction: column;
   gap: 3px;
   padding: 12px 14px;
-  border: 1px solid var(--lm-border-subtle);
+  border: 1px solid var(--lm-settings-card-border);
   border-radius: 12px;
-  background: var(--lm-bg-recessed);
+  background: var(--lm-settings-card-bg);
   min-width: 0;
 }
 
@@ -265,7 +293,7 @@
 
 .empty-state {
   padding: 14px;
-  border: 1px dashed var(--lm-border-default);
+  border: 1px dashed var(--lm-settings-control-border);
   border-radius: 10px;
   color: var(--lm-text-muted);
   font-size: 13px;
@@ -274,9 +302,9 @@
 
 .models-list {
   overflow: hidden;
-  border: 1px solid var(--lm-border-subtle);
+  border: 1px solid var(--lm-settings-card-border);
   border-radius: 12px;
-  background: var(--lm-bg-recessed);
+  background: var(--lm-settings-card-bg);
 }
 
 .model-row {
@@ -288,7 +316,7 @@
 }
 
 .model-row + .model-row {
-  border-top: 1px solid var(--lm-border-subtle);
+  border-top: 1px solid var(--lm-settings-divider);
 }
 
 .model-info {
@@ -341,8 +369,8 @@
   justify-content: space-between;
   gap: 12px;
   padding: 14px 24px;
-  border-top: 1px solid var(--lm-border-subtle);
-  background: var(--lm-bg-recessed);
+  border-top: 1px solid var(--lm-settings-divider);
+  background: var(--lm-settings-chrome-bg);
   flex-shrink: 0;
 }
 
@@ -355,6 +383,18 @@
   display: flex;
   align-items: center;
   gap: 8px;
+}
+
+sl-button[variant='default']:not([outline])::part(base) {
+  background-color: var(--lm-settings-control-bg);
+  border-color: var(--lm-settings-control-border);
+  color: var(--lm-text-primary);
+}
+
+sl-button[variant='default']:not([outline]):not([disabled])::part(base):hover {
+  background-color: var(--lm-settings-control-hover-bg);
+  border-color: var(--lm-settings-control-border-hover);
+  color: var(--lm-text-primary);
 }
 
 sl-button[variant='primary']:not([outline])::part(base) {
@@ -371,7 +411,7 @@ sl-button[variant='primary']:not([outline])::part(base) {
   }
 
   .modal-body {
-    padding: 0 18px 16px;
+    padding: 16px 18px;
   }
 
   .modal-footer {

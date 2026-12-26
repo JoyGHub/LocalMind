@@ -165,12 +165,37 @@
 }
 
 .assistant-response-content blockquote {
-  margin: 12px 0;
-  padding: 10px 16px;
-  border-left: 3px solid var(--lm-accent-text);
-  border-radius: 0 8px 8px 0;
-  background: var(--lm-bg-recessed);
+  position: relative;
+  margin: 14px 0;
+  padding: 12px 16px 12px 18px;
+  border: 1px solid var(--lm-settings-card-border);
+  border-radius: 10px;
+  background: var(--lm-settings-card-bg);
   color: var(--lm-text-secondary);
+  line-height: 1.6;
+  overflow: hidden;
+}
+
+.assistant-response-content blockquote::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 3px;
+  background: var(--lm-accent-text);
+}
+
+.assistant-response-content blockquote > :first-child {
+  margin-top: 0;
+}
+
+.assistant-response-content blockquote > :last-child {
+  margin-bottom: 0;
+}
+
+.assistant-response-content blockquote strong {
+  color: var(--lm-text-primary);
 }
 
 .assistant-response-content hr {
@@ -476,11 +501,13 @@
 
 table {
   width: 100%;
-  border: 1px solid var(--lm-border-subtle);
+  background: var(--lm-settings-card-bg);
+  border: 1px solid var(--lm-settings-card-border);
   border-radius: 12px;
-  margin-bottom: 24px;
+  margin: 16px 0 22px;
   border-collapse: separate;
   border-spacing: 0;
+  overflow: hidden;
   font-family:
     system-ui,
     -apple-system,
@@ -488,16 +515,19 @@ table {
 }
 
 thead {
-  background-color: var(--lm-bg-elevated);
+  background-color: var(--lm-settings-table-header-bg);
 }
 
 th {
-  padding: 14px 20px;
-  border-bottom: 1px solid var(--lm-border-subtle);
-  font-size: 13px;
+  padding: 11px 16px;
+  border-bottom: 1px solid var(--lm-settings-divider);
+  background-color: var(--lm-settings-table-header-bg);
+  font-size: 12.5px;
   font-weight: 600;
-  color: var(--lm-text-primary);
+  letter-spacing: 0.01em;
+  color: var(--lm-text-secondary);
   text-align: left;
+  vertical-align: bottom;
 }
 
 thead th:first-child {
@@ -509,24 +539,16 @@ thead th:last-child {
 }
 
 tbody tr {
-  transition: background-color 0.2s ease;
-  background: var(--lm-bg-surface);
-}
-
-tbody tr:nth-child(even) {
-  background: var(--lm-bg-recessed);
-}
-
-tbody tr:hover td {
-  background-color: var(--lm-bg-hover);
+  background: var(--lm-settings-card-bg);
 }
 
 td {
-  padding: 14px 20px;
-  border-bottom: 1px solid var(--lm-border-subtle);
+  padding: 11px 16px;
+  border-bottom: 1px solid var(--lm-settings-divider);
   font-size: 14px;
   color: var(--lm-text-primary);
   line-height: 1.5;
+  vertical-align: top;
 }
 
 tbody tr:last-child td {

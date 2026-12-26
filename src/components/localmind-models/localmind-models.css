@@ -1,16 +1,26 @@
 @import '../../global/modal-animations.css';
 
 :host {
-  --border-color: var(--lm-border-subtle);
+  --border-color: var(--lm-settings-divider);
   --text-main: var(--lm-text-primary);
   --text-muted: var(--lm-text-secondary);
-  --bg-hover: var(--lm-bg-hover);
+  --bg-hover: var(--lm-settings-card-hover-bg);
 
   --badge-purple-bg: var(--lm-accent-soft-bg);
   --badge-purple-text: var(--lm-accent-text);
   --badge-blue-bg: var(--lm-status-info-bg);
   --badge-blue-text: var(--lm-status-info-text);
   --badge-green-bg: var(--lm-status-success-bg);
+
+  /* Elevated interactive controls inherited across models subpages */
+  --sl-input-background-color: var(--lm-settings-control-bg);
+  --sl-input-background-color-hover: var(--lm-settings-control-hover-bg);
+  --sl-input-background-color-focus: var(--lm-settings-control-bg);
+  --sl-input-background-color-disabled: var(--lm-settings-card-bg);
+  --sl-input-border-color: var(--lm-settings-control-border);
+  --sl-input-border-color-hover: var(--lm-settings-control-border-hover);
+  --sl-panel-background-color: var(--lm-settings-popover-bg);
+  --sl-panel-border-color: var(--lm-settings-control-border);
 }
 
 .backdrop {
@@ -28,8 +38,8 @@
 }
 
 .card {
-  background-color: var(--lm-bg-surface);
-  border: 1px solid var(--lm-border-subtle);
+  background-color: var(--lm-settings-main-bg);
+  border: 1px solid var(--lm-settings-shell-border);
   color: var(--lm-text-primary);
   width: 95vw;
   max-width: 1200px;
@@ -90,9 +100,9 @@
 }
 
 .manual-install-details::part(base) {
-  border-color: var(--lm-border-subtle);
+  border-color: var(--lm-settings-card-border);
   border-radius: 12px;
-  background: var(--lm-bg-recessed);
+  background: var(--lm-settings-chrome-bg);
 }
 
 .manual-install-details::part(header) {
@@ -122,13 +132,14 @@
 
 .back-btn::part(base),
 .close-btn::part(base) {
-  background: var(--lm-bg-hover);
+  background: var(--lm-settings-close-bg);
   border-radius: 50%;
   color: var(--lm-text-secondary);
 }
 
 .back-btn::part(base):hover,
 .close-btn::part(base):hover {
+  background: var(--lm-settings-close-hover-bg);
   color: var(--lm-text-primary);
 }
 

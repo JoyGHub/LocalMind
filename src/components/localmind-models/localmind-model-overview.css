@@ -33,12 +33,13 @@
 }
 
 .close-btn::part(base) {
-  background: var(--lm-bg-hover);
+  background: var(--lm-settings-close-bg);
   border-radius: 50%;
   color: var(--lm-text-secondary);
 }
 
 .close-btn::part(base):hover {
+  background: var(--lm-settings-close-hover-bg);
   color: var(--lm-text-primary);
 }
 

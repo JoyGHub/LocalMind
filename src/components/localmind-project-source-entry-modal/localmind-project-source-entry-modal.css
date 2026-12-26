@@ -2,6 +2,12 @@
 
 :host {
   display: block;
+  --sl-input-background-color: var(--lm-settings-control-bg);
+  --sl-input-background-color-hover: var(--lm-settings-control-hover-bg);
+  --sl-input-background-color-focus: var(--lm-settings-control-bg);
+  --sl-input-background-color-disabled: var(--lm-settings-card-bg);
+  --sl-input-border-color: var(--lm-settings-control-border);
+  --sl-input-border-color-hover: var(--lm-settings-control-border-hover);
 }
 
 .backdrop {
@@ -20,8 +26,8 @@
 }
 
 .modal-card {
-  background: var(--lm-bg-surface);
-  border: 1px solid var(--lm-border-subtle);
+  background: var(--lm-settings-chrome-bg);
+  border: 1px solid var(--lm-settings-shell-border);
   border-radius: 16px;
   box-shadow: var(--lm-shadow-card);
   width: 100%;
@@ -65,13 +71,15 @@
 
 .modal-header sl-icon-button::part(base) {
   border-radius: 8px;
+  background: var(--lm-settings-close-bg);
+  color: var(--lm-text-secondary);
   transition:
     background-color 0.15s ease,
     color 0.15s ease;
 }
 
 .modal-header sl-icon-button:hover::part(base) {
-  background-color: var(--lm-bg-hover);
+  background-color: var(--lm-settings-close-hover-bg);
   color: var(--lm-text-primary);
 }
 
@@ -92,22 +100,25 @@
 
 .modal-body sl-input::part(base),
 .modal-body sl-textarea::part(base) {
-  background: var(--lm-bg-recessed);
-  border: 1px solid var(--lm-border-default);
+  background: var(--lm-settings-control-bg);
+  border: 1px solid var(--lm-settings-control-border);
   border-radius: 8px;
   box-shadow: none;
   transition:
+    background-color 0.15s ease,
     border-color 0.15s ease,
     box-shadow 0.15s ease;
 }
 
 .modal-body sl-input:hover::part(base),
 .modal-body sl-textarea:hover::part(base) {
-  border-color: var(--lm-border-strong);
+  background: var(--lm-settings-control-hover-bg);
+  border-color: var(--lm-settings-control-border-hover);
 }
 
 .modal-body sl-input:focus-within::part(base),
 .modal-body sl-textarea:focus-within::part(base) {
+  background: var(--lm-settings-control-bg);
   border-color: var(--lm-accent-text);
   box-shadow: 0 0 0 3px var(--lm-focus-ring);
 }

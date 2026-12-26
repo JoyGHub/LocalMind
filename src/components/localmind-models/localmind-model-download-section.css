@@ -5,9 +5,9 @@
 
 .download-section {
   padding: 24px 32px;
-  border: 1px solid var(--lm-border-subtle);
+  border: 1px solid var(--lm-settings-card-border);
   border-radius: 12px;
-  background: var(--lm-bg-recessed);
+  background: var(--lm-settings-card-bg);
   user-select: none;
 }
 
@@ -57,8 +57,18 @@
 }
 
 .model-input::part(base) {
-  background: var(--lm-bg-surface);
-  border-color: var(--lm-border-default);
+  background: var(--lm-settings-control-bg);
+  border-color: var(--lm-settings-control-border);
+}
+
+.model-input:hover::part(base) {
+  background: var(--lm-settings-control-hover-bg);
+  border-color: var(--lm-settings-control-border-hover);
+}
+
+.model-input:focus-within::part(base) {
+  background: var(--lm-settings-control-bg);
+  border-color: var(--lm-accent-text);
 }
 
 .primary-btn {
@@ -98,6 +108,6 @@
 .active-download sl-progress-bar {
   flex: 1;
   --height: 6px;
-  --track-color: var(--lm-border-default);
+  --track-color: var(--lm-settings-recessed-bg);
   --indicator-color: var(--lm-accent-primary);
 }

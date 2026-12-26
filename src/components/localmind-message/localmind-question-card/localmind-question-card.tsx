@@ -84,38 +84,50 @@ export class LocalMindQuestionCard {
     return (
       <section class={{ 'question-card': true, 'question-card-locked': locked }} aria-label="Clarifying question">
         <div class="question-heading">
-          <sl-icon name="question-circle" aria-hidden="true"></sl-icon>
+          <div class="question-icon-box" aria-hidden="true">
+            <sl-icon name="question-circle"></sl-icon>
+          </div>
           <p>{this.question}</p>
         </div>
         {locked ? (
           <div class="selected-answer" aria-label="Selected answer">
-            <sl-icon name="check-circle" aria-hidden="true"></sl-icon>
+            <sl-icon name="check-circle-fill" aria-hidden="true"></sl-icon>
             <span>{selectedAnswer}</span>
           </div>
         ) : (
-          <div class="question-options">
-            {this.options.map((option, index) => (
-              <sl-button key={`${index}-${option}`} class="question-option" size="small" variant="default" onClick={() => this.handleAnswer(option)}>
-                <span class="option-number">{index + 1}.</span>
-                {option}
-              </sl-button>
-            ))}
-            <sl-button class="decide-option" size="small" variant="text" onClick={() => this.handleAnswer('Decide for me')}>
-              <sl-icon slot="prefix" name="stars"></sl-icon>
-              Decide for me
-            </sl-button>
+          <div class="question-body">
+            {this.options.length > 0 && (
+              <div class="question-options">
+                {this.options.map((option, index) => (
+                  <button
+                    key={`${index}-${option}`}
+                    type="button"
+                    class="question-option"
+                    onClick={() => this.handleAnswer(option)}
+                  >
+                    <span class="option-number">{index + 1}.</span>
+                    <span class="option-label">{option}</span>
+                    <sl-icon class="option-arrow" name="arrow-right" aria-hidden="true"></sl-icon>
+                  </button>
+                ))}
+              </div>
+            )}
             {this.allowCustom && (
-              <form class="custom-answer" onSubmit={event => {
-                event.preventDefault();
-                this.handleAnswer(this.customAnswer);
-              }}>
+              <form
+                class="custom-answer"
+                onSubmit={event => {
+                  event.preventDefault();
+                  this.handleAnswer(this.customAnswer);
+                }}
+              >
                 <sl-input
                   aria-label="Other answer"
-                  placeholder="Other..."
+                  placeholder="Type your own answer..."
                   size="small"
                   value={this.customAnswer}
                 ></sl-input>
                 <sl-button
+                  class="submit-custom-btn"
                   size="small"
                   variant="primary"
                   disabled={!this.customAnswer.trim()}
@@ -126,6 +138,12 @@ export class LocalMindQuestionCard {
                 </sl-button>
               </form>
             )}
+            <div class="question-footer">
+              <button type="button" class="decide-option" onClick={() => this.handleAnswer('Decide for me')}>
+                <sl-icon name="stars" aria-hidden="true"></sl-icon>
+                <span>Decide for me</span>
+              </button>
+            </div>
           </div>
         )}
       </section>

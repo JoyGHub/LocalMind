@@ -2,6 +2,14 @@
 
 :host {
   display: block;
+  --sl-input-background-color: var(--lm-settings-control-bg);
+  --sl-input-background-color-hover: var(--lm-settings-control-hover-bg);
+  --sl-input-background-color-focus: var(--lm-settings-control-bg);
+  --sl-input-background-color-disabled: var(--lm-settings-card-bg);
+  --sl-input-border-color: var(--lm-settings-control-border);
+  --sl-input-border-color-hover: var(--lm-settings-control-border-hover);
+  --sl-panel-background-color: var(--lm-settings-popover-bg);
+  --sl-panel-border-color: var(--lm-settings-control-border);
 }
 
 .backdrop {
@@ -23,10 +31,9 @@
   width: min(940px, 100%);
   max-height: min(86vh, 780px);
   overflow: hidden;
-  padding: 28px;
-  border: 1px solid var(--lm-border-subtle);
+  border: 1px solid var(--lm-settings-shell-border);
   border-radius: 24px;
-  background: var(--lm-bg-surface);
+  background: var(--lm-settings-chrome-bg);
   box-shadow: var(--lm-shadow-card);
   color: var(--lm-text-primary);
   transition:
@@ -39,8 +46,24 @@
   align-items: flex-start;
   justify-content: space-between;
   gap: 20px;
-  margin-bottom: 24px;
+  padding: 24px 28px 20px;
+  background: var(--lm-settings-chrome-bg);
+  border-bottom: 1px solid var(--lm-settings-divider);
   user-select: none;
+}
+
+.modal-header sl-icon-button::part(base) {
+  border-radius: 50%;
+  background: var(--lm-settings-close-bg);
+  color: var(--lm-text-secondary);
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease;
+}
+
+.modal-header sl-icon-button:hover::part(base) {
+  background: var(--lm-settings-close-hover-bg);
+  color: var(--lm-text-primary);
 }
 
 .modal-header h2 {
@@ -64,6 +87,8 @@
   grid-template-rows: minmax(0, 1fr);
   gap: 24px;
   align-items: start;
+  padding: 24px 28px 28px;
+  background: var(--lm-settings-main-bg);
 }
 
 .add-source-actions {
@@ -76,16 +101,16 @@
   width: 100%;
   min-height: 46px;
   justify-content: flex-start;
-  border-color: var(--lm-border-default);
-  background: var(--lm-bg-recessed);
+  border-color: var(--lm-settings-control-border);
+  background: var(--lm-settings-control-bg);
   color: var(--lm-text-primary);
   border-radius: 13px;
   font-weight: 600;
 }
 
 .action-button::part(base):hover {
-  background: var(--lm-bg-hover);
-  border-color: var(--lm-border-strong);
+  background: var(--lm-settings-control-hover-bg);
+  border-color: var(--lm-settings-control-border-hover);
 }
 
 .file-input {
@@ -138,9 +163,9 @@
 .source-card {
   min-width: 0;
   padding: 14px 16px;
-  border: 1px solid var(--lm-border-subtle);
+  border: 1px solid var(--lm-settings-card-border);
   border-radius: 14px;
-  background: var(--lm-bg-recessed);
+  background: var(--lm-settings-card-bg);
 }
 
 .source-card-header {
@@ -257,7 +282,7 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  border: 1px dashed var(--lm-border-default);
+  border: 1px dashed var(--lm-settings-control-border);
   border-radius: 16px;
   color: var(--lm-text-muted);
 }
@@ -277,11 +302,15 @@
   }
 
   .modal-card {
-    padding: 20px;
     border-radius: 20px;
   }
 
+  .modal-header {
+    padding: 20px 20px 16px;
+  }
+
   .modal-body {
+    padding: 20px;
     grid-template-columns: 1fr;
     grid-template-rows: auto minmax(0, 1fr);
   }

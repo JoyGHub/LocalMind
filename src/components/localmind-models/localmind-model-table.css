@@ -8,10 +8,10 @@
 .table-container {
   flex: 1;
   overflow-y: auto;
-  border: 1px solid var(--lm-border-subtle);
+  border: 1px solid var(--lm-settings-card-border);
   border-radius: 12px;
   margin-bottom: 24px;
-  background: var(--lm-bg-surface);
+  background: var(--lm-settings-card-bg);
   scrollbar-width: thin;
   scrollbar-color: var(--lm-scrollbar-thumb) transparent;
 }
@@ -27,11 +27,11 @@
   display: grid;
   grid-template-columns: 2.5fr 1fr 1fr 1fr 1fr 1fr 100px;
   padding: 16px 24px;
-  border-bottom: 1px solid var(--lm-border-subtle);
+  border-bottom: 1px solid var(--lm-settings-divider);
   font-size: 13px;
   font-weight: 600;
   color: var(--lm-text-primary);
-  background: var(--lm-bg-elevated);
+  background: var(--lm-settings-table-header-bg);
   position: sticky;
   top: 0;
   z-index: 10;
@@ -89,7 +89,7 @@
   display: grid;
   grid-template-columns: 2.5fr 1fr 1fr 1fr 1fr 1fr 100px;
   padding: 16px 24px;
-  border-bottom: 1px solid var(--lm-border-subtle);
+  border-bottom: 1px solid var(--lm-settings-divider);
   align-items: center;
   font-size: 14px;
   color: var(--lm-text-primary);
@@ -97,7 +97,7 @@
 }
 
 .table-row:hover {
-  background-color: var(--lm-bg-hover);
+  background-color: var(--lm-settings-card-hover-bg);
 }
 
 .table-row:last-child {
@@ -160,13 +160,14 @@
 }
 
 .action-btn::part(base) {
-  border: 1px solid var(--lm-border-default);
+  border: 1px solid var(--lm-settings-control-border);
   color: var(--lm-text-secondary);
-  background: var(--lm-bg-surface);
+  background: var(--lm-settings-control-bg);
 }
 
 .action-btn::part(base):hover {
-  background: var(--lm-bg-hover);
+  background: var(--lm-settings-control-hover-bg);
+  border-color: var(--lm-settings-control-border-hover);
   color: var(--lm-text-primary);
 }
 
@@ -196,9 +197,9 @@
 }
 
 .badge-cap-tools {
-  background: var(--lm-bg-recessed);
+  background: var(--lm-settings-nested-bg);
   color: var(--lm-text-secondary);
-  border: 1px solid var(--lm-border-default);
+  border: 1px solid var(--lm-settings-control-border);
 }
 
 .badge-cap-audio {

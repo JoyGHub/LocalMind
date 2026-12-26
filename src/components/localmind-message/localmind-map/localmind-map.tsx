@@ -1,4 +1,4 @@
-import { Component, Element, h, Prop } from '@stencil/core';
+import { Component, Element, h, Prop, State } from '@stencil/core';
 import { Map, Marker } from 'maplibre-gl';
 import { createPlacesMap, focusMapPlace, formatDistance, MapPlace, MapWidgetData } from '../../../utils/utility';
 
@@ -10,6 +10,7 @@ import { createPlacesMap, focusMapPlace, formatDistance, MapPlace, MapWidgetData
 export class LocalMindMap {
   @Element() el!: HTMLElement;
   @Prop() mapData!: MapWidgetData;
+  @State() selectedPlaceIndex: number | null = null;
 
   mapInstance?: Map;
   placeMarkers: Marker[] = [];
@@ -34,22 +35,28 @@ export class LocalMindMap {
   }
 
   focusPlace(place: MapPlace, index: number) {
+    this.selectedPlaceIndex = index;
     if (!this.mapInstance) return;
     focusMapPlace(this.mapInstance, this.placeMarkers[index], place);
   }
 
   renderPlace(place: MapPlace, index: number) {
+    const distance = formatDistance(this.mapData.userLocation, place);
+    const isSelected = this.selectedPlaceIndex === index;
+
     return (
-      <div class="place-card">
+      <div class={{ 'place-card': true, 'is-selected': isSelected }}>
         <button class="place-card-button" type="button" onClick={() => this.focusPlace(place, index)}>
           <div class="place-heading">
             <span class="place-number">{index + 1}</span>
             <span class="place-name">{place.name}</span>
-            <span class="place-distance">{formatDistance(this.mapData.userLocation, place)}</span>
+            {distance && <span class="place-distance">{distance}</span>}
           </div>
-          <div class="place-category">{place.category}</div>
-          {place.address && <div class="place-address">{place.address}</div>}
-          {place.opening_hours && <div class="place-hours">Hours: {place.opening_hours}</div>}
+          <div class="place-meta">
+            {place.category && <span class="place-category">{place.category}</span>}
+            {place.address && <div class="place-address">{place.address}</div>}
+            {place.opening_hours && <div class="place-hours">Hours: {place.opening_hours}</div>}
+          </div>
         </button>
       </div>
     );
