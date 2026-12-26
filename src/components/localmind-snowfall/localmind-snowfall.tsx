@@ -1,5 +1,6 @@
 import { Component, Element, Prop, State, Watch, h } from '@stencil/core';
 import { getActiveEffectiveTheme, themeService, type EffectiveTheme } from '../../services/theme.service';
+import { DEFAULT_SNOWFALL_DENSITY, normalizeSnowfallDensity } from '../../utils/holiday-season';
 import { computeTargetFlakeCount, createFlake, createFlakeField, renderFlakes, SnowfallSpriteAtlas, stepFlakes, type SnowFlake } from './snowfall-engine';
 
 const FADE_OUT_MS = 680;
@@ -15,6 +16,7 @@ export class LocalMindSnowfall {
   @Element() el!: HTMLElement;
 
   @Prop() active: boolean = false;
+  @Prop() density: number = DEFAULT_SNOWFALL_DENSITY;
 
   @State() shouldMountCanvas: boolean = false;
   @State() visible: boolean = false;
@@ -25,6 +27,7 @@ export class LocalMindSnowfall {
   private flakes: SnowFlake[] = [];
   private viewportWidth = 0;
   private viewportHeight = 0;
+  private dpr = 1;
   private animationFrameId: number | null = null;
   private fadeInFrameId: number | null = null;
   private stopTimer: ReturnType<typeof setTimeout> | null = null;
@@ -127,6 +130,15 @@ export class LocalMindSnowfall {
     }
   }
 
+  @Watch('density')
+  handleDensityChange() {
+    if (this.isDisconnected || !this.shouldMountCanvas || this.viewportWidth <= 0 || this.viewportHeight <= 0) return;
+    this.reconcileFlakeCount(this.viewportWidth, this.viewportHeight);
+    if (this.prefersReducedMotion) {
+      this.drawSingleFrame(false);
+    }
+  }
+
   private readReducedMotionPreference() {
     if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
       this.prefersReducedMotion = false;
@@ -216,7 +228,7 @@ export class LocalMindSnowfall {
 
     this.syncCanvasSize();
     if (this.flakes.length === 0 && this.viewportWidth > 0 && this.viewportHeight > 0) {
-      this.flakes = createFlakeField(this.viewportWidth, this.viewportHeight);
+      this.flakes = createFlakeField(this.viewportWidth, this.viewportHeight, this.density);
     }
 
     this.drawSingleFrame(!this.prefersReducedMotion);
@@ -273,15 +285,22 @@ export class LocalMindSnowfall {
     const prevWidth = this.viewportWidth;
     const prevHeight = this.viewportHeight;
 
+    this.dpr = dpr;
     this.viewportWidth = width;
     this.viewportHeight = height;
 
     this.canvasEl.width = Math.round(width * dpr);
     this.canvasEl.height = Math.round(height * dpr);
     this.ctx.setTransform?.(dpr, 0, 0, dpr, 0, 0);
+    if ('imageSmoothingEnabled' in this.ctx) {
+      this.ctx.imageSmoothingEnabled = true;
+    }
+    if ('imageSmoothingQuality' in this.ctx) {
+      this.ctx.imageSmoothingQuality = 'high';
+    }
 
     if (this.flakes.length === 0) {
-      this.flakes = createFlakeField(width, height);
+      this.flakes = createFlakeField(width, height, this.density);
     } else if (prevWidth > 0 && prevHeight > 0 && (prevWidth !== width || prevHeight !== height)) {
       const scaleX = width / prevWidth;
       const scaleY = height / prevHeight;
@@ -290,26 +309,7 @@ export class LocalMindSnowfall {
         flake.y *= scaleY;
       }
 
-      const targetCount = computeTargetFlakeCount(width, height);
-      if (this.flakes.length < targetCount) {
-        const missing = targetCount - this.flakes.length;
-        for (let i = 0; i < missing; i++) {
-          this.flakes.push(createFlake(width, height, true));
-        }
-        this.flakes.sort((a, b) => a.layer - b.layer);
-      } else if (this.flakes.length > targetCount) {
-        // Trim proportionally across layers so foreground crystals are preserved
-        const ratio = targetCount / this.flakes.length;
-        const kept: SnowFlake[] = [];
-        let accumulator = 0;
-        for (let i = 0; i < this.flakes.length; i++) {
-          accumulator += ratio;
-          if (Math.floor(accumulator) > kept.length && kept.length < targetCount) {
-            kept.push(this.flakes[i]);
-          }
-        }
-        this.flakes = kept;
-      }
+      this.reconcileFlakeCount(width, height);
     }
 
     if (this.prefersReducedMotion && this.shouldMountCanvas) {
@@ -317,9 +317,32 @@ export class LocalMindSnowfall {
     }
   }
 
+  private reconcileFlakeCount(width: number, height: number) {
+    const targetCount = computeTargetFlakeCount(width, height, normalizeSnowfallDensity(this.density));
+    if (this.flakes.length < targetCount) {
+      const missing = targetCount - this.flakes.length;
+      for (let i = 0; i < missing; i++) {
+        this.flakes.push(createFlake(width, height, true));
+      }
+      this.flakes.sort((a, b) => a.layer - b.layer);
+    } else if (this.flakes.length > targetCount) {
+      // Trim proportionally across layers so foreground crystals are preserved
+      const ratio = targetCount / this.flakes.length;
+      const kept: SnowFlake[] = [];
+      let accumulator = 0;
+      for (let i = 0; i < this.flakes.length; i++) {
+        accumulator += ratio;
+        if (Math.floor(accumulator) > kept.length && kept.length < targetCount) {
+          kept.push(this.flakes[i]);
+        }
+      }
+      this.flakes = kept;
+    }
+  }
+
   private drawSingleFrame(animateTwinkle: boolean) {
     if (!this.ctx || !this.atlas || this.viewportWidth <= 0 || this.viewportHeight <= 0) return;
-    renderFlakes(this.ctx, this.viewportWidth, this.viewportHeight, this.flakes, this.atlas, this.elapsedSeconds, animateTwinkle);
+    renderFlakes(this.ctx, this.viewportWidth, this.viewportHeight, this.flakes, this.atlas, this.elapsedSeconds, animateTwinkle, this.dpr);
   }
 
   private startAnimationLoop() {
@@ -342,7 +365,7 @@ export class LocalMindSnowfall {
 
     this.elapsedSeconds += dt;
     stepFlakes(this.flakes, this.viewportWidth, this.viewportHeight, dt, this.elapsedSeconds);
-    renderFlakes(this.ctx, this.viewportWidth, this.viewportHeight, this.flakes, this.atlas, this.elapsedSeconds, true);
+    renderFlakes(this.ctx, this.viewportWidth, this.viewportHeight, this.flakes, this.atlas, this.elapsedSeconds, true, this.dpr);
 
     this.animationFrameId = requestAnimationFrame(this.tick);
   };

@@ -343,6 +343,7 @@ export interface LocalMindSettings {
   geolocationEnabled: boolean;
   showCloudPrivacyBadge: boolean;
   snowfallMode: SnowfallMode;
+  snowfallDensity: number;
   defaultModel: string;
   theme: 'System' | 'Light' | 'Dark';
   temperature: number;

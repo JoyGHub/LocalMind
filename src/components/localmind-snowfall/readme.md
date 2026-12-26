@@ -7,9 +7,10 @@
 
 ## Properties
 
-| Property | Attribute | Description | Type      | Default |
-| -------- | --------- | ----------- | --------- | ------- |
-| `active` | `active`  |             | `boolean` | `false` |
+| Property  | Attribute | Description | Type      | Default                    |
+| --------- | --------- | ----------- | --------- | -------------------------- |
+| `active`  | `active`  |             | `boolean` | `false`                    |
+| `density` | `density` |             | `number`  | `DEFAULT_SNOWFALL_DENSITY` |
 
 
 ## Dependencies

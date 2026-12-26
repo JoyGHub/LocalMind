@@ -3,7 +3,15 @@ import { settingsService, settingsState } from '../../../services/settings.servi
 import { t } from '../../../services/i18n.service';
 import { normalizeThemeMode, type ThemeMode } from '../../../services/theme.service';
 import { LocalMindSettings, SnowfallMode } from '../../../types/interfaces';
-import { isHolidaySeason, normalizeSnowfallMode } from '../../../utils/holiday-season';
+import {
+  DEFAULT_SNOWFALL_DENSITY,
+  isHolidaySeason,
+  MAX_SNOWFALL_DENSITY,
+  MIN_SNOWFALL_DENSITY,
+  normalizeSnowfallDensity,
+  normalizeSnowfallMode,
+  SNOWFALL_DENSITY_STEP,
+} from '../../../utils/holiday-season';
 
 interface ThemeOption {
   value: ThemeMode;
@@ -69,9 +77,14 @@ export class LocalMindSettingsAppearance {
 
   private accentDropdownEl?: HTMLElement & { hide?: () => Promise<void> };
   private snowfallSelectEl?: HTMLSelectElement;
+  private snowfallDensityRangeEl?: HTMLInputElement;
 
   private boundSnowfallChange = (event: any) => {
     this.handleSettingChange('snowfallMode', normalizeSnowfallMode(event.target?.value));
+  };
+
+  private boundSnowfallDensityChange = (event: any) => {
+    this.handleSettingChange('snowfallDensity', normalizeSnowfallDensity(event.target?.value));
   };
 
   private bindElementEvents(
@@ -92,11 +105,16 @@ export class LocalMindSettingsAppearance {
       theme: normalizeThemeMode(settingsState.theme),
       accentColor: settingsState.accentColor || DEFAULT_ACCENT_COLOR,
       snowfallMode: normalizeSnowfallMode(settingsState.snowfallMode),
+      snowfallDensity: normalizeSnowfallDensity(settingsState.snowfallDensity),
     };
   }
 
   disconnectedCallback() {
     this.bindElementEvents(this.snowfallSelectEl, undefined, [['sl-change', this.boundSnowfallChange]]);
+    this.bindElementEvents(this.snowfallDensityRangeEl, undefined, [
+      ['sl-input', this.boundSnowfallDensityChange],
+      ['sl-change', this.boundSnowfallDensityChange],
+    ]);
   }
 
   handleAccentColorSelect(color: string) {
@@ -136,10 +154,12 @@ export class LocalMindSettingsAppearance {
   @Method()
   async commitCurrentValues() {
     const snowfallValue = normalizeSnowfallMode(this.snowfallSelectEl?.value ?? this.formValues.snowfallMode) as SnowfallMode;
+    const snowfallDensityValue = normalizeSnowfallDensity(this.snowfallDensityRangeEl?.value ?? this.formValues.snowfallDensity);
     const values: Partial<LocalMindSettings> = {
       theme: normalizeThemeMode(this.formValues.theme ?? settingsState.theme),
       accentColor: this.formValues.accentColor ?? settingsState.accentColor ?? DEFAULT_ACCENT_COLOR,
       snowfallMode: snowfallValue,
+      snowfallDensity: snowfallDensityValue,
     };
 
     this.formValues = values;
@@ -196,6 +216,7 @@ export class LocalMindSettingsAppearance {
     const accentColor = this.formValues.accentColor || DEFAULT_ACCENT_COLOR;
     const selectedPreset = ACCENT_COLOR_PRESETS.find(preset => preset.value.toLowerCase() === accentColor.toLowerCase());
     const snowfallMode = normalizeSnowfallMode(this.formValues.snowfallMode);
+    const snowfallDensity = normalizeSnowfallDensity(this.formValues.snowfallDensity ?? DEFAULT_SNOWFALL_DENSITY);
     const inHolidaySeason = isHolidaySeason();
 
     return (
@@ -311,6 +332,33 @@ export class LocalMindSettingsAppearance {
                     <sl-icon name="snow" aria-hidden="true"></sl-icon>
                     <span>{t('snowfallStatusInactive', locale)}</span>
                   </span>
+                </div>
+              )}
+              {snowfallMode !== 'off' && (
+                <div class="snowfall-density-control">
+                  <div class="snowfall-density-header">
+                    <span class="snowfall-density-label">{t('snowfallAmountLabel', locale)}</span>
+                    <span class="snowfall-density-value">{snowfallDensity}%</span>
+                  </div>
+                  <sl-range
+                    class="param-range snowfall-density-range"
+                    min={MIN_SNOWFALL_DENSITY}
+                    max={MAX_SNOWFALL_DENSITY}
+                    step={SNOWFALL_DENSITY_STEP}
+                    value={snowfallDensity}
+                    tooltip="none"
+                    aria-label={t('snowfallAmountLabel', locale)}
+                    ref={(el: any) =>
+                      (this.snowfallDensityRangeEl = this.bindElementEvents(this.snowfallDensityRangeEl, el as HTMLElement | undefined, [
+                        ['sl-input', this.boundSnowfallDensityChange],
+                        ['sl-change', this.boundSnowfallDensityChange],
+                      ]) as HTMLInputElement | undefined)
+                    }
+                  ></sl-range>
+                  <div class="slider-bounds" aria-hidden="true">
+                    <span>{MIN_SNOWFALL_DENSITY}%</span>
+                    <span>{MAX_SNOWFALL_DENSITY}%</span>
+                  </div>
                 </div>
               )}
             </div>

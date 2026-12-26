@@ -309,6 +309,7 @@ export namespace Components {
     }
     interface LocalmindSnowfall {
         "active": boolean;
+        "density": number;
     }
     interface LocalmindSplash {
         "isReady": boolean;
@@ -1636,6 +1637,7 @@ declare namespace LocalJSX {
     }
     interface LocalmindSnowfall {
         "active"?: boolean;
+        "density"?: number;
     }
     interface LocalmindSplash {
         "isReady"?: boolean;

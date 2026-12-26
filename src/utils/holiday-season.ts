@@ -2,6 +2,10 @@ import type { SnowfallMode } from '../types/interfaces';
 
 export const SNOWFALL_MODES: ReadonlyArray<SnowfallMode> = ['seasonal', 'always', 'off'];
 export const DEFAULT_SNOWFALL_MODE: SnowfallMode = 'seasonal';
+export const DEFAULT_SNOWFALL_DENSITY = 100;
+export const MIN_SNOWFALL_DENSITY = 25;
+export const MAX_SNOWFALL_DENSITY = 250;
+export const SNOWFALL_DENSITY_STEP = 5;
 
 export function normalizeSnowfallMode(value: unknown): SnowfallMode {
   if (typeof value === 'string') {
@@ -11,6 +15,14 @@ export function normalizeSnowfallMode(value: unknown): SnowfallMode {
     }
   }
   return DEFAULT_SNOWFALL_MODE;
+}
+
+export function normalizeSnowfallDensity(value: unknown): number {
+  const numeric = typeof value === 'string' ? Number(value.trim()) : value;
+  if (typeof numeric !== 'number' || !Number.isFinite(numeric)) {
+    return DEFAULT_SNOWFALL_DENSITY;
+  }
+  return Math.min(MAX_SNOWFALL_DENSITY, Math.max(MIN_SNOWFALL_DENSITY, Math.round(numeric)));
 }
 
 /**

@@ -66,6 +66,7 @@ jest.mock('../../services/settings.service', () => ({
     unloadLlmBeforeImageGen: false,
     defaultImageModel: 'sd-turbo',
     snowfallMode: 'seasonal',
+    snowfallDensity: 100,
   },
   settingsService: {
     updateSetting: jest.fn(),

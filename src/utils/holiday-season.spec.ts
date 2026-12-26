@@ -1,5 +1,5 @@
 import { describe, expect, it } from '@jest/globals';
-import { isHolidaySeason, isSnowfallActive, normalizeSnowfallMode } from './holiday-season';
+import { isHolidaySeason, isSnowfallActive, normalizeSnowfallDensity, normalizeSnowfallMode } from './holiday-season';
 
 describe('holiday-season', () => {
   it('detects Dec 1 through Jan 6 inclusive as the holiday season', () => {
@@ -19,6 +19,16 @@ describe('holiday-season', () => {
     expect(normalizeSnowfallMode(' off ')).toBe('off');
     expect(normalizeSnowfallMode('invalid')).toBe('seasonal');
     expect(normalizeSnowfallMode(undefined)).toBe('seasonal');
+  });
+
+  it('normalizes snowfall density within bounds', () => {
+    expect(normalizeSnowfallDensity(100)).toBe(100);
+    expect(normalizeSnowfallDensity('135')).toBe(135);
+    expect(normalizeSnowfallDensity(10)).toBe(25);
+    expect(normalizeSnowfallDensity(400)).toBe(250);
+    expect(normalizeSnowfallDensity(112.6)).toBe(113);
+    expect(normalizeSnowfallDensity('bad')).toBe(100);
+    expect(normalizeSnowfallDensity(undefined)).toBe(100);
   });
 
   it('evaluates active state according to mode and date', () => {

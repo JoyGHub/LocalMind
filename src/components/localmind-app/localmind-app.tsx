@@ -1485,7 +1485,7 @@ export class LocalMindApp {
           ollamaRunning={this.ollamaRunning}
         ></localmind-sidebar>
         <main class="content" onWheel={event => this.handleMainWheel(event)}>
-          <localmind-snowfall active={snowfallActive}></localmind-snowfall>
+          <localmind-snowfall active={snowfallActive} density={settingsState.snowfallDensity}></localmind-snowfall>
           {state.activeProjectId && !state.activeConversationId && !state.isTemporaryChat ? (
             <localmind-project-view
               models={this.models}

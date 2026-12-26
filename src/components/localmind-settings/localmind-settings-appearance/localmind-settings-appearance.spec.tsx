@@ -6,6 +6,7 @@ const mockSettingsState = {
   theme: 'System' as 'System' | 'Light' | 'Dark',
   accentColor: '#4f46e5',
   snowfallMode: 'seasonal' as 'seasonal' | 'always' | 'off',
+  snowfallDensity: 100,
 };
 
 const mockUpdateSetting = jest.fn((key: string, value: any) => {
@@ -28,6 +29,7 @@ describe('localmind-settings-appearance', () => {
     mockSettingsState.theme = 'System';
     mockSettingsState.accentColor = '#4f46e5';
     mockSettingsState.snowfallMode = 'seasonal';
+    mockSettingsState.snowfallDensity = 100;
     mockUpdateSetting.mockClear();
   });
 
@@ -131,9 +133,32 @@ describe('localmind-settings-appearance', () => {
 
     expect(mockUpdateSetting).toHaveBeenCalledWith('snowfallMode', 'off');
     expect(shadow.querySelector('.status-seasonal-inactive')).toBeNull();
+    expect(shadow.querySelector('sl-range.snowfall-density-range')).toBeNull();
 
     const committed = await page.rootInstance.commitCurrentValues();
     expect(committed.snowfallMode).toBe('off');
+  });
+
+  it('renders the snowfall amount slider when active and updates density live', async () => {
+    const page = await newSpecPage({
+      components: [LocalMindSettingsAppearance],
+      html: '<localmind-settings-appearance></localmind-settings-appearance>',
+    });
+
+    const shadow = page.root!.shadowRoot!;
+    const range = shadow.querySelector('sl-range.snowfall-density-range') as any;
+    expect(range).not.toBeNull();
+    expect(shadow.querySelector('.snowfall-density-value')?.textContent).toBe('100%');
+
+    range.value = 180;
+    range.dispatchEvent(new Event('sl-input'));
+    await page.waitForChanges();
+
+    expect(mockUpdateSetting).toHaveBeenCalledWith('snowfallDensity', 180);
+    expect(shadow.querySelector('.snowfall-density-value')?.textContent).toBe('180%');
+
+    const committed = await page.rootInstance.commitCurrentValues();
+    expect(committed.snowfallDensity).toBe(180);
   });
 
   it('hides the seasonal snowfall status badge during the holiday season and shows it off-season', async () => {

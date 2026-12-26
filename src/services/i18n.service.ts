@@ -74,6 +74,7 @@ type LocaleKey =
   | 'snowfallModeAlways'
   | 'snowfallModeOff'
   | 'snowfallStatusInactive'
+  | 'snowfallAmountLabel'
   | 'permissionStatusGranted'
   | 'permissionStatusDenied'
   | 'permissionStatusPrompt'
@@ -176,6 +177,7 @@ const translations: LocaleStrings = {
     snowfallModeAlways: 'Always on',
     snowfallModeOff: 'Off',
     snowfallStatusInactive: 'Off-season. Activates Dec 1 - Jan 6',
+    snowfallAmountLabel: 'Snowfall Amount',
     permissionStatusGranted: 'Allowed',
     permissionStatusDenied: 'Blocked',
     permissionStatusPrompt: 'Ask on use',
@@ -273,6 +275,7 @@ const translations: LocaleStrings = {
     snowfallModeAlways: 'Mereu activ',
     snowfallModeOff: 'Oprit',
     snowfallStatusInactive: 'În afara sezonului. Se activează 1 dec. - 6 ian.',
+    snowfallAmountLabel: 'Cantitate ninsoare',
     permissionStatusGranted: 'Permis',
     permissionStatusDenied: 'Blocat',
     permissionStatusPrompt: 'Întreabă la utilizare',

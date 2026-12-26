@@ -1,4 +1,5 @@
 import type { EffectiveTheme } from '../../services/theme.service';
+import { DEFAULT_SNOWFALL_DENSITY, normalizeSnowfallDensity } from '../../utils/holiday-season';
 
 export type FlakeShape = 'bokehCrisp' | 'bokehSoft' | 'crystalSimple' | 'crystalPlate' | 'crystalDendrite';
 
@@ -53,8 +54,10 @@ const LIGHT_PALETTE: ReadonlyArray<FlakePaletteTint> = [
 
 const CRYSTAL_SHAPES: ReadonlySet<FlakeShape> = new Set(['crystalSimple', 'crystalPlate', 'crystalDendrite']);
 
-const BOKEH_SPRITE_SIZE = 64;
 const CRYSTAL_SPRITE_SIZE = 96;
+const CRYSTAL_MIP_SIZES: ReadonlyArray<number> = [96, 48, 24, 12];
+const CRYSTAL_SHAPE_LIST: ReadonlyArray<FlakeShape> = ['crystalSimple', 'crystalPlate', 'crystalDendrite'];
+const BOKEH_RADIUS_RATIO = 0.46;
 
 function randomBetween(min: number, max: number): number {
   return min + Math.random() * (max - min);
@@ -74,9 +77,11 @@ function pickWeighted<T>(items: ReadonlyArray<readonly [T, number]>): T {
   return items[items.length - 1][0];
 }
 
-export function computeTargetFlakeCount(width: number, height: number): number {
+export function computeTargetFlakeCount(width: number, height: number, densityPercent: number = DEFAULT_SNOWFALL_DENSITY): number {
   if (width <= 0 || height <= 0) return 0;
-  return clamp(Math.round((width * height) / 10000), 65, 185);
+  const baseCount = clamp(Math.round((width * height) / 10000), 65, 185);
+  const density = normalizeSnowfallDensity(densityPercent);
+  return Math.max(1, Math.round((baseCount * density) / 100));
 }
 
 export function createFlake(width: number, height: number, scatterVertically: boolean, forceLayer?: 0 | 1 | 2): SnowFlake {
@@ -176,8 +181,8 @@ export function createFlake(width: number, height: number, scatterVertically: bo
   };
 }
 
-export function createFlakeField(width: number, height: number): SnowFlake[] {
-  const count = computeTargetFlakeCount(width, height);
+export function createFlakeField(width: number, height: number, densityPercent: number = DEFAULT_SNOWFALL_DENSITY): SnowFlake[] {
+  const count = computeTargetFlakeCount(width, height, densityPercent);
   const flakes: SnowFlake[] = [];
   for (let i = 0; i < count; i++) {
     flakes.push(createFlake(width, height, true));
@@ -220,28 +225,28 @@ export function stepFlakes(flakes: SnowFlake[], width: number, height: number, d
   }
 }
 
-function drawBokehCrisp(ctx: CanvasRenderingContext2D, center: number, radius: number, tint: FlakePaletteTint, theme: EffectiveTheme): void {
-  const gradient = ctx.createRadialGradient(center, center, 0, center, center, radius);
-  if (theme === 'dark') {
-    gradient.addColorStop(0, `rgba(${tint.highlight}, 0.95)`);
-    gradient.addColorStop(0.38, `rgba(${tint.rgb}, 0.78)`);
-    gradient.addColorStop(0.7, `rgba(${tint.glow}, 0.28)`);
-    gradient.addColorStop(1, `rgba(${tint.glow}, 0)`);
-  } else {
-    // Solid soft center fading smoothly outward to transparent (no bubble ring)
-    gradient.addColorStop(0, `rgba(${tint.rgb}, 0.82)`);
-    gradient.addColorStop(0.36, `rgba(${tint.rgb}, 0.52)`);
-    gradient.addColorStop(0.68, `rgba(${tint.glow}, 0.2)`);
-    gradient.addColorStop(1, `rgba(${tint.glow}, 0)`);
+function addBokehGradientStops(
+  gradient: CanvasGradient,
+  shape: 'bokehCrisp' | 'bokehSoft',
+  tint: FlakePaletteTint,
+  theme: EffectiveTheme,
+): void {
+  if (shape === 'bokehCrisp') {
+    if (theme === 'dark') {
+      gradient.addColorStop(0, `rgba(${tint.highlight}, 0.95)`);
+      gradient.addColorStop(0.38, `rgba(${tint.rgb}, 0.78)`);
+      gradient.addColorStop(0.7, `rgba(${tint.glow}, 0.28)`);
+      gradient.addColorStop(1, `rgba(${tint.glow}, 0)`);
+    } else {
+      // Solid soft center fading smoothly outward to transparent (no bubble ring)
+      gradient.addColorStop(0, `rgba(${tint.rgb}, 0.82)`);
+      gradient.addColorStop(0.36, `rgba(${tint.rgb}, 0.52)`);
+      gradient.addColorStop(0.68, `rgba(${tint.glow}, 0.2)`);
+      gradient.addColorStop(1, `rgba(${tint.glow}, 0)`);
+    }
+    return;
   }
-  ctx.fillStyle = gradient;
-  ctx.beginPath();
-  ctx.arc(center, center, radius, 0, Math.PI * 2);
-  ctx.fill();
-}
 
-function drawBokehSoft(ctx: CanvasRenderingContext2D, center: number, radius: number, tint: FlakePaletteTint, theme: EffectiveTheme): void {
-  const gradient = ctx.createRadialGradient(center, center, 0, center, center, radius);
   if (theme === 'dark') {
     gradient.addColorStop(0, `rgba(${tint.highlight}, 0.78)`);
     gradient.addColorStop(0.28, `rgba(${tint.rgb}, 0.52)`);
@@ -255,10 +260,23 @@ function drawBokehSoft(ctx: CanvasRenderingContext2D, center: number, radius: nu
     gradient.addColorStop(0.82, `rgba(${tint.glow}, 0.03)`);
     gradient.addColorStop(1, `rgba(${tint.glow}, 0)`);
   }
+}
+
+function renderBokehDirect(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  drawSize: number,
+  shape: 'bokehCrisp' | 'bokehSoft',
+  tint: FlakePaletteTint,
+  theme: EffectiveTheme,
+): void {
+  if (typeof ctx.createRadialGradient !== 'function') return;
+  const radius = drawSize * BOKEH_RADIUS_RATIO;
+  const gradient = ctx.createRadialGradient(x, y, 0, x, y, radius);
+  addBokehGradientStops(gradient, shape, tint, theme);
   ctx.fillStyle = gradient;
-  ctx.beginPath();
-  ctx.arc(center, center, radius, 0, Math.PI * 2);
-  ctx.fill();
+  ctx.fillRect(x - radius, y - radius, radius * 2, radius * 2);
 }
 
 function drawCrystalHalo(ctx: CanvasRenderingContext2D, radius: number, tint: FlakePaletteTint, theme: EffectiveTheme): void {
@@ -491,25 +509,47 @@ function drawCrystalDendrite(ctx: CanvasRenderingContext2D, center: number, radi
   ctx.restore();
 }
 
-function buildSprite(shape: FlakeShape, tint: FlakePaletteTint, theme: EffectiveTheme): SpriteEntry | null {
-  if (typeof document === 'undefined') return null;
-  const logicalSize = CRYSTAL_SHAPES.has(shape) ? CRYSTAL_SPRITE_SIZE : BOKEH_SPRITE_SIZE;
+function applyHighQualitySmoothing(ctx: CanvasRenderingContext2D): void {
+  if ('imageSmoothingEnabled' in ctx) {
+    ctx.imageSmoothingEnabled = true;
+  }
+  if ('imageSmoothingQuality' in ctx) {
+    ctx.imageSmoothingQuality = 'high';
+  }
+}
+
+function buildCrystalMipChain(baseCanvas: HTMLCanvasElement): SpriteEntry[] {
+  const mips: SpriteEntry[] = [{ canvas: baseCanvas, logicalSize: CRYSTAL_SPRITE_SIZE }];
+  let previous = baseCanvas;
+
+  for (let i = 1; i < CRYSTAL_MIP_SIZES.length; i++) {
+    const mipSize = CRYSTAL_MIP_SIZES[i];
+    const mipCanvas = document.createElement('canvas');
+    mipCanvas.width = mipSize;
+    mipCanvas.height = mipSize;
+    const mipCtx = mipCanvas.getContext('2d');
+    if (!mipCtx || typeof mipCtx.drawImage !== 'function') break;
+    applyHighQualitySmoothing(mipCtx);
+    mipCtx.drawImage(previous, 0, 0, mipSize, mipSize);
+    mips.push({ canvas: mipCanvas, logicalSize: mipSize });
+    previous = mipCanvas;
+  }
+
+  return mips;
+}
+
+function buildCrystalSpriteMips(shape: FlakeShape, tint: FlakePaletteTint, theme: EffectiveTheme): SpriteEntry[] | null {
+  if (typeof document === 'undefined' || !CRYSTAL_SHAPES.has(shape)) return null;
   const canvas = document.createElement('canvas');
-  canvas.width = logicalSize;
-  canvas.height = logicalSize;
+  canvas.width = CRYSTAL_SPRITE_SIZE;
+  canvas.height = CRYSTAL_SPRITE_SIZE;
   const ctx = canvas.getContext('2d');
   if (!ctx || typeof ctx.createRadialGradient !== 'function') return null;
 
-  const center = logicalSize / 2;
-  const radius = logicalSize * 0.46;
+  const center = CRYSTAL_SPRITE_SIZE / 2;
+  const radius = CRYSTAL_SPRITE_SIZE * 0.46;
 
   switch (shape) {
-    case 'bokehCrisp':
-      drawBokehCrisp(ctx, center, radius, tint, theme);
-      break;
-    case 'bokehSoft':
-      drawBokehSoft(ctx, center, radius, tint, theme);
-      break;
     case 'crystalSimple':
       drawCrystalSimple(ctx, center, radius, tint, theme);
       break;
@@ -519,13 +559,15 @@ function buildSprite(shape: FlakeShape, tint: FlakePaletteTint, theme: Effective
     case 'crystalDendrite':
       drawCrystalDendrite(ctx, center, radius, tint, theme);
       break;
+    default:
+      return null;
   }
 
-  return { canvas, logicalSize };
+  return buildCrystalMipChain(canvas);
 }
 
 export class SnowfallSpriteAtlas {
-  private sprites = new Map<string, SpriteEntry>();
+  private sprites = new Map<string, SpriteEntry[]>();
   private palette: ReadonlyArray<FlakePaletteTint> = DARK_PALETTE;
   public theme: EffectiveTheme = 'dark';
 
@@ -538,19 +580,37 @@ export class SnowfallSpriteAtlas {
     this.palette = theme === 'dark' ? DARK_PALETTE : LIGHT_PALETTE;
     this.sprites.clear();
 
-    const shapes: FlakeShape[] = ['bokehCrisp', 'bokehSoft', 'crystalSimple', 'crystalPlate', 'crystalDendrite'];
-    for (const shape of shapes) {
+    for (const shape of CRYSTAL_SHAPE_LIST) {
       for (let i = 0; i < this.palette.length; i++) {
-        const entry = buildSprite(shape, this.palette[i], theme);
-        if (entry) {
-          this.sprites.set(`${shape}:${i}`, entry);
+        const mips = buildCrystalSpriteMips(shape, this.palette[i], theme);
+        if (mips) {
+          this.sprites.set(`${shape}:${i}`, mips);
         }
       }
     }
   }
 
-  getSprite(shape: FlakeShape, tintIndex: number): SpriteEntry | undefined {
+  getSpriteMips(shape: FlakeShape, tintIndex: number): ReadonlyArray<SpriteEntry> | undefined {
     return this.sprites.get(`${shape}:${tintIndex}`);
+  }
+
+  getSprite(shape: FlakeShape, tintIndex: number, targetPixelSize: number = CRYSTAL_SPRITE_SIZE): SpriteEntry | undefined {
+    const mips = this.sprites.get(`${shape}:${tintIndex}`);
+    if (!mips || mips.length === 0) return undefined;
+
+    // mips are ordered largest -> smallest (96, 48, 24, 12); choose the smallest mip >= targetPixelSize
+    let chosen = mips[0];
+    for (let i = mips.length - 1; i >= 0; i--) {
+      if (mips[i].logicalSize >= targetPixelSize) {
+        chosen = mips[i];
+        break;
+      }
+    }
+    return chosen;
+  }
+
+  getPaletteTint(tintIndex: number): FlakePaletteTint {
+    return this.palette[tintIndex] ?? this.palette[0];
   }
 
   getAlphaScale(tintIndex: number): number {
@@ -566,21 +626,31 @@ export function renderFlakes(
   atlas: SnowfallSpriteAtlas,
   elapsedSeconds: number,
   animateTwinkle: boolean,
+  dpr: number = 1,
 ): void {
   ctx.clearRect?.(0, 0, width, height);
+  applyHighQualitySmoothing(ctx);
+
+  const safeDpr = Number.isFinite(dpr) && dpr > 0 ? dpr : 1;
 
   for (let i = 0; i < flakes.length; i++) {
     const flake = flakes[i];
-    const sprite = atlas.getSprite(flake.shape, flake.tintIndex);
-    if (!sprite) continue;
-
     const twinkleWave = animateTwinkle ? Math.sin(elapsedSeconds * flake.twinkleFreq + flake.twinklePhase) : 0;
     const twinkleMultiplier = 1 + twinkleWave * flake.twinkleStrength;
     const alpha = clamp(flake.baseAlpha * atlas.getAlphaScale(flake.tintIndex) * twinkleMultiplier, 0.05, 0.92);
-    const drawSize = flake.size * (1 + (twinkleWave > 0.65 && CRYSTAL_SHAPES.has(flake.shape) ? (twinkleWave - 0.65) * 0.14 : 0));
-    const half = drawSize / 2;
+    const isCrystal = CRYSTAL_SHAPES.has(flake.shape);
+    const drawSize = flake.size * (1 + (twinkleWave > 0.65 && isCrystal ? (twinkleWave - 0.65) * 0.14 : 0));
 
     ctx.globalAlpha = alpha;
+    if (!isCrystal) {
+      renderBokehDirect(ctx, flake.x, flake.y, drawSize, flake.shape as 'bokehCrisp' | 'bokehSoft', atlas.getPaletteTint(flake.tintIndex), atlas.theme);
+      continue;
+    }
+
+    const sprite = atlas.getSprite(flake.shape, flake.tintIndex, drawSize * safeDpr);
+    if (!sprite) continue;
+    const half = drawSize / 2;
+
     if (flake.rotationSpeed !== 0) {
       ctx.save();
       ctx.translate(flake.x, flake.y);

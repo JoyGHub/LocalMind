@@ -16,7 +16,7 @@ import {
   WebSearchTimeRange,
 } from '../types/interfaces';
 import { normalizeThemeMode, themeService } from './theme.service';
-import { DEFAULT_SNOWFALL_MODE, normalizeSnowfallMode } from '../utils/holiday-season';
+import { DEFAULT_SNOWFALL_DENSITY, DEFAULT_SNOWFALL_MODE, normalizeSnowfallDensity, normalizeSnowfallMode } from '../utils/holiday-season';
 import { getWebSearchSecretKey, SecretKey, secretsService } from './secrets.service';
 
 const defaultSettings: LocalMindSettings = {
@@ -27,6 +27,7 @@ const defaultSettings: LocalMindSettings = {
   geolocationEnabled: true,
   showCloudPrivacyBadge: false,
   snowfallMode: DEFAULT_SNOWFALL_MODE,
+  snowfallDensity: DEFAULT_SNOWFALL_DENSITY,
   defaultModel: '',
   theme: 'System',
   temperature: 0.8,
@@ -195,6 +196,7 @@ class SettingsService {
     settingsState.showCloudPrivacyBadge =
       typeof settingsState.showCloudPrivacyBadge === 'boolean' ? settingsState.showCloudPrivacyBadge : defaultSettings.showCloudPrivacyBadge;
     settingsState.snowfallMode = normalizeSnowfallMode(settingsState.snowfallMode);
+    settingsState.snowfallDensity = normalizeSnowfallDensity(settingsState.snowfallDensity);
     settingsState.imageGenEnabled = typeof settingsState.imageGenEnabled === 'boolean' ? settingsState.imageGenEnabled : defaultSettings.imageGenEnabled;
     settingsState.defaultImageModel = typeof settingsState.defaultImageModel === 'string' ? settingsState.defaultImageModel : defaultSettings.defaultImageModel;
     settingsState.unloadLlmBeforeImageGen =
