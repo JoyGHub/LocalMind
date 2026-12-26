@@ -1,4 +1,5 @@
 import { settingsState } from '../settings.service';
+import { secretsService } from '../secrets.service';
 import { serpApiService } from '../serpapi.service';
 import { SerpApiLensType, SerpApiReverseImageResponse } from '../../types/interfaces';
 import { ConversationImageEntry, resolveConversationImage } from '../../utils/conversation-images';
@@ -114,7 +115,7 @@ export const reverseImageSearchTool: ToolDefinition = {
         };
       }
 
-      if (!settingsState.serpapiApiKey?.trim()) {
+      if (!settingsState.serpapiApiKey?.trim() && !secretsService.isConfigured('serpapi_api_key')) {
         return {
           status: 'error',
           message: 'SerpApi API key is not configured. Add it in Settings -> Modules -> SerpApi.',

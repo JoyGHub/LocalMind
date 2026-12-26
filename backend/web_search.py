@@ -1,15 +1,30 @@
 from html.parser import HTMLParser
 import json
 import re
+import socket
 from urllib.parse import parse_qs, urlsplit
 
 import httpx
+
+if __package__:
+  from .network_security import (
+    BLOCKED_LOCALMIND_PORTS,
+    PinnedIPTransport,
+    resolve_and_validate_url,
+  )
+else:
+  from network_security import (
+    BLOCKED_LOCALMIND_PORTS,
+    PinnedIPTransport,
+    resolve_and_validate_url,
+  )
 
 
 PROVIDERS = {"tavily", "brave", "serper", "searxng", "duckduckgo"}
 TIME_RANGES = {"day", "week", "month", "year"}
 REQUEST_TIMEOUT = 20
 MAX_RESULTS = 10
+MAX_RESPONSE_BYTES = 2 * 1024 * 1024  # 2 MB cap on search provider responses
 
 
 class SearchProviderError(Exception):
@@ -111,13 +126,62 @@ def _normalize_results(results, max_results, include_domains, exclude_domains):
   return normalized
 
 
-def _response_json(response, provider):
+def _read_limited_body(response, provider):
+  if response.is_redirect:
+    raise SearchProviderError(f"{provider} returned an unexpected redirect (HTTP {response.status_code}).")
   try:
     response.raise_for_status()
   except httpx.HTTPStatusError as error:
     raise SearchProviderError(f"{provider} returned HTTP {error.response.status_code}. Check the provider credentials and settings.") from error
+
+  content_length = response.headers.get("content-length") if hasattr(response, "headers") else None
+  if content_length:
+    try:
+      if int(content_length) > MAX_RESPONSE_BYTES:
+        raise SearchProviderError(f"{provider} response exceeded the {MAX_RESPONSE_BYTES // (1024 * 1024)} MB size limit.")
+    except ValueError:
+      pass
+
+  chunks = []
+  total = 0
+  for chunk in response.iter_bytes():
+    if not chunk:
+      continue
+    total += len(chunk)
+    if total > MAX_RESPONSE_BYTES:
+      raise SearchProviderError(f"{provider} response exceeded the {MAX_RESPONSE_BYTES // (1024 * 1024)} MB size limit.")
+    chunks.append(chunk)
+  return b"".join(chunks)
+
+
+def _response_json(response, provider):
+  raw = _read_limited_body(response, provider)
   try:
-    payload = response.json()
+    payload = json.loads(raw.decode(response.encoding or "utf-8", errors="replace"))
+  except ValueError as error:
+    raise SearchProviderError(f"{provider} returned an invalid response.") from error
+  if not isinstance(payload, dict):
+    raise SearchProviderError(f"{provider} returned an invalid response.")
+  return payload
+
+
+def _send_limited_request(method, url, provider, *, transport=None, **kwargs):
+  client_kwargs = {
+    "follow_redirects": False,
+    "trust_env": False,
+    "timeout": REQUEST_TIMEOUT,
+  }
+  if transport is not None:
+    client_kwargs["transport"] = transport
+  with httpx.Client(**client_kwargs) as client:
+    with client.stream(method, url, **kwargs) as response:
+      return _read_limited_body(response, provider), (response.encoding or "utf-8")
+
+
+def _request_json(method, url, provider, *, transport=None, **kwargs):
+  raw, encoding = _send_limited_request(method, url, provider, transport=transport, **kwargs)
+  try:
+    payload = json.loads(raw.decode(encoding, errors="replace"))
   except ValueError as error:
     raise SearchProviderError(f"{provider} returned an invalid response.") from error
   if not isinstance(payload, dict):
@@ -141,11 +205,31 @@ def _contains_error_object(value):
   return False
 
 
-def _check_api_key(config, provider):
+def _resolve_provider_api_key(config, provider_id):
   key = config.get("api_key")
-  if not isinstance(key, str) or not key.strip():
+  if isinstance(key, str) and key.strip():
+    return key.strip()
+  secret_key = f"web_search_{provider_id}"
+  try:
+    if __package__:
+      from .secrets_store import ALLOWED_SECRET_KEYS, get_secret
+    else:
+      from secrets_store import ALLOWED_SECRET_KEYS, get_secret
+    if secret_key in ALLOWED_SECRET_KEYS:
+      stored = get_secret(secret_key)
+      if isinstance(stored, str) and stored.strip():
+        return stored.strip()
+  except Exception:
+    pass
+  return ""
+
+
+def _check_api_key(config, provider, provider_id=None):
+  resolved_id = provider_id or provider.lower().split()[0]
+  key = _resolve_provider_api_key(config, resolved_id)
+  if not key:
     raise ValueError(f"{provider} API key is required. Add it in Web Search settings.")
-  return key.strip()
+  return key
 
 
 def _time_range(config):
@@ -159,8 +243,10 @@ def _time_range(config):
 
 def _search_tavily(query, config, max_results, search_depth, time_range, include_domains, exclude_domains, include_answer):
   key = _check_api_key(config, "Tavily")
-  response = httpx.post(
+  payload = _request_json(
+    "POST",
     "https://api.tavily.com/search",
+    "Tavily",
     json={
       "api_key": key,
       "query": query,
@@ -172,9 +258,7 @@ def _search_tavily(query, config, max_results, search_depth, time_range, include
       **({"include_domains": include_domains} if include_domains else {}),
       **({"exclude_domains": exclude_domains} if exclude_domains else {}),
     },
-    timeout=REQUEST_TIMEOUT,
   )
-  payload = _response_json(response, "Tavily")
   answer = payload.get("answer") if include_answer and isinstance(payload.get("answer"), str) else None
   results = payload.get("results", [])
   if not isinstance(results, list):
@@ -201,13 +285,13 @@ def _search_brave(query, config, max_results, time_range, include_domains, exclu
   freshness = {"day": "pd", "week": "pw", "month": "pm", "year": "py"}
   if time_range:
     params["freshness"] = freshness[time_range]
-  response = httpx.get(
+  payload = _request_json(
+    "GET",
     "https://api.search.brave.com/res/v1/web/search",
+    "Brave Search",
     params=params,
     headers={"X-Subscription-Token": key, "Accept": "application/json"},
-    timeout=REQUEST_TIMEOUT,
   )
-  payload = _response_json(response, "Brave Search")
   web_results = payload.get("web", {}).get("results", []) if isinstance(payload.get("web"), dict) else []
   return [
     {"title": item.get("title"), "url": item.get("url"), "snippet": item.get("description")}
@@ -224,13 +308,13 @@ def _search_serper(query, config, max_results, time_range, include_domains, excl
   }
   if time_range:
     body["tbs"] = time_filter[time_range]
-  response = httpx.post(
+  payload = _request_json(
+    "POST",
     "https://google.serper.dev/search",
+    "Serper",
     json=body,
     headers={"X-API-KEY": key, "Content-Type": "application/json"},
-    timeout=REQUEST_TIMEOUT,
   )
-  payload = _response_json(response, "Serper")
   answer_box = payload.get("answerBox")
   answer = None
   if include_answer and isinstance(answer_box, dict):
@@ -245,7 +329,7 @@ def _search_serper(query, config, max_results, time_range, include_domains, excl
   return results, answer
 
 
-def _searxng_url(config):
+def _searxng_target(config):
   endpoint = config.get("endpoint")
   if not isinstance(endpoint, str) or not endpoint.strip():
     raise ValueError("SearXNG instance URL is required.")
@@ -256,11 +340,27 @@ def _searxng_url(config):
     raise ValueError("SearXNG instance URL must be a valid HTTP(S) URL.") from error
   if parsed.scheme not in {"http", "https"} or not parsed.hostname or parsed.username or parsed.password or parsed.query or parsed.fragment:
     raise ValueError("SearXNG instance URL must be an HTTP(S) URL without credentials, query, or fragment.")
-  return endpoint.strip().rstrip("/")
+  target = resolve_and_validate_url(
+    endpoint.strip().rstrip("/"),
+    allow_private_lan=True,
+    allow_loopback=True,
+    blocked_loopback_ports=BLOCKED_LOCALMIND_PORTS,
+    disallow_query_or_fragment=True,
+    resolve_fn=socket.getaddrinfo,
+  )
+  token = _resolve_provider_api_key(config, "searxng")
+  has_token = bool(token)
+  if has_token and not target.is_loopback and target.scheme != "https":
+    raise ValueError("SearXNG API tokens require an https:// URL for non-loopback endpoints.")
+  return target
+
+
+def _searxng_url(config):
+  return _searxng_target(config).url
 
 
 def _search_searxng(query, config, max_results, time_range, include_domains, exclude_domains, include_answer):
-  endpoint = _searxng_url(config)
+  target = _searxng_target(config)
   params = {
     "q": _query_with_domain_filters(query, include_domains, exclude_domains),
     "format": "json",
@@ -269,11 +369,18 @@ def _search_searxng(query, config, max_results, time_range, include_domains, exc
   if time_range:
     params["time_range"] = time_range
   headers = {"Accept": "application/json"}
-  token = config.get("api_key")
-  if isinstance(token, str) and token.strip():
-    headers["Authorization"] = f"Bearer {token.strip()}"
-  response = httpx.get(f"{endpoint}/search", params=params, headers=headers, timeout=REQUEST_TIMEOUT)
-  payload = _response_json(response, "SearXNG")
+  token = _resolve_provider_api_key(config, "searxng")
+  if token:
+    headers["Authorization"] = f"Bearer {token}"
+  transport = PinnedIPTransport(pinned_ip=target.pinned_ip, expected_host=target.hostname)
+  payload = _request_json(
+    "GET",
+    f"{target.url}/search",
+    "SearXNG",
+    transport=transport,
+    params=params,
+    headers=headers,
+  )
   results = payload.get("results", [])
   answers = payload.get("answers")
   answer = answers[0] if include_answer and isinstance(answers, list) and answers and isinstance(answers[0], str) else None
@@ -295,18 +402,15 @@ def _search_duckduckgo(query, max_results, time_range, include_domains, exclude_
   date_filter = {"day": "d", "week": "w", "month": "m", "year": "y"}
   if time_range:
     params["df"] = date_filter[time_range]
-  response = httpx.get(
+  raw, encoding = _send_limited_request(
+    "GET",
     "https://html.duckduckgo.com/html/",
+    "DuckDuckGo",
     params=params,
     headers={"User-Agent": "LocalMind/1.0 (local web search)", "Accept": "text/html"},
-    timeout=REQUEST_TIMEOUT,
   )
-  try:
-    response.raise_for_status()
-  except httpx.HTTPStatusError as error:
-    raise SearchProviderError(f"DuckDuckGo returned HTTP {error.response.status_code}.") from error
   parser = _DuckDuckGoParser()
-  parser.feed(response.text)
+  parser.feed(raw.decode(encoding, errors="replace"))
   results = [
     {
       **item,

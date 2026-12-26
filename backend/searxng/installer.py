@@ -135,7 +135,7 @@ def _existing_secret_key():
 
 def _write_config_and_metadata():
     secret_key = _existing_secret_key() or secrets.token_hex(32)
-    SETTINGS_PATH.write_text(
+    settings_content = (
         "use_default_settings: true\n\n"
         "server:\n"
         f'  secret_key: "{secret_key}"\n'
@@ -145,9 +145,19 @@ def _write_config_and_metadata():
         "search:\n"
         "  formats:\n"
         "    - html\n"
-        "    - json\n",
-        encoding="utf-8",
-    )
+        "    - json\n"
+    ).encode("utf-8")
+    SETTINGS_PATH.parent.mkdir(parents=True, exist_ok=True)
+    fd = os.open(str(SETTINGS_PATH), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    try:
+        os.write(fd, settings_content)
+    finally:
+        os.close(fd)
+    if os.name != "nt":
+        try:
+            os.chmod(SETTINGS_PATH, 0o600)
+        except OSError:
+            pass
     commit = None
     try:
         commit_result = subprocess.run(

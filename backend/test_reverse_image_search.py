@@ -2,7 +2,7 @@ import base64
 import io
 import os
 import unittest
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 import httpx
 from PIL import Image
@@ -130,9 +130,13 @@ class ReverseImageSearchTests(unittest.TestCase):
             }
         )
 
-        with patch("backend.reverse_image_search.httpx.post", return_value=upload_resp) as post, patch(
-            "backend.reverse_image_search.httpx.get", return_value=search_resp
-        ) as get:
+        mock_client = MagicMock()
+        mock_client.__enter__ = MagicMock(return_value=mock_client)
+        mock_client.__exit__ = MagicMock(return_value=False)
+        mock_client.post.return_value = upload_resp
+        mock_client.get.return_value = search_resp
+
+        with patch("backend.reverse_image_search.httpx.Client", return_value=mock_client) as client_cls:
             result = reverse_image_search.search_image_with_serpapi(
                 {
                     "api_key": "secret-serpapi-key",
@@ -146,13 +150,15 @@ class ReverseImageSearchTests(unittest.TestCase):
                 }
             )
 
-        self.assertEqual(post.call_args.args[0], "https://serpapi.com/image")
-        self.assertEqual(post.call_args.kwargs["data"], {"api_key": "secret-serpapi-key"})
-        self.assertIn("image", post.call_args.kwargs["files"])
+        self.assertFalse(client_cls.call_args.kwargs["trust_env"])
+        self.assertFalse(client_cls.call_args.kwargs["follow_redirects"])
+        self.assertEqual(mock_client.post.call_args.args[0], "https://serpapi.com/image")
+        self.assertEqual(mock_client.post.call_args.kwargs["data"], {"api_key": "secret-serpapi-key"})
+        self.assertIn("image", mock_client.post.call_args.kwargs["files"])
 
-        self.assertEqual(get.call_args.args[0], "https://serpapi.com/search.json")
+        self.assertEqual(mock_client.get.call_args.args[0], "https://serpapi.com/search.json")
         self.assertEqual(
-            get.call_args.kwargs["params"],
+            mock_client.get.call_args.kwargs["params"],
             {
                 "engine": "google_lens",
                 "image_id": "temp-img-123",
@@ -177,16 +183,22 @@ class ReverseImageSearchTests(unittest.TestCase):
         self.assertEqual(result["relatedSearches"][0]["query"], "Example Series cast")
         self.assertEqual(result["googleLensUrl"], "https://lens.google.com/search?p=abc")
         self.assertEqual(result["totalMatches"], 2)
+        self.assertIn("untrusted", result["note"].lower())
         self.assertNotIn("secret-serpapi-key", str(result))
 
     def test_error_messages_redact_api_key(self):
-        err_resp = _response({"error": "Invalid key secret-123"}, status_code=400)
-        with patch("backend.reverse_image_search.httpx.post", return_value=err_resp):
+        err_resp = _response({"error": "Invalid key secret-123 in https://serpapi.com/search.json?api_key=other-secret&q=1"}, status_code=400)
+        mock_client = MagicMock()
+        mock_client.__enter__ = MagicMock(return_value=mock_client)
+        mock_client.__exit__ = MagicMock(return_value=False)
+        mock_client.post.return_value = err_resp
+        with patch("backend.reverse_image_search.httpx.Client", return_value=mock_client):
             with self.assertRaises(reverse_image_search.SerpApiError) as ctx:
                 reverse_image_search.search_image_with_serpapi(
                     {"api_key": "secret-123", "image_base64": _make_png_data_uri()}
                 )
         self.assertNotIn("secret-123", str(ctx.exception))
+        self.assertNotIn("other-secret", str(ctx.exception))
         self.assertIn("[REDACTED]", str(ctx.exception))
 
     def test_get_serpapi_account_maps_quota_fields(self):
@@ -203,10 +215,14 @@ class ReverseImageSearchTests(unittest.TestCase):
                 "plan_renewal_date": "2027-01-25",
             }
         )
-        with patch("backend.reverse_image_search.httpx.get", return_value=acct_resp) as get:
+        mock_client = MagicMock()
+        mock_client.__enter__ = MagicMock(return_value=mock_client)
+        mock_client.__exit__ = MagicMock(return_value=False)
+        mock_client.get.return_value = acct_resp
+        with patch("backend.reverse_image_search.httpx.Client", return_value=mock_client):
             info = reverse_image_search.get_serpapi_account("acct-key")
 
-        self.assertEqual(get.call_args.args[0], "https://serpapi.com/account.json")
+        self.assertEqual(mock_client.get.call_args.args[0], "https://serpapi.com/account.json")
         self.assertEqual(info["planName"], "Free Plan")
         self.assertEqual(info["totalSearchesLeft"], 238)
         self.assertEqual(info["hourlyRateLimit"], 50)

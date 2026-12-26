@@ -33,6 +33,21 @@ def _is_windows() -> bool:
     return platform.system().lower() == "windows"
 
 
+_DISALLOWED_NON_WINDOWS_ROOTS = (Path("/tmp"), Path("/var/tmp"))
+
+
+def _is_disallowed_non_windows_path(path: Path) -> bool:
+    resolved = path.resolve()
+    for disallowed in _DISALLOWED_NON_WINDOWS_ROOTS:
+        try:
+            disallowed_resolved = disallowed.resolve()
+        except OSError:
+            disallowed_resolved = disallowed
+        if resolved == disallowed_resolved or disallowed_resolved in resolved.parents:
+            return True
+    return False
+
+
 def _normalize_drive_id(raw_drive: str) -> str:
     cleaned = str(raw_drive or "").strip()
     if not cleaned:
@@ -47,10 +62,26 @@ def _normalize_drive_id(raw_drive: str) -> str:
             return f"{cleaned[0].upper()}:\\"
         raise ValueError(f"Invalid drive identifier: {raw_drive}")
 
-    path = Path(cleaned).expanduser()
-    if not path.is_absolute():
+    raw_path = Path(cleaned)
+    if "~" in cleaned:
+        raise ValueError("Selected storage drive is not an allowed storage volume.")
+    if not raw_path.is_absolute():
         raise ValueError(f"Invalid storage location: {raw_drive}")
-    return str(path.resolve())
+    if ".." in raw_path.parts or raw_path.is_symlink():
+        raise ValueError("Selected storage drive is not an allowed storage volume.")
+    if _is_disallowed_non_windows_path(raw_path):
+        raise ValueError("Selected storage drive is not an allowed storage volume.")
+
+    resolved_str = str(raw_path.resolve())
+    allowed_ids = {str(PROJECT_ROOT.resolve())}
+    for entry in list_drives():
+        entry_id = entry.get("id")
+        if isinstance(entry_id, str) and entry_id.strip():
+            allowed_ids.add(str(Path(entry_id).resolve()))
+
+    if resolved_str not in allowed_ids:
+        raise ValueError("Selected storage drive is not an allowed storage volume.")
+    return resolved_str
 
 
 def _get_app_drive_id() -> str:
@@ -194,22 +225,6 @@ def get_selected_drive() -> str:
 
 def get_active_paths() -> Dict[str, Path]:
     drive_id = get_selected_drive()
-    config = _read_config()
-    storage_root_raw = config.get("storageRoot")
-    if (
-        config.get("storageMode") == "custom"
-        and isinstance(storage_root_raw, str)
-        and storage_root_raw.strip()
-    ):
-        storage_root = Path(storage_root_raw)
-        return {
-            "storageMode": "custom",
-            "storageRoot": storage_root,
-            "installDir": storage_root / "sdcpp",
-            "modelsDir": storage_root / "models",
-            "generatedImagesDir": storage_root / "generated_images",
-            "tempDir": storage_root / "tmp",
-        }
     return _compute_drive_paths(drive_id)
 
 
@@ -233,6 +248,31 @@ def get_meta_file() -> Path:
     return get_install_dir() / "install_meta.json"
 
 
+def _is_allowed_generated_images_dir(candidate: Path) -> bool:
+    try:
+        if candidate.is_symlink():
+            return False
+        resolved_candidate = candidate.resolve()
+    except OSError:
+        return False
+
+    allowed_dirs: set[Path] = {DEFAULT_GENERATED_IMAGES_DIR.resolve(), get_generated_images_dir().resolve()}
+    for entry in list_drives():
+        drive_id = entry.get("id")
+        if not isinstance(drive_id, str) or not drive_id.strip():
+            continue
+        try:
+            computed = _compute_drive_paths(drive_id)["generatedImagesDir"]
+            allowed_dirs.add(computed.resolve())
+        except Exception:
+            continue
+
+    if _is_windows():
+        candidate_key = str(resolved_candidate).lower()
+        return any(str(allowed).lower() == candidate_key for allowed in allowed_dirs)
+    return resolved_candidate in allowed_dirs
+
+
 def get_all_generated_images_dirs() -> List[Path]:
     dirs: List[Path] = []
     seen: set[str] = set()
@@ -248,7 +288,9 @@ def get_all_generated_images_dirs() -> List[Path]:
     config = _read_config()
     for raw in config.get("knownGeneratedImageDirs") or []:
         if isinstance(raw, str) and raw.strip():
-            add_dir(Path(raw))
+            candidate = Path(raw)
+            if _is_allowed_generated_images_dir(candidate):
+                add_dir(candidate)
     add_dir(DEFAULT_GENERATED_IMAGES_DIR)
     return dirs
 
@@ -311,7 +353,7 @@ def list_drives() -> List[Dict]:
         root_path = Path(root_name)
         if root_path.is_dir():
             for child in sorted(root_path.iterdir()):
-                if child.is_dir():
+                if child.is_dir() and not child.is_symlink():
                     candidates.append((str(child.resolve()), child.name, False))
 
     seen_ids: set[str] = set()

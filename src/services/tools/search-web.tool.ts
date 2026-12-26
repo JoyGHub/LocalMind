@@ -1,4 +1,5 @@
 import { webSearchService, WebSearchOptions } from '../web-search.service';
+import { UNTRUSTED_DATA_NOTE } from '../../utils/untrusted-data';
 import { ToolDefinition } from './tool.interface';
 
 export const searchWebTool: ToolDefinition = {
@@ -57,6 +58,7 @@ export const searchWebTool: ToolDefinition = {
         source: search.source,
         results: search.results,
         aiAnswer: search.aiAnswer,
+        note: UNTRUSTED_DATA_NOTE,
         ...(search.results.length === 0 ? { no_results: true } : {}),
       };
     } catch (error: unknown) {

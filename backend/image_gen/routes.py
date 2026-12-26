@@ -521,6 +521,8 @@ def delete_model_route(model_id):
         if not deleted:
             return jsonify({"error": "Image model not found"}), 404
         return jsonify({"deleted": True, "modelId": model_id})
+    except ValueError as error:
+        return jsonify({"error": str(error)}), 400
     except RuntimeError as error:
         return jsonify({"error": str(error)}), 409
     except Exception as error:

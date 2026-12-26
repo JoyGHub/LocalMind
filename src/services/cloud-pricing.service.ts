@@ -5,6 +5,7 @@ import type {
   OllamaCloudUsage,
 } from '../types/interfaces';
 import { resolvePricingFromMaps } from '../utils/cloud-cost';
+import { secretsService } from './secrets.service';
 import { settingsState } from './settings.service';
 
 interface CloudPricingStoreState {
@@ -112,7 +113,11 @@ class CloudPricingService {
   }
 
   scheduleBalanceRefresh(delayMs = 2500): void {
-    if (!(settingsState.ollamaCloudApiKey || '').trim() && !cloudPricingState.balanceConfigured) {
+    if (
+      !(settingsState.ollamaCloudApiKey || '').trim() &&
+      !secretsService.isConfigured('ollama_cloud_api_key') &&
+      !cloudPricingState.balanceConfigured
+    ) {
       return;
     }
     if (this.balanceRefreshTimer) {

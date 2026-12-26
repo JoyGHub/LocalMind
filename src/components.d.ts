@@ -302,6 +302,15 @@ export namespace Components {
     interface LocalmindSplash {
         "isReady": boolean;
     }
+    interface LocalmindToolApprovalCard {
+        "assistantMessage"?: Message;
+        "call": ToolCall;
+        "callIndex": number;
+        "pendingApproval": boolean;
+        "reason"?: string;
+        "resultMessage"?: Message;
+        "untrustedReasons": string[];
+    }
     interface LocalmindToolIndicator {
         "call": ToolCall;
     }
@@ -434,6 +443,10 @@ export interface LocalmindSearchConversationsModalCustomEvent<T> extends CustomE
 export interface LocalmindSidebarCustomEvent<T> extends CustomEvent<T> {
     detail: T;
     target: HTMLLocalmindSidebarElement;
+}
+export interface LocalmindToolApprovalCardCustomEvent<T> extends CustomEvent<T> {
+    detail: T;
+    target: HTMLLocalmindToolApprovalCardElement;
 }
 export interface LocalmindUserMessageEditCustomEvent<T> extends CustomEvent<T> {
     detail: T;
@@ -716,6 +729,7 @@ declare global {
         new (): HTMLLocalmindMapElement;
     };
     interface HTMLLocalmindMessageElementEventMap {
+        "continueWorkflowRequested": { assistantMessageId: string };
         "editUserMessageEvent": { messageId: string; content: string };
         "fullscreenImageRequested": { src: string; alt: string; fileName?: string };
     }
@@ -1162,6 +1176,28 @@ declare global {
         prototype: HTMLLocalmindSplashElement;
         new (): HTMLLocalmindSplashElement;
     };
+    interface HTMLLocalmindToolApprovalCardElementEventMap {
+        "toolApprovalDecided": {
+    assistantMessageId: string;
+    callIndex: number;
+    toolName: string;
+    approved: boolean;
+  };
+    }
+    interface HTMLLocalmindToolApprovalCardElement extends Components.LocalmindToolApprovalCard, HTMLStencilElement {
+        addEventListener<K extends keyof HTMLLocalmindToolApprovalCardElementEventMap>(type: K, listener: (this: HTMLLocalmindToolApprovalCardElement, ev: LocalmindToolApprovalCardCustomEvent<HTMLLocalmindToolApprovalCardElementEventMap[K]>) => any, options?: boolean | AddEventListenerOptions): void;
+        addEventListener<K extends keyof DocumentEventMap>(type: K, listener: (this: Document, ev: DocumentEventMap[K]) => any, options?: boolean | AddEventListenerOptions): void;
+        addEventListener<K extends keyof HTMLElementEventMap>(type: K, listener: (this: HTMLElement, ev: HTMLElementEventMap[K]) => any, options?: boolean | AddEventListenerOptions): void;
+        addEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | AddEventListenerOptions): void;
+        removeEventListener<K extends keyof HTMLLocalmindToolApprovalCardElementEventMap>(type: K, listener: (this: HTMLLocalmindToolApprovalCardElement, ev: LocalmindToolApprovalCardCustomEvent<HTMLLocalmindToolApprovalCardElementEventMap[K]>) => any, options?: boolean | EventListenerOptions): void;
+        removeEventListener<K extends keyof DocumentEventMap>(type: K, listener: (this: Document, ev: DocumentEventMap[K]) => any, options?: boolean | EventListenerOptions): void;
+        removeEventListener<K extends keyof HTMLElementEventMap>(type: K, listener: (this: HTMLElement, ev: HTMLElementEventMap[K]) => any, options?: boolean | EventListenerOptions): void;
+        removeEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | EventListenerOptions): void;
+    }
+    var HTMLLocalmindToolApprovalCardElement: {
+        prototype: HTMLLocalmindToolApprovalCardElement;
+        new (): HTMLLocalmindToolApprovalCardElement;
+    };
     interface HTMLLocalmindToolIndicatorElement extends Components.LocalmindToolIndicator, HTMLStencilElement {
     }
     var HTMLLocalmindToolIndicatorElement: {
@@ -1253,6 +1289,7 @@ declare global {
         "localmind-sidebar": HTMLLocalmindSidebarElement;
         "localmind-snowfall": HTMLLocalmindSnowfallElement;
         "localmind-splash": HTMLLocalmindSplashElement;
+        "localmind-tool-approval-card": HTMLLocalmindToolApprovalCardElement;
         "localmind-tool-indicator": HTMLLocalmindToolIndicatorElement;
         "localmind-user-message-edit": HTMLLocalmindUserMessageEditElement;
         "localmind-welcome": HTMLLocalmindWelcomeElement;
@@ -1395,6 +1432,7 @@ declare namespace LocalJSX {
         "isTemporary"?: boolean;
         "isWritingAnswer": boolean;
         "message": Message;
+        "onContinueWorkflowRequested"?: (event: LocalmindMessageCustomEvent<{ assistantMessageId: string }>) => void;
         "onEditUserMessageEvent"?: (event: LocalmindMessageCustomEvent<{ messageId: string; content: string }>) => void;
         "onFullscreenImageRequested"?: (event: LocalmindMessageCustomEvent<{ src: string; alt: string; fileName?: string }>) => void;
         "projectSourcesCount"?: number;
@@ -1575,6 +1613,21 @@ declare namespace LocalJSX {
     interface LocalmindSplash {
         "isReady"?: boolean;
     }
+    interface LocalmindToolApprovalCard {
+        "assistantMessage"?: Message;
+        "call": ToolCall;
+        "callIndex"?: number;
+        "onToolApprovalDecided"?: (event: LocalmindToolApprovalCardCustomEvent<{
+    assistantMessageId: string;
+    callIndex: number;
+    toolName: string;
+    approved: boolean;
+  }>) => void;
+        "pendingApproval"?: boolean;
+        "reason"?: string;
+        "resultMessage"?: Message;
+        "untrustedReasons"?: string[];
+    }
     interface LocalmindToolIndicator {
         "call": ToolCall;
     }
@@ -1650,6 +1703,7 @@ declare namespace LocalJSX {
         "localmind-sidebar": LocalmindSidebar;
         "localmind-snowfall": LocalmindSnowfall;
         "localmind-splash": LocalmindSplash;
+        "localmind-tool-approval-card": LocalmindToolApprovalCard;
         "localmind-tool-indicator": LocalmindToolIndicator;
         "localmind-user-message-edit": LocalmindUserMessageEdit;
         "localmind-welcome": LocalmindWelcome;
@@ -1719,6 +1773,7 @@ declare module "@stencil/core" {
             "localmind-sidebar": LocalJSX.LocalmindSidebar & JSXBase.HTMLAttributes<HTMLLocalmindSidebarElement>;
             "localmind-snowfall": LocalJSX.LocalmindSnowfall & JSXBase.HTMLAttributes<HTMLLocalmindSnowfallElement>;
             "localmind-splash": LocalJSX.LocalmindSplash & JSXBase.HTMLAttributes<HTMLLocalmindSplashElement>;
+            "localmind-tool-approval-card": LocalJSX.LocalmindToolApprovalCard & JSXBase.HTMLAttributes<HTMLLocalmindToolApprovalCardElement>;
             "localmind-tool-indicator": LocalJSX.LocalmindToolIndicator & JSXBase.HTMLAttributes<HTMLLocalmindToolIndicatorElement>;
             "localmind-user-message-edit": LocalJSX.LocalmindUserMessageEdit & JSXBase.HTMLAttributes<HTMLLocalmindUserMessageEditElement>;
             "localmind-welcome": LocalJSX.LocalmindWelcome & JSXBase.HTMLAttributes<HTMLLocalmindWelcomeElement>;

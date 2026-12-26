@@ -1,14 +1,16 @@
 import { Component, h, Method, Prop, State } from '@stencil/core';
 import { Alert } from '../../../services/alert.service';
 import { cloudPricingService, cloudPricingState } from '../../../services/cloud-pricing.service';
+import { secretsService, secretsState } from '../../../services/secrets.service';
 import { settingsService, settingsState } from '../../../services/settings.service';
 import type { OllamaModel } from '../../../types/interfaces';
 import { formatUsd, isCloudModelName } from '../../../utils/cloud-cost';
 
-type ResettableCloudSetting = 'showInlineMessageCost' | 'conversationCostWarningUsd';
+type ResettableCloudSetting = 'showInlineMessageCost' | 'conversationCostWarningUsd' | 'blockLocalToolsOnCloud';
 
 const DEFAULT_SHOW_INLINE_COST = true;
 const DEFAULT_WARNING_USD = 0;
+const DEFAULT_BLOCK_LOCAL_TOOLS_ON_CLOUD = false;
 
 @Component({
   tag: 'localmind-settings-cloud',
@@ -21,9 +23,12 @@ export class LocalMindSettingsCloud {
   @State() apiKeyDraft: string = '';
   @State() warningUsdDraft: string = String(DEFAULT_WARNING_USD);
   @State() showInlineCostDraft: boolean = DEFAULT_SHOW_INLINE_COST;
+  @State() blockLocalToolsOnCloudDraft: boolean = DEFAULT_BLOCK_LOCAL_TOOLS_ON_CLOUD;
 
+  private isDisconnected = false;
   private apiKeyInputEl?: HTMLElement & { value?: string };
   private inlineCostSwitchEl?: HTMLElement & { checked?: boolean };
+  private blockLocalToolsSwitchEl?: HTMLElement & { checked?: boolean };
   private warningInputEl?: HTMLElement & { value?: string };
 
   private boundHandleApiKeyInput: EventListener = event => {
@@ -32,6 +37,12 @@ export class LocalMindSettingsCloud {
 
   private boundHandleInlineCostChange: EventListener = event => {
     this.showInlineCostDraft = Boolean((event.target as HTMLInputElement).checked);
+  };
+
+  private boundHandleBlockLocalToolsChange: EventListener = event => {
+    const checked = Boolean((event.target as HTMLInputElement).checked);
+    this.blockLocalToolsOnCloudDraft = checked;
+    settingsService.updateSetting('blockLocalToolsOnCloud', checked);
   };
 
   private boundHandleWarningInput: EventListener = event => {
@@ -52,11 +63,13 @@ export class LocalMindSettingsCloud {
   }
 
   disconnectedCallback() {
+    this.isDisconnected = true;
     this.bindElementEvents(this.apiKeyInputEl, undefined, [
       ['sl-input', this.boundHandleApiKeyInput],
       ['sl-change', this.boundHandleApiKeyInput],
     ]);
     this.bindElementEvents(this.inlineCostSwitchEl, undefined, [['sl-change', this.boundHandleInlineCostChange]]);
+    this.bindElementEvents(this.blockLocalToolsSwitchEl, undefined, [['sl-change', this.boundHandleBlockLocalToolsChange]]);
     this.bindElementEvents(this.warningInputEl, undefined, [
       ['sl-input', this.boundHandleWarningInput],
       ['sl-change', this.boundHandleWarningInput],
@@ -67,8 +80,17 @@ export class LocalMindSettingsCloud {
     this.apiKeyDraft = settingsState.ollamaCloudApiKey || '';
     this.warningUsdDraft = String(settingsState.conversationCostWarningUsd ?? DEFAULT_WARNING_USD);
     this.showInlineCostDraft = settingsState.showInlineMessageCost !== false;
+    this.blockLocalToolsOnCloudDraft = Boolean(settingsState.blockLocalToolsOnCloud);
 
-    if (this.apiKeyDraft.trim()) {
+    const initialDraft = this.apiKeyDraft.trim();
+    void secretsService.loadStatus().then(() => {
+      if (this.isDisconnected) return;
+      if (initialDraft || secretsService.isConfigured('ollama_cloud_api_key')) {
+        void cloudPricingService.refreshBalance();
+        void cloudPricingService.fetchUsage(cloudPricingState.usageRange);
+      }
+    });
+    if (this.apiKeyDraft.trim() || secretsService.isConfigured('ollama_cloud_api_key')) {
       void cloudPricingService.refreshBalance();
       void cloudPricingService.fetchUsage(cloudPricingState.usageRange);
     }
@@ -90,18 +112,36 @@ export class LocalMindSettingsCloud {
       this.inlineCostSwitchEl !== undefined
         ? Boolean(this.inlineCostSwitchEl.checked)
         : this.showInlineCostDraft;
+    const blockLocalChecked =
+      this.blockLocalToolsSwitchEl !== undefined
+        ? Boolean(this.blockLocalToolsSwitchEl.checked)
+        : this.blockLocalToolsOnCloudDraft;
 
     this.apiKeyDraft = apiKeyValue;
     this.warningUsdDraft = warningValue;
     this.showInlineCostDraft = inlineChecked;
+    this.blockLocalToolsOnCloudDraft = blockLocalChecked;
 
     settingsService.updateSetting('ollamaCloudApiKey', apiKeyValue.trim());
     settingsService.updateSetting('showInlineMessageCost', inlineChecked);
+    settingsService.updateSetting('blockLocalToolsOnCloud', blockLocalChecked);
     const parsedWarning = parseFloat(warningValue);
     settingsService.updateSetting(
       'conversationCostWarningUsd',
       Number.isFinite(parsedWarning) && parsedWarning > 0 ? parsedWarning : DEFAULT_WARNING_USD,
     );
+  }
+
+  private async handleClearStoredKey() {
+    const ok = await secretsService.deleteSecret('ollama_cloud_api_key');
+    this.apiKeyDraft = '';
+    if (this.apiKeyInputEl) this.apiKeyInputEl.value = '';
+    settingsService.updateSetting('ollamaCloudApiKey', '');
+    if (ok) {
+      cloudPricingState.balanceConfigured = false;
+      cloudPricingState.balance = null;
+      Alert.success('Removed saved Ollama Cloud API key.');
+    }
   }
 
   private async handleTestConnection() {
@@ -138,6 +178,11 @@ export class LocalMindSettingsCloud {
         this.warningUsdDraft = String(DEFAULT_WARNING_USD);
         if (this.warningInputEl) this.warningInputEl.value = String(DEFAULT_WARNING_USD);
         settingsService.updateSetting('conversationCostWarningUsd', DEFAULT_WARNING_USD);
+        break;
+      case 'blockLocalToolsOnCloud':
+        this.blockLocalToolsOnCloudDraft = DEFAULT_BLOCK_LOCAL_TOOLS_ON_CLOUD;
+        if (this.blockLocalToolsSwitchEl) this.blockLocalToolsSwitchEl.checked = DEFAULT_BLOCK_LOCAL_TOOLS_ON_CLOUD;
+        settingsService.updateSetting('blockLocalToolsOnCloud', DEFAULT_BLOCK_LOCAL_TOOLS_ON_CLOUD);
         break;
     }
   }
@@ -339,15 +384,22 @@ export class LocalMindSettingsCloud {
               <div class="setting-info">
                 <div class="setting-title">
                   <span>API Key</span>
-                  {cloudPricingState.balanceConfigured && (
+                  {cloudPricingState.balanceConfigured ? (
                     <span class="status-badge status-connected">
                       <sl-icon name="check-circle-fill" aria-hidden="true"></sl-icon>
                       <span>Connected</span>
                     </span>
-                  )}
+                  ) : secretsState.status.ollama_cloud_api_key?.configured ? (
+                    <span class="status-badge status-connected">
+                      <sl-icon name="shield-lock-fill" aria-hidden="true"></sl-icon>
+                      <span>
+                        Saved{secretsState.status.ollama_cloud_api_key.last4 ? ` (••••${secretsState.status.ollama_cloud_api_key.last4})` : ''}
+                      </span>
+                    </span>
+                  ) : null}
                 </div>
                 <div class="setting-description">
-                  Optional, for live credits and usage.{' '}
+                  Optional, stored securely on this device (OS keyring).{' '}
                   <a
                     class="inline-link"
                     href="https://ollama.com/settings/keys"
@@ -365,7 +417,11 @@ export class LocalMindSettingsCloud {
                     class="api-key-input"
                     type="password"
                     password-toggle
-                    placeholder="Enter API key"
+                    placeholder={
+                      secretsState.status.ollama_cloud_api_key?.configured
+                        ? 'Enter new key to replace saved key'
+                        : 'Enter API key'
+                    }
                     aria-label="Ollama API key"
                     value={this.apiKeyDraft}
                     ref={(el: HTMLElement | undefined) => {
@@ -383,6 +439,16 @@ export class LocalMindSettingsCloud {
                   >
                     {cloudPricingState.balanceConfigured ? 'Refresh' : 'Connect'}
                   </sl-button>
+                  {secretsState.status.ollama_cloud_api_key?.configured && (
+                    <sl-button
+                      class="action-btn"
+                      variant="default"
+                      size="small"
+                      onClick={() => void this.handleClearStoredKey()}
+                    >
+                      Remove
+                    </sl-button>
+                  )}
                 </div>
                 {cloudPricingState.balanceError && (
                   <div class="setting-feedback error" role="alert">
@@ -397,6 +463,32 @@ export class LocalMindSettingsCloud {
 
           {this.renderCreditsCard()}
           {this.renderUsageCard()}
+        </div>
+
+        <div class="settings-subsection-header">Privacy</div>
+        <div class="settings-grid">
+          <div class="setting-row">
+            <div class="setting-card">
+              <div class="setting-info">
+                <div class="setting-title">Block local tools on cloud models</div>
+                <div class="setting-description">
+                  Disable saved memories, system info, and local file-reading tools when chatting with remote Ollama Cloud models.
+                </div>
+              </div>
+              <div class="setting-control switch-control">
+                <sl-switch
+                  checked={this.blockLocalToolsOnCloudDraft}
+                  aria-label="Block local tools on cloud models"
+                  ref={(el: HTMLElement | undefined) => {
+                    this.blockLocalToolsSwitchEl = this.bindElementEvents(this.blockLocalToolsSwitchEl, el, [
+                      ['sl-change', this.boundHandleBlockLocalToolsChange],
+                    ]) as (HTMLElement & { checked?: boolean }) | undefined;
+                  }}
+                ></sl-switch>
+              </div>
+            </div>
+            {this.renderResetButton('blockLocalToolsOnCloud')}
+          </div>
         </div>
 
         <div class="settings-subsection-header">Cost Display</div>

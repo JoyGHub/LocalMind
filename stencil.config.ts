@@ -43,6 +43,10 @@ export const config: Config = {
           src: '../node_modules/maplibre-gl/dist/maplibre-gl.css',
           dest: 'assets/maplibre-gl.css',
         },
+        {
+          src: '../node_modules/mermaid/dist/mermaid.min.js',
+          dest: 'assets/mermaid.min.js',
+        },
       ],
     },
   ],

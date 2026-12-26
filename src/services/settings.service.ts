@@ -17,6 +17,7 @@ import {
 } from '../types/interfaces';
 import { normalizeThemeMode, themeService } from './theme.service';
 import { DEFAULT_SNOWFALL_MODE, normalizeSnowfallMode } from '../utils/holiday-season';
+import { getWebSearchSecretKey, SecretKey, secretsService } from './secrets.service';
 
 const defaultSettings: LocalMindSettings = {
   language: 'English',
@@ -85,10 +86,33 @@ const defaultSettings: LocalMindSettings = {
   serpapiMaxResults: 8,
   serpapiNoCache: false,
   ollamaCloudApiKey: '',
+  blockLocalToolsOnCloud: false,
   showInlineMessageCost: true,
   customCloudPricing: {},
   conversationCostWarningUsd: 0,
 };
+
+export function normalizeSearxngEndpoint(rawEndpoint: unknown, fallback = 'http://localhost:8080'): string {
+  if (typeof rawEndpoint !== 'string') return fallback;
+  const trimmed = rawEndpoint.trim();
+  if (!trimmed) return fallback;
+  try {
+    const parsed = new URL(trimmed);
+    if (
+      (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') ||
+      !parsed.hostname ||
+      parsed.username ||
+      parsed.password ||
+      parsed.search ||
+      parsed.hash
+    ) {
+      return fallback;
+    }
+    return trimmed.replace(/\/+$/, '');
+  } catch {
+    return fallback;
+  }
+}
 
 const { state: settingsState, onChange: onSettingsChange } = createStore<LocalMindSettings>(defaultSettings);
 const webSearchProviders: WebSearchProviderId[] = ['tavily', 'brave', 'serper', 'searxng', 'duckduckgo'];
@@ -240,8 +264,10 @@ class SettingsService {
       normalizedApiKeys[provider] = typeof key === 'string' ? key : '';
     });
     settingsState.webSearchApiKeys = normalizedApiKeys;
-    settingsState.webSearchSearxngEndpoint =
-      typeof settingsState.webSearchSearxngEndpoint === 'string' ? settingsState.webSearchSearxngEndpoint : defaultSettings.webSearchSearxngEndpoint;
+    settingsState.webSearchSearxngEndpoint = normalizeSearxngEndpoint(
+      settingsState.webSearchSearxngEndpoint,
+      defaultSettings.webSearchSearxngEndpoint,
+    );
     settingsState.webSearchIncludeAiAnswer =
       typeof settingsState.webSearchIncludeAiAnswer === 'boolean' ? settingsState.webSearchIncludeAiAnswer : defaultSettings.webSearchIncludeAiAnswer;
     settingsState.webSearchDepth = webSearchDepths.includes(settingsState.webSearchDepth) ? settingsState.webSearchDepth : defaultSettings.webSearchDepth;
@@ -276,6 +302,10 @@ class SettingsService {
       typeof settingsState.serpapiNoCache === 'boolean' ? settingsState.serpapiNoCache : defaultSettings.serpapiNoCache;
     settingsState.ollamaCloudApiKey =
       typeof settingsState.ollamaCloudApiKey === 'string' ? settingsState.ollamaCloudApiKey : defaultSettings.ollamaCloudApiKey;
+    settingsState.blockLocalToolsOnCloud =
+      typeof settingsState.blockLocalToolsOnCloud === 'boolean'
+        ? settingsState.blockLocalToolsOnCloud
+        : defaultSettings.blockLocalToolsOnCloud;
     settingsState.showInlineMessageCost =
       typeof settingsState.showInlineMessageCost === 'boolean' ? settingsState.showInlineMessageCost : defaultSettings.showInlineMessageCost;
     settingsState.customCloudPricing =
@@ -310,6 +340,32 @@ class SettingsService {
         delete storedSettings.systemPrompt;
         delete storedSettings.webSearchEnabledByDefault;
 
+        // Collect and strip any legacy plaintext API keys from localStorage so they migrate to backend keyring storage.
+        const legacySecretsToMigrate: Partial<Record<SecretKey, string>> = {};
+        if (typeof storedSettings.ollamaCloudApiKey === 'string' && storedSettings.ollamaCloudApiKey.trim()) {
+          legacySecretsToMigrate.ollama_cloud_api_key = storedSettings.ollamaCloudApiKey.trim();
+        }
+        if (typeof storedSettings.serpapiApiKey === 'string' && storedSettings.serpapiApiKey.trim()) {
+          legacySecretsToMigrate.serpapi_api_key = storedSettings.serpapiApiKey.trim();
+        }
+        if (storedSettings.webSearchApiKeys && typeof storedSettings.webSearchApiKeys === 'object' && !Array.isArray(storedSettings.webSearchApiKeys)) {
+          const rawMap = storedSettings.webSearchApiKeys as Record<string, unknown>;
+          for (const provider of webSearchProviders) {
+            const secretKey = getWebSearchSecretKey(provider);
+            const rawVal = rawMap[provider];
+            if (secretKey && typeof rawVal === 'string' && rawVal.trim()) {
+              legacySecretsToMigrate[secretKey] = rawVal.trim();
+            }
+          }
+        }
+        const hadLegacySecretFields =
+          'ollamaCloudApiKey' in storedSettings ||
+          'serpapiApiKey' in storedSettings ||
+          'webSearchApiKeys' in storedSettings;
+        delete storedSettings.ollamaCloudApiKey;
+        delete storedSettings.serpapiApiKey;
+        delete storedSettings.webSearchApiKeys;
+
         const instructions = Array.isArray(storedSettings.instructions)
           ? storedSettings.instructions.filter((instruction): instruction is string => typeof instruction === 'string')
           : typeof legacySystemPrompt === 'string' && legacySystemPrompt.trim()
@@ -327,6 +383,16 @@ class SettingsService {
           readMemories: typeof storedSettings.readMemories === 'boolean' ? storedSettings.readMemories : defaultSettings.readMemories,
           thinkingLevel,
         });
+
+        if (Object.keys(legacySecretsToMigrate).length > 0) {
+          void secretsService.saveSecrets(legacySecretsToMigrate).then(ok => {
+            if (ok) {
+              this.persistNonSecretSettingsToStorage();
+            }
+          });
+        } else if (hadLegacySecretFields) {
+          this.persistNonSecretSettingsToStorage();
+        }
       } catch (error) {
         console.error('Failed to parse settings from local storage:', error);
       }
@@ -335,15 +401,62 @@ class SettingsService {
     themeService.applyTheme(settingsState.theme);
   }
 
+  private persistNonSecretSettingsToStorage() {
+    const sanitized: Record<string, unknown> = { ...settingsState };
+    // Never write raw API keys into browser localStorage (stored server-side in OS keyring / 0o600 file).
+    delete sanitized.ollamaCloudApiKey;
+    delete sanitized.serpapiApiKey;
+    delete sanitized.webSearchApiKeys;
+    const dataToSave = JSON.stringify(sanitized);
+    if (typeof localStorage !== 'undefined' && typeof localStorage.setItem === 'function') {
+      localStorage.setItem(this.storageKey, dataToSave);
+    }
+  }
+
   saveSettings() {
     settingsState.theme = normalizeThemeMode(settingsState.theme);
     settingsState.instructions = (settingsState.instructions ?? [])
       .map(instruction => instruction.trim())
       .filter(instruction => instruction.length > 0);
-    const dataToSave = JSON.stringify(settingsState);
-    if (typeof localStorage !== 'undefined' && typeof localStorage.setItem === 'function') {
-      localStorage.setItem(this.storageKey, dataToSave);
+    settingsState.webSearchSearxngEndpoint = normalizeSearxngEndpoint(
+      settingsState.webSearchSearxngEndpoint,
+      defaultSettings.webSearchSearxngEndpoint,
+    );
+
+    // Push any newly entered draft API keys to the backend secret store.
+    const secretUpdates: Partial<Record<SecretKey, string>> = {};
+    if (settingsState.ollamaCloudApiKey?.trim()) {
+      secretUpdates.ollama_cloud_api_key = settingsState.ollamaCloudApiKey.trim();
     }
+    if (settingsState.serpapiApiKey?.trim()) {
+      secretUpdates.serpapi_api_key = settingsState.serpapiApiKey.trim();
+    }
+    for (const provider of webSearchProviders) {
+      const secretKey = getWebSearchSecretKey(provider);
+      const draft = settingsState.webSearchApiKeys?.[provider];
+      if (secretKey && typeof draft === 'string' && draft.trim()) {
+        secretUpdates[secretKey] = draft.trim();
+      }
+    }
+    if (Object.keys(secretUpdates).length > 0) {
+      void secretsService.saveSecrets(secretUpdates).then(ok => {
+        if (!ok) return;
+        if (secretUpdates.ollama_cloud_api_key) settingsState.ollamaCloudApiKey = '';
+        if (secretUpdates.serpapi_api_key) settingsState.serpapiApiKey = '';
+        const nextDrafts = { ...settingsState.webSearchApiKeys };
+        let changed = false;
+        for (const provider of webSearchProviders) {
+          const secretKey = getWebSearchSecretKey(provider);
+          if (secretKey && secretUpdates[secretKey]) {
+            nextDrafts[provider] = '';
+            changed = true;
+          }
+        }
+        if (changed) settingsState.webSearchApiKeys = nextDrafts;
+      });
+    }
+
+    this.persistNonSecretSettingsToStorage();
   }
 
   updateSetting<K extends keyof LocalMindSettings>(key: K, value: LocalMindSettings[K]) {

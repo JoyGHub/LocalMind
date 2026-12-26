@@ -3,7 +3,13 @@ import { CodeExecutionSandboxMode, Message, MessageAttachment, MessagePart, Tool
 import { MarkdownService } from '../../services/markdown.service';
 import { getMessageAttachments, getMessageParts } from '../../utils/message-parts';
 import { toImageDataUri } from '../../utils/conversation-images';
-import { getPendingApprovalCalls, getToolCallResolutionMessage, hasUntrustedContext } from '../../utils/tool-approval';
+import {
+  evaluateToolApprovalRequirement,
+  getPendingApprovalCalls,
+  getToolCallResolutionMessage,
+  hasUntrustedContext,
+  isGatedApprovalTool,
+} from '../../utils/tool-approval';
 import { formatBytes, getIconForFile } from '../../utils/utils';
 
 @Component({
@@ -23,6 +29,8 @@ export class LocalMindMessage {
   @Prop() isTemporary: boolean = false;
   @Prop() projectSourcesCount: number = 0;
   @Prop() codeExecutionSandboxMode: CodeExecutionSandboxMode = 'wasm';
+
+  @Event({ bubbles: true, composed: true }) continueWorkflowRequested!: EventEmitter<{ assistantMessageId: string }>;
 
   @State() isHovered = false;
   @State() fullscreenDiagram: { svg: string; title: string; fileName: string } | null = null;
@@ -164,7 +172,7 @@ export class LocalMindMessage {
           const resolvedMsg =
             executionMessage ??
             (callIndex >= 0 ? getToolCallResolutionMessage(this.history, assistantMessage, callIndex) : undefined);
-          const pendingApprovals = getPendingApprovalCalls(this.history);
+          const pendingApprovals = getPendingApprovalCalls(this.history, this.projectSourcesCount);
           const isPendingApproval = Boolean(
             !resolvedMsg &&
               callIndex >= 0 &&
@@ -193,7 +201,7 @@ export class LocalMindMessage {
           const callIndex = assistantMessage.tool_calls?.indexOf(part.call) ?? -1;
           const resultMessage =
             callIndex >= 0 ? getToolCallResolutionMessage(this.history, assistantMessage, callIndex) : undefined;
-          const pendingApprovals = getPendingApprovalCalls(this.history);
+          const pendingApprovals = getPendingApprovalCalls(this.history, this.projectSourcesCount);
           const isPendingApproval = Boolean(
             !resultMessage &&
               callIndex >= 0 &&
@@ -214,6 +222,46 @@ export class LocalMindMessage {
               untrustedReasons={untrusted.reasons}
             ></localmind-package-install-approval>
           );
+        }
+
+        if (isGatedApprovalTool(part.call.function.name)) {
+          const assistantMessage = this.getAssistantMessageForToolCall(part.call);
+          const callIndex = assistantMessage.tool_calls?.indexOf(part.call) ?? -1;
+          const assistantIdx = this.history.findIndex(msg => msg.id === assistantMessage.id);
+          const historyBeforeAssistant = assistantIdx >= 0 ? this.history.slice(0, assistantIdx) : this.history;
+          const approvalCheck = evaluateToolApprovalRequirement(part.call, historyBeforeAssistant, this.projectSourcesCount);
+          const resultMessage =
+            callIndex >= 0 ? getToolCallResolutionMessage(this.history, assistantMessage, callIndex) : undefined;
+          const pendingApprovals = getPendingApprovalCalls(this.history, this.projectSourcesCount);
+          const pendingMatch =
+            !resultMessage && callIndex >= 0
+              ? pendingApprovals.find(item => item.assistantMessage.id === assistantMessage.id && item.callIndex === callIndex)
+              : undefined;
+          const wasDenied = Boolean(
+            resultMessage &&
+              (() => {
+                try {
+                  return JSON.parse(resultMessage.content)?.denied === true;
+                } catch {
+                  return false;
+                }
+              })(),
+          );
+          if (pendingMatch || approvalCheck.required || wasDenied) {
+            const untrusted = hasUntrustedContext(historyBeforeAssistant, this.projectSourcesCount);
+            return (
+              <localmind-tool-approval-card
+                key={index}
+                call={part.call}
+                resultMessage={resultMessage}
+                assistantMessage={assistantMessage}
+                callIndex={callIndex >= 0 ? callIndex : 0}
+                pendingApproval={Boolean(pendingMatch)}
+                reason={pendingMatch?.reason || approvalCheck.reason}
+                untrustedReasons={untrusted.reasons}
+              ></localmind-tool-approval-card>
+            );
+          }
         }
 
         return <localmind-tool-indicator key={index} call={part.call}></localmind-tool-indicator>;
@@ -338,6 +386,23 @@ export class LocalMindMessage {
             fileName={this.fullscreenDiagram.fileName}
             onCloseFullscreen={this.handleCloseFullscreen}
           ></localmind-fullscreen-diagram>
+        )}
+
+        {this.message.toolBudgetPaused && !this.isWritingAnswer && (
+          <div class="tool-budget-banner" role="status">
+            <div class="tool-budget-info">
+              <sl-icon name="shield-exclamation" aria-hidden="true"></sl-icon>
+              <span>{this.message.toolBudgetPaused.reason}</span>
+            </div>
+            <sl-button
+              size="small"
+              variant="primary"
+              onClick={() => this.continueWorkflowRequested.emit({ assistantMessageId: this.message.id })}
+            >
+              <sl-icon slot="prefix" name="play-fill"></sl-icon>
+              Continue
+            </sl-button>
+          </div>
         )}
 
         {this.message.role === 'assistant' && !this.isWritingAnswer && this.message.content && (

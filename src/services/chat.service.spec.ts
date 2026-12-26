@@ -790,7 +790,11 @@ describe('ChatService.executeWorkflow generation options payload', () => {
       await chatService.executeWorkflow(model, 'off', () => {});
 
       const sentMessages = chatSpy.mock.calls[0][1];
-      expect(sentMessages.some(msg => msg.role === 'system' && msg.content.includes('Key policy'))).toBe(true);
+      // Project sources must be placed in a nonce-delimited user context block (not role: 'system')
+      const projectSourceMsg = sentMessages.find(msg => msg.role === 'user' && msg.content.includes('Key policy'));
+      expect(projectSourceMsg).toBeDefined();
+      expect(projectSourceMsg?.content).toMatch(/<untrusted_data_[a-f0-9]+>/i);
+      expect(sentMessages.some(msg => msg.role === 'system' && msg.content.includes('Key policy'))).toBe(false);
       expect(sentMessages.some(msg => msg.role === 'system' && msg.content.includes('file_1: "report.pdf"'))).toBe(true);
       const firstUser = sentMessages.find(msg => msg.id === 'u1');
       expect(firstUser?.content).toContain('[Files in this message: file_1 (report.pdf)]');

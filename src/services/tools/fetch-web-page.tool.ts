@@ -1,4 +1,5 @@
 import { ollamaService } from '../ollama.service';
+import { UNTRUSTED_DATA_NOTE } from '../../utils/untrusted-data';
 import { ToolDefinition, ToolExecutionContext } from './tool.interface';
 
 export type FetchWebPageFormat = 'markdown' | 'text';
@@ -19,6 +20,7 @@ export interface FetchWebPageResult {
   next_start_index: number | null;
   success: boolean;
   error: string | null;
+  note?: string;
   running?: boolean;
 }
 
@@ -119,6 +121,7 @@ const fetchWebPage = async (args: Record<string, unknown>, context?: ToolExecuti
   const data = (await response.json()) as FetchWebPageResult;
   const completed: FetchWebPageResult = {
     ...data,
+    note: UNTRUSTED_DATA_NOTE,
     running: false,
   };
   context?.onProgress?.(completed);

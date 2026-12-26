@@ -1,3 +1,4 @@
+import re
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
@@ -7,6 +8,7 @@ DEFAULT_MODEL_DIR = PROJECT_ROOT / "backend" / "default_voice_model"
 MODELS_DIR = PROJECT_ROOT / "models" / "tts"
 HUGGINGFACE_BASE_URL = "https://huggingface.co/rhasspy/piper-voices/resolve/6992629d6fdfcf57cbf19cae34e747a532a390f6/"
 FALLBACK_BUILT_IN_VOICE_ID = "en_US-hfc_female-medium"
+SAFE_VOICE_ID_RE = re.compile(r"^[A-Za-z0-9._-]+$")
 
 
 def _voice_entry(
@@ -161,26 +163,48 @@ def get_built_in_voice_path() -> Optional[Path]:
     return None
 
 
+def is_safe_voice_id(voice_id: Optional[str]) -> bool:
+    if not isinstance(voice_id, str):
+        return False
+    cleaned = voice_id.strip()
+    if not cleaned or cleaned in {".", ".."} or ".." in cleaned:
+        return False
+    return SAFE_VOICE_ID_RE.fullmatch(cleaned) is not None
+
+
 def resolve_voice_model_path(voice_id: Optional[str]) -> Tuple[str, Path]:
     ensure_models_dir()
     built_in_id = get_built_in_voice_id()
 
     if voice_id:
         cleaned = voice_id.strip()
-        if cleaned and "/" not in cleaned and "\\" not in cleaned and ".." not in cleaned:
-            user_onnx = MODELS_DIR / f"{cleaned}.onnx"
-            user_json = MODELS_DIR / f"{cleaned}.onnx.json"
-            if (
-                user_onnx.is_file()
-                and user_onnx.stat().st_size > 0
-                and user_json.is_file()
-                and user_json.stat().st_size > 0
-            ):
-                return cleaned, user_onnx
+        if is_safe_voice_id(cleaned):
+            models_root = MODELS_DIR.resolve()
+            raw_user_onnx = MODELS_DIR / f"{cleaned}.onnx"
+            raw_user_json = MODELS_DIR / f"{cleaned}.onnx.json"
+            if not raw_user_onnx.is_symlink() and not raw_user_json.is_symlink():
+                user_onnx = raw_user_onnx.resolve()
+                user_json = raw_user_json.resolve()
+                if (
+                    user_onnx.parent == models_root
+                    and user_json.parent == models_root
+                    and user_onnx.is_file()
+                    and user_onnx.stat().st_size > 0
+                    and user_json.is_file()
+                    and user_json.stat().st_size > 0
+                ):
+                    return cleaned, user_onnx
 
-            default_onnx = DEFAULT_MODEL_DIR / f"{cleaned}.onnx"
-            if default_onnx.is_file() and default_onnx.stat().st_size > 0:
-                return cleaned, default_onnx
+            default_root = DEFAULT_MODEL_DIR.resolve()
+            raw_default_onnx = DEFAULT_MODEL_DIR / f"{cleaned}.onnx"
+            if not raw_default_onnx.is_symlink():
+                default_onnx = raw_default_onnx.resolve()
+                if (
+                    default_onnx.parent == default_root
+                    and default_onnx.is_file()
+                    and default_onnx.stat().st_size > 0
+                ):
+                    return cleaned, default_onnx
 
     built_in_path = get_built_in_voice_path()
     if built_in_path is None:

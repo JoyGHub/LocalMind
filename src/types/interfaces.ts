@@ -41,6 +41,11 @@ export interface Message {
   workflowId?: string;
   isCompactionSummary?: boolean;
   compaction?: CompactionMetadata;
+  toolBudgetPaused?: {
+    reason: string;
+    rounds: number;
+    toolCalls: number;
+  };
 }
 
 export type MessageAttachment =
@@ -387,6 +392,7 @@ export interface LocalMindSettings {
   serpapiMaxResults: number;
   serpapiNoCache: boolean;
   ollamaCloudApiKey: string;
+  blockLocalToolsOnCloud: boolean;
   showInlineMessageCost: boolean;
   customCloudPricing: Record<string, CustomCloudModelRate>;
   conversationCostWarningUsd: number;

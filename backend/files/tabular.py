@@ -4,6 +4,8 @@ import json
 import math
 import re
 import sqlite3
+import threading
+import time as time_mod
 from datetime import date, datetime, time
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
@@ -12,9 +14,13 @@ from urllib.parse import quote
 import duckdb
 
 if __package__ and "." in __package__:
-    from . import storage
+    from . import readers, storage
 else:
-    from files import storage
+    from files import readers, storage
+
+SQL_QUERY_TIMEOUT_SECONDS = 30.0
+DUCKDB_MEMORY_LIMIT = "1GB"
+DUCKDB_THREADS = 2
 
 
 DEFAULT_LIMIT = 50
@@ -252,11 +258,16 @@ def _open_locked_duckdb(path: Path, ext: str) -> Tuple[duckdb.DuckDBPyConnection
             con.execute("CREATE TABLE data AS SELECT * FROM read_json_auto(?)", [posix_path])
             table_map["data"] = path.name
         elif ext in {"xlsx", "xlsm", "xls", "xlsb", "ods"}:
+            if ext in {"xlsx", "xlsm", "ods"}:
+                readers.validate_office_zip_xml(path)
             table_map = _load_spreadsheet_into_duckdb(con, path)
         else:
             raise ValueError(f'Unsupported tabular file extension ".{ext}".')
 
-        # Lock down external file/network access BEFORE running any user/model SQL.
+        # Constrain memory/threads/spilling and lock external access BEFORE running user/model SQL.
+        con.execute(f"SET memory_limit = '{DUCKDB_MEMORY_LIMIT}'")
+        con.execute(f"SET threads = {DUCKDB_THREADS}")
+        con.execute("SET temp_directory = ''")
         con.execute("SET enable_external_access = false")
         con.execute("SET lock_configuration = true")
         return con, table_map
@@ -266,6 +277,7 @@ def _open_locked_duckdb(path: Path, ext: str) -> Tuple[duckdb.DuckDBPyConnection
 
 
 def _inspect_excel_formulas(path: Path, sheet_filter: Optional[str] = None) -> Dict[str, Any]:
+    readers.validate_office_zip_xml(path)
     import openpyxl
 
     wb_formulas = openpyxl.load_workbook(str(path), data_only=False, read_only=True)
@@ -322,6 +334,17 @@ def _query_sqlite(
 ) -> Dict[str, Any]:
     uri = _resolve_sqlite_uri(path)
     con = sqlite3.connect(uri, uri=True)
+    timed_out = False
+    deadline = time_mod.monotonic() + SQL_QUERY_TIMEOUT_SECONDS
+
+    def _progress_handler() -> int:
+        nonlocal timed_out
+        if time_mod.monotonic() > deadline:
+            timed_out = True
+            return 1
+        return 0
+
+    con.set_progress_handler(_progress_handler, 10_000)
     try:
         tables_rows = con.execute(
             "SELECT name, type FROM sqlite_master WHERE type IN ('table', 'view') AND name NOT LIKE 'sqlite_%' ORDER BY name"
@@ -411,7 +434,12 @@ def _query_sqlite(
             "nextOffset": (offset + len(rows)) if (has_more or byte_truncated) else None,
             "note": UNTRUSTED_NOTE,
         }
+    except sqlite3.OperationalError as exc:
+        if timed_out or "interrupted" in str(exc).lower():
+            raise ValueError(f"SQL query timed out after {int(SQL_QUERY_TIMEOUT_SECONDS)} seconds.") from exc
+        raise
     finally:
+        con.set_progress_handler(None, 0)
         con.close()
 
 
@@ -510,15 +538,35 @@ def query_tabular_data(payload: Dict[str, Any]) -> Dict[str, Any]:
                 "note": UNTRUSTED_NOTE,
             }
 
-        if mode == "preview":
-            target = _resolve_duckdb_table(table, table_map)
-            rel = con.execute(f"SELECT * FROM {_quote_ident(target)} LIMIT {limit + 1} OFFSET {offset}")
-        else:
-            validated = _validate_read_only_sql(sql if isinstance(sql, str) else "")
-            rel = con.execute(validated)
+        timed_out = False
 
-        columns = [desc[0] for desc in (rel.description or [])]
-        fetched = rel.fetchmany(limit + 1)
+        def _interrupt_duckdb() -> None:
+            nonlocal timed_out
+            timed_out = True
+            try:
+                con.interrupt()
+            except Exception:
+                pass
+
+        watchdog = threading.Timer(SQL_QUERY_TIMEOUT_SECONDS, _interrupt_duckdb)
+        watchdog.daemon = True
+        watchdog.start()
+        try:
+            if mode == "preview":
+                target = _resolve_duckdb_table(table, table_map)
+                rel = con.execute(f"SELECT * FROM {_quote_ident(target)} LIMIT {limit + 1} OFFSET {offset}")
+            else:
+                validated = _validate_read_only_sql(sql if isinstance(sql, str) else "")
+                rel = con.execute(validated)
+
+            columns = [desc[0] for desc in (rel.description or [])]
+            fetched = rel.fetchmany(limit + 1)
+        except Exception as exc:
+            if timed_out or "interrupt" in str(exc).lower():
+                raise ValueError(f"SQL query timed out after {int(SQL_QUERY_TIMEOUT_SECONDS)} seconds.") from exc
+            raise
+        finally:
+            watchdog.cancel()
         has_more = len(fetched) > limit
         rows, byte_truncated = _cap_rows_payload(columns, fetched[:limit])
         return {

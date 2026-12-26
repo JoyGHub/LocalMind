@@ -110,6 +110,44 @@ class TestWhisperSTTManager(unittest.TestCase):
     def test_large_v3_turbo_resolves_to_available_huggingface_repo(self) -> None:
         self.assertEqual(resolve_repo_id("large-v3-turbo"), "dropbox-dash/faster-whisper-large-v3-turbo")
 
+    @patch("backend.whisper_stt.WhisperModel")
+    def test_rejects_arbitrary_hf_repos_local_paths_and_unc_paths(self, mock_whisper_cls: MagicMock) -> None:
+        for bad_model in [
+            "some-org/untrusted-model",
+            "C:\\Temp\\model",
+            "/tmp/model",
+            "../models",
+            "\\\\server\\share\\model",
+            "nonexistent-size",
+        ]:
+            with self.subTest(bad_model=bad_model):
+                with self.assertRaises(ValueError):
+                    resolve_repo_id(bad_model)
+                with self.assertRaises(ValueError):
+                    self.manager.load_model(model_id=bad_model)
+                with self.assertRaises(ValueError):
+                    self.manager.preload(model_id=bad_model)
+                with self.assertRaises(ValueError):
+                    self.manager.transcribe_file("dummy.wav", model_id=bad_model)
+        mock_whisper_cls.assert_not_called()
+
+    @patch("backend.whisper_stt.WhisperModel")
+    def test_rejects_invalid_device_and_compute_type(self, mock_whisper_cls: MagicMock) -> None:
+        with self.assertRaises(ValueError):
+            self.manager.load_model(model_id="small", device="tpu")
+        with self.assertRaises(ValueError):
+            self.manager.load_model(model_id="small", compute_type="bfloat999")
+        mock_whisper_cls.assert_not_called()
+
+    def test_preload_endpoint_returns_400_on_unknown_model(self) -> None:
+        from fastapi.testclient import TestClient
+        from backend.tts_api import app
+
+        client = TestClient(app, base_url="http://localhost:8000")
+        resp = client.post("/api/transcribe/preload", json={"model": "attacker/evil-repo"})
+        self.assertEqual(resp.status_code, 400)
+        self.assertIn("Unknown Whisper model", resp.json()["detail"])
+
 
 class TestWhisperEndpoints(unittest.TestCase):
     @patch("backend.tts_api.whisper_manager")

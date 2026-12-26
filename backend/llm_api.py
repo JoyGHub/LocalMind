@@ -45,6 +45,7 @@ if __package__:
   )
   from .ocr import extract_image_text
   from .reverse_image_search import SerpApiError, get_serpapi_account, search_image_with_serpapi
+  from .secrets_store import delete_secret, get_secrets_status, get_storage_backend_name, set_secret
   from .system_info import normalize_system_info_request, stream_system_info
   from .web_fetch import fetch_web_page
   from .web_search import SearchProviderError, search_web
@@ -79,6 +80,7 @@ else:
   )
   from ocr import extract_image_text
   from reverse_image_search import SerpApiError, get_serpapi_account, search_image_with_serpapi
+  from secrets_store import delete_secret, get_secrets_status, get_storage_backend_name, set_secret
   from system_info import normalize_system_info_request, stream_system_info
   from web_fetch import fetch_web_page
   from web_search import SearchProviderError, search_web
@@ -107,6 +109,7 @@ else:
 # TODO: Decide between Fask and FastAPI, or maybe another one.
 
 app = Flask(__name__)
+app.config["MAX_CONTENT_LENGTH"] = 210 * 1024 * 1024  # 210 MB cap across all Flask routes
 CORS(
   app,
   resources={r"/api/*": {"origins": LOCAL_ORIGIN_PATTERN}},
@@ -119,6 +122,48 @@ register_files_routes(app)
 register_image_gen_routes(app)
 register_searxng_routes(app)
 register_upscaler_routes(app)
+
+
+@app.route("/api/secrets", methods=["GET"])
+def get_secrets_status_route():
+  return jsonify({
+    "backend": get_storage_backend_name(),
+    "secrets": get_secrets_status(),
+  })
+
+
+@app.route("/api/secrets", methods=["PUT"])
+def update_secrets_route():
+  data = request.get_json(silent=True)
+  if not isinstance(data, dict) or not isinstance(data.get("secrets"), dict):
+    return jsonify({"error": "A JSON object with a 'secrets' map is required."}), 400
+  try:
+    for key, value in data["secrets"].items():
+      if value is not None and not isinstance(value, str):
+        raise ValueError(f"Secret value for '{key}' must be a string or null.")
+      set_secret(key, value)
+    return jsonify({
+      "backend": get_storage_backend_name(),
+      "secrets": get_secrets_status(),
+    })
+  except ValueError as exc:
+    return jsonify({"error": str(exc)}), 400
+  except Exception as exc:
+    return jsonify({"error": f"Failed to update secrets: {exc}"}), 500
+
+
+@app.route("/api/secrets/<secret_key>", methods=["DELETE"])
+def delete_secret_route(secret_key: str):
+  try:
+    delete_secret(secret_key)
+    return jsonify({
+      "backend": get_storage_backend_name(),
+      "secrets": get_secrets_status(),
+    })
+  except ValueError as exc:
+    return jsonify({"error": str(exc)}), 400
+  except Exception as exc:
+    return jsonify({"error": f"Failed to delete secret: {exc}"}), 500
 
 @app.route("/api/tools/code_execution/status", methods=["GET"])
 def code_execution_status_route():

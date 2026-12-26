@@ -9,13 +9,13 @@ from piper import PiperVoice
 
 if __package__ and "." in __package__:
     from ..archive_utils import get_catalog_file_sha256, normalize_sha256, open_safe_url, validate_download_url
-    from .catalog import CATALOG_VOICES, MODELS_DIR, ensure_models_dir, get_built_in_voice_id
+    from .catalog import CATALOG_VOICES, MODELS_DIR, ensure_models_dir, get_built_in_voice_id, is_safe_voice_id
 elif __package__:
     from archive_utils import get_catalog_file_sha256, normalize_sha256, open_safe_url, validate_download_url
-    from .catalog import CATALOG_VOICES, MODELS_DIR, ensure_models_dir, get_built_in_voice_id
+    from .catalog import CATALOG_VOICES, MODELS_DIR, ensure_models_dir, get_built_in_voice_id, is_safe_voice_id
 else:
     from archive_utils import get_catalog_file_sha256, normalize_sha256, open_safe_url, validate_download_url
-    from catalog import CATALOG_VOICES, MODELS_DIR, ensure_models_dir, get_built_in_voice_id
+    from catalog import CATALOG_VOICES, MODELS_DIR, ensure_models_dir, get_built_in_voice_id, is_safe_voice_id
 
 
 _voice_cache: Dict[str, PiperVoice] = {}
@@ -195,12 +195,17 @@ def delete_voice(voice_id: str) -> bool:
     if voice_id == get_built_in_voice_id():
         raise ValueError("Built-in voice cannot be deleted.")
 
-    if not voice_id or "/" in voice_id or "\\" in voice_id or ".." in voice_id:
+    if not isinstance(voice_id, str) or voice_id != voice_id.strip() or not is_safe_voice_id(voice_id):
         raise ValueError("Invalid voice ID.")
 
     ensure_models_dir()
-    onnx_path = (MODELS_DIR / f"{voice_id}.onnx").resolve()
-    json_path = (MODELS_DIR / f"{voice_id}.onnx.json").resolve()
+    raw_onnx = MODELS_DIR / f"{voice_id}.onnx"
+    raw_json = MODELS_DIR / f"{voice_id}.onnx.json"
+    if raw_onnx.is_symlink() or raw_json.is_symlink():
+        raise ValueError("Invalid voice path.")
+
+    onnx_path = raw_onnx.resolve()
+    json_path = raw_json.resolve()
     models_root = MODELS_DIR.resolve()
 
     if onnx_path.parent != models_root or json_path.parent != models_root:

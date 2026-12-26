@@ -328,23 +328,38 @@ def _call_whisper_service(
     device: Optional[str] = None,
     compute_type: Optional[str] = None,
 ) -> Dict[str, Any]:
+    if __package__ and "." in __package__:
+        from ..http_security import TOKEN_HEADER_NAME, get_configured_api_token
+        from ..whisper_stt import validate_model_id, validate_runtime_options
+    else:
+        from http_security import TOKEN_HEADER_NAME, get_configured_api_token
+        from whisper_stt import validate_model_id, validate_runtime_options
+
     form_data: Dict[str, str] = {"include_timestamps": "true"}
     if model:
-        form_data["model"] = model
+        form_data["model"] = validate_model_id(model)
     if language and language.strip().lower() not in {"", "auto"}:
         form_data["language"] = language.strip().lower()
-    if device:
-        form_data["device"] = device
-    if compute_type:
-        form_data["compute_type"] = compute_type
+    if device or compute_type:
+        norm_device, norm_compute = validate_runtime_options(device, compute_type)
+        if device:
+            form_data["device"] = norm_device
+        if compute_type:
+            form_data["compute_type"] = norm_compute
+
+    headers: Dict[str, str] = {}
+    token = get_configured_api_token()
+    if token:
+        headers[TOKEN_HEADER_NAME] = token
 
     try:
         with wav_path.open("rb") as audio_handle:
-            with httpx.Client(timeout=TRANSCRIBE_TIMEOUT_SECONDS) as client:
+            with httpx.Client(timeout=TRANSCRIBE_TIMEOUT_SECONDS, trust_env=False) as client:
                 response = client.post(
                     f"{TTS_STT_BASE_URL}/api/transcribe",
                     files={"file": (wav_path.name, audio_handle, "audio/wav")},
                     data=form_data,
+                    headers=headers,
                 )
     except httpx.HTTPError as exc:
         raise RuntimeError(
@@ -382,6 +397,20 @@ def transcribe_media(payload: Dict[str, Any]) -> Dict[str, Any]:
     device = str(payload.get("device") or "").strip() or None
     compute_type = str(payload.get("compute_type") or "").strip() or None
     search_query = str(payload.get("search") or "").strip() or None
+
+    if model or device or compute_type:
+        if __package__ and "." in __package__:
+            from ..whisper_stt import validate_model_id, validate_runtime_options
+        else:
+            from whisper_stt import validate_model_id, validate_runtime_options
+        if model:
+            model = validate_model_id(model)
+        if device or compute_type:
+            norm_device, norm_compute = validate_runtime_options(device, compute_type)
+            if device:
+                device = norm_device
+            if compute_type:
+                compute_type = norm_compute
 
     raw_start = payload.get("start_seconds")
     raw_end = payload.get("end_seconds")

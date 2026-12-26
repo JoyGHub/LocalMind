@@ -27,6 +27,7 @@ import {
 import { extractModelContextLength, formatCompactTokens } from '../../utils/context-window';
 import { isCloudModelName, mergeCostBreakdowns } from '../../utils/cloud-cost';
 import { cloudPricingService } from '../../services/cloud-pricing.service';
+import { secretsService } from '../../services/secrets.service';
 import { compactionService } from '../../services/compaction.service';
 import type { SearchConversationSelection } from '../../services/conversation-search.service';
 import { isHolidaySeason, isSnowfallActive } from '../../utils/holiday-season';
@@ -312,6 +313,40 @@ export class LocalMindApp {
         event.detail.assistantMessageId,
         event.detail.callIndex,
         event.detail.approved,
+        this.selectedModel,
+        this.thinkingLevel,
+        () => {
+          if (requestId !== this.requestId) return;
+          this.requestIsPending = false;
+          this.isWritingAnswer = false;
+        },
+        this.models,
+      );
+    } catch (error) {
+      if (requestId === this.requestId) {
+        Alert.error(error instanceof Error ? error.message : String(error));
+      }
+    } finally {
+      if (requestId === this.requestId) {
+        this.requestIsPending = false;
+        this.isWritingAnswer = false;
+      }
+    }
+  }
+
+  @Listen('continueWorkflowRequested')
+  async handleContinueWorkflowRequested(event: CustomEvent<{ assistantMessageId: string }>) {
+    if (!this.selectedModel) {
+      Alert.error('Please select a model first.');
+      return;
+    }
+
+    const requestId = ++this.requestId;
+    this.requestIsPending = true;
+    this.isWritingAnswer = true;
+    try {
+      await chatService.continueWorkflow(
+        event.detail.assistantMessageId,
         this.selectedModel,
         this.thinkingLevel,
         () => {
@@ -841,7 +876,13 @@ export class LocalMindApp {
 
     this.applyDefaultModel();
 
-    if (settingsState.ollamaCloudApiKey || this.models.some(m => m.isCloud)) {
+    await secretsService.loadStatus();
+
+    if (
+      settingsState.ollamaCloudApiKey ||
+      secretsService.isConfigured('ollama_cloud_api_key') ||
+      this.models.some(m => m.isCloud)
+    ) {
       void cloudPricingService.refreshBalance();
     }
 

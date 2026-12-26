@@ -1,4 +1,5 @@
 import { Component, h, Method, State } from '@stencil/core';
+import { secretsService, secretsState } from '../../../services/secrets.service';
 import { serpApiService } from '../../../services/serpapi.service';
 import { settingsService, settingsState } from '../../../services/settings.service';
 import { SerpApiAccountInfo, SerpApiLensType, SerpApiSafeSearch } from '../../../types/interfaces';
@@ -115,6 +116,7 @@ export class LocalMindSettingsSerpApi {
 
   componentWillLoad() {
     this.syncFromSettings();
+    void secretsService.loadStatus();
   }
 
   disconnectedCallback() {
@@ -242,9 +244,19 @@ export class LocalMindSettingsSerpApi {
     );
   }
 
+  private async handleClearStoredKey() {
+    await secretsService.deleteSecret('serpapi_api_key');
+    this.apiKey = '';
+    if (this.apiKeyInputEl) this.apiKeyInputEl.value = '';
+    settingsService.updateSetting('serpapiApiKey', '');
+    this.testMessage = '';
+    this.accountInfo = null;
+  }
+
   private async testConnection() {
     const trimmedKey = this.apiKey.trim();
-    if (this.testing || !trimmedKey) return;
+    const storedConfigured = Boolean(secretsState.status.serpapi_api_key?.configured);
+    if (this.testing || (!trimmedKey && !storedConfigured)) return;
 
     const requestId = ++this.activeTestRequestId;
     this.testing = true;
@@ -252,7 +264,7 @@ export class LocalMindSettingsSerpApi {
     this.accountInfo = null;
 
     try {
-      const info = await serpApiService.getAccountInfo(trimmedKey);
+      const info = await serpApiService.getAccountInfo(trimmedKey || undefined);
       if (this.isDisconnected || requestId !== this.activeTestRequestId) return;
       this.accountInfo = info;
       this.testSucceeded = true;
@@ -321,7 +333,9 @@ export class LocalMindSettingsSerpApi {
   }
 
   render() {
-    const hasKey = this.apiKey.trim().length > 0;
+    const storedKey = secretsState.status.serpapi_api_key;
+    const hasStoredKey = Boolean(storedKey?.configured);
+    const hasKey = this.apiKey.trim().length > 0 || hasStoredKey;
     const isActive = this.enabled && hasKey;
 
     return (
@@ -360,12 +374,15 @@ export class LocalMindSettingsSerpApi {
                   {hasKey && (
                     <span class={{ 'status-badge': true, 'status-connected': isActive }}>
                       {isActive ? <sl-icon name="check-circle-fill" aria-hidden="true"></sl-icon> : <span class="status-dot"></span>}
-                      <span>{isActive ? 'Active' : 'Disabled'}</span>
+                      <span>
+                        {isActive ? 'Active' : 'Disabled'}
+                        {hasStoredKey && storedKey?.last4 ? ` (••••${storedKey.last4})` : ''}
+                      </span>
                     </span>
                   )}
                 </div>
                 <div class="setting-description">
-                  Saved in this browser.{' '}
+                  Stored securely on this device (OS keyring).{' '}
                   <a class="inline-link" href="https://serpapi.com/manage-api-key" target="_blank" rel="noopener noreferrer">
                     Get key
                     <sl-icon name="box-arrow-up-right" aria-hidden="true"></sl-icon>
@@ -381,7 +398,7 @@ export class LocalMindSettingsSerpApi {
                     password-toggle
                     clearable
                     aria-label="SerpApi API key"
-                    placeholder="Enter API key"
+                    placeholder={hasStoredKey ? 'Enter new key to replace saved key' : 'Enter API key'}
                     value={this.apiKey}
                     ref={(el: any) =>
                       (this.apiKeyInputEl = this.bindElementEvents(this.apiKeyInputEl, el as HTMLElement | undefined, [
@@ -394,6 +411,11 @@ export class LocalMindSettingsSerpApi {
                   <sl-button class="action-btn" variant="default" loading={this.testing} disabled={this.testing || !hasKey} onClick={() => this.testConnection()}>
                     Test
                   </sl-button>
+                  {hasStoredKey && (
+                    <sl-button class="action-btn" variant="default" size="small" onClick={() => void this.handleClearStoredKey()}>
+                      Remove
+                    </sl-button>
+                  )}
                 </div>
                 {this.testMessage && (
                   <div class={{ 'setting-feedback': true, 'success': this.testSucceeded, 'error': !this.testSucceeded }} role={this.testSucceeded ? 'status' : 'alert'}>

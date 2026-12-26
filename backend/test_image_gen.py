@@ -1020,6 +1020,81 @@ class ImageGenStorageTests(unittest.TestCase):
         storage.move_storage("E:\\", lambda _event: None)
         self.assertTrue(any(src.name == "sd-cli" for src, _ in copymode_calls))
 
+  def test_delete_custom_model_rejects_glob_injection_and_non_model_files(self):
+    from backend.llm_api import app
+
+    client = app.test_client()
+    with tempfile.TemporaryDirectory() as tmp:
+      models_dir = Path(tmp) / "models"
+      (models_dir / "checkpoints").mkdir(parents=True, exist_ok=True)
+      legit = models_dir / "checkpoints" / "my_custom.safetensors"
+      other = models_dir / "checkpoints" / "catalog_model.gguf"
+      notes = models_dir / "notes.txt"
+      legit.write_bytes(b"weights1")
+      other.write_bytes(b"weights2")
+      notes.write_text("keep me", encoding="utf-8")
+
+      with patch.object(catalog, "MODELS_DIR", models_dir):
+        for bad_id in [
+          "custom:*",
+          "custom:*.safetensors",
+          "custom:?.gguf",
+          "custom:[a-z]*.safetensors",
+          "custom:notes.txt",
+          "custom:../escape.safetensors",
+        ]:
+          with self.subTest(bad_id=bad_id):
+            with self.assertRaises(ValueError):
+              model_manager.delete_model(bad_id)
+            resp = client.delete(f"/api/image-gen/models/{bad_id}")
+            self.assertIn(resp.status_code, (400, 404))
+
+        self.assertTrue(legit.is_file())
+        self.assertTrue(other.is_file())
+        self.assertTrue(notes.is_file())
+
+        # Exact legitimate custom model name succeeds without touching other files
+        self.assertTrue(model_manager.delete_model("custom:my_custom.safetensors"))
+        self.assertFalse(legit.exists())
+        self.assertTrue(other.is_file())
+        self.assertTrue(notes.is_file())
+
+  def test_non_windows_storage_restricts_drive_selection_to_discovered_mounts(self):
+    with tempfile.TemporaryDirectory() as tmp:
+      root = Path(tmp)
+      project_root = root / "app"
+      allowed_mount = root / "mnt" / "data_vol"
+      project_root.mkdir(parents=True, exist_ok=True)
+      allowed_mount.mkdir(parents=True, exist_ok=True)
+
+      fake_drives = [
+        {"id": str(project_root.resolve()), "isAppDrive": True},
+        {"id": str(allowed_mount.resolve()), "isAppDrive": False},
+      ]
+
+      with (
+        patch.object(storage, "_is_windows", return_value=False),
+        patch.object(storage, "PROJECT_ROOT", project_root),
+        patch.object(storage, "CONFIG_FILE", project_root / "data" / "image_gen_config.json"),
+        patch.object(storage, "DEFAULT_INSTALL_DIR", project_root / "modules" / "image-gen" / "sdcpp"),
+        patch.object(storage, "DEFAULT_MODELS_DIR", project_root / "models" / "image"),
+        patch.object(storage, "DEFAULT_GENERATED_IMAGES_DIR", project_root / "data" / "generated_images"),
+        patch.object(storage, "DEFAULT_TEMP_DIR", project_root / "modules" / "image-gen" / "tmp"),
+        patch.object(storage, "list_drives", return_value=fake_drives),
+        patch.object(storage, "get_drive_disk_usage", return_value=(100 * 1024 ** 3, 200 * 1024 ** 3)),
+        patch.object(storage, "_check_drive_writable", return_value=None),
+      ):
+        for bad_path in ["/tmp", "/var/tmp", "/etc", "/home/user/.ssh", "~/Desktop", str(root / "arbitrary")]:
+          with self.subTest(bad_path=bad_path):
+            with self.assertRaises(ValueError):
+              storage.set_storage_drive(bad_path)
+            with self.assertRaises(ValueError):
+              storage.move_storage(bad_path, lambda _: None)
+
+        # Allowed discovered mount succeeds
+        status = storage.set_storage_drive(str(allowed_mount))
+        self.assertEqual(status["selectedDrive"], str(allowed_mount.resolve()))
+
 
 if __name__ == "__main__":
   unittest.main()

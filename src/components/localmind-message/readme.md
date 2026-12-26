@@ -22,10 +22,11 @@
 
 ## Events
 
-| Event                      | Description | Type                                                            |
-| -------------------------- | ----------- | --------------------------------------------------------------- |
-| `editUserMessageEvent`     |             | `CustomEvent<{ messageId: string; content: string; }>`          |
-| `fullscreenImageRequested` |             | `CustomEvent<{ src: string; alt: string; fileName?: string; }>` |
+| Event                       | Description | Type                                                            |
+| --------------------------- | ----------- | --------------------------------------------------------------- |
+| `continueWorkflowRequested` |             | `CustomEvent<{ assistantMessageId: string; }>`                  |
+| `editUserMessageEvent`      |             | `CustomEvent<{ messageId: string; content: string; }>`          |
+| `fullscreenImageRequested`  |             | `CustomEvent<{ src: string; alt: string; fileName?: string; }>` |
 
 
 ## Dependencies
@@ -39,6 +40,7 @@
 - [localmind-question-card](localmind-question-card)
 - [localmind-code-execution](localmind-code-execution)
 - [localmind-package-install-approval](localmind-package-install-approval)
+- [localmind-tool-approval-card](localmind-tool-approval-card)
 - [localmind-tool-indicator](localmind-tool-indicator)
 - [localmind-map](localmind-map)
 - [localmind-user-message-edit](localmind-user-message-edit)
@@ -53,6 +55,7 @@ graph TD;
   localmind-message --> localmind-question-card
   localmind-message --> localmind-code-execution
   localmind-message --> localmind-package-install-approval
+  localmind-message --> localmind-tool-approval-card
   localmind-message --> localmind-tool-indicator
   localmind-message --> localmind-map
   localmind-message --> localmind-user-message-edit

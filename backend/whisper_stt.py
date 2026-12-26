@@ -143,12 +143,42 @@ WHISPER_MODELS: List[Dict[str, Any]] = [
 ]
 
 _MODELS_BY_ID: Dict[str, Dict[str, Any]] = {m["id"]: m for m in WHISPER_MODELS}
+ALLOWED_WHISPER_DEVICES = frozenset({"auto", "cpu", "cuda"})
+ALLOWED_WHISPER_COMPUTE_TYPES = frozenset({"auto", "int8", "int8_float16", "float16", "int8_float32", "float32"})
+
+if DEFAULT_WHISPER_MODEL not in _MODELS_BY_ID:
+    logger.warning(
+        "Ignoring unsupported WHISPER_MODEL override %r; defaulting to 'small'.",
+        DEFAULT_WHISPER_MODEL,
+    )
+    DEFAULT_WHISPER_MODEL = "small"
+
+
+def validate_model_id(model_id: str) -> str:
+    if not isinstance(model_id, str):
+        raise ValueError(f"Unknown Whisper model: {model_id}")
+    cleaned = model_id.strip()
+    if cleaned not in _MODELS_BY_ID:
+        raise ValueError(f"Unknown Whisper model: {model_id}")
+    return cleaned
+
+
+def validate_runtime_options(device: Optional[str], compute_type: Optional[str]) -> Tuple[str, str]:
+    norm_device = (device or "auto").strip().lower()
+    if norm_device not in ALLOWED_WHISPER_DEVICES:
+        raise ValueError(f"Invalid Whisper device: {device}. Allowed: auto, cpu, cuda.")
+    norm_compute = (compute_type or "auto").strip().lower()
+    if norm_compute not in ALLOWED_WHISPER_COMPUTE_TYPES:
+        raise ValueError(
+            f"Invalid Whisper compute type: {compute_type}. "
+            "Allowed: auto, int8, int8_float16, float16, int8_float32, float32."
+        )
+    return norm_device, norm_compute
 
 
 def resolve_repo_id(model_id: str) -> str:
-    if model_id in _MODELS_BY_ID:
-        return _MODELS_BY_ID[model_id]["repoId"]
-    return model_id
+    validated = validate_model_id(model_id)
+    return _MODELS_BY_ID[validated]["repoId"]
 
 
 def is_model_installed(model_id: str) -> bool:
@@ -253,9 +283,12 @@ class WhisperSTTManager:
         compute_type: Optional[str] = None,
     ) -> WhisperModel:
         with self._lock:
-            req_model = (model_id or self._active_model or DEFAULT_WHISPER_MODEL).strip()
-            req_device = (device or self._device_pref or "auto").strip().lower()
-            req_compute = (compute_type or self._compute_pref or "auto").strip().lower()
+            raw_model = model_id if model_id is not None and str(model_id).strip() else (self._active_model or DEFAULT_WHISPER_MODEL)
+            req_model = validate_model_id(raw_model)
+            req_device, req_compute = validate_runtime_options(
+                device if device is not None and str(device).strip() else self._device_pref,
+                compute_type if compute_type is not None and str(compute_type).strip() else self._compute_pref,
+            )
 
             if (
                 self._model is not None

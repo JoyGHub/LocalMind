@@ -32,6 +32,33 @@ else:
 ALLOWED_IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".webp", ".bmp"}
 ALLOWED_OUTPUT_FORMATS = {"png", "jpg", "webp"}
 MAX_INPUT_IMAGE_BYTES = 25 * 1024 * 1024
+MAX_INPUT_DIMENSION = 8192
+MAX_INPUT_PIXELS = 25_000_000
+MAX_OUTPUT_DIMENSION = 16384
+MAX_OUTPUT_PIXELS = 144_000_000
+
+Image.MAX_IMAGE_PIXELS = 150_000_000
+
+
+def validate_input_image_dimensions(width: int, height: int) -> None:
+    if width <= 0 or height <= 0:
+        raise ValueError("Input image has invalid dimensions.")
+    if width > MAX_INPUT_DIMENSION or height > MAX_INPUT_DIMENSION or (width * height) > MAX_INPUT_PIXELS:
+        raise ValueError(
+            f"Input image dimensions ({width}x{height}) exceed the maximum allowed size "
+            f"({MAX_INPUT_DIMENSION}px per side, {MAX_INPUT_PIXELS // 1_000_000} MP)."
+        )
+
+
+def validate_output_image_dimensions(width: int, height: int) -> None:
+    if width <= 0 or height <= 0:
+        raise ValueError("Target output dimensions are invalid.")
+    if width > MAX_OUTPUT_DIMENSION or height > MAX_OUTPUT_DIMENSION or (width * height) > MAX_OUTPUT_PIXELS:
+        raise ValueError(
+            f"Upscaled output dimensions ({width}x{height}) exceed the maximum allowed size "
+            f"({MAX_OUTPUT_DIMENSION}px per side, {MAX_OUTPUT_PIXELS // 1_000_000} MP). "
+            "Use a smaller scale factor or input image."
+        )
 MIN_UPSCALE_FACTOR = 1.5
 MAX_UPSCALE_FACTOR = 8.0
 DEFAULT_UPSCALE_FACTOR = 2.0
@@ -287,6 +314,8 @@ def _normalize_and_save_png(raw_bytes: bytes, target_path: Path) -> Tuple[int, i
 
     try:
         with Image.open(io.BytesIO(raw_bytes)) as img:
+            raw_width, raw_height = img.size
+            validate_input_image_dimensions(raw_width, raw_height)
             transposed = ImageOps.exif_transpose(img)
             if transposed.mode in ("RGBA", "LA", "PA"):
                 normalized = transposed.convert("RGBA")
@@ -295,14 +324,15 @@ def _normalize_and_save_png(raw_bytes: bytes, target_path: Path) -> Tuple[int, i
             else:
                 normalized = transposed.convert("RGB")
             width, height = normalized.size
-            if width <= 0 or height <= 0:
-                raise ValueError("Uploaded image has invalid dimensions.")
+            validate_input_image_dimensions(width, height)
 
             target_path.parent.mkdir(parents=True, exist_ok=True)
             normalized.save(target_path, format="PNG")
             return width, height
     except ValueError:
         raise
+    except Image.DecompressionBombError as error:
+        raise ValueError("Uploaded image exceeds maximum safe pixel dimensions.") from error
     except Exception as error:
         raise ValueError(f"Invalid or unsupported image file: {error}") from error
 
@@ -549,15 +579,24 @@ def _run_upscale_impl(
         tmp_dir = Path(tmp_dir_str)
         input_path = _resolve_input_image(payload, tmp_dir=tmp_dir)
 
+        try:
+            with Image.open(input_path) as src_img:
+                raw_w, raw_h = src_img.size
+                validate_input_image_dimensions(raw_w, raw_h)
+                transposed = ImageOps.exif_transpose(src_img)
+                orig_width, orig_height = transposed.size
+                validate_input_image_dimensions(orig_width, orig_height)
+                needs_temp_input = input_path.suffix.lower() not in {".png", ".jpg", ".jpeg", ".webp"} or transposed is not src_img
+
+                target_width = max(1, round(orig_width * scale))
+                target_height = max(1, round(orig_height * scale))
+                validate_output_image_dimensions(target_width, target_height)
+                validate_output_image_dimensions(orig_width * ncnn_scale, orig_height * ncnn_scale)
+        except Image.DecompressionBombError as error:
+            raise ValueError("Input image exceeds maximum safe pixel dimensions.") from error
+
         with Image.open(input_path) as src_img:
             transposed = ImageOps.exif_transpose(src_img)
-            orig_width, orig_height = transposed.size
-            if orig_width <= 0 or orig_height <= 0:
-                raise ValueError("Input image has invalid dimensions.")
-            needs_temp_input = input_path.suffix.lower() not in {".png", ".jpg", ".jpeg", ".webp"} or transposed is not src_img
-
-            target_width = max(1, round(orig_width * scale))
-            target_height = max(1, round(orig_height * scale))
 
             output_dir = catalog._active_generated_images_dir()
             output_dir.mkdir(parents=True, exist_ok=True)

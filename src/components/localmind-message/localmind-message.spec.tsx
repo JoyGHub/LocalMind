@@ -8,6 +8,7 @@ jest.mock('../../services/markdown.service', () => ({
 
 jest.mock('../../services/diagram.service', () => ({
   renderDiagram: jest.fn(async () => '<svg class="rendered-diagram"></svg>'),
+  sanitizeDiagramSvg: jest.fn((svg: string) => svg),
 }));
 
 import { LocalMindMessage } from './localmind-message';

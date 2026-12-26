@@ -203,7 +203,9 @@ def upload_route():
     try:
         if "file" in request.files:
             uploaded = request.files["file"]
-            raw_bytes = uploaded.read()
+            raw_bytes = uploaded.stream.read(runner.MAX_INPUT_IMAGE_BYTES + 1)
+            if len(raw_bytes) > runner.MAX_INPUT_IMAGE_BYTES:
+                return jsonify({"error": "Uploaded image exceeds the 25 MB size limit."}), 413
         else:
             data = request.get_json(silent=True)
             if not isinstance(data, dict) or not str(data.get("image_base64") or "").strip():

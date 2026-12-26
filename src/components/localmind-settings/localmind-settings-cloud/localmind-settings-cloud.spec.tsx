@@ -137,10 +137,10 @@ describe('localmind-settings-cloud', () => {
     expect(shadow.querySelector('.settings-description')).toBeNull();
     expect(shadow.querySelector('.override-form')).toBeNull();
     expect(shadow.textContent).not.toContain('Custom Rate Override');
-    expect(shadow.querySelectorAll('.setting-card')).toHaveLength(3);
+    expect(shadow.querySelectorAll('.setting-card')).toHaveLength(4);
     expect(shadow.querySelectorAll('.pricing-row')).toHaveLength(1);
     expect(shadow.querySelector('sl-icon-button.reset-default-btn')).not.toBeNull();
-    expect(shadow.querySelectorAll('sl-icon-button.reset-default-btn')).toHaveLength(2);
+    expect(shadow.querySelectorAll('sl-icon-button.reset-default-btn')).toHaveLength(3);
     expect(shadow.querySelector('.credits-card')).toBeNull();
     expect(shadow.querySelector('.usage-card')).toBeNull();
   });
@@ -196,16 +196,19 @@ describe('localmind-settings-cloud', () => {
     const shadow = page.root!.shadowRoot!;
 
     const resetButtons = Array.from(shadow.querySelectorAll<HTMLElement>('sl-icon-button.reset-default-btn'));
-    expect(resetButtons).toHaveLength(2);
+    expect(resetButtons).toHaveLength(3);
     resetButtons[0].click();
     resetButtons[1].click();
+    resetButtons[2].click();
     await page.waitForChanges();
 
+    expect(mockUpdateSetting).toHaveBeenCalledWith('blockLocalToolsOnCloud', false);
     expect(mockUpdateSetting).toHaveBeenCalledWith('showInlineMessageCost', true);
     expect(mockUpdateSetting).toHaveBeenCalledWith('conversationCostWarningUsd', 0);
 
     await page.rootInstance.commitCurrentValues();
     expect(mockUpdateSetting).toHaveBeenCalledWith('ollamaCloudApiKey', 'initial-key');
+    expect(mockUpdateSetting).toHaveBeenCalledWith('blockLocalToolsOnCloud', false);
     expect(mockUpdateSetting).toHaveBeenCalledWith('showInlineMessageCost', true);
     expect(mockUpdateSetting).toHaveBeenCalledWith('conversationCostWarningUsd', 0);
   });

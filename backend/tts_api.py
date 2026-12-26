@@ -71,6 +71,9 @@ BASE_DIR = Path(__file__).resolve().parent
 CACHE_DIR = BASE_DIR / "tts_cache"
 TMP_DIR = BASE_DIR / "tmp"
 MAX_CHARS = 5000
+MAX_AUDIO_UPLOAD_BYTES = 100 * 1024 * 1024  # 100 MB
+UPLOAD_CHUNK_BYTES = 65536
+ALLOWED_AUDIO_SUFFIXES = frozenset({".wav", ".mp3", ".m4a", ".ogg", ".opus", ".flac", ".webm", ".mp4"})
 
 for d in [CACHE_DIR, TMP_DIR]:
     d.mkdir(parents=True, exist_ok=True)
@@ -168,6 +171,8 @@ async def tts_endpoint(
     try:
         wav_path = await synthesize(text, voice or voiceId)
         return FileResponse(wav_path, media_type="audio/wav")
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
@@ -184,11 +189,31 @@ async def transcribe_audio(
     if not file.filename:
         raise HTTPException(status_code=400, detail="No file uploaded.")
 
-    suffix = Path(file.filename).suffix or ".wav"
+    raw_suffix = Path(file.filename).suffix.lower()
+    if raw_suffix and raw_suffix not in ALLOWED_AUDIO_SUFFIXES:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Unsupported audio file extension '{raw_suffix}'. Allowed: {', '.join(sorted(ALLOWED_AUDIO_SUFFIXES))}.",
+        )
+    suffix = raw_suffix or ".wav"
     tmp_path = TMP_DIR / f"{uuid.uuid4().hex}{suffix}"
     try:
-        contents = await file.read()
-        tmp_path.write_bytes(contents)
+        total_written = 0
+        with tmp_path.open("wb") as out_handle:
+            while True:
+                chunk = await file.read(UPLOAD_CHUNK_BYTES)
+                if not chunk:
+                    break
+                total_written += len(chunk)
+                if total_written > MAX_AUDIO_UPLOAD_BYTES:
+                    raise HTTPException(
+                        status_code=413,
+                        detail=f"Uploaded audio exceeds the {MAX_AUDIO_UPLOAD_BYTES // (1024 * 1024)} MB size limit.",
+                    )
+                out_handle.write(chunk)
+
+        if total_written == 0:
+            raise HTTPException(status_code=400, detail="Uploaded audio file is empty.")
 
         loop = asyncio.get_running_loop()
         result = await loop.run_in_executor(
@@ -205,6 +230,8 @@ async def transcribe_audio(
         return result
     except HTTPException:
         raise
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
         logger.exception("Transcription failed")
         raise HTTPException(status_code=500, detail=str(e))
@@ -266,6 +293,8 @@ async def preload_transcribe_model(payload: Optional[PreloadWhisperRequest] = Bo
                 compute_type=req.computeType,
             ),
         )
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
         logger.exception("Failed to preload Whisper model")
         raise HTTPException(status_code=500, detail=str(e))

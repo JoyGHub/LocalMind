@@ -1,14 +1,59 @@
 import type { Message, ToolCall } from '../types/interfaces';
 
-export const APPROVAL_REQUIRED_TOOLS = new Set(['execute_code', 'install_code_module']);
+export type ToolRiskTier = 'read_only' | 'external_or_privacy' | 'high_risk';
 
-export const isApprovalRequiredTool = (toolName: string): boolean => APPROVAL_REQUIRED_TOOLS.has(toolName);
+export const ALWAYS_APPROVAL_REQUIRED_TOOLS = new Set([
+  'execute_code',
+  'install_code_module',
+  'reverse_image_search',
+]);
+
+export const CONDITIONAL_APPROVAL_TOOLS = new Set([
+  'add_memory',
+  'fetch_web_page',
+]);
+
+export const APPROVAL_REQUIRED_TOOLS = new Set([
+  ...ALWAYS_APPROVAL_REQUIRED_TOOLS,
+  ...CONDITIONAL_APPROVAL_TOOLS,
+]);
+
+export const TOOL_RISK_TIERS: Record<string, ToolRiskTier> = {
+  calculator: 'read_only',
+  convert_units: 'read_only',
+  convert_timestamp_to_date: 'read_only',
+  get_world_time: 'read_only',
+  render_diagram: 'read_only',
+  ask_user: 'read_only',
+  get_country_info: 'read_only',
+  get_crypto_price: 'read_only',
+  get_weather: 'read_only',
+  get_wikipedia_summary: 'read_only',
+  generate_pdf_report: 'read_only',
+  search_web: 'external_or_privacy',
+  fetch_web_page: 'external_or_privacy',
+  search_nearby_places: 'external_or_privacy',
+  search_place_by_query: 'external_or_privacy',
+  get_user_latitude_and_longitude: 'external_or_privacy',
+  get_all_memories: 'external_or_privacy',
+  search_memories: 'external_or_privacy',
+  get_system_info: 'external_or_privacy',
+  reverse_image_search: 'external_or_privacy',
+  execute_code: 'high_risk',
+  install_code_module: 'high_risk',
+  add_memory: 'high_risk',
+};
+
+export const isApprovalRequiredTool = (toolName: string): boolean => ALWAYS_APPROVAL_REQUIRED_TOOLS.has(toolName);
+
+export const isGatedApprovalTool = (toolName: string): boolean => APPROVAL_REQUIRED_TOOLS.has(toolName);
 
 export interface PendingApprovalCall {
   assistantMessage: Message;
   call: ToolCall;
   callIndex: number;
   toolName: string;
+  reason?: string;
 }
 
 const UNTRUSTED_TOOL_NAMES = new Set([
@@ -22,6 +67,123 @@ const UNTRUSTED_TOOL_NAMES = new Set([
   'extract_image_text',
   'reverse_image_search',
 ]);
+
+const URL_IN_TEXT_RE = /https?:\/\/[^\s<>"{}|\\^`[\]]+/gi;
+
+export function normalizeUrlForTrustCheck(rawUrl: unknown): string | null {
+  if (typeof rawUrl !== 'string') return null;
+  const cleaned = rawUrl.trim().replace(/[.,;:!?)]+$/, '');
+  if (!cleaned) return null;
+  try {
+    const parsed = new URL(cleaned);
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+      return null;
+    }
+    parsed.hash = '';
+    const pathname = parsed.pathname.replace(/\/+$/, '') || '/';
+    return `${parsed.protocol.toLowerCase()}//${parsed.host.toLowerCase()}${pathname}${parsed.search}`;
+  } catch {
+    return null;
+  }
+}
+
+export function collectTrustedUrls(messages: Message[]): Set<string> {
+  const trusted = new Set<string>();
+
+  const addUrl = (candidate: unknown) => {
+    const norm = normalizeUrlForTrustCheck(candidate);
+    if (norm) trusted.add(norm);
+  };
+
+  for (const msg of messages) {
+    if (msg.role === 'user' && typeof msg.content === 'string') {
+      const matches = msg.content.match(URL_IN_TEXT_RE) || [];
+      for (const match of matches) {
+        addUrl(match);
+      }
+    } else if (msg.role === 'tool' && (msg.name === 'search_web' || msg.name === 'reverse_image_search')) {
+      try {
+        const parsed = JSON.parse(msg.content);
+        if (parsed && typeof parsed === 'object') {
+          if (Array.isArray(parsed.results)) {
+            for (const item of parsed.results) {
+              if (item && typeof item === 'object') addUrl((item as Record<string, unknown>).url);
+            }
+          }
+          for (const key of ['exactMatches', 'visualMatches', 'relatedSearches']) {
+            const arr = (parsed as Record<string, unknown>)[key];
+            if (Array.isArray(arr)) {
+              for (const item of arr) {
+                if (item && typeof item === 'object') addUrl((item as Record<string, unknown>).url);
+              }
+            }
+          }
+          if (Array.isArray(parsed.knowledgeGraph)) {
+            for (const item of parsed.knowledgeGraph) {
+              if (item && typeof item === 'object') {
+                addUrl((item as Record<string, unknown>).link);
+                addUrl((item as Record<string, unknown>).sourceLink);
+              }
+            }
+          }
+        }
+      } catch {
+        // Ignore unparseable tool output
+      }
+    }
+  }
+
+  return trusted;
+}
+
+export function isTrustedFetchUrl(rawUrl: unknown, messages: Message[]): boolean {
+  const normalized = normalizeUrlForTrustCheck(rawUrl);
+  if (!normalized) return false;
+  return collectTrustedUrls(messages).has(normalized);
+}
+
+export function evaluateToolApprovalRequirement(
+  call: ToolCall,
+  messages: Message[],
+  projectSourcesCount = 0,
+): { required: boolean; reason?: string } {
+  const toolName = call?.function?.name;
+  if (!toolName) return { required: false };
+
+  if (toolName === 'execute_code') {
+    return { required: true, reason: 'Code execution requires your approval.' };
+  }
+  if (toolName === 'install_code_module') {
+    return { required: true, reason: 'Installing packages requires your approval.' };
+  }
+  if (toolName === 'reverse_image_search') {
+    return {
+      required: true,
+      reason: 'Uploads your local image to SerpApi / Google Lens for reverse search.',
+    };
+  }
+  if (toolName === 'add_memory') {
+    const untrusted = hasUntrustedContext(messages, projectSourcesCount);
+    if (untrusted.untrusted) {
+      return {
+        required: true,
+        reason: `Saving a persistent memory while untrusted external content (${untrusted.reasons.join(', ')}) is present requires approval.`,
+      };
+    }
+    return { required: false };
+  }
+  if (toolName === 'fetch_web_page') {
+    const targetUrl = call.function.arguments?.url;
+    if (!isTrustedFetchUrl(targetUrl, messages)) {
+      return {
+        required: true,
+        reason: 'This URL was generated by the model rather than provided by you or returned by web search.',
+      };
+    }
+    return { required: false };
+  }
+  return { required: false };
+}
 
 export function getApprovalToolCallOccurrenceIndex(assistantMessage: Message, targetCallIndex: number): number {
   const calls = assistantMessage.tool_calls ?? [];
@@ -59,20 +221,23 @@ export function getToolCallResolutionMessage(
   return matchingToolMessages[occurrenceIndex];
 }
 
-export function getPendingApprovalCalls(messages: Message[]): PendingApprovalCall[] {
+export function getPendingApprovalCalls(messages: Message[], projectSourcesCount = 0): PendingApprovalCall[] {
   for (let index = messages.length - 1; index >= 0; index--) {
     const message = messages[index];
     if (message.role !== 'assistant' || !message.tool_calls?.length) continue;
 
+    const historyBeforeAssistant = messages.slice(0, index);
     const pending: PendingApprovalCall[] = [];
     message.tool_calls.forEach((call, callIndex) => {
-      if (!isApprovalRequiredTool(call.function.name)) return;
+      const decision = evaluateToolApprovalRequirement(call, historyBeforeAssistant, projectSourcesCount);
+      if (!decision.required) return;
       if (!getToolCallResolutionMessage(messages, message, callIndex)) {
         pending.push({
           assistantMessage: message,
           call,
           callIndex,
           toolName: call.function.name,
+          reason: decision.reason,
         });
       }
     });

@@ -581,3 +581,24 @@ tbody tr:last-child td:last-child {
 .map-widgets {
   margin-bottom: 15px;
 }
+
+.tool-budget-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin: 12px 0;
+  padding: 10px 14px;
+  border-radius: 8px;
+  border: 1px solid var(--lm-status-warning-border, rgba(245, 158, 11, 0.4));
+  background: var(--lm-status-warning-bg, rgba(245, 158, 11, 0.12));
+  color: var(--lm-status-warning-text, #b45309);
+  font-size: 0.88em;
+}
+
+.tool-budget-info {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}

@@ -1,22 +1,25 @@
 import hashlib
 import hmac
 import os
+import re
 import shutil
 from pathlib import Path
 from typing import Dict, Iterable
 
 if __package__ and "." in __package__:
     from ..archive_utils import get_catalog_file_sha256, normalize_sha256, open_safe_url, validate_download_url
-    from .catalog import CATALOG_MODELS, _active_models_dir
+    from .catalog import CATALOG_MODELS, MODEL_EXTENSIONS, _active_models_dir
     from .storage import _format_gb_label, _remove_empty_dirs, operation_guard, shared_operation
 elif __package__:
     from archive_utils import get_catalog_file_sha256, normalize_sha256, open_safe_url, validate_download_url
-    from .catalog import CATALOG_MODELS, _active_models_dir
+    from .catalog import CATALOG_MODELS, MODEL_EXTENSIONS, _active_models_dir
     from .storage import _format_gb_label, _remove_empty_dirs, operation_guard, shared_operation
 else:
     from archive_utils import get_catalog_file_sha256, normalize_sha256, open_safe_url, validate_download_url
-    from catalog import CATALOG_MODELS, _active_models_dir
+    from catalog import CATALOG_MODELS, MODEL_EXTENSIONS, _active_models_dir
     from storage import _format_gb_label, _remove_empty_dirs, operation_guard, shared_operation
+
+SAFE_CUSTOM_MODEL_FILENAME_RE = re.compile(r"^[A-Za-z0-9._-]+$")
 
 
 def find_catalog_model(model_id: str) -> Dict | None:
@@ -175,14 +178,30 @@ def delete_model(model_id: str) -> bool:
             return True
 
         if model_id.startswith("custom:"):
-            filename = model_id[len("custom:"):].replace("/", "_").replace("\\", "_")
-            target = (models_dir / filename).resolve()
+            filename = model_id[len("custom:"):]
+            if (
+                not filename
+                or filename in {".", ".."}
+                or not SAFE_CUSTOM_MODEL_FILENAME_RE.fullmatch(filename)
+                or Path(filename).suffix.lower() not in MODEL_EXTENSIONS
+            ):
+                raise ValueError("Invalid custom model identifier.")
+
             models_root = models_dir.resolve()
+            direct = models_dir / filename
+            if direct.is_symlink():
+                raise ValueError("Invalid custom model identifier.")
+            target = direct.resolve()
             if target.parent == models_root and target.is_file():
                 target.unlink()
                 return True
             if models_dir.is_dir():
-                for candidate in models_dir.rglob(filename):
+                for root, _, files in os.walk(models_dir, followlinks=False):
+                    if filename not in files:
+                        continue
+                    candidate = Path(root) / filename
+                    if candidate.is_symlink():
+                        continue
                     resolved = candidate.resolve()
                     if resolved.is_file() and models_root in resolved.parents:
                         resolved.unlink()

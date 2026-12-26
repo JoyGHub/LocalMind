@@ -1,6 +1,6 @@
 import { Component, Element, Event, EventEmitter, h, Prop, State } from '@stencil/core';
 import { MessageAttachment } from '../../../types/interfaces';
-import { renderDiagram } from '../../../services/diagram.service';
+import { renderDiagram, sanitizeDiagramSvg } from '../../../services/diagram.service';
 import { getActiveEffectiveTheme, themeService, type EffectiveTheme } from '../../../services/theme.service';
 import { downloadSvg } from '../../../utils/diagram-download';
 
@@ -60,7 +60,7 @@ export class LocalMindDiagramCard {
     try {
       const svg = await renderDiagram(this.diagram.mermaidCode, `localmind-diagram-${++nextDiagramRenderId}`);
       if (token !== this.renderToken || !container.isConnected) return;
-      container.innerHTML = svg;
+      container.innerHTML = sanitizeDiagramSvg(svg);
     } catch (error) {
       if (token !== this.renderToken || !container.isConnected) return;
       const message = error instanceof Error ? error.message : String(error);

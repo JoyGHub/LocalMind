@@ -77,6 +77,7 @@ graph TD;
   localmind-message --> localmind-question-card
   localmind-message --> localmind-code-execution
   localmind-message --> localmind-package-install-approval
+  localmind-message --> localmind-tool-approval-card
   localmind-message --> localmind-tool-indicator
   localmind-message --> localmind-map
   localmind-message --> localmind-user-message-edit

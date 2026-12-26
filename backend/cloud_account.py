@@ -41,10 +41,17 @@ def _key_hash(api_key: str) -> str:
 
 
 def resolve_ollama_api_key(header_key: str | None = None) -> str | None:
-  """Return the API key from the X-Ollama-Api-Key request header."""
+  """Return the API key from the X-Ollama-Api-Key request header or backend secret store."""
   if isinstance(header_key, str) and header_key.strip():
     return header_key.strip()
-  return None
+  try:
+    if __package__:
+      from .secrets_store import get_secret
+    else:
+      from secrets_store import get_secret
+    return get_secret("ollama_cloud_api_key")
+  except Exception:
+    return None
 
 
 def clear_account_caches() -> None:

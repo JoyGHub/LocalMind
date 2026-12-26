@@ -1,6 +1,7 @@
 import { Component, h, Listen, State } from '@stencil/core';
 import { WEB_SEARCH_PROVIDERS } from '../../../constants/web-search';
 import { Alert } from '../../../services/alert.service';
+import { getWebSearchSecretKey, secretsService, secretsState } from '../../../services/secrets.service';
 import { searxngService } from '../../../services/searxng.service';
 import { settingsService, settingsState } from '../../../services/settings.service';
 import { webSearchService } from '../../../services/web-search.service';
@@ -52,6 +53,7 @@ export class LocalMindSettingsWebSearchProvider {
 
   componentWillLoad() {
     void this.refreshSearxngStatus();
+    void secretsService.loadStatus();
   }
 
   @Listen('focus', { target: 'window' })
@@ -473,10 +475,23 @@ export class LocalMindSettingsWebSearchProvider {
     }
   }
 
+  private async handleClearStoredKey(providerId: WebSearchProviderId) {
+    const secretKey = getWebSearchSecretKey(providerId);
+    if (!secretKey) return;
+    await secretsService.deleteSecret(secretKey);
+    this.apiKeys = { ...this.apiKeys, [providerId]: '' };
+    if (this.apiKeyInputEl) this.apiKeyInputEl.value = '';
+    settingsService.updateSetting('webSearchApiKeys', this.apiKeys);
+    this.testMessage = '';
+  }
+
   render() {
     const provider = this.activeProvider;
     const currentKey = this.apiKeys[provider.id] || '';
-    const hasKey = currentKey.trim().length > 0;
+    const secretKey = getWebSearchSecretKey(provider.id);
+    const storedEntry = secretKey ? secretsState.status[secretKey] : undefined;
+    const hasStoredKey = Boolean(storedEntry?.configured);
+    const hasKey = currentKey.trim().length > 0 || hasStoredKey;
     const canTest = !this.testing && (!provider.requiresApiKey || hasKey) && (!provider.requiresEndpoint || Boolean(this.searxngEndpoint.trim()));
 
     return (
@@ -552,14 +567,18 @@ export class LocalMindSettingsWebSearchProvider {
                 <div class="setting-info">
                   <div class="setting-title">
                     <span>{provider.keyLabel || 'API Key'}</span>
-                    {provider.requiresApiKey && hasKey && (
+                    {(provider.requiresApiKey || hasStoredKey) && hasKey && (
                       <span class="status-badge status-connected">
                         <sl-icon name="check-circle-fill" aria-hidden="true"></sl-icon>
-                        <span>Key entered</span>
+                        <span>
+                          {hasStoredKey
+                            ? `Saved${storedEntry?.last4 ? ` (••••${storedEntry.last4})` : ''}`
+                            : 'Key entered'}
+                        </span>
                       </span>
                     )}
                   </div>
-                  <div class="setting-description">Saved in this browser when you save settings.</div>
+                  <div class="setting-description">Stored securely on this device (OS keyring) when you save settings.</div>
                 </div>
                 <div class="setting-control">
                   <div class="api-key-control">
@@ -570,7 +589,9 @@ export class LocalMindSettingsWebSearchProvider {
                       password-toggle
                       clearable
                       aria-label={provider.keyLabel || 'API Key'}
-                      placeholder={provider.keyPlaceholder || 'Enter API key'}
+                      placeholder={
+                        hasStoredKey ? 'Enter new key to replace saved key' : provider.keyPlaceholder || 'Enter API key'
+                      }
                       value={currentKey}
                       ref={(el: any) =>
                         (this.apiKeyInputEl = this.bindElementEvents(this.apiKeyInputEl, el as HTMLElement | undefined, [
@@ -583,6 +604,11 @@ export class LocalMindSettingsWebSearchProvider {
                     <sl-button class="action-btn" variant="default" loading={this.testing} disabled={!canTest} onClick={() => this.testConnection()}>
                       Test
                     </sl-button>
+                    {hasStoredKey && (
+                      <sl-button class="action-btn" variant="default" size="small" onClick={() => void this.handleClearStoredKey(provider.id)}>
+                        Remove
+                      </sl-button>
+                    )}
                   </div>
                   {this.renderTestFeedback()}
                 </div>

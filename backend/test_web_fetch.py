@@ -238,6 +238,68 @@ class WebFetchSecurityAndFetchingTests(unittest.TestCase):
     self.assertFalse(result["success"])
     self.assertIn("timed out", result["error"].lower())
 
+  def test_rejects_ipv6_transition_and_cgnat_addresses(self):
+    for bad_ip in [
+      "64:ff9b::127.0.0.1",
+      "64:ff9b:1::1",
+      "2002:7f00:0001::",
+      "2001:0000:4136:e378:8000:63bf:3fff:fdd2",
+      "::ffff:127.0.0.1",
+      "100.64.0.1",
+    ]:
+      with self.subTest(bad_ip=bad_ip):
+        fake_addr = [(socket.AF_INET6 if ":" in bad_ip else socket.AF_INET, socket.SOCK_STREAM, 6, "", (bad_ip, 443))]
+        with patch("backend.web_fetch.socket.getaddrinfo", return_value=fake_addr):
+          result = web_fetch.fetch_web_page("https://rebind.example.com/")
+        self.assertFalse(result["success"])
+
+  def test_fails_closed_on_unparseable_or_empty_sockaddr(self):
+    for bad_addrinfo in [
+      [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("not-an-ip", 443))],
+      [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ())],
+    ]:
+      with patch("backend.web_fetch.socket.getaddrinfo", return_value=bad_addrinfo):
+        result = web_fetch.fetch_web_page("https://broken-dns.example.com/")
+      self.assertFalse(result["success"])
+      self.assertIn("could not be validated", result["error"].lower())
+
+  def test_pins_validated_ip_and_disables_env_proxies(self):
+    from backend.network_security import PinnedDNSBackend, PinnedIPTransport
+
+    body = b"<html><body><p>Pinned OK</p></body></html>"
+    ok_resp = _make_stream_response("https://example.com/pinned", status_code=200, chunks=[body])
+    mock_client = MagicMock()
+    mock_client.__enter__ = MagicMock(return_value=mock_client)
+    mock_client.__exit__ = MagicMock(return_value=False)
+    mock_client.stream.return_value = ok_resp
+
+    # Simulate DNS rebinding: first call returns public IP, second call would return 127.0.0.1
+    dns_calls = iter([
+      [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("93.184.216.34", 443))],
+      [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("127.0.0.1", 443))],
+    ])
+
+    with patch("backend.web_fetch.socket.getaddrinfo", side_effect=lambda *a, **kw: next(dns_calls)), \
+         patch("backend.web_fetch.httpx.Client", return_value=mock_client) as mock_client_cls:
+      result = web_fetch.fetch_web_page("https://example.com/pinned")
+
+    self.assertTrue(result["success"])
+    _, kwargs = mock_client_cls.call_args
+    self.assertFalse(kwargs["trust_env"])
+    self.assertFalse(kwargs["follow_redirects"])
+    transport = kwargs["transport"]
+    self.assertIsInstance(transport, PinnedIPTransport)
+    self.assertEqual(transport.pinned_ip, "93.184.216.34")
+    self.assertEqual(transport.expected_host, "example.com")
+
+    # Verify PinnedDNSBackend always passes the pinned IP (never the hostname) to SyncBackend.connect_tcp
+    backend_obj = PinnedDNSBackend(pinned_ip="93.184.216.34", expected_host="example.com")
+    with patch("httpcore.SyncBackend.connect_tcp", return_value="fake-stream") as super_connect:
+      stream = backend_obj.connect_tcp("example.com", 443)
+    self.assertEqual(stream, "fake-stream")
+    self.assertEqual(super_connect.call_args.args[0], "93.184.216.34")
+    self.assertEqual(super_connect.call_args.args[1], 443)
+
 
 class WebFetchRouteTests(unittest.TestCase):
   def setUp(self):

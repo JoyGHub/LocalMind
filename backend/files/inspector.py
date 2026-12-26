@@ -1118,6 +1118,7 @@ def _inspect_text_like(raw_bytes: bytes, display_name: str, extension: str) -> D
 
 
 def _inspect_docx(path: Path, display_name: str, size_bytes: int) -> Dict[str, Any]:
+    readers.validate_office_zip_xml(path)
     import docx
 
     doc = docx.Document(str(path))
@@ -1213,6 +1214,8 @@ def _inspect_rtf(raw_bytes: bytes, display_name: str, size_bytes: int) -> Dict[s
 
 
 def _inspect_spreadsheet(path: Path, display_name: str, extension: str, size_bytes: int) -> Dict[str, Any]:
+    if extension in {"xlsx", "xlsm", "ods"}:
+        readers.validate_office_zip_xml(path)
     from python_calamine import CalamineWorkbook
 
     wb = CalamineWorkbook.from_path(str(path))

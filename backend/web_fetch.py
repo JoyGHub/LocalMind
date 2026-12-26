@@ -13,6 +13,21 @@ from urllib.parse import urljoin, urlsplit
 
 import httpx
 
+if __package__:
+  from .network_security import (
+    PinnedIPTransport,
+    ResolvedTarget,
+    is_disallowed_public_ip,
+    resolve_and_validate_url,
+  )
+else:
+  from network_security import (
+    PinnedIPTransport,
+    ResolvedTarget,
+    is_disallowed_public_ip,
+    resolve_and_validate_url,
+  )
+
 DEFAULT_TIMEOUT_SECONDS = 15.0
 MAX_TIMEOUT_SECONDS = 30.0
 DEFAULT_MAX_LENGTH = 12_000
@@ -127,73 +142,16 @@ class _SimpleTreeBuilder(HTMLParser):
 
 
 def _is_disallowed_ip(ip_obj: ipaddress.IPv4Address | ipaddress.IPv6Address) -> bool:
-  if isinstance(ip_obj, ipaddress.IPv6Address) and ip_obj.ipv4_mapped is not None:
-    ip_obj = ip_obj.ipv4_mapped
-  return (
-    ip_obj.is_private
-    or ip_obj.is_loopback
-    or ip_obj.is_link_local
-    or ip_obj.is_multicast
-    or ip_obj.is_reserved
-    or ip_obj.is_unspecified
-    or not ip_obj.is_global
+  return is_disallowed_public_ip(ip_obj)
+
+
+def _validate_public_url(raw_url: str) -> ResolvedTarget:
+  return resolve_and_validate_url(
+    raw_url,
+    allow_private_lan=False,
+    allow_loopback=False,
+    resolve_fn=socket.getaddrinfo,
   )
-
-
-def _validate_public_url(raw_url: str) -> str:
-  if not isinstance(raw_url, str) or not raw_url.strip():
-    raise ValueError("A non-empty URL is required.")
-
-  url = raw_url.strip()
-  try:
-    parsed = urlsplit(url)
-  except ValueError as exc:
-    raise ValueError(f"Invalid URL: {exc}") from exc
-
-  if parsed.scheme.lower() not in {"http", "https"}:
-    raise ValueError("Only http:// and https:// URLs are supported.")
-
-  if parsed.username or parsed.password:
-    raise ValueError("URLs with embedded credentials are not supported.")
-
-  hostname = (parsed.hostname or "").strip().rstrip(".").lower()
-  if not hostname:
-    raise ValueError("URL must include a valid hostname.")
-
-  if hostname == "localhost" or hostname.endswith(".localhost") or hostname.endswith(".local"):
-    raise ValueError("Fetching local or private network URLs is not allowed.")
-
-  try:
-    ip_literal = ipaddress.ip_address(hostname)
-  except ValueError:
-    ip_literal = None
-
-  if ip_literal is not None:
-    if _is_disallowed_ip(ip_literal):
-      raise ValueError("Fetching local or private IP addresses is not allowed.")
-    return url
-
-  try:
-    addr_info = socket.getaddrinfo(hostname, parsed.port or (443 if parsed.scheme.lower() == "https" else 80), type=socket.SOCK_STREAM)
-  except socket.gaierror as exc:
-    raise ValueError(f"Could not resolve hostname '{hostname}': {exc}") from exc
-
-  if not addr_info:
-    raise ValueError(f"Could not resolve hostname '{hostname}'.")
-
-  for info in addr_info:
-    sockaddr = info[4]
-    if not sockaddr:
-      continue
-    resolved_ip_raw = sockaddr[0].split("%", 1)[0]
-    try:
-      resolved_ip = ipaddress.ip_address(resolved_ip_raw)
-    except ValueError:
-      continue
-    if _is_disallowed_ip(resolved_ip):
-      raise ValueError("Fetching local or private network addresses is not allowed.")
-
-  return url
 
 
 def _normalize_options(
@@ -656,9 +614,11 @@ def fetch_web_page(
     }
 
   try:
-    current_url = _validate_public_url(raw_url)
+    current_target = _validate_public_url(raw_url)
   except ValueError as exc:
     return error_payload(str(exc))
+
+  current_url = current_target.url
 
   headers = {
     "User-Agent": USER_AGENT,
@@ -669,18 +629,27 @@ def fetch_web_page(
   deadline = time.monotonic() + timeout
 
   try:
-    with httpx.Client(follow_redirects=False, timeout=timeout) as client:
-      response_bytes = b""
-      response_status = 0
-      response_content_type = ""
-      response_encoding = "utf-8"
-      final_url = current_url
-      redirects = 0
+    response_bytes = b""
+    response_status = 0
+    response_content_type = ""
+    response_encoding = "utf-8"
+    final_url = current_url
+    redirects = 0
 
-      while True:
-        remaining_timeout = deadline - time.monotonic()
-        if remaining_timeout <= 0:
-          raise httpx.TimeoutException("Request timed out.")
+    while True:
+      remaining_timeout = deadline - time.monotonic()
+      if remaining_timeout <= 0:
+        raise httpx.TimeoutException("Request timed out.")
+      transport = PinnedIPTransport(
+        pinned_ip=current_target.pinned_ip,
+        expected_host=current_target.hostname,
+      )
+      with httpx.Client(
+        follow_redirects=False,
+        timeout=remaining_timeout,
+        trust_env=False,
+        transport=transport,
+      ) as client:
         with client.stream("GET", current_url, headers=headers, timeout=remaining_timeout) as response:
           if response.is_redirect:
             location = response.headers.get("location")
@@ -690,7 +659,8 @@ def fetch_web_page(
             if redirects > MAX_REDIRECTS:
               return error_payload(f"Exceeded maximum redirect limit ({MAX_REDIRECTS}).", status_code=response.status_code, final_url=str(response.url))
             next_url = urljoin(str(response.url), location)
-            current_url = _validate_public_url(next_url)
+            current_target = _validate_public_url(next_url)
+            current_url = current_target.url
             continue
 
           response_status = response.status_code

@@ -17,6 +17,7 @@ import { searchNearbyPlacesTool, searchPlaceByQueryTool } from './search-places.
 import { executeCodeTool } from './execute-code.tool';
 import { installCodeModuleTool } from './install-code-module.tool';
 import { settingsState } from '../settings.service';
+import { secretsService } from '../secrets.service';
 import { generateImageTool } from './generate-image.tool';
 import { upscaleImageTool } from './upscale-image.tool';
 import { getSystemInfoTool } from './system-info.tool';
@@ -91,13 +92,32 @@ const toOllamaToolSchema = (tool: ToolDefinition) => ({
   },
 });
 
-export const getOllamaToolsSchema = () =>
+export const CLOUD_LOCAL_RESTRICTED_TOOLS = new Set([
+  'add_memory',
+  'search_memories',
+  'get_all_memories',
+  'get_system_info',
+  'inspect_file',
+  'read_document',
+  'search_document',
+  'query_tabular_data',
+  'transcribe_media',
+  'extract_video_frames',
+  'extract_image_text',
+]);
+
+export const getOllamaToolsSchema = (options?: { isCloudModel?: boolean }) =>
   AVAILABLE_TOOLS.filter(tool => {
+    if (options?.isCloudModel && settingsState.blockLocalToolsOnCloud && CLOUD_LOCAL_RESTRICTED_TOOLS.has(tool.name)) {
+      return false;
+    }
     if (tool.name === 'add_memory') return settingsState.saveMemories;
     if (tool.name === 'search_memories' || tool.name === 'get_all_memories') return settingsState.readMemories;
     if (tool.name === 'generate_image') return settingsState.imageGenEnabled;
     if (tool.name === 'upscale_image') return settingsState.upscalerEnabled;
-    if (tool.name === 'reverse_image_search') return settingsState.serpapiEnabled && Boolean(settingsState.serpapiApiKey?.trim());
+    if (tool.name === 'reverse_image_search') {
+      return settingsState.serpapiEnabled && (Boolean(settingsState.serpapiApiKey?.trim()) || secretsService.isConfigured('serpapi_api_key'));
+    }
     if (tool.name === 'get_user_latitude_and_longitude') return settingsState.geolocationEnabled;
     if (tool.name === 'execute_code') return settingsState.codeExecutionEnabled;
     if (tool.name === 'install_code_module') {

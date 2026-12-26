@@ -478,6 +478,47 @@ def _resolve_input_image(source: str, tmp_dir: Path, index: int) -> Tuple[Path, 
     return (image_path, size)
 
 
+MIN_GEN_DIMENSION = 64
+MAX_GEN_DIMENSION = 4096
+MAX_GEN_PIXELS = 16_777_216
+MIN_GEN_STEPS = 1
+MAX_GEN_STEPS = 150
+MIN_CFG_SCALE = 0.0
+MAX_CFG_SCALE = 30.0
+
+
+def _parse_strict_int(raw: Any, field_name: str) -> int:
+    if isinstance(raw, bool):
+        raise ValueError(f"{field_name} must be an integer.")
+    if isinstance(raw, int):
+        return raw
+    if isinstance(raw, float):
+        if not math.isfinite(raw) or not raw.is_integer():
+            raise ValueError(f"{field_name} must be an integer.")
+        return int(raw)
+    if isinstance(raw, str):
+        stripped = raw.strip()
+        if not stripped:
+            raise ValueError(f"{field_name} must be an integer.")
+        try:
+            return int(stripped)
+        except ValueError as exc:
+            raise ValueError(f"{field_name} must be an integer.") from exc
+    raise ValueError(f"{field_name} must be an integer.")
+
+
+def _parse_strict_float(raw: Any, field_name: str) -> float:
+    if isinstance(raw, bool):
+        raise ValueError(f"{field_name} must be a finite number.")
+    try:
+        value = float(raw)
+    except (TypeError, ValueError) as exc:
+        raise ValueError(f"{field_name} must be a finite number.") from exc
+    if not math.isfinite(value):
+        raise ValueError(f"{field_name} must be a finite number.")
+    return value
+
+
 def _round_dim(value: float, minimum: int = 256, maximum: int = 1536) -> int:
     rounded = int(round(value / 64.0) * 64)
     return max(minimum, min(maximum, rounded))
@@ -492,27 +533,33 @@ def _resolve_dimensions(
     raw_width = payload.get("width")
     raw_height = payload.get("height")
 
-    explicit_width = int(raw_width) if raw_width is not None else None
-    explicit_height = int(raw_height) if raw_height is not None else None
-    if explicit_width is not None and explicit_width <= 0:
-        raise ValueError("width must be a positive integer.")
-    if explicit_height is not None and explicit_height <= 0:
-        raise ValueError("height must be a positive integer.")
+    explicit_width = _parse_strict_int(raw_width, "width") if raw_width is not None else None
+    explicit_height = _parse_strict_int(raw_height, "height") if raw_height is not None else None
+    if explicit_width is not None and not (MIN_GEN_DIMENSION <= explicit_width <= MAX_GEN_DIMENSION):
+        raise ValueError(f"width must be between {MIN_GEN_DIMENSION} and {MAX_GEN_DIMENSION}.")
+    if explicit_height is not None and not (MIN_GEN_DIMENSION <= explicit_height <= MAX_GEN_DIMENSION):
+        raise ValueError(f"height must be between {MIN_GEN_DIMENSION} and {MAX_GEN_DIMENSION}.")
 
-    if explicit_width and explicit_height:
-        return (explicit_width, explicit_height)
-
-    if source_size and source_size[0] > 0 and source_size[1] > 0:
+    if explicit_width is not None and explicit_height is not None:
+        resolved_w, resolved_h = explicit_width, explicit_height
+    elif source_size and source_size[0] > 0 and source_size[1] > 0:
         orig_w, orig_h = source_size
-        if explicit_width:
-            return (explicit_width, _round_dim(explicit_width * (orig_h / orig_w), minimum=64))
-        if explicit_height:
-            return (_round_dim(explicit_height * (orig_w / orig_h), minimum=64), explicit_height)
-        target_area = default_width * default_height
-        scale = math.sqrt(target_area / (orig_w * orig_h))
-        return (_round_dim(orig_w * scale), _round_dim(orig_h * scale))
+        if explicit_width is not None:
+            resolved_w, resolved_h = (explicit_width, _round_dim(explicit_width * (orig_h / orig_w), minimum=64, maximum=MAX_GEN_DIMENSION))
+        elif explicit_height is not None:
+            resolved_w, resolved_h = (_round_dim(explicit_height * (orig_w / orig_h), minimum=64, maximum=MAX_GEN_DIMENSION), explicit_height)
+        else:
+            target_area = default_width * default_height
+            scale = math.sqrt(target_area / (orig_w * orig_h))
+            resolved_w, resolved_h = (_round_dim(orig_w * scale), _round_dim(orig_h * scale))
+    else:
+        resolved_w = explicit_width or default_width
+        resolved_h = explicit_height or default_height
 
-    return (explicit_width or default_width, explicit_height or default_height)
+    if resolved_w * resolved_h > MAX_GEN_PIXELS:
+        raise ValueError(f"Image dimensions ({resolved_w}x{resolved_h}) exceed the {MAX_GEN_PIXELS // 1_000_000} MP limit.")
+
+    return (resolved_w, resolved_h)
 
 
 def _collect_raw_inputs(payload: Dict) -> List[str]:
@@ -618,11 +665,23 @@ def _generate_image_impl(
     )
     default_steps = int(model.get("defaultSteps") or 20)
     explicit_steps = payload.get("steps")
-    if explicit_steps is not None and int(explicit_steps) <= 0:
-        raise ValueError("steps must be a positive integer.")
-    steps = int(explicit_steps) if explicit_steps is not None else default_steps
-    cfg_scale = float(payload.get("cfg_scale") if payload.get("cfg_scale") is not None else model.get("defaultCfg") or 7.0)
-    seed = int(payload.get("seed") if payload.get("seed") is not None else -1)
+    if explicit_steps is not None:
+        steps = _parse_strict_int(explicit_steps, "steps")
+        if not (MIN_GEN_STEPS <= steps <= MAX_GEN_STEPS):
+            raise ValueError(f"steps must be between {MIN_GEN_STEPS} and {MAX_GEN_STEPS}.")
+    else:
+        steps = default_steps
+
+    raw_cfg = payload.get("cfg_scale")
+    if raw_cfg is not None:
+        cfg_scale = _parse_strict_float(raw_cfg, "cfg_scale")
+        if not (MIN_CFG_SCALE <= cfg_scale <= MAX_CFG_SCALE):
+            raise ValueError(f"cfg_scale must be between {MIN_CFG_SCALE} and {MAX_CFG_SCALE}.")
+    else:
+        cfg_scale = float(model.get("defaultCfg") or 7.0)
+
+    raw_seed = payload.get("seed")
+    seed = _parse_strict_int(raw_seed, "seed") if raw_seed is not None else -1
 
     output_dir = _get_generated_images_dir()
     output_dir.mkdir(parents=True, exist_ok=True)

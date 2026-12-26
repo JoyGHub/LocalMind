@@ -548,6 +548,21 @@ export class LocalMindComposer {
             </div>
             <div class="input-footer-right">
               {!isRecordingOrTranscribing && [
+                this.selectedModel && isCloudModelName(this.selectedModel.model, this.selectedModel) ? (
+                  <sl-tooltip
+                    content={
+                      settingsState.blockLocalToolsOnCloud
+                        ? 'Cloud model — messages leave your device. Local memory, system info, and file tools are blocked.'
+                        : 'Cloud model — messages and attached context leave your device. You can block local tools in Settings → Cloud.'
+                    }
+                    placement="top"
+                  >
+                    <span class="cloud-privacy-badge" aria-label="Cloud model privacy notice">
+                      <sl-icon name={settingsState.blockLocalToolsOnCloud ? 'shield-lock' : 'cloud-arrow-up'} aria-hidden="true"></sl-icon>
+                      <span>{settingsState.blockLocalToolsOnCloud ? 'Cloud · Local tools off' : 'Cloud'}</span>
+                    </span>
+                  </sl-tooltip>
+                ) : null,
                 <localmind-cost-indicator
                   messages={this.chatHistory || []}
                   selectedModel={this.selectedModel}

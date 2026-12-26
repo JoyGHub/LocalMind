@@ -441,3 +441,18 @@
   font-weight: 500;
   color: var(--lm-accent-text);
 }
+
+.cloud-privacy-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  background: var(--lm-status-warning-bg, rgba(245, 158, 11, 0.14));
+  color: var(--lm-status-warning-text, #b45309);
+  border: 1px solid var(--lm-status-warning-border, rgba(245, 158, 11, 0.35));
+  white-space: nowrap;
+  user-select: none;
+}

@@ -1,4 +1,5 @@
 import { Component, Event, EventEmitter, h, Prop, State, Watch } from '@stencil/core';
+import { sanitizeDiagramSvg } from '../../../services/diagram.service';
 import { downloadSvg } from '../../../utils/diagram-download';
 
 @Component({
@@ -35,7 +36,7 @@ export class LocalMindFullscreenDiagram {
   }
 
   private renderSvg() {
-    if (this.diagramEl) this.diagramEl.innerHTML = this.svg;
+    if (this.diagramEl) this.diagramEl.innerHTML = sanitizeDiagramSvg(this.svg);
   }
 
   handleWheel = (event: WheelEvent) => {
@@ -78,7 +79,7 @@ export class LocalMindFullscreenDiagram {
   };
 
   handleDownload = () => {
-    downloadSvg(this.svg, this.fileName || this.diagramTitle);
+    downloadSvg(sanitizeDiagramSvg(this.svg), this.fileName || this.diagramTitle);
   };
 
   render() {

@@ -116,7 +116,11 @@ describe('fetchWebPageTool', () => {
     expect(progressUpdates).toHaveLength(2);
     expect(progressUpdates[0].running).toBe(true);
     expect(progressUpdates[1].running).toBe(false);
-    expect(result).toEqual({ ...backendResult, running: false });
+    expect(result).toEqual({
+      ...backendResult,
+      note: expect.stringMatching(/untrusted/i),
+      running: false,
+    });
   });
 
   it('uses default options when optional parameters are invalid or omitted', async () => {

@@ -110,6 +110,19 @@ class TestTtsVoices(unittest.TestCase):
         self.assertGreaterEqual(len(catalog.CATALOG_VOICES), 40)
         self.assertEqual(len(ids), len(catalog.CATALOG_VOICES))
 
+    def test_rejects_windows_drive_prefix_and_traversal_voice_ids(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_dir = Path(tmp)
+            with patch.object(catalog, "MODELS_DIR", tmp_dir), \
+                 patch.object(voice_manager, "MODELS_DIR", tmp_dir):
+                for bad_id in ["D:evil", "C:foo", "a:b", "../escape", "..", ".", "foo/bar", "foo\\bar", "voice*glob"]:
+                    with self.subTest(bad_id=bad_id):
+                        resolved_id, resolved_path = catalog.resolve_voice_model_path(bad_id)
+                        self.assertEqual(resolved_id, catalog.get_built_in_voice_id())
+                        self.assertEqual(resolved_path.resolve().parent, catalog.DEFAULT_MODEL_DIR.resolve())
+                        with self.assertRaises(ValueError):
+                            voice_manager.delete_voice(bad_id)
+
 
 if __name__ == "__main__":
     unittest.main()
