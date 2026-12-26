@@ -132,8 +132,8 @@ export function getToolStatus(call: ToolCall, tense: ToolStatusTense = 'present'
       return buildStatus('pencil-square', [{ text: isPresent ? 'Updating a memory' : 'Updated a memory' }], tense);
     case 'delete_memory':
       return buildStatus('trash', [{ text: isPresent ? 'Deleting a memory' : 'Deleted a memory' }], tense);
-    case 'generate_pdf_report':
-      return withDetail('file-earmark-pdf', isPresent ? 'Generating a PDF about ' : 'Generated a PDF about ', getText(args, 'title'), 'your topic', tense);
+    case 'generate_pdf':
+      return withDetail('file-earmark-pdf', isPresent ? 'Generating PDF ' : 'Generated PDF ', getText(args, 'filename'), 'document', tense);
     case 'generate_image': {
       const inputImage = getText(args, 'input_image');
       if (inputImage) {

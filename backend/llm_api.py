@@ -95,6 +95,7 @@ if __package__:
   from .files.search import search_documents
   from .files.tabular import query_tabular_data
   from .image_gen.routes import register_image_gen_routes
+  from .pdf_gen.routes import register_pdf_routes
   from .searxng.routes import register_searxng_routes
   from .upscaler.routes import register_upscaler_routes
 else:
@@ -105,6 +106,7 @@ else:
   from files.search import search_documents
   from files.tabular import query_tabular_data
   from image_gen.routes import register_image_gen_routes
+  from pdf_gen.routes import register_pdf_routes
   from searxng.routes import register_searxng_routes
   from upscaler.routes import register_upscaler_routes
 
@@ -122,6 +124,7 @@ CORS(
 app.before_request(enforce_flask_local_request)
 register_files_routes(app)
 register_image_gen_routes(app)
+register_pdf_routes(app)
 register_searxng_routes(app)
 register_upscaler_routes(app)
 

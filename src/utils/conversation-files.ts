@@ -1,4 +1,5 @@
 import type { Message, StagedFileInfo } from '../types/interfaces';
+import { getMessageAttachments } from './message-parts';
 import { formatBytes } from './utils';
 
 export interface ConversationFileEntry extends StagedFileInfo {
@@ -62,12 +63,18 @@ export function extractServerFilePathsFromMessages(messages: Message[]): string[
   };
 
   for (const message of messages) {
-    if (!Array.isArray(message.stagedFiles)) continue;
-    for (const staged of message.stagedFiles) {
-      if (staged.fileUrl) {
-        addRef(staged.fileUrl);
-      } else if (staged.fileName && !staged.fileName.includes('/') && !staged.fileName.includes('\\')) {
-        addRef(`/api/files/${staged.fileName}`);
+    if (Array.isArray(message.stagedFiles)) {
+      for (const staged of message.stagedFiles) {
+        if (staged.fileUrl) {
+          addRef(staged.fileUrl);
+        } else if (staged.fileName && !staged.fileName.includes('/') && !staged.fileName.includes('\\')) {
+          addRef(`/api/files/${staged.fileName}`);
+        }
+      }
+    }
+    for (const attachment of getMessageAttachments(message)) {
+      if (attachment.type === 'pdf' && attachment.url) {
+        addRef(attachment.url);
       }
     }
   }

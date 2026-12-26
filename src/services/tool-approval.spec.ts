@@ -4,7 +4,7 @@ let mockIdCounter = 0;
 jest.mock('nanoid', () => ({ nanoid: () => `approval-id-${++mockIdCounter}` }));
 jest.mock('./tools/generate-pdf.tool', () => ({
   generatePdfTool: {
-    name: 'generate_pdf_report',
+    name: 'generate_pdf',
     description: 'mock pdf tool',
     parameters: { type: 'object', properties: {}, required: [] },
     execute: jest.fn(),

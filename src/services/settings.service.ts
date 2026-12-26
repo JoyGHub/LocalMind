@@ -26,6 +26,8 @@ const defaultSettings: LocalMindSettings = {
   sendMessageShortcut: 'enter',
   geolocationEnabled: true,
   interactiveWidgetsEnabled: true,
+  pdfGenerationEnabled: true,
+  pdfBrowserPath: '',
   showCloudPrivacyBadge: false,
   snowfallMode: DEFAULT_SNOWFALL_MODE,
   snowfallDensity: DEFAULT_SNOWFALL_DENSITY,
@@ -198,6 +200,14 @@ class SettingsService {
       typeof settingsState.interactiveWidgetsEnabled === 'boolean'
         ? settingsState.interactiveWidgetsEnabled
         : defaultSettings.interactiveWidgetsEnabled;
+    settingsState.pdfGenerationEnabled =
+      typeof settingsState.pdfGenerationEnabled === 'boolean'
+        ? settingsState.pdfGenerationEnabled
+        : defaultSettings.pdfGenerationEnabled;
+    settingsState.pdfBrowserPath =
+      typeof settingsState.pdfBrowserPath === 'string'
+        ? settingsState.pdfBrowserPath.trim()
+        : defaultSettings.pdfBrowserPath;
     settingsState.showCloudPrivacyBadge =
       typeof settingsState.showCloudPrivacyBadge === 'boolean' ? settingsState.showCloudPrivacyBadge : defaultSettings.showCloudPrivacyBadge;
     settingsState.snowfallMode = normalizeSnowfallMode(settingsState.snowfallMode);

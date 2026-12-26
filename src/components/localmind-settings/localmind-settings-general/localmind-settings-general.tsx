@@ -14,6 +14,7 @@ type ResettableGeneralSetting =
   | 'desktopNotificationsEnabled'
   | 'geolocationEnabled'
   | 'interactiveWidgetsEnabled'
+  | 'pdfGenerationEnabled'
   | 'showCloudPrivacyBadge';
 
 const DEFAULT_LANGUAGE = 'English';
@@ -22,7 +23,18 @@ const DEFAULT_SEND_SHORTCUT: SendMessageShortcut = 'enter';
 const DEFAULT_DESKTOP_NOTIFICATIONS = true;
 const DEFAULT_GEOLOCATION_ENABLED = true;
 const DEFAULT_INTERACTIVE_WIDGETS_ENABLED = true;
+const DEFAULT_PDF_GENERATION_ENABLED = true;
+const DEFAULT_PDF_BROWSER_PATH = '';
 const DEFAULT_SHOW_CLOUD_PRIVACY_BADGE = false;
+
+interface PdfBrowserStatus {
+  available: boolean;
+  executablePath: string | null;
+  browserName: string | null;
+  source: 'custom' | 'auto' | 'none';
+  error?: string;
+  installHint?: string;
+}
 
 @Component({
   tag: 'localmind-settings-general',
@@ -36,6 +48,8 @@ export class LocalMindSettingsGeneral {
   @State() requestingNotification = false;
   @State() requestingGeolocation = false;
   @State() testingGeolocation = false;
+  @State() pdfBrowserStatus: PdfBrowserStatus | null = null;
+  @State() checkingPdfBrowser = false;
 
   languageSelectEl?: HTMLSelectElement;
   unitSystemSelectEl?: HTMLSelectElement;
@@ -43,10 +57,13 @@ export class LocalMindSettingsGeneral {
   notificationsSwitchEl?: HTMLElement & { checked: boolean };
   geolocationSwitchEl?: HTMLElement & { checked: boolean };
   interactiveWidgetsSwitchEl?: HTMLElement & { checked: boolean };
+  pdfGenerationSwitchEl?: HTMLElement & { checked: boolean };
+  pdfBrowserPathInputEl?: HTMLElement & { value: string };
   cloudPrivacyBadgeSwitchEl?: HTMLElement & { checked: boolean };
 
   private geoPermissionStatusObj?: PermissionStatus;
   private isDisconnected = false;
+  private pdfStatusRequestId = 0;
 
   private boundLanguageChange = (event: any) => {
     this.handleSettingChange('language', event.target?.value ?? DEFAULT_LANGUAGE);
@@ -73,6 +90,20 @@ export class LocalMindSettingsGeneral {
   private boundInteractiveWidgetsChange = () => {
     const checked = Boolean(this.interactiveWidgetsSwitchEl?.checked);
     this.handleSettingChange('interactiveWidgetsEnabled', checked);
+  };
+
+  private boundPdfGenerationChange = () => {
+    const checked = Boolean(this.pdfGenerationSwitchEl?.checked);
+    this.handleSettingChange('pdfGenerationEnabled', checked);
+  };
+
+  private boundPdfBrowserPathInput = (event: any) => {
+    const nextPath = typeof event?.target?.value === 'string' ? event.target.value : '';
+    this.handleSettingChange('pdfBrowserPath', nextPath.trim());
+  };
+
+  private boundPdfBrowserPathBlur = () => {
+    void this.refreshPdfBrowserStatus(this.formValues.pdfBrowserPath ?? '');
   };
 
   private boundCloudPrivacyBadgeChange = () => {
@@ -107,10 +138,13 @@ export class LocalMindSettingsGeneral {
       sendMessageShortcut: settingsState.sendMessageShortcut || 'enter',
       geolocationEnabled: settingsState.geolocationEnabled ?? true,
       interactiveWidgetsEnabled: settingsState.interactiveWidgetsEnabled ?? DEFAULT_INTERACTIVE_WIDGETS_ENABLED,
+      pdfGenerationEnabled: settingsState.pdfGenerationEnabled ?? DEFAULT_PDF_GENERATION_ENABLED,
+      pdfBrowserPath: settingsState.pdfBrowserPath ?? DEFAULT_PDF_BROWSER_PATH,
       showCloudPrivacyBadge: settingsState.showCloudPrivacyBadge ?? DEFAULT_SHOW_CLOUD_PRIVACY_BADGE,
     };
 
     this.refreshNotificationPermission();
+    void this.refreshPdfBrowserStatus(this.formValues.pdfBrowserPath ?? '');
     await this.refreshGeolocationPermission();
   }
 
@@ -122,8 +156,37 @@ export class LocalMindSettingsGeneral {
     this.bindElementEvents(this.notificationsSwitchEl, undefined, [['sl-change', this.boundNotificationsChange]]);
     this.bindElementEvents(this.geolocationSwitchEl, undefined, [['sl-change', this.boundGeolocationChange]]);
     this.bindElementEvents(this.interactiveWidgetsSwitchEl, undefined, [['sl-change', this.boundInteractiveWidgetsChange]]);
+    this.bindElementEvents(this.pdfGenerationSwitchEl, undefined, [['sl-change', this.boundPdfGenerationChange]]);
+    this.bindElementEvents(this.pdfBrowserPathInputEl, undefined, [
+      ['sl-input', this.boundPdfBrowserPathInput],
+      ['sl-change', this.boundPdfBrowserPathBlur],
+    ]);
     this.bindElementEvents(this.cloudPrivacyBadgeSwitchEl, undefined, [['sl-change', this.boundCloudPrivacyBadgeChange]]);
     this.geoPermissionStatusObj?.removeEventListener('change', this.boundGeoPermissionStateChange);
+  }
+
+  private async refreshPdfBrowserStatus(customPath?: string) {
+    const reqId = ++this.pdfStatusRequestId;
+    this.checkingPdfBrowser = true;
+    try {
+      const query = customPath?.trim() ? `?browser_path=${encodeURIComponent(customPath.trim())}` : '';
+      const response = await fetch(`http://localhost:5000/api/pdf/status${query}`);
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status}`);
+      }
+      const status = (await response.json()) as PdfBrowserStatus;
+      if (!this.isDisconnected && reqId === this.pdfStatusRequestId) {
+        this.pdfBrowserStatus = status;
+      }
+    } catch {
+      if (!this.isDisconnected && reqId === this.pdfStatusRequestId) {
+        this.pdfBrowserStatus = null;
+      }
+    } finally {
+      if (!this.isDisconnected && reqId === this.pdfStatusRequestId) {
+        this.checkingPdfBrowser = false;
+      }
+    }
   }
 
   private mapPermissionState(state: string): PermissionDisplayStatus {
@@ -312,6 +375,13 @@ export class LocalMindSettingsGeneral {
         if (this.interactiveWidgetsSwitchEl) this.interactiveWidgetsSwitchEl.checked = DEFAULT_INTERACTIVE_WIDGETS_ENABLED;
         this.handleSettingChange('interactiveWidgetsEnabled', DEFAULT_INTERACTIVE_WIDGETS_ENABLED);
         break;
+      case 'pdfGenerationEnabled':
+        if (this.pdfGenerationSwitchEl) this.pdfGenerationSwitchEl.checked = DEFAULT_PDF_GENERATION_ENABLED;
+        if (this.pdfBrowserPathInputEl) this.pdfBrowserPathInputEl.value = DEFAULT_PDF_BROWSER_PATH;
+        this.handleSettingChange('pdfGenerationEnabled', DEFAULT_PDF_GENERATION_ENABLED);
+        this.handleSettingChange('pdfBrowserPath', DEFAULT_PDF_BROWSER_PATH);
+        void this.refreshPdfBrowserStatus('');
+        break;
       case 'showCloudPrivacyBadge':
         if (this.cloudPrivacyBadgeSwitchEl) this.cloudPrivacyBadgeSwitchEl.checked = DEFAULT_SHOW_CLOUD_PRIVACY_BADGE;
         this.handleSettingChange('showCloudPrivacyBadge', DEFAULT_SHOW_CLOUD_PRIVACY_BADGE);
@@ -383,6 +453,14 @@ export class LocalMindSettingsGeneral {
         this.interactiveWidgetsSwitchEl !== undefined
           ? Boolean(this.interactiveWidgetsSwitchEl.checked)
           : Boolean(this.formValues.interactiveWidgetsEnabled ?? DEFAULT_INTERACTIVE_WIDGETS_ENABLED),
+      pdfGenerationEnabled:
+        this.pdfGenerationSwitchEl !== undefined
+          ? Boolean(this.pdfGenerationSwitchEl.checked)
+          : Boolean(this.formValues.pdfGenerationEnabled ?? DEFAULT_PDF_GENERATION_ENABLED),
+      pdfBrowserPath:
+        this.pdfBrowserPathInputEl !== undefined
+          ? String(this.pdfBrowserPathInputEl.value || '').trim()
+          : String(this.formValues.pdfBrowserPath ?? DEFAULT_PDF_BROWSER_PATH).trim(),
       showCloudPrivacyBadge:
         this.cloudPrivacyBadgeSwitchEl !== undefined
           ? Boolean(this.cloudPrivacyBadgeSwitchEl.checked)
@@ -401,6 +479,8 @@ export class LocalMindSettingsGeneral {
     const notificationsEnabled = Boolean(this.formValues.desktopNotificationsEnabled ?? DEFAULT_DESKTOP_NOTIFICATIONS);
     const geolocationEnabled = Boolean(this.formValues.geolocationEnabled ?? DEFAULT_GEOLOCATION_ENABLED);
     const interactiveWidgetsEnabled = Boolean(this.formValues.interactiveWidgetsEnabled ?? DEFAULT_INTERACTIVE_WIDGETS_ENABLED);
+    const pdfGenerationEnabled = Boolean(this.formValues.pdfGenerationEnabled ?? DEFAULT_PDF_GENERATION_ENABLED);
+    const pdfBrowserPath = this.formValues.pdfBrowserPath ?? DEFAULT_PDF_BROWSER_PATH;
     const showCloudPrivacyBadge = Boolean(this.formValues.showCloudPrivacyBadge ?? DEFAULT_SHOW_CLOUD_PRIVACY_BADGE);
     const sendShortcut = this.formValues.sendMessageShortcut || DEFAULT_SEND_SHORTCUT;
     const modifierShortcutLabel = t(isMacOS() ? 'sendShortcutCmdEnter' : 'sendShortcutCtrlEnter', locale);
@@ -566,6 +646,69 @@ export class LocalMindSettingsGeneral {
               </div>
             </div>
             {this.renderResetButton('interactiveWidgetsEnabled')}
+          </div>
+
+          <div class="setting-row">
+            <div class="setting-card">
+              <div class="setting-info">
+                <div class="setting-title">PDF Generation</div>
+                <div class="setting-description">
+                  Generate native vector PDFs with selectable text, links, images, and tables via a local Chromium-based browser (Edge, Chrome, Brave, or Chromium).
+                </div>
+              </div>
+              <div class="setting-control">
+                <div class="switch-control">
+                  <sl-button
+                    size="small"
+                    loading={this.checkingPdfBrowser}
+                    onClick={() => void this.refreshPdfBrowserStatus(pdfBrowserPath)}
+                  >
+                    <sl-icon slot="prefix" name="arrow-clockwise"></sl-icon>
+                    Check
+                  </sl-button>
+                  <sl-switch
+                    checked={pdfGenerationEnabled}
+                    ref={(el: HTMLElement & { checked: boolean }) =>
+                      (this.pdfGenerationSwitchEl = this.bindElementEvents(this.pdfGenerationSwitchEl, el, [
+                        ['sl-change', this.boundPdfGenerationChange],
+                      ]) as (HTMLElement & { checked: boolean }) | undefined)
+                    }
+                    aria-label="Enable PDF Generation"
+                  ></sl-switch>
+                </div>
+                {this.pdfBrowserStatus && (
+                  <div class="permission-row">
+                    <span class={`permission-badge ${this.pdfBrowserStatus.available ? 'status-granted' : 'status-denied'}`}>
+                      <sl-icon
+                        name={this.pdfBrowserStatus.available ? 'check-circle-fill' : 'exclamation-circle'}
+                        aria-hidden="true"
+                      ></sl-icon>
+                      <span>
+                        {this.pdfBrowserStatus.available
+                          ? `${this.pdfBrowserStatus.browserName || 'Browser'} detected`
+                          : 'No Chromium browser found'}
+                      </span>
+                    </span>
+                  </div>
+                )}
+                <sl-input
+                  size="small"
+                  placeholder="Optional custom Chromium/Edge executable path"
+                  value={pdfBrowserPath}
+                  clearable
+                  ref={(el: any) =>
+                    (this.pdfBrowserPathInputEl = this.bindElementEvents(this.pdfBrowserPathInputEl, el as HTMLElement | undefined, [
+                      ['sl-input', this.boundPdfBrowserPathInput],
+                      ['sl-change', this.boundPdfBrowserPathBlur],
+                    ]) as (HTMLElement & { value: string }) | undefined)
+                  }
+                ></sl-input>
+                {this.pdfBrowserStatus?.error && (
+                  <div class="permission-hint">{this.pdfBrowserStatus.error}</div>
+                )}
+              </div>
+            </div>
+            {this.renderResetButton('pdfGenerationEnabled')}
           </div>
 
           <div class="setting-row">

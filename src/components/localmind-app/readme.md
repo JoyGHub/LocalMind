@@ -26,6 +26,7 @@
 - [localmind-fullscreen-diff](../localmind-message/localmind-fullscreen-diff)
 - [localmind-fullscreen-chart](../localmind-message/localmind-fullscreen-chart)
 - [localmind-fullscreen-math-plot](../localmind-message/localmind-fullscreen-math-plot)
+- [localmind-fullscreen-pdf](../localmind-message/localmind-fullscreen-pdf)
 - [localmind-fullscreen-widget](../localmind-message/localmind-fullscreen-widget)
 - [localmind-widget-source-modal](../localmind-message/localmind-widget-source-modal)
 
@@ -49,6 +50,7 @@ graph TD;
   localmind-app --> localmind-fullscreen-diff
   localmind-app --> localmind-fullscreen-chart
   localmind-app --> localmind-fullscreen-math-plot
+  localmind-app --> localmind-fullscreen-pdf
   localmind-app --> localmind-fullscreen-widget
   localmind-app --> localmind-widget-source-modal
   localmind-sidebar --> localmind-history
@@ -102,6 +104,7 @@ graph TD;
   localmind-message --> localmind-math-plot-card
   localmind-message --> localmind-widget-card
   localmind-message --> localmind-diff-card
+  localmind-message --> localmind-pdf-card
   localmind-code-execution --> localmind-code-download
   localmind-message-actions --> localmind-message-stats
   localmind-work-summary --> localmind-question-card

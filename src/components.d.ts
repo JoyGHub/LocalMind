@@ -6,7 +6,7 @@
  */
 import { HTMLStencilElement, JSXBase } from "@stencil/core/internal";
 import { StatusPart } from "./utils/tool-status";
-import { ChartAttachment, CodeExecutionSandboxMode, DiffAttachment, LocalMindSettings, MathPlotAttachment, Message, OllamaModel, ProjectSource, SendMessageShortcut, SnowfallMode, ThinkingLevel, ToolCall, TranscriptionComputeType, TranscriptionDeviceType, UnitSystem, WidgetAttachment } from "./types/interfaces";
+import { ChartAttachment, CodeExecutionSandboxMode, DiffAttachment, LocalMindSettings, MathPlotAttachment, Message, OllamaModel, PdfAttachment, ProjectSource, SendMessageShortcut, SnowfallMode, ThinkingLevel, ToolCall, TranscriptionComputeType, TranscriptionDeviceType, UnitSystem, WidgetAttachment } from "./types/interfaces";
 import { ChatTurn } from "./utils/chat-turns";
 import { TurnSelectDetail } from "./components/localmind-chat-navigator/localmind-chat-navigator";
 import { MapWidgetData } from "./utils/utility";
@@ -14,7 +14,7 @@ import { OllamaModel as OllamaModel1 } from "./components";
 import { SearchConversationSelection } from "./services/conversation-search.service";
 import { WorkStep } from "./utils/workflow-view";
 export { StatusPart } from "./utils/tool-status";
-export { ChartAttachment, CodeExecutionSandboxMode, DiffAttachment, LocalMindSettings, MathPlotAttachment, Message, OllamaModel, ProjectSource, SendMessageShortcut, SnowfallMode, ThinkingLevel, ToolCall, TranscriptionComputeType, TranscriptionDeviceType, UnitSystem, WidgetAttachment } from "./types/interfaces";
+export { ChartAttachment, CodeExecutionSandboxMode, DiffAttachment, LocalMindSettings, MathPlotAttachment, Message, OllamaModel, PdfAttachment, ProjectSource, SendMessageShortcut, SnowfallMode, ThinkingLevel, ToolCall, TranscriptionComputeType, TranscriptionDeviceType, UnitSystem, WidgetAttachment } from "./types/interfaces";
 export { ChatTurn } from "./utils/chat-turns";
 export { TurnSelectDetail } from "./components/localmind-chat-navigator/localmind-chat-navigator";
 export { MapWidgetData } from "./utils/utility";
@@ -150,6 +150,9 @@ export namespace Components {
     interface LocalmindFullscreenMathPlot {
         "plot": MathPlotAttachment;
     }
+    interface LocalmindFullscreenPdf {
+        "pdf": PdfAttachment;
+    }
     interface LocalmindFullscreenWidget {
         "suppressEscape": boolean;
         "widget": WidgetAttachment;
@@ -235,6 +238,9 @@ export namespace Components {
         "pendingApproval": boolean;
         "resultMessage"?: Message;
         "untrustedReasons": string[];
+    }
+    interface LocalmindPdfCard {
+        "pdf": PdfAttachment;
     }
     interface LocalmindProjectSourceEntryModal {
         "hide": () => Promise<void>;
@@ -448,6 +454,10 @@ export interface LocalmindFullscreenMathPlotCustomEvent<T> extends CustomEvent<T
     detail: T;
     target: HTMLLocalmindFullscreenMathPlotElement;
 }
+export interface LocalmindFullscreenPdfCustomEvent<T> extends CustomEvent<T> {
+    detail: T;
+    target: HTMLLocalmindFullscreenPdfElement;
+}
 export interface LocalmindFullscreenWidgetCustomEvent<T> extends CustomEvent<T> {
     detail: T;
     target: HTMLLocalmindFullscreenWidgetElement;
@@ -507,6 +517,10 @@ export interface LocalmindOllamaStatusModalCustomEvent<T> extends CustomEvent<T>
 export interface LocalmindPackageInstallApprovalCustomEvent<T> extends CustomEvent<T> {
     detail: T;
     target: HTMLLocalmindPackageInstallApprovalElement;
+}
+export interface LocalmindPdfCardCustomEvent<T> extends CustomEvent<T> {
+    detail: T;
+    target: HTMLLocalmindPdfCardElement;
 }
 export interface LocalmindProjectViewCustomEvent<T> extends CustomEvent<T> {
     detail: T;
@@ -886,6 +900,23 @@ declare global {
         prototype: HTMLLocalmindFullscreenMathPlotElement;
         new (): HTMLLocalmindFullscreenMathPlotElement;
     };
+    interface HTMLLocalmindFullscreenPdfElementEventMap {
+        "closeFullscreen": void;
+    }
+    interface HTMLLocalmindFullscreenPdfElement extends Components.LocalmindFullscreenPdf, HTMLStencilElement {
+        addEventListener<K extends keyof HTMLLocalmindFullscreenPdfElementEventMap>(type: K, listener: (this: HTMLLocalmindFullscreenPdfElement, ev: LocalmindFullscreenPdfCustomEvent<HTMLLocalmindFullscreenPdfElementEventMap[K]>) => any, options?: boolean | AddEventListenerOptions): void;
+        addEventListener<K extends keyof DocumentEventMap>(type: K, listener: (this: Document, ev: DocumentEventMap[K]) => any, options?: boolean | AddEventListenerOptions): void;
+        addEventListener<K extends keyof HTMLElementEventMap>(type: K, listener: (this: HTMLElement, ev: HTMLElementEventMap[K]) => any, options?: boolean | AddEventListenerOptions): void;
+        addEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | AddEventListenerOptions): void;
+        removeEventListener<K extends keyof HTMLLocalmindFullscreenPdfElementEventMap>(type: K, listener: (this: HTMLLocalmindFullscreenPdfElement, ev: LocalmindFullscreenPdfCustomEvent<HTMLLocalmindFullscreenPdfElementEventMap[K]>) => any, options?: boolean | EventListenerOptions): void;
+        removeEventListener<K extends keyof DocumentEventMap>(type: K, listener: (this: Document, ev: DocumentEventMap[K]) => any, options?: boolean | EventListenerOptions): void;
+        removeEventListener<K extends keyof HTMLElementEventMap>(type: K, listener: (this: HTMLElement, ev: HTMLElementEventMap[K]) => any, options?: boolean | EventListenerOptions): void;
+        removeEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | EventListenerOptions): void;
+    }
+    var HTMLLocalmindFullscreenPdfElement: {
+        prototype: HTMLLocalmindFullscreenPdfElement;
+        new (): HTMLLocalmindFullscreenPdfElement;
+    };
     interface HTMLLocalmindFullscreenWidgetElementEventMap {
         "closeFullscreen": void;
         "widgetStateChange": {
@@ -1188,6 +1219,23 @@ declare global {
     var HTMLLocalmindPackageInstallApprovalElement: {
         prototype: HTMLLocalmindPackageInstallApprovalElement;
         new (): HTMLLocalmindPackageInstallApprovalElement;
+    };
+    interface HTMLLocalmindPdfCardElementEventMap {
+        "fullscreenPdfRequested": { pdf: PdfAttachment };
+    }
+    interface HTMLLocalmindPdfCardElement extends Components.LocalmindPdfCard, HTMLStencilElement {
+        addEventListener<K extends keyof HTMLLocalmindPdfCardElementEventMap>(type: K, listener: (this: HTMLLocalmindPdfCardElement, ev: LocalmindPdfCardCustomEvent<HTMLLocalmindPdfCardElementEventMap[K]>) => any, options?: boolean | AddEventListenerOptions): void;
+        addEventListener<K extends keyof DocumentEventMap>(type: K, listener: (this: Document, ev: DocumentEventMap[K]) => any, options?: boolean | AddEventListenerOptions): void;
+        addEventListener<K extends keyof HTMLElementEventMap>(type: K, listener: (this: HTMLElement, ev: HTMLElementEventMap[K]) => any, options?: boolean | AddEventListenerOptions): void;
+        addEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | AddEventListenerOptions): void;
+        removeEventListener<K extends keyof HTMLLocalmindPdfCardElementEventMap>(type: K, listener: (this: HTMLLocalmindPdfCardElement, ev: LocalmindPdfCardCustomEvent<HTMLLocalmindPdfCardElementEventMap[K]>) => any, options?: boolean | EventListenerOptions): void;
+        removeEventListener<K extends keyof DocumentEventMap>(type: K, listener: (this: Document, ev: DocumentEventMap[K]) => any, options?: boolean | EventListenerOptions): void;
+        removeEventListener<K extends keyof HTMLElementEventMap>(type: K, listener: (this: HTMLElement, ev: HTMLElementEventMap[K]) => any, options?: boolean | EventListenerOptions): void;
+        removeEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | EventListenerOptions): void;
+    }
+    var HTMLLocalmindPdfCardElement: {
+        prototype: HTMLLocalmindPdfCardElement;
+        new (): HTMLLocalmindPdfCardElement;
     };
     interface HTMLLocalmindProjectSourceEntryModalElement extends Components.LocalmindProjectSourceEntryModal, HTMLStencilElement {
     }
@@ -1519,6 +1567,7 @@ declare global {
         "localmind-fullscreen-diff": HTMLLocalmindFullscreenDiffElement;
         "localmind-fullscreen-image": HTMLLocalmindFullscreenImageElement;
         "localmind-fullscreen-math-plot": HTMLLocalmindFullscreenMathPlotElement;
+        "localmind-fullscreen-pdf": HTMLLocalmindFullscreenPdfElement;
         "localmind-fullscreen-widget": HTMLLocalmindFullscreenWidgetElement;
         "localmind-generated-image-card": HTMLLocalmindGeneratedImageCardElement;
         "localmind-history": HTMLLocalmindHistoryElement;
@@ -1537,6 +1586,7 @@ declare global {
         "localmind-ollama-status": HTMLLocalmindOllamaStatusElement;
         "localmind-ollama-status-modal": HTMLLocalmindOllamaStatusModalElement;
         "localmind-package-install-approval": HTMLLocalmindPackageInstallApprovalElement;
+        "localmind-pdf-card": HTMLLocalmindPdfCardElement;
         "localmind-project-source-entry-modal": HTMLLocalmindProjectSourceEntryModalElement;
         "localmind-project-sources-modal": HTMLLocalmindProjectSourcesModalElement;
         "localmind-project-view": HTMLLocalmindProjectViewElement;
@@ -1727,6 +1777,10 @@ declare namespace LocalJSX {
         "onCloseFullscreen"?: (event: LocalmindFullscreenMathPlotCustomEvent<void>) => void;
         "plot": MathPlotAttachment;
     }
+    interface LocalmindFullscreenPdf {
+        "onCloseFullscreen"?: (event: LocalmindFullscreenPdfCustomEvent<void>) => void;
+        "pdf": PdfAttachment;
+    }
     interface LocalmindFullscreenWidget {
         "onCloseFullscreen"?: (event: LocalmindFullscreenWidgetCustomEvent<void>) => void;
         "onViewWidgetSourceRequested"?: (event: LocalmindFullscreenWidgetCustomEvent<{ widgetId: string }>) => void;
@@ -1851,6 +1905,10 @@ declare namespace LocalJSX {
         "pendingApproval"?: boolean;
         "resultMessage"?: Message;
         "untrustedReasons"?: string[];
+    }
+    interface LocalmindPdfCard {
+        "onFullscreenPdfRequested"?: (event: LocalmindPdfCardCustomEvent<{ pdf: PdfAttachment }>) => void;
+        "pdf": PdfAttachment;
     }
     interface LocalmindProjectSourceEntryModal {
         "mode"?: SourceEntryMode;
@@ -2023,6 +2081,7 @@ declare namespace LocalJSX {
         "localmind-fullscreen-diff": LocalmindFullscreenDiff;
         "localmind-fullscreen-image": LocalmindFullscreenImage;
         "localmind-fullscreen-math-plot": LocalmindFullscreenMathPlot;
+        "localmind-fullscreen-pdf": LocalmindFullscreenPdf;
         "localmind-fullscreen-widget": LocalmindFullscreenWidget;
         "localmind-generated-image-card": LocalmindGeneratedImageCard;
         "localmind-history": LocalmindHistory;
@@ -2041,6 +2100,7 @@ declare namespace LocalJSX {
         "localmind-ollama-status": LocalmindOllamaStatus;
         "localmind-ollama-status-modal": LocalmindOllamaStatusModal;
         "localmind-package-install-approval": LocalmindPackageInstallApproval;
+        "localmind-pdf-card": LocalmindPdfCard;
         "localmind-project-source-entry-modal": LocalmindProjectSourceEntryModal;
         "localmind-project-sources-modal": LocalmindProjectSourcesModal;
         "localmind-project-view": LocalmindProjectView;
@@ -2102,6 +2162,7 @@ declare module "@stencil/core" {
             "localmind-fullscreen-diff": LocalJSX.LocalmindFullscreenDiff & JSXBase.HTMLAttributes<HTMLLocalmindFullscreenDiffElement>;
             "localmind-fullscreen-image": LocalJSX.LocalmindFullscreenImage & JSXBase.HTMLAttributes<HTMLLocalmindFullscreenImageElement>;
             "localmind-fullscreen-math-plot": LocalJSX.LocalmindFullscreenMathPlot & JSXBase.HTMLAttributes<HTMLLocalmindFullscreenMathPlotElement>;
+            "localmind-fullscreen-pdf": LocalJSX.LocalmindFullscreenPdf & JSXBase.HTMLAttributes<HTMLLocalmindFullscreenPdfElement>;
             "localmind-fullscreen-widget": LocalJSX.LocalmindFullscreenWidget & JSXBase.HTMLAttributes<HTMLLocalmindFullscreenWidgetElement>;
             "localmind-generated-image-card": LocalJSX.LocalmindGeneratedImageCard & JSXBase.HTMLAttributes<HTMLLocalmindGeneratedImageCardElement>;
             "localmind-history": LocalJSX.LocalmindHistory & JSXBase.HTMLAttributes<HTMLLocalmindHistoryElement>;
@@ -2120,6 +2181,7 @@ declare module "@stencil/core" {
             "localmind-ollama-status": LocalJSX.LocalmindOllamaStatus & JSXBase.HTMLAttributes<HTMLLocalmindOllamaStatusElement>;
             "localmind-ollama-status-modal": LocalJSX.LocalmindOllamaStatusModal & JSXBase.HTMLAttributes<HTMLLocalmindOllamaStatusModalElement>;
             "localmind-package-install-approval": LocalJSX.LocalmindPackageInstallApproval & JSXBase.HTMLAttributes<HTMLLocalmindPackageInstallApprovalElement>;
+            "localmind-pdf-card": LocalJSX.LocalmindPdfCard & JSXBase.HTMLAttributes<HTMLLocalmindPdfCardElement>;
             "localmind-project-source-entry-modal": LocalJSX.LocalmindProjectSourceEntryModal & JSXBase.HTMLAttributes<HTMLLocalmindProjectSourceEntryModalElement>;
             "localmind-project-sources-modal": LocalJSX.LocalmindProjectSourcesModal & JSXBase.HTMLAttributes<HTMLLocalmindProjectSourcesModalElement>;
             "localmind-project-view": LocalJSX.LocalmindProjectView & JSXBase.HTMLAttributes<HTMLLocalmindProjectViewElement>;

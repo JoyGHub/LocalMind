@@ -1,6 +1,4 @@
-import { describe, expect, it, jest } from '@jest/globals';
-
-jest.mock('html2pdf.js', () => ({}));
+import { describe, expect, it } from '@jest/globals';
 
 import { AVAILABLE_TOOLS } from '../services/tools';
 import { getToolLiveLabel, getToolStatus } from './tool-status';

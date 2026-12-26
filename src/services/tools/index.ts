@@ -138,6 +138,7 @@ export const getOllamaToolsSchema = (options?: { isCloudModel?: boolean }) =>
     }
     if (tool.name === 'get_user_latitude_and_longitude') return settingsState.geolocationEnabled;
     if (tool.name === 'render_widget') return settingsState.interactiveWidgetsEnabled;
+    if (tool.name === 'generate_pdf') return settingsState.pdfGenerationEnabled;
     if (tool.name === 'execute_code') return settingsState.codeExecutionEnabled;
     if (tool.name === 'install_code_module') {
       return (

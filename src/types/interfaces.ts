@@ -343,6 +343,16 @@ export interface CompressedImageMetadata {
   targetMet?: boolean;
 }
 
+export interface PdfAttachment {
+  type: 'pdf';
+  name: string;
+  url: string;
+  size?: string;
+  sizeBytes?: number;
+  pageCount?: number;
+  storedFileName?: string;
+}
+
 export type MessageAttachment =
   | {
       type: 'diagram';
@@ -368,12 +378,7 @@ export type MessageAttachment =
       strength?: number;
       compression?: CompressedImageMetadata;
     }
-  | {
-      name: string;
-      size?: string;
-      url: string;
-      type: 'pdf';
-    };
+  | PdfAttachment;
 
 export interface CloudModelPricing {
   model: string;
@@ -641,6 +646,8 @@ export interface LocalMindSettings {
   sendMessageShortcut: SendMessageShortcut;
   geolocationEnabled: boolean;
   interactiveWidgetsEnabled: boolean;
+  pdfGenerationEnabled: boolean;
+  pdfBrowserPath: string;
   showCloudPrivacyBadge: boolean;
   snowfallMode: SnowfallMode;
   snowfallDensity: number;

@@ -1,0 +1,166 @@
+:host {
+  display: block;
+}
+
+.pdf-card {
+  width: 100%;
+  box-sizing: border-box;
+  margin-top: 12px;
+  padding: 14px 16px 16px;
+  border: 1px solid var(--lm-settings-card-border);
+  border-radius: 14px;
+  background: var(--lm-settings-card-bg);
+  box-shadow: var(--lm-shadow-subtle);
+}
+
+.pdf-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.pdf-title-group {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.pdf-icon-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  background: var(--lm-accent-soft-bg);
+  color: var(--lm-accent-text);
+  font-size: 1.05rem;
+}
+
+.pdf-meta {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.pdf-name {
+  margin: 0;
+  color: var(--lm-text-primary);
+  font-size: 0.94rem;
+  font-weight: 600;
+  line-height: 1.3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pdf-subtitle {
+  color: var(--lm-text-muted);
+  font-size: 0.78rem;
+  line-height: 1.3;
+}
+
+.pdf-actions {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 6px;
+}
+
+.pdf-action-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid var(--lm-settings-control-border);
+  border-radius: 999px;
+  background: var(--lm-settings-control-bg);
+  color: var(--lm-text-secondary);
+  font-size: 0.95rem;
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease;
+}
+
+.pdf-action-button:hover:not(:disabled) {
+  background: var(--lm-settings-control-hover-bg);
+  border-color: var(--lm-settings-control-border-hover);
+  color: var(--lm-accent-text);
+}
+
+.pdf-action-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.pdf-preview-stage {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 180px;
+  padding: 16px;
+  border: 1px solid var(--lm-settings-card-border);
+  border-radius: 10px;
+  background: var(--lm-settings-nested-bg);
+  cursor: pointer;
+  transition:
+    border-color 0.15s ease,
+    background-color 0.15s ease;
+}
+
+.pdf-preview-stage:hover {
+  border-color: var(--lm-accent-primary);
+}
+
+.pdf-page-frame {
+  position: relative;
+  display: inline-flex;
+  max-width: 100%;
+  border-radius: 4px;
+  overflow: hidden;
+  background: #ffffff;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.2);
+}
+
+.pdf-preview-image {
+  display: block;
+  max-width: 100%;
+  max-height: 340px;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+}
+
+.pdf-page-pill {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.78);
+  color: #f8fafc;
+  font-size: 0.72rem;
+  font-weight: 500;
+  pointer-events: none;
+}
+
+.pdf-preview-state {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--lm-text-secondary);
+  font-size: 0.85rem;
+}
+
+.pdf-preview-state.is-error {
+  color: var(--lm-status-danger);
+}

@@ -2,7 +2,7 @@ import { Component, State, Element, Listen, h } from '@stencil/core';
 import { bytesToGbMb } from '../../utils/utils';
 import { ollamaService } from '../../services/ollama.service';
 import { Alert } from '../../services/alert.service';
-import { ChartAttachment, DiffAttachment, MathPlotAttachment, Message, OllamaModel, StagedFileInfo, StagedImageInfo, ThinkingLevel } from '../../types/interfaces';
+import { ChartAttachment, DiffAttachment, MathPlotAttachment, Message, OllamaModel, PdfAttachment, StagedFileInfo, StagedImageInfo, ThinkingLevel } from '../../types/interfaces';
 import { appendMessagePart, getMessageAttachments, getMessageParts } from '../../utils/message-parts';
 import { attachmentService } from '../../services/attachment.service';
 import state, { storeService } from '../../store/store';
@@ -63,6 +63,7 @@ export class LocalMindApp {
   @State() fullscreenDiff: { diff: DiffAttachment; viewMode?: 'split' | 'unified' } | null = null;
   @State() fullscreenChart: ChartAttachment | null = null;
   @State() fullscreenMathPlot: MathPlotAttachment | null = null;
+  @State() fullscreenPdf: PdfAttachment | null = null;
   @State() fullscreenWidgetId: string | null = null;
   @State() sourceWidgetId: string | null = null;
   @State() isAtBottom: boolean = true;
@@ -608,6 +609,12 @@ export class LocalMindApp {
     this.fullscreenMathPlot = event.detail.plot;
   }
 
+  @Listen('fullscreenPdfRequested')
+  handleFullscreenPdfRequested(event: CustomEvent<{ pdf: PdfAttachment }>) {
+    if (!event.detail?.pdf) return;
+    this.fullscreenPdf = event.detail.pdf;
+  }
+
   @Listen('widgetStateChange')
   handleWidgetStateChange(event: CustomEvent<{ widgetId: string; state: Record<string, unknown> | undefined }>) {
     if (!event.detail?.widgetId) return;
@@ -654,6 +661,7 @@ export class LocalMindApp {
     this.fullscreenDiff = null;
     this.fullscreenChart = null;
     this.fullscreenMathPlot = null;
+    this.fullscreenPdf = null;
     this.fullscreenWidgetId = null;
     this.sourceWidgetId = null;
     this.activeTurnId = null;
@@ -756,6 +764,7 @@ export class LocalMindApp {
     this.fullscreenDiff = null;
     this.fullscreenChart = null;
     this.fullscreenMathPlot = null;
+    this.fullscreenPdf = null;
     this.fullscreenWidgetId = null;
     this.sourceWidgetId = null;
     this.activeTurnId = null;
@@ -1748,6 +1757,12 @@ export class LocalMindApp {
             plot={this.fullscreenMathPlot}
             onCloseFullscreen={() => (this.fullscreenMathPlot = null)}
           ></localmind-fullscreen-math-plot>
+        )}
+        {this.fullscreenPdf && (
+          <localmind-fullscreen-pdf
+            pdf={this.fullscreenPdf}
+            onCloseFullscreen={() => (this.fullscreenPdf = null)}
+          ></localmind-fullscreen-pdf>
         )}
         {fullscreenWidget && (
           <localmind-fullscreen-widget

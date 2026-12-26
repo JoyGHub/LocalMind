@@ -35,7 +35,7 @@ export const TOOL_RISK_TIERS: Record<string, ToolRiskTier> = {
   get_crypto_price: 'read_only',
   get_weather: 'read_only',
   get_wikipedia_summary: 'read_only',
-  generate_pdf_report: 'read_only',
+  generate_pdf: 'read_only',
   search_web: 'external_or_privacy',
   fetch_web_page: 'external_or_privacy',
   search_nearby_places: 'external_or_privacy',

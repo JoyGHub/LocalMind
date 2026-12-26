@@ -1,5 +1,5 @@
 import { Component, Element, Event, EventEmitter, h, Listen, Prop, State, Watch } from '@stencil/core';
-import { ChartAttachment, CodeExecutionSandboxMode, DiffAttachment, MathPlotAttachment, Message, MessageAttachment, MessagePart, WidgetAttachment } from '../../types/interfaces';
+import { ChartAttachment, CodeExecutionSandboxMode, DiffAttachment, MathPlotAttachment, Message, MessageAttachment, MessagePart, PdfAttachment, WidgetAttachment } from '../../types/interfaces';
 import { MarkdownService } from '../../services/markdown.service';
 import { getMessageAttachments } from '../../utils/message-parts';
 import { toImageDataUri } from '../../utils/conversation-images';
@@ -257,6 +257,7 @@ export class LocalMindMessage {
     const mathPlots = attachments.filter((attachment): attachment is MathPlotAttachment => attachment.type === 'math-plot');
     const widgets = attachments.filter((attachment): attachment is WidgetAttachment => attachment.type === 'widget');
     const diffs = attachments.filter((attachment): attachment is DiffAttachment => attachment.type === 'diff');
+    const pdfs = attachments.filter((attachment): attachment is PdfAttachment => attachment.type === 'pdf');
     const attachedImageFiles = (this.message.attachedFiles ?? []).filter(file => file.type?.startsWith('image/'));
     const attachedImageUris = (this.message.images ?? []).map((img, idx) => {
       const fileMeta = attachedImageFiles[idx];
@@ -439,6 +440,13 @@ export class LocalMindMessage {
           ></localmind-diff-card>
         ))}
 
+        {pdfs.map((pdf, index) => (
+          <localmind-pdf-card
+            key={`${pdf.url}-${index}`}
+            pdf={pdf}
+          ></localmind-pdf-card>
+        ))}
+
         {this.message.toolBudgetPaused && !this.isWritingAnswer && (
           <div class="tool-budget-banner" role="status">
             <div class="tool-budget-info">
@@ -456,7 +464,7 @@ export class LocalMindMessage {
           </div>
         )}
 
-        {this.message.role === 'assistant' && !this.isWritingAnswer && (this.message.content || widgets.length > 0 || diffs.length > 0 || charts.length > 0 || mathPlots.length > 0 || generatedImages.length > 0 || diagrams.length > 0) && (
+        {this.message.role === 'assistant' && !this.isWritingAnswer && (this.message.content || widgets.length > 0 || diffs.length > 0 || charts.length > 0 || mathPlots.length > 0 || generatedImages.length > 0 || diagrams.length > 0 || pdfs.length > 0) && (
           <localmind-message-actions message={this.message} visible={this.isHovered} isLastMessage={this.isLastMessage}></localmind-message-actions>
         )}
       </div>
