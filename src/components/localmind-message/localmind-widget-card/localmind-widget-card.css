@@ -7,10 +7,13 @@
   width: 100%;
   margin-top: 12px;
   overflow: hidden;
-  border: 1px solid var(--lm-settings-card-border);
+  border: 1px solid var(--lm-settings-shell-border);
   border-radius: 14px;
-  background: var(--lm-settings-card-bg);
+  background: var(--lm-settings-chrome-bg);
   box-shadow: var(--lm-shadow-subtle);
+  transition:
+    background-color 0.2s ease,
+    border-color 0.2s ease;
 }
 
 .widget-header {
@@ -19,7 +22,8 @@
   justify-content: space-between;
   gap: 12px;
   padding: 12px 16px;
-  border-bottom: 1px solid var(--lm-border-subtle);
+  background: var(--lm-settings-chrome-bg);
+  border-bottom: 1px solid var(--lm-settings-divider);
 }
 
 .widget-heading {
@@ -68,10 +72,19 @@
     color 0.15s ease;
 }
 
-.widget-action-button:hover {
+.widget-action-button:hover:not(:disabled) {
   background: var(--lm-settings-control-hover-bg);
   border-color: var(--lm-settings-control-border-hover);
   color: var(--lm-accent-text);
+}
+
+.widget-action-button:disabled {
+  cursor: default;
+}
+
+.widget-action-button.is-resetting {
+  color: var(--lm-accent-text);
+  border-color: var(--lm-settings-control-border-hover);
 }
 
 .widget-action-button:focus-visible {
@@ -79,13 +92,35 @@
   outline-offset: 2px;
 }
 
+.reset-icon.spinning {
+  animation: widget-reset-spin 420ms cubic-bezier(0.22, 1, 0.36, 1) 1;
+}
+
+@keyframes widget-reset-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(-360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reset-icon.spinning {
+    animation: none;
+  }
+}
+
 .widget-frame-shell {
   position: relative;
   width: 100%;
-  background: var(--lm-settings-card-bg);
+  background: var(--lm-settings-main-bg);
+  transition: background-color 0.2s ease;
 }
 
 .widget-iframe {
+  position: relative;
+  z-index: 1;
   display: block;
   width: 100%;
   border: 0;
@@ -98,12 +133,26 @@
   opacity: 1;
 }
 
+.widget-iframe.no-fade {
+  transition: none;
+}
+
+.widget-iframe.is-staging {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 0;
+  opacity: 0;
+  pointer-events: none;
+  transition: none;
+}
+
 .widget-loading-overlay {
   position: absolute;
   inset: 0;
-  z-index: 1;
+  z-index: 2;
   padding: 16px;
-  background: var(--lm-settings-card-bg);
+  background: var(--lm-settings-main-bg);
   pointer-events: none;
 }
 
@@ -111,12 +160,13 @@
   width: 100%;
   height: 100%;
   min-height: 120px;
+  border: 1px solid var(--lm-settings-card-border);
   border-radius: 10px;
   background: linear-gradient(
     90deg,
-    var(--lm-settings-recessed-bg) 25%,
-    var(--lm-bg-hover) 50%,
-    var(--lm-settings-recessed-bg) 75%
+    var(--lm-settings-card-bg) 25%,
+    var(--lm-settings-nested-bg) 50%,
+    var(--lm-settings-card-bg) 75%
   );
   background-size: 200% 100%;
   animation: widget-shimmer 1.4s ease-in-out infinite;

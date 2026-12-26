@@ -1,8 +1,9 @@
 import type { Message, WidgetAttachment } from '../types/interfaces';
 import { getMessageAttachments } from './message-parts';
 
-export const MIN_WIDGET_HEIGHT = 180;
-export const MAX_WIDGET_HEIGHT = 760;
+export const MIN_WIDGET_HEIGHT = 120;
+// Emergency ceiling only (prevents runaway viewport-height loops from hanging layout); normal inline widgets fit uncapped.
+export const MAX_WIDGET_HEIGHT = 6000;
 export const DEFAULT_WIDGET_HEIGHT = 460;
 export const MAX_WIDGET_STATE_BYTES = 16 * 1024;
 export const MAX_WIDGET_CONTEXT_CHARS = 3000;

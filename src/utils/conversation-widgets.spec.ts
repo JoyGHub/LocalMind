@@ -22,10 +22,12 @@ function makeWidget(overrides: Partial<WidgetAttachment> = {}): WidgetAttachment
 }
 
 describe('conversation-widgets', () => {
-  it('clamps widget heights safely within bounds', () => {
+  it('preserves uncapped normal heights while enforcing min and runaway ceiling', () => {
     expect(clampWidgetHeight(undefined)).toBe(DEFAULT_WIDGET_HEIGHT);
     expect(clampWidgetHeight(50)).toBe(MIN_WIDGET_HEIGHT);
-    expect(clampWidgetHeight(2000)).toBe(MAX_WIDGET_HEIGHT);
+    expect(clampWidgetHeight(940)).toBe(940);
+    expect(clampWidgetHeight(2000)).toBe(2000);
+    expect(clampWidgetHeight(12000)).toBe(MAX_WIDGET_HEIGHT);
     expect(clampWidgetHeight(420.6)).toBe(421);
     expect(clampWidgetHeight('360')).toBe(360);
     expect(clampWidgetHeight('not-a-number')).toBe(DEFAULT_WIDGET_HEIGHT);

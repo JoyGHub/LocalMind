@@ -6,6 +6,7 @@ jest.mock('../widget-validator.service', () => ({
   validateWidgetInSandbox: jest.fn(),
 }));
 
+import { DEFAULT_WIDGET_HEIGHT } from '../../utils/conversation-widgets';
 import { validateWidgetInSandbox } from '../widget-validator.service';
 import { CLOUD_LOCAL_RESTRICTED_TOOLS, getOllamaToolsSchema } from './index';
 import { MAX_WIDGET_CODE_CHARS, MAX_WIDGET_LOAD_RETRIES, renderWidgetTool } from './render-widget.tool';
@@ -19,6 +20,14 @@ describe('render_widget tool', () => {
     mockValidate.mockResolvedValue({ ok: true });
     settingsState.interactiveWidgetsEnabled = true;
     settingsState.blockLocalToolsOnCloud = false;
+  });
+
+  it('omits height from tool schema and documents Settings-modal upward elevation rules', () => {
+    expect(renderWidgetTool.parameters.properties).not.toHaveProperty('height');
+    expect(renderWidgetTool.description).toContain('--lm-settings-main-bg');
+    expect(renderWidgetTool.description).toContain('--lm-settings-card-bg');
+    expect(renderWidgetTool.description).toContain('--lm-settings-nested-bg');
+    expect(renderWidgetTool.description).toContain('--lm-settings-control-bg');
   });
 
   it('validates required title, html, and maximum source size', async () => {
@@ -37,14 +46,15 @@ describe('render_widget tool', () => {
     expect(mockValidate).not.toHaveBeenCalled();
   });
 
-  it('returns a WidgetAttachment with normalized state and clamped height on success', async () => {
+  it('returns a WidgetAttachment with normalized state and pre-measured uncapped height on success', async () => {
+    mockValidate.mockResolvedValue({ ok: true, measuredHeight: 960 });
+
     const result = await renderWidgetTool.execute({
       title: 'Corner Comparator',
       subtitle: 'Compare border-radius and superellipse',
       html: '<canvas id="c"></canvas>',
       css: '#c { width: 100%; }',
       js: 'window.lm.saveState({ radius: 42 });',
-      height: 1200,
       initial_state: '{"radius": 42, "k": 1.21}',
     });
 
@@ -59,11 +69,23 @@ describe('render_widget tool', () => {
       html: '<canvas id="c"></canvas>',
       css: '#c { width: 100%; }',
       js: 'window.lm.saveState({ radius: 42 });',
-      height: 760,
+      height: 960,
       initialState: { radius: 42, k: 1.21 },
       state: { radius: 42, k: 1.21 },
     });
     expect(result.attachment.loadError).toBeUndefined();
+  });
+
+  it('falls back to DEFAULT_WIDGET_HEIGHT when validation does not report measuredHeight', async () => {
+    mockValidate.mockResolvedValue({ ok: true });
+
+    const result = await renderWidgetTool.execute({
+      title: 'Simple Demo',
+      html: '<div>ok</div>',
+    });
+
+    expect(result.status).toBe('rendered');
+    expect(result.attachment.height).toBe(DEFAULT_WIDGET_HEIGHT);
   });
 
   it('triggers silent load-time retry errors before attaching on retry exhaustion', async () => {
