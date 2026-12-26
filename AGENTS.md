@@ -43,6 +43,7 @@ backend.test_file_analysis
 backend.test_files
 backend.test_geo_tools
 backend.test_http_security
+backend.test_image_compression
 backend.test_image_gen
 backend.test_inspect_file
 backend.test_llm_api_catalog
@@ -54,6 +55,7 @@ backend.test_ollama_catalog
 backend.test_open_explorer
 backend.test_resource_limits
 backend.test_reverse_image_search
+backend.test_searxng
 backend.test_secrets_and_redaction
 backend.test_system_info
 backend.test_tts_voices
@@ -77,21 +79,26 @@ src/
 ├── components/
 │   ├── localmind-agent-status/  # Single-line live ticker (swipe, shimmer, 450 ms dwell queue)
 │   ├── localmind-app/           # Root layout, workflow grouping, placeholder status
+│   ├── localmind-chat-navigator/ # Right-edge chat turn navigator
 │   ├── localmind-composer/      # Prompt input, attachments, model/thinking/context/cost pills
 │   ├── localmind-context-indicator/ # Live token meter & compaction trigger
 │   ├── localmind-cost-indicator/    # Conversation cloud cost indicator & warning
 │   ├── localmind-message/           # Assistant/user message shell + subcomponents:
+│   │   ├── localmind-chart-card/ & localmind-fullscreen-chart/
 │   │   ├── localmind-code-execution/           # variant="card" (pending) & "step" (compact)
 │   │   ├── localmind-compaction-divider/
 │   │   ├── localmind-diagram-card/ & localmind-fullscreen-diagram/
+│   │   ├── localmind-diff-card/ & localmind-fullscreen-diff/
 │   │   ├── localmind-fullscreen-image/
 │   │   ├── localmind-generated-image-card/
 │   │   ├── localmind-map/
+│   │   ├── localmind-math-plot-card/ & localmind-fullscreen-math-plot/
 │   │   ├── localmind-message-actions/, -stats/
 │   │   ├── localmind-package-install-approval/
 │   │   ├── localmind-question-card/
 │   │   ├── localmind-tool-approval-card/
 │   │   ├── localmind-user-message-edit/
+│   │   ├── localmind-widget-card/, -fullscreen-widget/, -widget-source-modal/
 │   │   └── localmind-work-summary/             # Collapsible "Worked for Xs" / "Thought for Xs"
 │   ├── localmind-model-catalog/ & localmind-models/
 │   ├── localmind-project-*/     # Project view and source modals
@@ -101,7 +108,7 @@ src/
 ├── constants/                # File extension lists, web search metadata, constants
 ├── global/                   # app.ts (Shoelace registration), app.css (--lm-* tokens), modal-animations.css
 ├── services/                 # Chat, tools, DB, Ollama, secrets, API auth, compaction, search, pricing, WASM sandbox, media, TTS/STT, theme, settings
-│   └── tools/                # 32 registered tool definitions + index.ts + tool.interface.ts
+│   └── tools/                # 39 registered tool definitions + index.ts + tool.interface.ts
 ├── store/store.ts            # Shared Stencil store (incl. activeWorkflowId / activeWorkflowStartedAt)
 ├── types/interfaces.ts       # Shared TypeScript models
 └── utils/                    # Workflow view, tool status, duration format, approvals, compaction, context window, cloud cost, chat export, file/image context, message parts, untrusted data, SSE, PDF, ANSI
@@ -116,7 +123,7 @@ Key frontend services and utilities:
 - `secrets.service.ts`: Manages secret configured/last4 status against `/api/secrets`.
 - `database.service.ts`: Dexie `LocalMindDB` (**schema v4**) with `conversations`, `messages`, `settings`, `memories`, `projects`, and `projectSources`.
 - `settings.service.ts`: Persisted settings state including feature gates, compaction, sandbox mode, cloud privacy controls, and theme mode.
-- `theme.service.ts`: `System`/`Light`/`Dark` effective theme controller synced with `diagram.service.ts` (Mermaid) and `--lm-*` CSS tokens.
+- `theme.service.ts`: `System`/`Light`/`Dark` (default `Dark` on first launch) effective theme controller synced with `diagram.service.ts` (Mermaid) and `--lm-*` CSS tokens.
 - `wasm-code-execution.service.ts`: Isolated browser WASM sandbox (Pyodide for Python, Web Worker for JavaScript) with sensitive-filename blocking and 1 MB/stream output cap.
 - `compaction.service.ts` & `utils/context-window.ts`: Manual/auto conversation compaction and live token estimation.
 - `conversation-search.service.ts`: Local BM25F/fuzzy search over saved conversations and messages with jump-to-message highlighting.
@@ -149,7 +156,7 @@ Database and workflow notes:
 
 ## 4. Available LLM Tools
 
-Tool definitions live in `src/services/tools/`; registration, cloud restrictions, and Ollama schema conversion live in `src/services/tools/index.ts`. All **32** registered tools:
+Tool definitions live in `src/services/tools/`; registration, cloud restrictions, and Ollama schema conversion live in `src/services/tools/index.ts`. All **39** registered tools:
 
 | Tool name                         | Purpose                                                                      |
 | --------------------------------- | ---------------------------------------------------------------------------- |
@@ -171,11 +178,18 @@ Tool definitions live in `src/services/tools/`; registration, cloud restrictions
 | `convert_timestamp_to_date`       | Convert Unix milliseconds to an IANA-timezone date/time                      |
 | `generate_pdf_report`             | Generate a structured, themed PDF report                                     |
 | `render_diagram`                  | Render a Mermaid diagram attachment                                          |
+| `render_chart`                    | Render an interactive chart attachment                                       |
+| `plot_math`                       | Plot mathematical expressions interactively                                  |
+| `render_widget`                   | Render an interactive offline sandboxed HTML/JS widget                       |
+| `render_diff`                     | Render a structured side-by-side or unified code diff                        |
 | `add_memory`                      | Save a stable fact or preference                                             |
+| `update_memory`                   | Update an existing saved memory                                              |
+| `delete_memory`                   | Delete a saved memory (approval-gated)                                       |
 | `search_memories`                 | Search saved memories with a specific query                                  |
 | `get_all_memories`                | Return all saved memories once for a complete-memory request                 |
 | `generate_image`                  | Generate or edit images locally with stable-diffusion.cpp                    |
 | `upscale_image`                   | Upscale uploaded/generated images locally with Upscayl-NCNN                  |
+| `compress_image`                  | Compress or resize a local image via the backend                             |
 | `reverse_image_search`            | Reverse-search a local image via SerpApi / Google Lens (approval-gated)      |
 | `extract_image_text`              | Run local RapidOCR text extraction on an image                               |
 | `inspect_file`                    | Inspect metadata/structure of a staged file, image, or archive               |
@@ -188,19 +202,20 @@ Tool definitions live in `src/services/tools/`; registration, cloud restrictions
 
 ### Feature gates & cloud restrictions
 
-- `add_memory`: requires `saveMemories`.
+- `add_memory`, `update_memory`, `delete_memory`: require `saveMemories`.
 - `search_memories`, `get_all_memories`: require `readMemories`.
 - `generate_image`: requires `imageGenEnabled`.
 - `upscale_image`: requires `upscalerEnabled`.
 - `reverse_image_search`: requires `serpapiEnabled` and a configured SerpApi key (in settings or `secretsService`).
 - `get_user_latitude_and_longitude`: requires `geolocationEnabled`.
+- `render_widget`: requires `interactiveWidgetsEnabled`.
 - `execute_code`: requires `codeExecutionEnabled`.
 - `install_code_module`: requires `codeExecutionEnabled && allowPackageInstall && codeExecutionSandboxMode !== 'wasm'`.
-- `CLOUD_LOCAL_RESTRICTED_TOOLS` (omitted for Ollama Cloud models when `blockLocalToolsOnCloud` is enabled): `add_memory`, `search_memories`, `get_all_memories`, `get_system_info`, `inspect_file`, `read_document`, `search_document`, `query_tabular_data`, `transcribe_media`, `extract_video_frames`, `extract_image_text`.
+- `CLOUD_LOCAL_RESTRICTED_TOOLS` (omitted for Ollama Cloud models when `blockLocalToolsOnCloud` is enabled): `add_memory`, `update_memory`, `delete_memory`, `search_memories`, `get_all_memories`, `get_system_info`, `inspect_file`, `read_document`, `search_document`, `query_tabular_data`, `transcribe_media`, `extract_video_frames`, `extract_image_text`.
 
 ### Approval gates (`src/utils/tool-approval.ts`)
 
-- **Always require user approval**: `execute_code`, `install_code_module`, `reverse_image_search`.
+- **Always require user approval**: `execute_code`, `install_code_module`, `reverse_image_search`, `delete_memory`.
 - **Conditional approval**: `add_memory` (when untrusted context is present) and `fetch_web_page` (for URLs not provided by the user or returned by `search_web` / `reverse_image_search`).
 - Pending approval cards and `ask_user` cards render outside the collapsed `localmind-work-summary`. Resolved approval cards move into expandable step details.
 
@@ -236,6 +251,7 @@ backend/
 ├── code_execution.py         # Container/local code execution and package installs
 ├── geo_tools.py              # OpenStreetMap Overpass and Photon search
 ├── http_security.py          # Host/Origin/Referer/Sec-Fetch-Site + X-LocalMind-Token checks
+├── image_compression.py      # Local image compression/resizing helper
 ├── network_security.py       # SSRF/private-IP URL validation
 ├── ocr.py                    # RapidOCR local text extraction
 ├── ollama_catalog.py/.json   # Live + bundled Ollama model catalog
@@ -270,7 +286,7 @@ else:
 - System/utility: `POST /api/open-explorer`
 - Tools:
   - Code execution: `GET /api/tools/code_execution/status`, `DELETE /api/tools/code_packages`, `POST /api/tools/install_code_module`, `POST /api/tools/execute_code`
-  - Files & vision: `POST /api/tools/extract_image_text`, `POST /api/tools/inspect_file`, `POST /api/tools/read_document`, `POST /api/tools/search_document`, `POST /api/tools/query_tabular_data`, `POST /api/tools/transcribe_media`, `POST /api/tools/extract_video_frames`
+  - Files & vision: `POST /api/tools/extract_image_text`, `POST /api/tools/compress_image`, `POST /api/tools/inspect_file`, `POST /api/tools/read_document`, `POST /api/tools/search_document`, `POST /api/tools/query_tabular_data`, `POST /api/tools/transcribe_media`, `POST /api/tools/extract_video_frames`
   - Web & external: `POST /api/tools/reverse_image_search`, `POST /api/tools/serpapi/account`, `POST /api/tools/fetch_web_page`, `POST /api/tools/search_web`
   - Local & geo: `POST /api/tools/get_system_info`, `POST /api/tools/search_nearby_places`, `POST /api/tools/search_place_by_query`
 - Blueprints:
