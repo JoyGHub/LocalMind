@@ -23,6 +23,12 @@ describe('localmind-generated-image-card', () => {
     };
     await page.waitForChanges();
 
+    const backdrop = page.root!.shadowRoot!.querySelector('.generated-image-backdrop') as HTMLImageElement;
+    expect(backdrop).not.toBeNull();
+    expect(backdrop.getAttribute('src')).toBe('http://localhost:5000/api/image-gen/images/flux-out.png');
+    expect(backdrop.getAttribute('alt')).toBe('');
+    expect(backdrop.getAttribute('aria-hidden')).toBe('true');
+
     const img = page.root!.shadowRoot!.querySelector('.generated-image-preview') as HTMLImageElement;
     expect(img).not.toBeNull();
     expect(img.getAttribute('src')).toBe('http://localhost:5000/api/image-gen/images/flux-out.png');
@@ -97,5 +103,37 @@ describe('localmind-generated-image-card', () => {
     expect(downloadSpy).toHaveBeenCalledWith(image.url, 'webp', image.name);
 
     downloadSpy.mockRestore();
+  });
+
+  it('hides the decorative backdrop on load error and restores it when image url changes', async () => {
+    const page = await newSpecPage({
+      components: [LocalMindGeneratedImageCard],
+      html: '<localmind-generated-image-card></localmind-generated-image-card>',
+    });
+
+    page.rootInstance.image = {
+      type: 'generated-image',
+      name: 'broken.png',
+      url: 'http://localhost:5000/api/image-gen/images/broken.png',
+    };
+    await page.waitForChanges();
+
+    const backdrop = page.root!.shadowRoot!.querySelector('.generated-image-backdrop') as HTMLImageElement;
+    expect(backdrop).not.toBeNull();
+
+    backdrop.dispatchEvent(new Event('error'));
+    await page.waitForChanges();
+    expect(page.root!.shadowRoot!.querySelector('.generated-image-backdrop')).toBeNull();
+
+    page.rootInstance.image = {
+      type: 'generated-image',
+      name: 'recovered.png',
+      url: 'http://localhost:5000/api/image-gen/images/recovered.png',
+    };
+    await page.waitForChanges();
+
+    const restoredBackdrop = page.root!.shadowRoot!.querySelector('.generated-image-backdrop') as HTMLImageElement;
+    expect(restoredBackdrop).not.toBeNull();
+    expect(restoredBackdrop.getAttribute('src')).toBe('http://localhost:5000/api/image-gen/images/recovered.png');
   });
 });

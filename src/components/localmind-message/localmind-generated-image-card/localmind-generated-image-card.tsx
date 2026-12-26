@@ -1,4 +1,4 @@
-import { Component, Event, EventEmitter, h, Prop } from '@stencil/core';
+import { Component, Event, EventEmitter, h, Prop, State, Watch } from '@stencil/core';
 import { MessageAttachment } from '../../../types/interfaces';
 import { downloadImageAsFormat, ImageDownloadFormat } from '../../../utils/image-download';
 
@@ -14,7 +14,16 @@ export class LocalMindGeneratedImageCard {
 
   @Event() imageClick!: EventEmitter<GeneratedImageAttachment>;
 
+  @State() private backdropFailed = false;
+
   private downloadMenuEl?: HTMLElement;
+
+  @Watch('image')
+  handleImageChange(newImage: GeneratedImageAttachment | undefined, oldImage: GeneratedImageAttachment | undefined) {
+    if (newImage?.url !== oldImage?.url) {
+      this.backdropFailed = false;
+    }
+  }
 
   componentDidLoad() {
     this.downloadMenuEl?.addEventListener('sl-select', this.handleDownloadSelect);
@@ -45,6 +54,10 @@ export class LocalMindGeneratedImageCard {
     this.imageClick.emit(this.image);
   };
 
+  private handleBackdropError = () => {
+    this.backdropFailed = true;
+  };
+
   private handleOverlayControlClick = (event: MouseEvent) => {
     event.stopPropagation();
   };
@@ -61,6 +74,16 @@ export class LocalMindGeneratedImageCard {
     return (
       <div class="generated-image-card">
         <div class="generated-image-media" onClick={this.handleImageClick}>
+          {!this.backdropFailed && (
+            <img
+              class="generated-image-backdrop"
+              src={this.image.url}
+              alt=""
+              aria-hidden="true"
+              draggable={false}
+              onError={this.handleBackdropError}
+            />
+          )}
           <img class="generated-image-preview" src={this.image.url} alt={this.image.prompt || 'Generated image'} />
           <div class="generated-image-overlay">
             {hasDetails ? (
