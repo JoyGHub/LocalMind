@@ -6,11 +6,12 @@ type ThemeChangeListener = (effectiveTheme: EffectiveTheme, mode: ThemeMode) => 
 const DARK_MEDIA_QUERY = '(prefers-color-scheme: dark)';
 
 export function normalizeThemeMode(value: unknown): ThemeMode {
-  if (typeof value !== 'string') return 'System';
+  if (typeof value !== 'string') return 'Dark';
   const normalized = value.trim().toLowerCase();
   if (normalized === 'dark') return 'Dark';
   if (normalized === 'light') return 'Light';
-  return 'System';
+  if (normalized === 'system') return 'System';
+  return 'Dark';
 }
 
 export function resolveEffectiveTheme(mode: ThemeMode): EffectiveTheme {
@@ -36,7 +37,7 @@ export function getActiveEffectiveTheme(): EffectiveTheme {
 }
 
 class ThemeService {
-  private currentMode: ThemeMode = 'System';
+  private currentMode: ThemeMode = 'Dark';
   private mediaQueryList: MediaQueryList | null = null;
   private listeners = new Set<ThemeChangeListener>();
 

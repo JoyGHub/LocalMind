@@ -20,7 +20,7 @@ Object.defineProperty(globalThis, 'localStorage', {
 });
 
 jest.mock('./theme.service', () => ({
-  normalizeThemeMode: (value: unknown) => (value === 'Light' || value === 'Dark' ? value : 'System'),
+  normalizeThemeMode: (value: unknown) => (value === 'Light' || value === 'System' ? value : 'Dark'),
   themeService: {
     init: jest.fn(),
     applyTheme: jest.fn(),
@@ -33,6 +33,12 @@ describe('settingsService', () => {
   beforeEach(() => {
     storage.clear();
     settingsState.instructions = [];
+  });
+
+  it('defaults theme to Dark when no settings are stored', () => {
+    settingsService.loadSettings();
+
+    expect(settingsState.theme).toBe('Dark');
   });
 
   it('trims instructions and drops whitespace-only entries when saving', () => {

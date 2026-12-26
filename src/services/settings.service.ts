@@ -30,7 +30,7 @@ const defaultSettings: LocalMindSettings = {
   snowfallMode: DEFAULT_SNOWFALL_MODE,
   snowfallDensity: DEFAULT_SNOWFALL_DENSITY,
   defaultModel: '',
-  theme: 'System',
+  theme: 'Dark',
   temperature: 0.8,
   top_p: 0.9,
   top_k: 40,
