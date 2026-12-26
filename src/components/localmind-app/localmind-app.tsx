@@ -33,6 +33,8 @@ import type { SearchConversationSelection } from '../../services/conversation-se
 import { isHolidaySeason, isSnowfallActive } from '../../utils/holiday-season';
 import { getWorkflowAnswerText } from '../../utils/workflow-view';
 import { ChatAutoScrollController } from '../../utils/chat-auto-scroll';
+import { buildChatTurns, ChatTurn, findActiveTurnId, TurnGeometry } from '../../utils/chat-turns';
+import type { TurnSelectDetail } from '../localmind-chat-navigator/localmind-chat-navigator';
 
 @Component({
   tag: 'localmind-app',
@@ -58,8 +60,18 @@ export class LocalMindApp {
   @State() fullscreenImage: { src: string; alt: string; fileName?: string } | null = null;
   @State() fullscreenDiagram: { svg: string; title: string; fileName?: string } | null = null;
   @State() isAtBottom: boolean = true;
+  @State() activeTurnId: string | null = null;
   private isDiscardModalMouseDownOnBackdrop: boolean = false;
   private seasonCheckInterval: ReturnType<typeof setInterval> | null = null;
+  private conversationEpoch = 0;
+  private latestChatTurns: ChatTurn[] = [];
+  private observedMessagesContainer: HTMLElement | null = null;
+  private observedMessagesContent: HTMLElement | null = null;
+  private turnResizeObserver: ResizeObserver | null = null;
+  private activeTurnFrameId: number | null = null;
+  private pinnedTurnId: string | null = null;
+  private isProgrammaticTurnScroll = false;
+  private programmaticTurnScrollTimer: ReturnType<typeof setTimeout> | null = null;
 
   private boundSeasonCheck = () => {
     const inSeason = isHolidaySeason();
@@ -247,6 +259,7 @@ export class LocalMindApp {
         hiddenContext: hiddenContext
       });
       messageCommitted = true;
+      this.clearTurnScrollPin();
       if (requestId !== this.requestId) return;
 
       this.isWritingAnswer = true;
@@ -492,6 +505,9 @@ export class LocalMindApp {
 
     const messages = this.el.shadowRoot?.querySelector<HTMLElement>('.messages');
     if (messages) {
+      if (event.deltaY !== 0) {
+        this.clearTurnScrollPin();
+      }
       if (event.deltaY < 0) {
         this.autoScroll.handleWheelIntent(event.deltaY);
         messages.scrollTop += event.deltaY;
@@ -589,6 +605,8 @@ export class LocalMindApp {
 
   @Listen('newChatEvent')
   handleNewChatEvent() {
+    this.conversationEpoch++;
+    this.activeTurnId = null;
     this.clearPendingScrollAndHighlight();
     this.autoScroll.resetForConversationChange();
     this.cancelActiveRequest();
@@ -613,6 +631,8 @@ export class LocalMindApp {
 
   @Listen('projectChangeEvent')
   handleProjectChangeEvent() {
+    this.conversationEpoch++;
+    this.activeTurnId = null;
     this.clearPendingScrollAndHighlight();
     this.autoScroll.resetForConversationChange();
     this.cancelActiveRequest();
@@ -633,6 +653,8 @@ export class LocalMindApp {
       return;
     }
 
+    this.conversationEpoch++;
+    this.activeTurnId = null;
     this.clearPendingScrollAndHighlight();
     this.autoScroll.resetForConversationChange();
     storeService.startTempChat();
@@ -642,6 +664,8 @@ export class LocalMindApp {
 
   private exitTemporaryChat() {
     this.showDiscardTempChatModal = false;
+    this.conversationEpoch++;
+    this.activeTurnId = null;
     this.clearPendingScrollAndHighlight();
     this.autoScroll.resetForConversationChange();
     storeService.startNewChat();
@@ -674,9 +698,18 @@ export class LocalMindApp {
 
   @Listen('conversationChangeEvent')
   handleConversationChangeEvent() {
+    this.conversationEpoch++;
+    this.activeTurnId = null;
     this.clearPendingScrollAndHighlight();
     this.autoScroll.resetForConversationChange();
     this.cancelActiveRequest();
+  }
+
+  @Listen('turnSelectEvent')
+  handleTurnSelectEvent(event: CustomEvent<TurnSelectDetail>) {
+    const detail = event.detail;
+    if (!detail?.messageId) return;
+    this.scrollToTurn(detail);
   }
 
   @Listen('searchConversationSelected')
@@ -690,6 +723,8 @@ export class LocalMindApp {
 
     const needsSwitch = state.activeConversationId !== detail.conversationId || state.isTemporaryChat;
     if (needsSwitch) {
+      this.conversationEpoch++;
+      this.activeTurnId = null;
       this.cancelActiveRequest();
       try {
         await storeService.switchConversation(detail.conversationId, detail.projectId ?? null);
@@ -718,6 +753,7 @@ export class LocalMindApp {
     this.scrollToken++;
     this.pendingMessageScroll = null;
     this.highlightedMessageId = null;
+    this.clearTurnScrollPin();
     if (this.highlightTimer !== null) {
       clearTimeout(this.highlightTimer);
       this.highlightTimer = null;
@@ -725,6 +761,234 @@ export class LocalMindApp {
     if (this.scrollFrameId !== null) {
       cancelAnimationFrame(this.scrollFrameId);
       this.scrollFrameId = null;
+    }
+  }
+
+  private clearProgrammaticTurnScroll() {
+    this.isProgrammaticTurnScroll = false;
+    if (this.programmaticTurnScrollTimer !== null) {
+      clearTimeout(this.programmaticTurnScrollTimer);
+      this.programmaticTurnScrollTimer = null;
+    }
+  }
+
+  private clearTurnScrollPin() {
+    this.pinnedTurnId = null;
+    this.clearProgrammaticTurnScroll();
+  }
+
+  private armProgrammaticTurnScrollFallback(timeoutMs: number) {
+    if (this.programmaticTurnScrollTimer !== null) {
+      clearTimeout(this.programmaticTurnScrollTimer);
+    }
+    this.programmaticTurnScrollTimer = setTimeout(() => {
+      this.programmaticTurnScrollTimer = null;
+      this.isProgrammaticTurnScroll = false;
+    }, timeoutMs);
+  }
+
+  private startProgrammaticTurnScroll() {
+    this.isProgrammaticTurnScroll = true;
+    this.armProgrammaticTurnScrollFallback(800);
+  }
+
+  private scrollToTurn(detail: TurnSelectDetail) {
+    this.clearPendingScrollAndHighlight();
+    this.autoScroll.pauseAutoScroll();
+
+    const messageElements = Array.from(this.el.shadowRoot?.querySelectorAll<HTMLElement>('localmind-message') ?? []);
+    const targetEl = messageElements.find(el => el.getAttribute('data-message-id') === detail.messageId);
+    const container = this.el.shadowRoot?.querySelector<HTMLElement>('.messages');
+
+    this.activeTurnId = detail.turnId;
+    this.pinnedTurnId = detail.turnId;
+
+    if (!targetEl || !container) {
+      return;
+    }
+
+    const prefersReducedMotion =
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const behavior: ScrollBehavior = prefersReducedMotion ? 'auto' : 'smooth';
+
+    const containerRect = container.getBoundingClientRect();
+    const targetRect = targetEl.getBoundingClientRect();
+
+    if (containerRect.height > 0 && targetRect.height > 0) {
+      const desiredOffset = 72;
+      const maxScrollTop = Math.max(0, container.scrollHeight - container.clientHeight);
+      const rawNextTop = container.scrollTop + (targetRect.top - containerRect.top) - desiredOffset;
+      const nextTop = Math.max(0, Math.min(maxScrollTop, rawNextTop));
+
+      if (Math.abs(container.scrollTop - nextTop) <= 1) {
+        this.clearProgrammaticTurnScroll();
+      } else if (typeof container.scrollTo === 'function' && behavior === 'smooth') {
+        this.startProgrammaticTurnScroll();
+        container.scrollTo({ top: nextTop, behavior: 'smooth' });
+      } else {
+        this.clearProgrammaticTurnScroll();
+        container.scrollTop = nextTop;
+      }
+    } else {
+      if (behavior === 'smooth') {
+        this.startProgrammaticTurnScroll();
+      }
+      targetEl.scrollIntoView?.({ behavior, block: 'start' });
+    }
+  }
+
+  private handleMessagesScrollForTurns = () => {
+    if (this.isProgrammaticTurnScroll) {
+      this.armProgrammaticTurnScrollFallback(180);
+      return;
+    }
+    this.pinnedTurnId = null;
+    this.scheduleActiveTurnUpdate();
+  };
+
+  private handleMessagesScrollEndForTurns = () => {
+    if (this.isProgrammaticTurnScroll) {
+      this.clearProgrammaticTurnScroll();
+      return;
+    }
+    this.scheduleActiveTurnUpdate();
+  };
+
+  private handleMessagesUserScrollIntent = () => {
+    if (this.pinnedTurnId !== null || this.isProgrammaticTurnScroll) {
+      this.clearTurnScrollPin();
+      this.scheduleActiveTurnUpdate();
+    }
+  };
+
+  private attachTurnTracking(container: HTMLElement | null, content: HTMLElement | null) {
+    if (container === this.observedMessagesContainer && content === this.observedMessagesContent) {
+      return;
+    }
+
+    this.detachTurnTracking();
+    this.observedMessagesContainer = container;
+    this.observedMessagesContent = content;
+
+    if (!container) return;
+
+    container.addEventListener('scroll', this.handleMessagesScrollForTurns, { passive: true });
+    container.addEventListener('scrollend', this.handleMessagesScrollEndForTurns, { passive: true });
+    container.addEventListener('wheel', this.handleMessagesUserScrollIntent, { passive: true });
+    container.addEventListener('touchstart', this.handleMessagesUserScrollIntent, { passive: true });
+    container.addEventListener('pointerdown', this.handleMessagesUserScrollIntent, { passive: true });
+
+    if (typeof ResizeObserver !== 'undefined') {
+      this.turnResizeObserver = new ResizeObserver(() => {
+        if (!this.isProgrammaticTurnScroll && !this.pinnedTurnId) {
+          this.scheduleActiveTurnUpdate();
+        }
+      });
+      this.turnResizeObserver.observe(container);
+      if (content && content !== container) {
+        this.turnResizeObserver.observe(content);
+      }
+    }
+  }
+
+  private detachTurnTracking() {
+    if (this.activeTurnFrameId !== null && typeof cancelAnimationFrame === 'function') {
+      cancelAnimationFrame(this.activeTurnFrameId);
+      this.activeTurnFrameId = null;
+    }
+    if (this.turnResizeObserver) {
+      this.turnResizeObserver.disconnect();
+      this.turnResizeObserver = null;
+    }
+    if (this.observedMessagesContainer) {
+      this.observedMessagesContainer.removeEventListener('scroll', this.handleMessagesScrollForTurns);
+      this.observedMessagesContainer.removeEventListener('scrollend', this.handleMessagesScrollEndForTurns);
+      this.observedMessagesContainer.removeEventListener('wheel', this.handleMessagesUserScrollIntent);
+      this.observedMessagesContainer.removeEventListener('touchstart', this.handleMessagesUserScrollIntent);
+      this.observedMessagesContainer.removeEventListener('pointerdown', this.handleMessagesUserScrollIntent);
+    }
+    this.observedMessagesContainer = null;
+    this.observedMessagesContent = null;
+  }
+
+  private scheduleActiveTurnUpdate() {
+    if (this.isDisconnected) return;
+    if (typeof requestAnimationFrame !== 'function') {
+      this.updateActiveTurn();
+      return;
+    }
+    if (this.activeTurnFrameId !== null) return;
+    this.activeTurnFrameId = requestAnimationFrame(() => {
+      this.activeTurnFrameId = null;
+      this.updateActiveTurn();
+    });
+  }
+
+  private updateActiveTurn() {
+    if (this.isDisconnected) return;
+
+    const turns = this.latestChatTurns;
+    if (turns.length < 2) {
+      if (this.activeTurnId !== null) {
+        this.activeTurnId = null;
+      }
+      return;
+    }
+
+    if (this.pinnedTurnId) {
+      const pinExists = turns.some(turn => turn.id === this.pinnedTurnId);
+      if (pinExists) {
+        if (this.activeTurnId !== this.pinnedTurnId) {
+          this.activeTurnId = this.pinnedTurnId;
+        }
+        return;
+      }
+      this.clearTurnScrollPin();
+    }
+
+    if (this.isProgrammaticTurnScroll) {
+      return;
+    }
+
+    const container = this.observedMessagesContainer ?? this.el.shadowRoot?.querySelector<HTMLElement>('.messages') ?? null;
+    if (!container) return;
+
+    const containerRect = container.getBoundingClientRect();
+    const messageElements = Array.from(this.el.shadowRoot?.querySelectorAll<HTMLElement>('localmind-message') ?? []);
+    const elementById = new Map<string, HTMLElement>();
+    for (const el of messageElements) {
+      const id = el.getAttribute('data-message-id');
+      if (id) elementById.set(id, el);
+    }
+
+    const geometries: TurnGeometry[] = [];
+    for (const turn of turns) {
+      let minTop = Number.POSITIVE_INFINITY;
+      let maxBottom = Number.NEGATIVE_INFINITY;
+      for (const messageId of turn.messageIds) {
+        const el = elementById.get(messageId);
+        if (!el) continue;
+        const rect = el.getBoundingClientRect();
+        if (rect.top < minTop) minTop = rect.top;
+        if (rect.bottom > maxBottom) maxBottom = rect.bottom;
+      }
+      if (Number.isFinite(minTop) && Number.isFinite(maxBottom)) {
+        geometries.push({ id: turn.id, top: minTop, bottom: maxBottom });
+      }
+    }
+
+    const nextActiveId = findActiveTurnId(geometries, {
+      containerTop: containerRect.top,
+      containerHeight: containerRect.height,
+      scrollTop: container.scrollTop,
+      scrollHeight: container.scrollHeight,
+      clientHeight: container.clientHeight,
+    });
+
+    if (nextActiveId !== this.activeTurnId) {
+      this.activeTurnId = nextActiveId;
     }
   }
 
@@ -803,6 +1067,7 @@ export class LocalMindApp {
         Boolean(this.requestIsPending || this.isWritingAnswer || state.activeWorkflowId || state.isCompacting),
       );
       this.autoScroll.syncBottomState();
+      this.attachTurnTracking(container, content);
     } finally {
       this.isSyncingAfterRender = false;
     }
@@ -812,6 +1077,9 @@ export class LocalMindApp {
     this.syncAutoScroll();
     if (this.pendingMessageScroll) {
       this.attemptPendingMessageScroll();
+    }
+    if (!this.isProgrammaticTurnScroll) {
+      this.scheduleActiveTurnUpdate();
     }
   }
 
@@ -843,6 +1111,7 @@ export class LocalMindApp {
     }
 
     const requestId = ++this.requestId;
+    this.clearTurnScrollPin();
     if (this.requestIsPending || this.isWritingAnswer) {
       chatService.cancelWorkflow();
     }
@@ -898,6 +1167,7 @@ export class LocalMindApp {
     }
 
     const requestId = ++this.requestId;
+    this.clearTurnScrollPin();
     if (this.requestIsPending || this.isWritingAnswer) {
       chatService.cancelWorkflow();
     }
@@ -984,6 +1254,7 @@ export class LocalMindApp {
       document.removeEventListener('visibilitychange', this.boundSeasonCheck);
     }
     this.clearPendingScrollAndHighlight();
+    this.detachTurnTracking();
     this.autoScroll.destroy();
     chatService.setScrollController(null, this.autoScroll);
   }
@@ -1163,6 +1434,11 @@ export class LocalMindApp {
     const showPendingPlaceholder = isCompacting || (this.requestIsPending && !hasActiveWorkflowDisplay);
     const showScrollToBottom = !this.isAtBottom && displayableMessages.length > 0;
     const controlsDisabled = this.requestIsPending || this.isWritingAnswer || isCompacting;
+    const chatTurns = buildChatTurns(displayableMessages, {
+      isGenerating: Boolean(this.requestIsPending || this.isWritingAnswer || state.activeWorkflowId),
+    });
+    this.latestChatTurns = chatTurns;
+    const navigatorConversationKey = `${state.isTemporaryChat ? 'temp' : (state.activeConversationId ?? 'new')}:${this.conversationEpoch}`;
     const snowfallActive =
       settingsState.snowfallMode === 'always'
         ? true
@@ -1260,6 +1536,15 @@ export class LocalMindApp {
                   {displayableMessages.length > 0 && <div class="bottom-fade"></div>}
                 </div>
               </div>
+              {chatTurns.length >= 2 && (
+                <div class="chat-navigator-layer">
+                  <localmind-chat-navigator
+                    turns={chatTurns}
+                    activeTurnId={this.activeTurnId}
+                    conversationKey={navigatorConversationKey}
+                  ></localmind-chat-navigator>
+                </div>
+              )}
               {displayableMessages.length > 0 && (
                 <div class="scroll-to-bottom-layer">
                   <div

@@ -17,6 +17,7 @@
 - [localmind-compaction-divider](../localmind-message/localmind-compaction-divider)
 - [localmind-message](../localmind-message)
 - [localmind-agent-status](../localmind-agent-status)
+- [localmind-chat-navigator](../localmind-chat-navigator)
 - [localmind-composer](../localmind-composer)
 - [localmind-listen-card](../localmind-listen-card)
 - [localmind-models](../localmind-models)
@@ -34,6 +35,7 @@ graph TD;
   localmind-app --> localmind-compaction-divider
   localmind-app --> localmind-message
   localmind-app --> localmind-agent-status
+  localmind-app --> localmind-chat-navigator
   localmind-app --> localmind-composer
   localmind-app --> localmind-listen-card
   localmind-app --> localmind-models

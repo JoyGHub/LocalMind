@@ -156,6 +156,14 @@
   --lm-scrollbar-thumb: #d4d4d8;
   --lm-scrollbar-thumb-hover: #a1a1aa;
 
+  /* Chat Turn Navigator */
+  --lm-nav-dot: #c5c5cb;
+  --lm-nav-dot-hover: #71717a;
+  --lm-nav-dot-active: #1a1a1a;
+  --lm-nav-popover-bg: #ffffff;
+  --lm-nav-popover-border: #e4e4e7;
+  --lm-nav-rail-pill-bg: rgba(255, 255, 255, 0.86);
+
   /* Media / Map */
   --lm-map-canvas-filter: none;
   --lm-overlay-scrim: rgba(20, 22, 28, 0.78);
@@ -330,6 +338,14 @@
   --lm-selection-text: #ece8e2;
   --lm-scrollbar-thumb: #3c3a3c;
   --lm-scrollbar-thumb-hover: #524f52;
+
+  /* Chat Turn Navigator */
+  --lm-nav-dot: #575450;
+  --lm-nav-dot-hover: #9f9a93;
+  --lm-nav-dot-active: #f0ece6;
+  --lm-nav-popover-bg: #272625;
+  --lm-nav-popover-border: #3b3936;
+  --lm-nav-rail-pill-bg: rgba(30, 29, 28, 0.82);
 
   /* Media / Map */
   --lm-map-canvas-filter: invert(0.92) hue-rotate(180deg) brightness(0.86) contrast(0.92) saturate(0.72);

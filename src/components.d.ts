@@ -6,12 +6,16 @@
  */
 import { HTMLStencilElement, JSXBase } from "@stencil/core/internal";
 import { StatusPart } from "./utils/tool-status";
+import { ChatTurn } from "./utils/chat-turns";
+import { TurnSelectDetail } from "./components/localmind-chat-navigator/localmind-chat-navigator";
 import { CodeExecutionSandboxMode, LocalMindSettings, Message, OllamaModel, ProjectSource, SendMessageShortcut, SnowfallMode, ThinkingLevel, ToolCall, TranscriptionComputeType, TranscriptionDeviceType, UnitSystem } from "./types/interfaces";
 import { MapWidgetData } from "./utils/utility";
 import { OllamaModel as OllamaModel1 } from "./components";
 import { SearchConversationSelection } from "./services/conversation-search.service";
 import { WorkStep } from "./utils/workflow-view";
 export { StatusPart } from "./utils/tool-status";
+export { ChatTurn } from "./utils/chat-turns";
+export { TurnSelectDetail } from "./components/localmind-chat-navigator/localmind-chat-navigator";
 export { CodeExecutionSandboxMode, LocalMindSettings, Message, OllamaModel, ProjectSource, SendMessageShortcut, SnowfallMode, ThinkingLevel, ToolCall, TranscriptionComputeType, TranscriptionDeviceType, UnitSystem } from "./types/interfaces";
 export { MapWidgetData } from "./utils/utility";
 export { OllamaModel as OllamaModel1 } from "./components";
@@ -44,6 +48,11 @@ export namespace Components {
           * Whether the visualizer is actively animating.
          */
         "isActive": boolean;
+    }
+    interface LocalmindChatNavigator {
+        "activeTurnId": string | null;
+        "conversationKey": string;
+        "turns": ChatTurn[];
     }
     interface LocalmindCodeDownload {
         "code": string;
@@ -337,6 +346,10 @@ export interface LocalmindAttachedFilesCustomEvent<T> extends CustomEvent<T> {
     detail: T;
     target: HTMLLocalmindAttachedFilesElement;
 }
+export interface LocalmindChatNavigatorCustomEvent<T> extends CustomEvent<T> {
+    detail: T;
+    target: HTMLLocalmindChatNavigatorElement;
+}
 export interface LocalmindCodeExecutionCustomEvent<T> extends CustomEvent<T> {
     detail: T;
     target: HTMLLocalmindCodeExecutionElement;
@@ -504,6 +517,23 @@ declare global {
     var HTMLLocalmindAudioVisualizerElement: {
         prototype: HTMLLocalmindAudioVisualizerElement;
         new (): HTMLLocalmindAudioVisualizerElement;
+    };
+    interface HTMLLocalmindChatNavigatorElementEventMap {
+        "turnSelectEvent": TurnSelectDetail;
+    }
+    interface HTMLLocalmindChatNavigatorElement extends Components.LocalmindChatNavigator, HTMLStencilElement {
+        addEventListener<K extends keyof HTMLLocalmindChatNavigatorElementEventMap>(type: K, listener: (this: HTMLLocalmindChatNavigatorElement, ev: LocalmindChatNavigatorCustomEvent<HTMLLocalmindChatNavigatorElementEventMap[K]>) => any, options?: boolean | AddEventListenerOptions): void;
+        addEventListener<K extends keyof DocumentEventMap>(type: K, listener: (this: Document, ev: DocumentEventMap[K]) => any, options?: boolean | AddEventListenerOptions): void;
+        addEventListener<K extends keyof HTMLElementEventMap>(type: K, listener: (this: HTMLElement, ev: HTMLElementEventMap[K]) => any, options?: boolean | AddEventListenerOptions): void;
+        addEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | AddEventListenerOptions): void;
+        removeEventListener<K extends keyof HTMLLocalmindChatNavigatorElementEventMap>(type: K, listener: (this: HTMLLocalmindChatNavigatorElement, ev: LocalmindChatNavigatorCustomEvent<HTMLLocalmindChatNavigatorElementEventMap[K]>) => any, options?: boolean | EventListenerOptions): void;
+        removeEventListener<K extends keyof DocumentEventMap>(type: K, listener: (this: Document, ev: DocumentEventMap[K]) => any, options?: boolean | EventListenerOptions): void;
+        removeEventListener<K extends keyof HTMLElementEventMap>(type: K, listener: (this: HTMLElement, ev: HTMLElementEventMap[K]) => any, options?: boolean | EventListenerOptions): void;
+        removeEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | EventListenerOptions): void;
+    }
+    var HTMLLocalmindChatNavigatorElement: {
+        prototype: HTMLLocalmindChatNavigatorElement;
+        new (): HTMLLocalmindChatNavigatorElement;
     };
     interface HTMLLocalmindCodeDownloadElement extends Components.LocalmindCodeDownload, HTMLStencilElement {
     }
@@ -1224,6 +1254,7 @@ declare global {
         "localmind-attached-files": HTMLLocalmindAttachedFilesElement;
         "localmind-attachment-overlay": HTMLLocalmindAttachmentOverlayElement;
         "localmind-audio-visualizer": HTMLLocalmindAudioVisualizerElement;
+        "localmind-chat-navigator": HTMLLocalmindChatNavigatorElement;
         "localmind-code-download": HTMLLocalmindCodeDownloadElement;
         "localmind-code-execution": HTMLLocalmindCodeExecutionElement;
         "localmind-compaction-divider": HTMLLocalmindCompactionDividerElement;
@@ -1309,6 +1340,12 @@ declare namespace LocalJSX {
           * Whether the visualizer is actively animating.
          */
         "isActive"?: boolean;
+    }
+    interface LocalmindChatNavigator {
+        "activeTurnId"?: string | null;
+        "conversationKey"?: string;
+        "onTurnSelectEvent"?: (event: LocalmindChatNavigatorCustomEvent<TurnSelectDetail>) => void;
+        "turns"?: ChatTurn[];
     }
     interface LocalmindCodeDownload {
         "code": string;
@@ -1644,6 +1681,7 @@ declare namespace LocalJSX {
         "localmind-attached-files": LocalmindAttachedFiles;
         "localmind-attachment-overlay": LocalmindAttachmentOverlay;
         "localmind-audio-visualizer": LocalmindAudioVisualizer;
+        "localmind-chat-navigator": LocalmindChatNavigator;
         "localmind-code-download": LocalmindCodeDownload;
         "localmind-code-execution": LocalmindCodeExecution;
         "localmind-compaction-divider": LocalmindCompactionDivider;
@@ -1713,6 +1751,7 @@ declare module "@stencil/core" {
             "localmind-attached-files": LocalJSX.LocalmindAttachedFiles & JSXBase.HTMLAttributes<HTMLLocalmindAttachedFilesElement>;
             "localmind-attachment-overlay": LocalJSX.LocalmindAttachmentOverlay & JSXBase.HTMLAttributes<HTMLLocalmindAttachmentOverlayElement>;
             "localmind-audio-visualizer": LocalJSX.LocalmindAudioVisualizer & JSXBase.HTMLAttributes<HTMLLocalmindAudioVisualizerElement>;
+            "localmind-chat-navigator": LocalJSX.LocalmindChatNavigator & JSXBase.HTMLAttributes<HTMLLocalmindChatNavigatorElement>;
             "localmind-code-download": LocalJSX.LocalmindCodeDownload & JSXBase.HTMLAttributes<HTMLLocalmindCodeDownloadElement>;
             "localmind-code-execution": LocalJSX.LocalmindCodeExecution & JSXBase.HTMLAttributes<HTMLLocalmindCodeExecutionElement>;
             "localmind-compaction-divider": LocalJSX.LocalmindCompactionDivider & JSXBase.HTMLAttributes<HTMLLocalmindCompactionDividerElement>;

@@ -303,6 +303,13 @@ pre[class*='language-'] {
   pointer-events: none;
 }
 
+.chat-navigator-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 62;
+}
+
 .scroll-to-bottom-layer {
   position: absolute;
   inset: 0;
