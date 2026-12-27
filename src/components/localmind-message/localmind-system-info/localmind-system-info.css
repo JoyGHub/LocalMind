@@ -1,0 +1,95 @@
+:host {
+  display: block;
+}
+
+.system-info-card {
+  border: 1px solid var(--lm-settings-card-border);
+  border-radius: 8px;
+  background: var(--lm-settings-nested-bg);
+  padding: 10px 12px;
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  color: var(--lm-text-secondary);
+  max-height: 360px;
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--lm-scrollbar-thumb) transparent;
+}
+
+.system-info-card.is-error {
+  border-color: var(--lm-status-danger-border);
+  background: var(--lm-status-danger-bg);
+}
+
+.system-info-error {
+  margin: 0;
+  color: var(--lm-status-danger-text);
+}
+
+.system-info-section {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--lm-settings-divider);
+}
+
+.system-info-section.is-first {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: none;
+}
+
+.system-info-section-title {
+  margin-bottom: 5px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--lm-text-muted);
+  letter-spacing: 0.01em;
+}
+
+.system-info-grid {
+  display: grid;
+  grid-template-columns: minmax(88px, auto) minmax(0, 1fr);
+  column-gap: 14px;
+  row-gap: 4px;
+  margin: 0;
+}
+
+.system-info-row {
+  display: contents;
+}
+
+.system-info-label {
+  margin: 0;
+  color: var(--lm-text-muted);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.system-info-value {
+  margin: 0;
+  color: var(--lm-text-primary);
+  overflow-wrap: anywhere;
+}
+
+.system-info-value.is-code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace;
+  font-size: 0.78rem;
+}
+
+.system-info-preview {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--lm-settings-card-border);
+  background: var(--lm-settings-recessed-bg);
+  color: var(--lm-text-primary);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace;
+  font-size: 0.775rem;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 220px;
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--lm-scrollbar-thumb) transparent;
+}

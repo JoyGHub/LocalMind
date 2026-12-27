@@ -248,7 +248,7 @@ main {
   overflow-y: auto;
   overflow-x: hidden;
   padding-top: 72px;
-  padding-bottom: 48px;
+  padding-bottom: 16px;
   margin-bottom: 162px;
   scrollbar-width: thin;
   scrollbar-color: var(--lm-scrollbar-thumb) transparent;

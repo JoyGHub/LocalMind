@@ -211,6 +211,16 @@ export class LocalMindWorkSummary {
       if (hasInspectDetails) {
         detailContent = <localmind-file-inspection resultMessage={step.resultMessage}></localmind-file-inspection>;
       }
+    } else if (toolName === 'get_system_info') {
+      const hasSystemInfoDetails = Boolean(
+        step.resultMessage &&
+          parsedResult &&
+          typeof parsedResult === 'object' &&
+          (parsedResult as Record<string, unknown>).running !== true,
+      );
+      if (hasSystemInfoDetails) {
+        detailContent = <localmind-system-info resultMessage={step.resultMessage}></localmind-system-info>;
+      }
     } else if (toolName === 'execute_code') {
       detailContent = (
         <localmind-code-execution

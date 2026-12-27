@@ -353,6 +353,9 @@ export namespace Components {
     interface LocalmindSplash {
         "isReady": boolean;
     }
+    interface LocalmindSystemInfo {
+        "resultMessage"?: Message;
+    }
     interface LocalmindToolApprovalCard {
         "assistantMessage"?: Message;
         "call": ToolCall;
@@ -1465,6 +1468,12 @@ declare global {
         prototype: HTMLLocalmindSplashElement;
         new (): HTMLLocalmindSplashElement;
     };
+    interface HTMLLocalmindSystemInfoElement extends Components.LocalmindSystemInfo, HTMLStencilElement {
+    }
+    var HTMLLocalmindSystemInfoElement: {
+        prototype: HTMLLocalmindSystemInfoElement;
+        new (): HTMLLocalmindSystemInfoElement;
+    };
     interface HTMLLocalmindToolApprovalCardElementEventMap {
         "toolApprovalDecided": {
     assistantMessageId: string;
@@ -1627,6 +1636,7 @@ declare global {
         "localmind-sidebar": HTMLLocalmindSidebarElement;
         "localmind-snowfall": HTMLLocalmindSnowfallElement;
         "localmind-splash": HTMLLocalmindSplashElement;
+        "localmind-system-info": HTMLLocalmindSystemInfoElement;
         "localmind-tool-approval-card": HTMLLocalmindToolApprovalCardElement;
         "localmind-user-message-edit": HTMLLocalmindUserMessageEditElement;
         "localmind-welcome": HTMLLocalmindWelcomeElement;
@@ -2025,6 +2035,9 @@ declare namespace LocalJSX {
     interface LocalmindSplash {
         "isReady"?: boolean;
     }
+    interface LocalmindSystemInfo {
+        "resultMessage"?: Message;
+    }
     interface LocalmindToolApprovalCard {
         "assistantMessage"?: Message;
         "call": ToolCall;
@@ -2149,6 +2162,7 @@ declare namespace LocalJSX {
         "localmind-sidebar": LocalmindSidebar;
         "localmind-snowfall": LocalmindSnowfall;
         "localmind-splash": LocalmindSplash;
+        "localmind-system-info": LocalmindSystemInfo;
         "localmind-tool-approval-card": LocalmindToolApprovalCard;
         "localmind-user-message-edit": LocalmindUserMessageEdit;
         "localmind-welcome": LocalmindWelcome;
@@ -2231,6 +2245,7 @@ declare module "@stencil/core" {
             "localmind-sidebar": LocalJSX.LocalmindSidebar & JSXBase.HTMLAttributes<HTMLLocalmindSidebarElement>;
             "localmind-snowfall": LocalJSX.LocalmindSnowfall & JSXBase.HTMLAttributes<HTMLLocalmindSnowfallElement>;
             "localmind-splash": LocalJSX.LocalmindSplash & JSXBase.HTMLAttributes<HTMLLocalmindSplashElement>;
+            "localmind-system-info": LocalJSX.LocalmindSystemInfo & JSXBase.HTMLAttributes<HTMLLocalmindSystemInfoElement>;
             "localmind-tool-approval-card": LocalJSX.LocalmindToolApprovalCard & JSXBase.HTMLAttributes<HTMLLocalmindToolApprovalCardElement>;
             "localmind-user-message-edit": LocalJSX.LocalmindUserMessageEdit & JSXBase.HTMLAttributes<HTMLLocalmindUserMessageEditElement>;
             "localmind-welcome": LocalJSX.LocalmindWelcome & JSXBase.HTMLAttributes<HTMLLocalmindWelcomeElement>;
