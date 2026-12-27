@@ -7,7 +7,7 @@ Guidelines for AI coding agents working in **LocalMind** (`D:/Projects/LocalMind
 LocalMind is a local-first AI chat application with three runtime layers:
 
 1. **StencilJS frontend (`src/`)**: Stencil 4 SPA, Shoelace Web Components, `@stencil/store`, Dexie/IndexedDB persistence, warm-neutral Light/Dark/System theme engine, collapsed agent activity summary (`localmind-work-summary` + `localmind-agent-status`), live context-window meter and compaction, conversation search modal, Ollama Cloud usage/pricing indicators, Markdown chat export, inline message editing, Browser WASM code execution sandbox (Pyodide / Web Worker), image generation/upscaling, TTS/STT, and map/diagram results.
-2. **LLM and media Flask API (`backend/llm_api.py`)**: Binds to `http://127.0.0.1:5000`, proxies Ollama chat/model/catalog/cloud operations, exposes server-side secrets management, executes tool backends, and mounts file analysis, image generation, upscaler, and SearXNG blueprints.
+2. **LLM and media Flask API (`backend/llm_api.py`)**: Binds to `http://127.0.0.1:5000`, proxies Ollama chat/model/catalog/cloud operations, exposes server-side secrets management, executes tool backends, and mounts file analysis, PDF generation, image generation, upscaler, and SearXNG blueprints.
 3. **Speech FastAPI service (`backend/tts_api.py`)**: Binds to `http://127.0.0.1:8000`, provides Piper TTS and faster-whisper STT.
 
 Ollama must be running for local model discovery and chat inference. `npm run start` invokes `scripts/start.mjs`, which generates a per-session `LOCALMIND_API_TOKEN`, writes gitignored `src/assets/runtime-config.js` (`0o600`), cleans it up on exit, and launches the UI, LLM API, and TTS API together via `concurrently`.
@@ -53,6 +53,7 @@ backend.test_media
 backend.test_ocr
 backend.test_ollama_catalog
 backend.test_open_explorer
+backend.test_pdf_gen
 backend.test_resource_limits
 backend.test_reverse_image_search
 backend.test_searxng
@@ -95,6 +96,7 @@ src/
 │   │   ├── localmind-math-plot-card/ & localmind-fullscreen-math-plot/
 │   │   ├── localmind-message-actions/, -stats/
 │   │   ├── localmind-package-install-approval/
+│   │   ├── localmind-pdf-card/ & localmind-fullscreen-pdf/
 │   │   ├── localmind-question-card/
 │   │   ├── localmind-tool-approval-card/
 │   │   ├── localmind-user-message-edit/
@@ -176,7 +178,7 @@ Tool definitions live in `src/services/tools/`; registration, cloud restrictions
 | `calculator`                      | Evaluate math expressions with `mathjs`                                      |
 | `convert_units`                   | Convert supported units and temperatures                                     |
 | `convert_timestamp_to_date`       | Convert Unix milliseconds to an IANA-timezone date/time                      |
-| `generate_pdf_report`             | Generate a structured, themed PDF report                                     |
+| `generate_pdf`                    | Generate native vector PDFs (blank, Markdown, or custom HTML+CSS) via headless Chromium |
 | `render_diagram`                  | Render a Mermaid diagram attachment                                          |
 | `render_chart`                    | Render an interactive chart attachment                                       |
 | `plot_math`                       | Plot mathematical expressions interactively                                  |
@@ -209,6 +211,7 @@ Tool definitions live in `src/services/tools/`; registration, cloud restrictions
 - `reverse_image_search`: requires `serpapiEnabled` and a configured SerpApi key (in settings or `secretsService`).
 - `get_user_latitude_and_longitude`: requires `geolocationEnabled`.
 - `render_widget`: requires `interactiveWidgetsEnabled`.
+- `generate_pdf`: requires `pdfGenerationEnabled`.
 - `execute_code`: requires `codeExecutionEnabled`.
 - `install_code_module`: requires `codeExecutionEnabled && allowPackageInstall && codeExecutionSandboxMode !== 'wasm'`.
 - `CLOUD_LOCAL_RESTRICTED_TOOLS` (omitted for Ollama Cloud models when `blockLocalToolsOnCloud` is enabled): `add_memory`, `update_memory`, `delete_memory`, `search_memories`, `get_all_memories`, `get_system_info`, `inspect_file`, `read_document`, `search_document`, `query_tabular_data`, `transcribe_media`, `extract_video_frames`, `extract_image_text`.
@@ -263,6 +266,7 @@ backend/
 ├── tts_api.py                # FastAPI TTS/STT app
 ├── whisper_stt.py            # faster-whisper manager
 ├── files/                    # File storage, inspector, readers, search, tabular SQL, media, blueprint
+├── pdf_gen/                  # Headless Chromium CDP vector PDF engine, browser detection, blueprint
 ├── searxng/                  # Local SearXNG installer/process manager blueprint
 ├── image_gen/                # stable-diffusion.cpp installer/model/generator blueprint
 ├── upscaler/                 # Upscayl-NCNN installer/model/runner blueprint
@@ -291,6 +295,7 @@ else:
   - Local & geo: `POST /api/tools/get_system_info`, `POST /api/tools/search_nearby_places`, `POST /api/tools/search_place_by_query`
 - Blueprints:
   - Files (`/api/files`): `/upload`, `/<filename>` (`GET`, `DELETE`), `/delete`
+  - PDF gen (`/api/pdf`): `/status`, `/generate`
   - SearXNG (`/api/searxng`): `/status`, `/install` (`POST`, `DELETE`), `/start`, `/stop`
   - Image gen (`/api/image-gen`): `/generate`, `/generate/cancel`, `/images/<filename>` (`GET`, `DELETE`), `/images/delete`, `/status`, `/storage`, `/storage/move`, `/install` (`POST`, `DELETE`), `/models` (`GET`, `DELETE`), `/models/<model_id>/download`, `/models/<model_id>` (`DELETE`)
   - Upscaler (`/api/upscale`): `/status`, `/install` (`POST`, `DELETE`), `/models`, `/models/<model_id>/download`, `/models/<model_id>` (`DELETE`), `/upload`, `/uploads/<filename>` (`GET`, `DELETE`), `/images/<filename>` (`GET`, `DELETE`), `/files/delete`, `/run`, `/run/cancel`
