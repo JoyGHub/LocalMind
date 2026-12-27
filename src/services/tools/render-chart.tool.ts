@@ -54,6 +54,30 @@ const VALID_VALUE_FORMATS = new Set<ChartValueFormat>(['number', 'currency', 'pe
 const MAX_POINTS_PER_SERIES = 5000;
 const MAX_HEATMAP_DIM = 40;
 
+function parseJsonIfString(raw: unknown): unknown {
+  if (typeof raw !== 'string') return raw;
+  const trimmed = raw.trim();
+  if (!trimmed || (trimmed[0] !== '[' && trimmed[0] !== '{')) return raw;
+  try {
+    return JSON.parse(trimmed);
+  } catch {
+    return raw;
+  }
+}
+
+function asArray(raw: unknown): unknown[] | undefined {
+  const parsed = parseJsonIfString(raw);
+  return Array.isArray(parsed) ? parsed : undefined;
+}
+
+function asRecord(raw: unknown): Record<string, unknown> | undefined {
+  const parsed = parseJsonIfString(raw);
+  if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+    return parsed as Record<string, unknown>;
+  }
+  return undefined;
+}
+
 function toFiniteNumber(val: unknown): number | null {
   if (typeof val === 'number' && Number.isFinite(val)) return val;
   if (typeof val === 'string' && val.trim() !== '') {
@@ -87,9 +111,10 @@ function normalizeChartType(raw: unknown): ChartType | null {
 }
 
 function normalizeReferenceLines(raw: unknown): ChartReferenceLine[] | undefined {
-  if (!Array.isArray(raw)) return undefined;
+  const arr = asArray(raw);
+  if (!arr) return undefined;
   const result: ChartReferenceLine[] = [];
-  for (const item of raw) {
+  for (const item of arr) {
     if (!item || typeof item !== 'object') continue;
     const obj = item as Record<string, unknown>;
     const axis = obj.axis === 'x' || obj.axis === 'y' || obj.axis === 'y2' ? obj.axis : 'y';
@@ -129,6 +154,7 @@ function normalizeTabularRows(
   const allKeys = Array.from(new Set(objects.flatMap(o => Object.keys(o))));
   const chosenX =
     (xField && allKeys.includes(xField) ? xField : undefined) ||
+    allKeys.find(k => objects.some(o => typeof o[k] === 'string' && toFiniteNumber(o[k]) === null)) ||
     allKeys.find(k => objects.some(o => typeof o[k] === 'string')) ||
     allKeys[0];
 
@@ -280,13 +306,36 @@ export const renderChartTool: ToolDefinition = {
       },
       series: {
         type: 'array',
-        items: { type: 'object' },
+        items: {
+          type: 'object',
+          properties: {
+            name: { type: 'string', description: 'Series label shown in legend and tooltips.' },
+            data: {
+              type: 'array',
+              items: { type: 'number' },
+              description: 'Numeric values aligned with `categories` (use null for missing gaps).',
+            },
+            type: {
+              type: 'string',
+              enum: ['bar', 'line', 'area'],
+              description: 'Per-series type override for combo charts.',
+            },
+            y_axis: {
+              type: 'string',
+              enum: ['left', 'right'],
+              description: 'Y-axis assignment (default "left").',
+            },
+            color: { type: 'string', description: 'Optional hex color override (e.g. "#3b82f6").' },
+            dashed: { type: 'boolean', description: 'Render line series with a dashed stroke.' },
+          },
+          required: ['name', 'data'],
+        },
         description:
           'Data series for bar/horizontal_bar/line/area/combo/radar: [{ name, data: [number|null, ...], type?: "bar"|"line"|"area", y_axis?: "left"|"right", color?: "#hex", dashed?: boolean }].',
       },
       rows: {
         type: 'array',
-        items: { type: 'object' },
+        items: { type: 'object', additionalProperties: true },
         description:
           'Optional tabular row objects (e.g., straight from query_tabular_data) such as [{ month: "Jan", revenue: 120, profit: 30 }]. Pair with optional x_field and y_fields.',
       },
@@ -301,22 +350,68 @@ export const renderChartTool: ToolDefinition = {
       },
       slices: {
         type: 'array',
-        items: { type: 'object' },
+        items: {
+          type: 'object',
+          properties: {
+            label: { type: 'string', description: 'Segment label.' },
+            value: { type: 'number', description: 'Non-negative numeric value.' },
+            color: { type: 'string', description: 'Optional hex color override.' },
+          },
+          required: ['label', 'value'],
+        },
         description: 'Segments for pie, donut, or funnel charts: [{ label, value, color? }].',
       },
       scatter_series: {
         type: 'array',
-        items: { type: 'object' },
+        items: {
+          type: 'object',
+          properties: {
+            name: { type: 'string', description: 'Series label.' },
+            points: {
+              type: 'array',
+              items: {
+                type: 'object',
+                properties: {
+                  x: { type: 'number', description: 'X coordinate.' },
+                  y: { type: 'number', description: 'Y coordinate.' },
+                  size: { type: 'number', description: 'Optional bubble size value.' },
+                  label: { type: 'string', description: 'Optional point label.' },
+                },
+                required: ['x', 'y'],
+              },
+              description: 'Array of { x, y, size?, label? } points.',
+            },
+            color: { type: 'string', description: 'Optional hex color override.' },
+          },
+          required: ['name', 'points'],
+        },
         description: 'Series for scatter or bubble plots: [{ name, points: [{ x, y, size?, label? }], color? }].',
       },
       points: {
         type: 'array',
-        items: { type: 'object' },
+        items: {
+          type: 'object',
+          properties: {
+            x: { type: 'number', description: 'X coordinate.' },
+            y: { type: 'number', description: 'Y coordinate.' },
+            size: { type: 'number', description: 'Optional bubble size value.' },
+            label: { type: 'string', description: 'Optional point label.' },
+          },
+          required: ['x', 'y'],
+        },
         description: 'Convenience shorthand for single-series scatter/bubble plots: [{ x, y, size?, label? }].',
       },
       histogram_series: {
         type: 'array',
-        items: { type: 'object' },
+        items: {
+          type: 'object',
+          properties: {
+            name: { type: 'string', description: 'Distribution label.' },
+            values: { type: 'array', items: { type: 'number' }, description: 'Raw numeric sample values.' },
+            color: { type: 'string', description: 'Optional hex color override.' },
+          },
+          required: ['name', 'values'],
+        },
         description: 'Raw numeric sample series for histograms: [{ name, values: number[], color? }].',
       },
       values: {
@@ -326,17 +421,59 @@ export const renderChartTool: ToolDefinition = {
       },
       boxplot_groups: {
         type: 'array',
-        items: { type: 'object' },
+        items: {
+          type: 'object',
+          properties: {
+            label: { type: 'string', description: 'Group label.' },
+            values: { type: 'array', items: { type: 'number' }, description: 'Raw numeric sample values.' },
+            stats: {
+              type: 'object',
+              properties: {
+                min: { type: 'number' },
+                q1: { type: 'number' },
+                median: { type: 'number' },
+                q3: { type: 'number' },
+                max: { type: 'number' },
+                mean: { type: 'number' },
+                outliers: { type: 'array', items: { type: 'number' } },
+              },
+              required: ['min', 'q1', 'median', 'q3', 'max'],
+              description: 'Optional precomputed 5-number summary instead of raw `values`.',
+            },
+            color: { type: 'string', description: 'Optional hex color override.' },
+          },
+          required: ['label'],
+        },
         description:
           'Groups for boxplot: [{ label, values?: number[], stats?: { min, q1, median, q3, max, mean?, outliers? }, color? }].',
       },
       heatmap: {
         type: 'object',
+        properties: {
+          x_labels: { type: 'array', items: { type: 'string' }, description: 'Column labels.' },
+          y_labels: { type: 'array', items: { type: 'string' }, description: 'Row labels.' },
+          values: {
+            type: 'array',
+            items: { type: 'array', items: { type: 'number' } },
+            description: '2D numeric matrix indexed as values[row][col].',
+          },
+          min: { type: 'number', description: 'Optional color scale minimum.' },
+          max: { type: 'number', description: 'Optional color scale maximum.' },
+        },
+        required: ['x_labels', 'y_labels', 'values'],
         description: 'Matrix payload for heatmap: { x_labels: string[], y_labels: string[], values: (number|null)[][], min?, max? }.',
       },
       waterfall_items: {
         type: 'array',
-        items: { type: 'object' },
+        items: {
+          type: 'object',
+          properties: {
+            label: { type: 'string', description: 'Step label.' },
+            value: { type: 'number', description: 'Numeric delta (or explicit total/subtotal).' },
+            kind: { type: 'string', enum: ['delta', 'subtotal', 'total'], description: 'Step type (default "delta").' },
+          },
+          required: ['label'],
+        },
         description:
           'Steps for waterfall bridge chart: [{ label, value?, kind?: "delta"|"subtotal"|"total" }]. Subtotals/totals auto-compute from running sum when value is omitted.',
       },
@@ -415,7 +552,16 @@ export const renderChartTool: ToolDefinition = {
       },
       reference_lines: {
         type: 'array',
-        items: { type: 'object' },
+        items: {
+          type: 'object',
+          properties: {
+            axis: { type: 'string', enum: ['x', 'y', 'y2'], description: 'Target axis (default "y").' },
+            value: { type: 'number', description: 'Threshold value along the axis.' },
+            label: { type: 'string', description: 'Optional annotation label.' },
+            color: { type: 'string', description: 'Optional hex color override.' },
+          },
+          required: ['value'],
+        },
         description: 'Optional threshold/benchmark reference lines: [{ axis: "x"|"y"|"y2", value, label?, color? }].',
       },
       source_note: {
@@ -425,17 +571,24 @@ export const renderChartTool: ToolDefinition = {
     },
     required: ['chart_type', 'title'],
   },
-  execute: async (args: RenderChartArgs) => {
+  execute: async (rawArgs: RenderChartArgs) => {
+    const args = (asRecord(rawArgs) ?? rawArgs ?? {}) as RenderChartArgs & Record<string, unknown>;
     const title = typeof args?.title === 'string' ? args.title.trim() : '';
     if (!title) {
       return { error: 'A chart title is required.' };
     }
 
-    const rawType = typeof args?.chart_type === 'string' ? args.chart_type.trim().toLowerCase() : '';
+    const rawTypeCandidate = args?.chart_type ?? args?.chartType ?? args?.type;
+    const rawType = typeof rawTypeCandidate === 'string' ? rawTypeCandidate.trim().toLowerCase() : '';
+    if (!rawType) {
+      return {
+        error: `Missing required parameter "chart_type". Choose one of: ${Array.from(VALID_CHART_TYPES).join(', ')}.`,
+      };
+    }
     const chartType = normalizeChartType(rawType);
     if (!chartType) {
       return {
-        error: `Unsupported chart_type "${args?.chart_type}". Choose one of: ${Array.from(VALID_CHART_TYPES).join(', ')}.`,
+        error: `Unsupported chart_type "${String(rawTypeCandidate)}". Choose one of: ${Array.from(VALID_CHART_TYPES).join(', ')}.`,
       };
     }
 
@@ -468,9 +621,30 @@ export const renderChartTool: ToolDefinition = {
     const sourceNote =
       typeof args?.source_note === 'string' && args.source_note.trim() ? args.source_note.trim() : undefined;
 
-    const tabular = Array.isArray(args?.rows) && args.rows.length > 0
-      ? normalizeTabularRows(args.rows, args.x_field, args.y_fields)
-      : null;
+    const dataObj = asRecord(args?.data);
+    const dataArr = asArray(args?.data);
+    const rawCategories =
+      asArray(args?.categories) ??
+      asArray(args?.labels) ??
+      asArray(dataObj?.categories) ??
+      asArray(dataObj?.labels);
+    const rawSeries =
+      asArray(args?.series) ??
+      asArray(args?.datasets) ??
+      asArray(dataObj?.series) ??
+      asArray(dataObj?.datasets);
+    const rawValues = asArray(args?.values) ?? asArray(dataObj?.values);
+    const rawRows =
+      asArray(args?.rows) ??
+      (dataArr && dataArr.some(item => item && typeof item === 'object' && !Array.isArray(item))
+        ? dataArr
+        : undefined);
+    const rawYFields = asArray(args?.y_fields)?.map(v => String(v));
+
+    const tabular =
+      rawRows && rawRows.length > 0
+        ? normalizeTabularRows(rawRows, typeof args?.x_field === 'string' ? args.x_field : undefined, rawYFields)
+        : null;
 
     const baseAttachment: ChartAttachment = {
       type: 'chart',
@@ -502,28 +676,45 @@ export const renderChartTool: ToolDefinition = {
     // Validate & normalize data by chart family
     if (chartType === 'pie' || chartType === 'donut' || chartType === 'funnel') {
       let slices: ChartSlice[] = [];
-      if (Array.isArray(args?.slices) && args.slices.length > 0) {
-        slices = args.slices
-          .map(s => {
-            const label = String(s?.label ?? s?.name ?? '').trim();
-            const val = toFiniteNumber(s?.value);
+      const rawSlices = asArray(args?.slices);
+      if (rawSlices && rawSlices.length > 0) {
+        slices = rawSlices
+          .map(item => {
+            const s = asRecord(item);
+            if (!s) return null;
+            const label = String(s.label ?? s.name ?? s.category ?? '').trim();
+            const val = toFiniteNumber(s.value ?? s.count ?? s.y);
             if (!label || val === null || val < 0) return null;
             return {
               label,
               value: val,
-              ...(typeof s?.color === 'string' && s.color.trim() ? { color: s.color.trim() } : {}),
+              ...(typeof s.color === 'string' && s.color.trim() ? { color: s.color.trim() } : {}),
             };
           })
           .filter((s): s is ChartSlice => s !== null);
       } else if (tabular && tabular.slices.length > 0) {
         slices = tabular.slices.filter(s => s.value >= 0);
-      } else if (Array.isArray(args?.categories) && Array.isArray(args?.series) && args.series[0]?.data) {
-        slices = args.categories
-          .map((cat, idx) => {
-            const val = toFiniteNumber(args.series![0].data?.[idx]);
-            return val !== null && val >= 0 ? { label: String(cat), value: val } : null;
-          })
-          .filter((s): s is ChartSlice => s !== null);
+      } else if (rawCategories && rawSeries && rawSeries.length > 0) {
+        const firstSeries = asRecord(rawSeries[0]);
+        const firstData = asArray(firstSeries?.data) ?? asArray(firstSeries?.values);
+        if (firstData) {
+          slices = rawCategories
+            .map((cat, idx) => {
+              const val = toFiniteNumber(firstData[idx]);
+              return val !== null && val >= 0 ? { label: String(cat), value: val } : null;
+            })
+            .filter((s): s is ChartSlice => s !== null);
+        }
+      } else if (rawCategories) {
+        const numericArr = rawValues ?? (dataArr && dataArr.some(v => toFiniteNumber(v) !== null) ? dataArr : undefined);
+        if (numericArr) {
+          slices = rawCategories
+            .map((cat, idx) => {
+              const val = toFiniteNumber(numericArr[idx]);
+              return val !== null && val >= 0 ? { label: String(cat), value: val } : null;
+            })
+            .filter((s): s is ChartSlice => s !== null);
+        }
       }
 
       if (slices.length === 0) {
@@ -539,12 +730,20 @@ export const renderChartTool: ToolDefinition = {
       baseAttachment.slices = slices.slice(0, 40);
     } else if (chartType === 'scatter' || chartType === 'bubble') {
       const scatterSeries: ChartScatterSeries[] = [];
-      if (Array.isArray(args?.scatter_series) && args.scatter_series.length > 0) {
-        for (let i = 0; i < args.scatter_series.length; i++) {
-          const s = args.scatter_series[i];
-          const pts: ChartScatterPoint[] = (Array.isArray(s?.points) ? s.points : [])
+      const rawScatterSeries = asArray(args?.scatter_series);
+      const rawPoints =
+        asArray(args?.points) ??
+        (dataArr && dataArr.some(p => p && typeof p === 'object' && ('x' in (p as object) || 'y' in (p as object)))
+          ? dataArr
+          : undefined);
+      if (rawScatterSeries && rawScatterSeries.length > 0) {
+        for (let i = 0; i < rawScatterSeries.length; i++) {
+          const s = asRecord(rawScatterSeries[i]);
+          const sPoints = asArray(s?.points) ?? asArray(s?.data) ?? [];
+          const pts: ChartScatterPoint[] = sPoints
             .slice(0, MAX_POINTS_PER_SERIES)
-            .map(p => {
+            .map(rawPt => {
+              const p = asRecord(rawPt);
               const x = toFiniteNumber(p?.x);
               const y = toFiniteNumber(p?.y);
               if (x === null || y === null) return null;
@@ -554,17 +753,19 @@ export const renderChartTool: ToolDefinition = {
             })
             .filter((p): p is ChartScatterPoint => p !== null);
           if (pts.length > 0) {
+            const rawName = s?.name ?? s?.label;
             scatterSeries.push({
-              name: typeof s?.name === 'string' && s.name.trim() ? s.name.trim() : `Series ${i + 1}`,
+              name: typeof rawName === 'string' && rawName.trim() ? rawName.trim() : `Series ${i + 1}`,
               points: pts,
               ...(typeof s?.color === 'string' && s.color.trim() ? { color: s.color.trim() } : {}),
             });
           }
         }
-      } else if (Array.isArray(args?.points) && args.points.length > 0) {
-        const pts: ChartScatterPoint[] = args.points
+      } else if (rawPoints && rawPoints.length > 0) {
+        const pts: ChartScatterPoint[] = rawPoints
           .slice(0, MAX_POINTS_PER_SERIES)
-          .map(p => {
+          .map(rawPt => {
+            const p = asRecord(rawPt);
             const x = toFiniteNumber(p?.x);
             const y = toFiniteNumber(p?.y);
             if (x === null || y === null) return null;
@@ -588,39 +789,45 @@ export const renderChartTool: ToolDefinition = {
       baseAttachment.scatterSeries = scatterSeries;
     } else if (chartType === 'histogram') {
       const histogramSeries: ChartHistogramSeries[] = [];
-      if (Array.isArray(args?.histogram_series) && args.histogram_series.length > 0) {
-        for (let i = 0; i < args.histogram_series.length; i++) {
-          const s = args.histogram_series[i];
-          const vals = (Array.isArray(s?.values) ? s.values : [])
+      const rawHistogramSeries = asArray(args?.histogram_series);
+      const numericFallback = rawValues ?? (dataArr && dataArr.some(v => toFiniteNumber(v) !== null) ? dataArr : undefined);
+      if (rawHistogramSeries && rawHistogramSeries.length > 0) {
+        for (let i = 0; i < rawHistogramSeries.length; i++) {
+          const s = asRecord(rawHistogramSeries[i]);
+          const rawVals = asArray(s?.values) ?? asArray(s?.data) ?? [];
+          const vals = rawVals
             .slice(0, MAX_POINTS_PER_SERIES)
             .map(toFiniteNumber)
             .filter((v): v is number => v !== null);
           if (vals.length > 0) {
+            const rawName = s?.name ?? s?.label;
             histogramSeries.push({
-              name: typeof s?.name === 'string' && s.name.trim() ? s.name.trim() : `Distribution ${i + 1}`,
+              name: typeof rawName === 'string' && rawName.trim() ? rawName.trim() : `Distribution ${i + 1}`,
               values: vals,
               ...(typeof s?.color === 'string' && s.color.trim() ? { color: s.color.trim() } : {}),
             });
           }
         }
-      } else if (Array.isArray(args?.values) && args.values.length > 0) {
-        const vals = args.values
+      } else if (numericFallback && numericFallback.length > 0) {
+        const vals = numericFallback
           .slice(0, MAX_POINTS_PER_SERIES)
           .map(toFiniteNumber)
           .filter((v): v is number => v !== null);
         if (vals.length > 0) {
           histogramSeries.push({ name: xLabel || title, values: vals });
         }
-      } else if (Array.isArray(args?.series) && args.series.length > 0) {
-        for (let i = 0; i < args.series.length; i++) {
-          const s = args.series[i];
-          const vals = (Array.isArray(s?.data) ? s.data : [])
+      } else if (rawSeries && rawSeries.length > 0) {
+        for (let i = 0; i < rawSeries.length; i++) {
+          const s = asRecord(rawSeries[i]);
+          const rawVals = asArray(s?.data) ?? asArray(s?.values) ?? [];
+          const vals = rawVals
             .slice(0, MAX_POINTS_PER_SERIES)
             .map(toFiniteNumber)
             .filter((v): v is number => v !== null);
           if (vals.length > 0) {
+            const rawName = s?.name ?? s?.label;
             histogramSeries.push({
-              name: typeof s?.name === 'string' && s.name.trim() ? s.name.trim() : `Distribution ${i + 1}`,
+              name: typeof rawName === 'string' && rawName.trim() ? rawName.trim() : `Distribution ${i + 1}`,
               values: vals,
               ...(typeof s?.color === 'string' && s.color.trim() ? { color: s.color.trim() } : {}),
             });
@@ -636,13 +843,21 @@ export const renderChartTool: ToolDefinition = {
       baseAttachment.histogramSeries = histogramSeries;
     } else if (chartType === 'boxplot') {
       const groups: ChartBoxplotGroup[] = [];
-      const rawGroups = Array.isArray(args?.boxplot_groups) ? args.boxplot_groups : [];
+      const rawGroups =
+        asArray(args?.boxplot_groups) ??
+        asArray(args?.groups) ??
+        (dataArr && dataArr.some(g => g && typeof g === 'object' && ('values' in (g as object) || 'stats' in (g as object)))
+          ? dataArr
+          : []);
       for (let i = 0; i < rawGroups.length; i++) {
-        const g = rawGroups[i];
-        const label = String(g?.label ?? g?.name ?? `Group ${i + 1}`).trim() || `Group ${i + 1}`;
-        const color = typeof g?.color === 'string' && g.color.trim() ? g.color.trim() : undefined;
-        if (Array.isArray(g?.values) && g.values.length > 0) {
-          const clean = g.values
+        const g = asRecord(rawGroups[i]);
+        if (!g) continue;
+        const label = String(g.label ?? g.name ?? `Group ${i + 1}`).trim() || `Group ${i + 1}`;
+        const color = typeof g.color === 'string' && g.color.trim() ? g.color.trim() : undefined;
+        const gValues = asArray(g.values) ?? asArray(g.data);
+        const gStats = asRecord(g.stats);
+        if (gValues && gValues.length > 0) {
+          const clean = gValues
             .slice(0, MAX_POINTS_PER_SERIES)
             .map(toFiniteNumber)
             .filter((v): v is number => v !== null);
@@ -650,16 +865,17 @@ export const renderChartTool: ToolDefinition = {
           if (stats) {
             groups.push({ label, stats, ...(color ? { color } : {}) });
           }
-        } else if (g?.stats && typeof g.stats === 'object') {
-          const min = toFiniteNumber(g.stats.min);
-          const q1 = toFiniteNumber(g.stats.q1);
-          const median = toFiniteNumber(g.stats.median);
-          const q3 = toFiniteNumber(g.stats.q3);
-          const max = toFiniteNumber(g.stats.max);
+        } else if (gStats) {
+          const min = toFiniteNumber(gStats.min);
+          const q1 = toFiniteNumber(gStats.q1);
+          const median = toFiniteNumber(gStats.median);
+          const q3 = toFiniteNumber(gStats.q3);
+          const max = toFiniteNumber(gStats.max);
           if (min !== null && q1 !== null && median !== null && q3 !== null && max !== null) {
-            const mean = toFiniteNumber(g.stats.mean) ?? undefined;
-            const outliers = Array.isArray(g.stats.outliers)
-              ? g.stats.outliers.map(toFiniteNumber).filter((v): v is number => v !== null)
+            const mean = toFiniteNumber(gStats.mean) ?? undefined;
+            const rawOutliers = asArray(gStats.outliers);
+            const outliers = rawOutliers
+              ? rawOutliers.map(toFiniteNumber).filter((v): v is number => v !== null)
               : undefined;
             groups.push({
               label,
@@ -686,10 +902,10 @@ export const renderChartTool: ToolDefinition = {
       }
       baseAttachment.boxplotGroups = groups;
     } else if (chartType === 'heatmap') {
-      const hm = args?.heatmap;
-      const xLabels = Array.isArray(hm?.x_labels) ? hm.x_labels.map(v => String(v)) : [];
-      const yLabels = Array.isArray(hm?.y_labels) ? hm.y_labels.map(v => String(v)) : [];
-      const rawMatrix = Array.isArray(hm?.values) ? hm.values : [];
+      const hm = asRecord(args?.heatmap) ?? dataObj;
+      const xLabels = (asArray(hm?.x_labels) ?? asArray(hm?.xLabels) ?? []).map(v => String(v));
+      const yLabels = (asArray(hm?.y_labels) ?? asArray(hm?.yLabels) ?? []).map(v => String(v));
+      const rawMatrix = asArray(hm?.values) ?? asArray(hm?.matrix) ?? asArray(hm?.data) ?? [];
 
       if (xLabels.length === 0 || yLabels.length === 0 || rawMatrix.length === 0) {
         return {
@@ -703,7 +919,7 @@ export const renderChartTool: ToolDefinition = {
       }
 
       const values: Array<Array<number | null>> = yLabels.map((_, r) => {
-        const row = Array.isArray(rawMatrix[r]) ? rawMatrix[r] : [];
+        const row = asArray(rawMatrix[r]) ?? [];
         return xLabels.map((__, c) => toFiniteNumber(row[c]));
       });
       const hasAnyValue = values.some(row => row.some(v => v !== null));
@@ -720,10 +936,14 @@ export const renderChartTool: ToolDefinition = {
       };
       baseAttachment.heatmap = heatmapData;
     } else if (chartType === 'waterfall') {
-      const rawItems = Array.isArray(args?.waterfall_items) ? args.waterfall_items : [];
+      const rawItems =
+        asArray(args?.waterfall_items) ??
+        asArray(args?.items) ??
+        (dataArr && dataArr.some(item => item && typeof item === 'object') ? dataArr : []);
       const items: ChartWaterfallItem[] = [];
-      for (const raw of rawItems) {
-        if (!raw || typeof raw !== 'object') continue;
+      for (const rawItem of rawItems) {
+        const raw = asRecord(rawItem);
+        if (!raw) continue;
         const label = String(raw.label ?? raw.name ?? '').trim();
         if (!label) continue;
         const kind = raw.kind === 'subtotal' || raw.kind === 'total' ? raw.kind : 'delta';
@@ -747,25 +967,20 @@ export const renderChartTool: ToolDefinition = {
       let categories: string[] = [];
       let series: ChartSeries[] = [];
 
-      if (Array.isArray(args?.series) && args.series.length > 0) {
-        const maxLen = Math.max(
-          Array.isArray(args?.categories) ? args.categories.length : 0,
-          ...args.series.map(s => (Array.isArray(s?.data) ? s.data.length : 0)),
-        );
-        categories =
-          Array.isArray(args?.categories) && args.categories.length > 0
-            ? args.categories.map(c => String(c))
-            : Array.from({ length: maxLen }, (_, idx) => `#${idx + 1}`);
-
-        series = args.series
-          .map((s, idx): ChartSeries | null => {
-            if (!Array.isArray(s?.data)) return null;
-            const data = s.data.slice(0, MAX_POINTS_PER_SERIES).map(toFiniteNumber);
+      if (rawSeries && rawSeries.length > 0) {
+        const objectSeries = rawSeries
+          .map((rawItem, idx): ChartSeries | null => {
+            const s = asRecord(rawItem);
+            if (!s) return null;
+            const rawData = asArray(s.data) ?? asArray(s.values);
+            if (!rawData) return null;
+            const data = rawData.slice(0, MAX_POINTS_PER_SERIES).map(toFiniteNumber);
             if (!data.some(v => v !== null)) return null;
             const sType = s.type === 'bar' || s.type === 'line' || s.type === 'area' ? s.type : undefined;
             const yAxis = s.y_axis === 'right' ? 'right' : 'left';
+            const rawName = s.name ?? s.label;
             return {
-              name: typeof s.name === 'string' && s.name.trim() ? s.name.trim() : `Series ${idx + 1}`,
+              name: typeof rawName === 'string' && rawName.trim() ? rawName.trim() : `Series ${idx + 1}`,
               data,
               ...(sType ? { type: sType } : {}),
               ...(yAxis === 'right' ? { yAxis: 'right' } : {}),
@@ -774,9 +989,44 @@ export const renderChartTool: ToolDefinition = {
             };
           })
           .filter((s): s is ChartSeries => s !== null);
-      } else if (tabular && tabular.categories.length > 0 && tabular.series.length > 0) {
+
+        if (objectSeries.length > 0) {
+          series = objectSeries;
+        } else {
+          const flatNumbers = rawSeries.slice(0, MAX_POINTS_PER_SERIES).map(toFiniteNumber);
+          if (flatNumbers.some(v => v !== null)) {
+            series = [{ name: yLabel || title, data: flatNumbers }];
+          }
+        }
+
+        if (series.length > 0) {
+          const maxLen = Math.max(rawCategories ? rawCategories.length : 0, ...series.map(s => s.data.length));
+          categories =
+            rawCategories && rawCategories.length > 0
+              ? rawCategories.map(c => String(c))
+              : Array.from({ length: maxLen }, (_, idx) => `#${idx + 1}`);
+        }
+      }
+
+      if (series.length === 0 && tabular && tabular.categories.length > 0 && tabular.series.length > 0) {
         categories = tabular.categories;
         series = tabular.series;
+      }
+
+      if (series.length === 0) {
+        const numericFallback =
+          rawValues ?? (dataArr && dataArr.some(v => toFiniteNumber(v) !== null) ? dataArr : undefined);
+        if (numericFallback && numericFallback.length > 0) {
+          const data = numericFallback.slice(0, MAX_POINTS_PER_SERIES).map(toFiniteNumber);
+          if (data.some(v => v !== null)) {
+            series = [{ name: yLabel || title, data }];
+            const maxLen = Math.max(rawCategories ? rawCategories.length : 0, data.length);
+            categories =
+              rawCategories && rawCategories.length > 0
+                ? rawCategories.map(c => String(c))
+                : Array.from({ length: maxLen }, (_, idx) => `#${idx + 1}`);
+          }
+        }
       }
 
       if (categories.length === 0 || series.length === 0) {

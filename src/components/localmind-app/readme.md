@@ -107,7 +107,6 @@ graph TD;
   localmind-message --> localmind-work-summary
   localmind-code-execution --> localmind-code-download
   localmind-message-actions --> localmind-message-stats
-  localmind-work-summary --> localmind-question-card
   localmind-work-summary --> localmind-file-inspection
   localmind-work-summary --> localmind-code-execution
   localmind-work-summary --> localmind-package-install-approval

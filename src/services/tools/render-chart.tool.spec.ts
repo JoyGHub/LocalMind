@@ -115,12 +115,100 @@ describe('render_chart tool', () => {
     expect(funnel.status).toBe('rendered');
   });
 
-  it('returns clear errors on invalid chart type or missing data', async () => {
+  it('returns clear errors on missing/invalid chart type or missing data', async () => {
+    const missingType = await renderChartTool.execute({ title: 'No Type' });
+    expect(missingType.error).toMatch(/missing required parameter "chart_type"/i);
+    expect(missingType.error).not.toContain('"undefined"');
+
     const badType = await renderChartTool.execute({ chart_type: 'unknown_viz', title: 'Bad' });
     expect(badType.error).toMatch(/unsupported chart_type/i);
 
     const missingData = await renderChartTool.execute({ chart_type: 'line', title: 'Empty' });
     expect(missingData.error).toMatch(/requires/i);
+  });
+
+  it('normalizes common model argument aliases and JSON-stringified payloads', async () => {
+    // `type` alias + `labels` + `values`
+    const aliasBar = await renderChartTool.execute({
+      type: 'bar',
+      title: 'Test Bar Chart',
+      labels: ['A', 'B', 'C'],
+      values: [10, 25, 15],
+    });
+    expect(aliasBar.status).toBe('rendered');
+    expect(aliasBar.attachment?.categories).toEqual(['A', 'B', 'C']);
+    expect(aliasBar.attachment?.series?.[0]?.data).toEqual([10, 25, 15]);
+
+    // `chartType` alias + series with `label` and `values`
+    const seriesValues = await renderChartTool.execute({
+      chartType: 'bar',
+      title: 'Sales',
+      categories: ['Q1', 'Q2'],
+      series: [{ label: 'Revenue', values: [100, 150] }],
+    });
+    expect(seriesValues.status).toBe('rendered');
+    expect(seriesValues.attachment?.series?.[0]).toEqual({ name: 'Revenue', data: [100, 150] });
+
+    // Chart.js-style `data: { labels, datasets }`
+    const chartJsStyle = await renderChartTool.execute({
+      chart_type: 'line',
+      title: 'Growth',
+      data: {
+        labels: ['Jan', 'Feb'],
+        datasets: [{ label: 'Users', data: [50, 90] }],
+      },
+    });
+    expect(chartJsStyle.status).toBe('rendered');
+    expect(chartJsStyle.attachment?.categories).toEqual(['Jan', 'Feb']);
+    expect(chartJsStyle.attachment?.series?.[0]).toEqual({ name: 'Users', data: [50, 90] });
+
+    // Top-level `data` array of row objects
+    const dataRows = await renderChartTool.execute({
+      chart_type: 'bar',
+      title: 'Fruit Counts',
+      data: [
+        { fruit: 'Apples', count: 12 },
+        { fruit: 'Oranges', count: 19 },
+      ],
+    });
+    expect(dataRows.status).toBe('rendered');
+    expect(dataRows.attachment?.categories).toEqual(['Apples', 'Oranges']);
+    expect(dataRows.attachment?.series?.[0]?.data).toEqual([12, 19]);
+
+    // JSON-stringified arrays
+    const stringified = await renderChartTool.execute({
+      chart_type: 'bar',
+      title: 'Stringified Bar',
+      categories: '["X","Y"]',
+      series: '[{"name":"Score","data":[4,8]}]',
+    });
+    expect(stringified.status).toBe('rendered');
+    expect(stringified.attachment?.categories).toEqual(['X', 'Y']);
+    expect(stringified.attachment?.series?.[0]).toEqual({ name: 'Score', data: [4, 8] });
+
+    // Pie with `labels` + `values`
+    const pieAlias = await renderChartTool.execute({
+      chart_type: 'pie',
+      title: 'Share',
+      labels: ['Yes', 'No'],
+      values: [70, 30],
+    });
+    expect(pieAlias.status).toBe('rendered');
+    expect(pieAlias.attachment?.slices).toEqual([
+      { label: 'Yes', value: 70 },
+      { label: 'No', value: 30 },
+    ]);
+  });
+
+  it('exposes explicit nested JSON Schema properties for structured chart parameters', () => {
+    const props = renderChartTool.parameters.properties;
+    expect(props.series.items?.properties?.name?.type).toBe('string');
+    expect(props.series.items?.properties?.data?.type).toBe('array');
+    expect(props.series.items?.required).toEqual(['name', 'data']);
+    expect(props.slices.items?.properties?.label?.type).toBe('string');
+    expect(props.slices.items?.properties?.value?.type).toBe('number');
+    expect(props.heatmap.properties?.x_labels?.type).toBe('array');
+    expect(props.heatmap.properties?.values?.type).toBe('array');
   });
 
   it('omits large chart attachment payload from tool log message while returning attachment', async () => {
