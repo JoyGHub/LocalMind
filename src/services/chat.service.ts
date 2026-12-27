@@ -2,6 +2,7 @@ import { nanoid } from 'nanoid';
 import { Message, MessageAttachment, MessageGenerationStats, MessagePart, OllamaModel, ThinkingLevel, ToolCall } from '../types/interfaces';
 import { ollamaService } from './ollama.service';
 import { getOllamaToolsSchema } from './tools';
+import { validateExecuteCodeArgs } from './tools/execute-code.tool';
 import { toolService } from './tool.service';
 import state, { storeService } from '../store/store';
 import { NotificationService } from './notification.service';
@@ -424,6 +425,35 @@ export class ChatService {
           continue;
         }
         return 'paused';
+      }
+
+      if (toolName === 'execute_code') {
+        const validation = validateExecuteCodeArgs(call.function.arguments);
+        if (!validation.valid) {
+          const validationErrorMessage: Message = {
+            id: nanoid(),
+            conversationId: conversationId ?? undefined,
+            role: 'tool',
+            name: 'execute_code',
+            content: JSON.stringify({
+              language: String(call.function.arguments?.language ?? ''),
+              stdout: '',
+              stderr: '',
+              exit_code: null,
+              success: false,
+              error: validation.error,
+              duration_ms: 0,
+              running: false,
+            }),
+            timestamp: Date.now(),
+            workflowId,
+          };
+          if (isActiveConversation()) {
+            storeService.pushMessageToUI(validationErrorMessage);
+          }
+          await storeService.commitMessageToDB(validationErrorMessage);
+          continue;
+        }
       }
 
       const needsUserInput = evaluateToolApprovalRequirement(call, state.activeMessages, projectSourcesCount).required;
@@ -921,7 +951,7 @@ export class ChatService {
 
             if (msg.hiddenContext) {
               const wrappedContext = wrapUntrustedData('Attached File Context', msg.hiddenContext).wrapped;
-              payloadContent = `${wrappedContext}\n\nUser Question:\n${payloadContent || 'Please analyze the attached files.'}`;
+              payloadContent = `${wrappedContext}\n\nUser Question:\n${payloadContent || 'The user attached file(s) without a specific prompt. Briefly summarize what is in the attached file(s) and ask how they would like to proceed.'}`;
             }
 
             const msgFiles = filesByMessageId.get(msg.id);

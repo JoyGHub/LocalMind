@@ -129,8 +129,11 @@ self.onmessage = async (event) => {
     // Load prebuilt Pyodide scientific packages (numpy, pandas, scipy, etc.) referenced by imports.
     await pyodide.loadPackagesFromImports(code);
 
-    // Mount read-only input files into /workspace/inputs/
+    // Mount read-only input files into /workspace/inputs/ (and symlink /inputs -> /workspace/inputs for convenience)
     pyodide.FS.mkdirTree('/workspace/inputs');
+    try {
+      pyodide.FS.symlink('/workspace/inputs', '/inputs');
+    } catch {}
     for (const file of mountedFiles || []) {
       const target = '/workspace/inputs/' + file.safeName;
       pyodide.FS.writeFile(target, new Uint8Array(file.bytes));

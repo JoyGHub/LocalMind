@@ -90,4 +90,24 @@ describe('conversation-files utilities', () => {
     expect(hasFileAnalysisTools([{ function: { name: 'read_document' } }])).toBe(true);
     expect(hasFileAnalysisTools([{ function: { name: 'query_tabular_data' } }])).toBe(true);
   });
+
+  it('marks files whose full content is already inlined in hiddenContext', () => {
+    const { entries } = collectConversationFiles([
+      {
+        id: 'u1',
+        role: 'user',
+        content: '',
+        timestamp: 1,
+        stagedFiles: [pdfFile, csvFile],
+        hiddenContext: '\n--- START OF FILE: sales.csv ---\na,b\n1,2\n--- END OF FILE: sales.csv ---\n',
+      },
+    ]);
+
+    expect(entries[0].inlinedInContext).toBeUndefined();
+    expect(entries[1].inlinedInContext).toBe(true);
+
+    const text = formatConversationFilesContext(entries, { hasFileTools: true });
+    expect(text).toContain('full content already provided inline');
+    expect(text).toContain('do not need to call `inspect_file` or `read_document`');
+  });
 });

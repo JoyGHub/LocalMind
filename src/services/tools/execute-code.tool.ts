@@ -124,10 +124,28 @@ const executeCode = async (args: Record<string, unknown>, context?: ToolExecutio
   return result;
 };
 
+export function validateExecuteCodeArgs(rawArgs: Record<string, unknown> | undefined): { valid: boolean; error?: string } {
+  const language = String(rawArgs?.language ?? '').trim().toLowerCase();
+  if (language !== 'python' && language !== 'javascript') {
+    return {
+      valid: false,
+      error: `Unsupported language "${String(rawArgs?.language ?? '')}". Set language to "python" or "javascript".`,
+    };
+  }
+  const code = typeof rawArgs?.code === 'string' ? rawArgs.code : '';
+  if (!code.trim()) {
+    return {
+      valid: false,
+      error: 'code must be a non-empty string.',
+    };
+  }
+  return { valid: true };
+}
+
 export const executeCodeTool: ToolDefinition = {
   name: 'execute_code',
   description:
-    'Run a short Python or JavaScript code snippet and inspect its stdout, stderr, exit code, and errors. Use this to calculate, test, verify, debug code, or analyze attached files with custom scripts (pass files: ["file_1", ...] to mount read-only copies under ./inputs/<filename>). Set language exactly to "python" or "javascript". Use install_code_module first when a package is missing. Each run starts in a fresh temporary working directory.',
+    'Run a short Python or JavaScript code snippet and inspect its stdout, stderr, exit code, and errors. Use this to calculate, test, verify, debug code, or analyze attached files with custom scripts (pass files: ["file_1", ...] to mount read-only copies under ./inputs/<filename> in working directory /workspace). Set language exactly to "python" or "javascript". Use install_code_module first when a package is missing. Each run starts in a fresh temporary working directory.',
   parameters: {
     type: 'object',
     properties: {
