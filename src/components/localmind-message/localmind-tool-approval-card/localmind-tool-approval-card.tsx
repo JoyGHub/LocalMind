@@ -278,7 +278,7 @@ export class LocalMindToolApprovalCard {
           </div>
         )}
 
-        {(result?.error || (isDenied && result?.message)) && (
+        {(result?.error || ((isFailed || isDenied) && result?.message)) && (
           <p class={isDenied ? 'approval-denied-note' : 'approval-error'}>{result.error || result.message}</p>
         )}
       </section>

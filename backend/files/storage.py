@@ -38,7 +38,6 @@ DOCUMENT_EXTENSIONS = frozenset({"pdf", "docx", "odt", "rtf"})
 SPREADSHEET_EXTENSIONS = frozenset({"xlsx", "xlsm", "xls", "xlsb", "ods", "parquet", "sqlite", "sqlite3", "db"})
 PRESENTATION_EXTENSIONS = frozenset({"pptx", "odp"})
 EBOOK_EXTENSIONS = frozenset({"epub"})
-ARCHIVE_EXTENSIONS = frozenset({"zip", "tar", "gz", "tgz"})
 AUDIO_EXTENSIONS = frozenset({"mp3", "wav", "ogg", "m4a", "flac", "aac", "opus", "wma"})
 VIDEO_EXTENSIONS = frozenset({"mp4", "webm", "mov", "mkv", "avi"})
 
@@ -49,7 +48,6 @@ ALLOWED_EXTENSIONS = (
     | SPREADSHEET_EXTENSIONS
     | PRESENTATION_EXTENSIONS
     | EBOOK_EXTENSIONS
-    | ARCHIVE_EXTENSIONS
     | AUDIO_EXTENSIONS
     | VIDEO_EXTENSIONS
 )
@@ -93,10 +91,6 @@ EXTENSION_MIME_FALLBACKS: Dict[str, str] = {
     "pptx": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
     "odp": "application/vnd.oasis.opendocument.presentation",
     "epub": "application/epub+zip",
-    "zip": "application/zip",
-    "tar": "application/x-tar",
-    "gz": "application/gzip",
-    "tgz": "application/gzip",
     "mp3": "audio/mpeg",
     "wav": "audio/wav",
     "ogg": "audio/ogg",
@@ -156,8 +150,6 @@ def get_file_category(extension: str) -> str:
         return "presentation"
     if ext in EBOOK_EXTENSIONS:
         return "ebook"
-    if ext in ARCHIVE_EXTENSIONS:
-        return "archive"
     if ext in AUDIO_EXTENSIONS:
         return "audio"
     if ext in VIDEO_EXTENSIONS:
@@ -173,7 +165,7 @@ def get_max_bytes_for_extension(extension: str) -> int:
         return MAX_VIDEO_BYTES
     if ext in AUDIO_EXTENSIONS:
         return MAX_AUDIO_BYTES
-    if ext in SPREADSHEET_EXTENSIONS or ext in ARCHIVE_EXTENSIONS:
+    if ext in SPREADSHEET_EXTENSIONS:
         return MAX_DATA_BYTES
     return MAX_DOCUMENT_BYTES
 

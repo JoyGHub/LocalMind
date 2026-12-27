@@ -341,6 +341,100 @@ describe('localmind-work-summary', () => {
     const step = el.shadowRoot!.querySelector('.step')!;
     expect(step.querySelector('.step-suffix.failed')?.textContent).toBe(' · failed');
     expect(step.querySelector('localmind-question-card')).toBeNull();
+    expect(step.querySelector('.step-row .chevron')).not.toBeNull();
+    expect(step.querySelector('.tool-error-message')?.textContent).toBe('options must contain between 2 and 4 items.');
+  });
+
+  it('makes any failed tool step expandable and shows its failure reason', async () => {
+    const readCall = { function: { name: 'read_document', arguments: { file_id: 'report.pdf' } } };
+    const searchCall = { function: { name: 'search_web', arguments: { query: 'localmind' } } };
+    const calcCall = { function: { name: 'calculator', arguments: { expression: '1/0' } } };
+    const okSearchCall = { function: { name: 'search_web', arguments: { query: 'working' } } };
+    const assistantMsg: Message = {
+      id: 'a-fail',
+      role: 'assistant',
+      content: '',
+      timestamp: 1,
+      workflowId: 'wf-fail',
+      tool_calls: [readCall, searchCall, calcCall, okSearchCall],
+    };
+    const readErrMsg: Message = {
+      id: 't-read-err',
+      role: 'tool',
+      name: 'read_document',
+      content: JSON.stringify({ status: 'error', message: 'PDF is encrypted and requires a password.' }),
+      timestamp: 2,
+      workflowId: 'wf-fail',
+    };
+    const searchErrMsg: Message = {
+      id: 't-search-err',
+      role: 'tool',
+      name: 'search_web',
+      content: JSON.stringify({ error: 'Search provider timed out.' }),
+      timestamp: 3,
+      workflowId: 'wf-fail',
+    };
+    const calcErrMsg: Message = {
+      id: 't-calc-err',
+      role: 'tool',
+      name: 'calculator',
+      content: JSON.stringify({ success: false }),
+      timestamp: 4,
+      workflowId: 'wf-fail',
+    };
+    const okSearchMsg: Message = {
+      id: 't-search-ok',
+      role: 'tool',
+      name: 'search_web',
+      content: JSON.stringify({ results: [] }),
+      timestamp: 5,
+      workflowId: 'wf-fail',
+    };
+
+    const page = await newSpecPage({
+      components: [LocalMindWorkSummary, LocalMindAgentStatus],
+      html: '<localmind-work-summary></localmind-work-summary>',
+    });
+    const el = page.root as WorkSummaryEl;
+    el.history = [assistantMsg, readErrMsg, searchErrMsg, calcErrMsg, okSearchMsg];
+    el.steps = [
+      { kind: 'tool', key: 'a-fail:0', call: readCall, assistantMessage: assistantMsg, callIndex: 0, resultMessage: readErrMsg, state: 'failed' },
+      { kind: 'tool', key: 'a-fail:1', call: searchCall, assistantMessage: assistantMsg, callIndex: 1, resultMessage: searchErrMsg, state: 'failed' },
+      { kind: 'tool', key: 'a-fail:2', call: calcCall, assistantMessage: assistantMsg, callIndex: 2, resultMessage: calcErrMsg, state: 'failed' },
+      { kind: 'tool', key: 'a-fail:3', call: okSearchCall, assistantMessage: assistantMsg, callIndex: 3, resultMessage: okSearchMsg, state: 'done' },
+    ];
+    el.doneLabel = 'Worked for 4s';
+    await page.waitForChanges();
+
+    el.shadowRoot!.querySelector<HTMLButtonElement>('.work-header')!.click();
+    await page.waitForChanges();
+
+    const stepElements = el.shadowRoot!.querySelectorAll('.step');
+    expect(stepElements).toHaveLength(4);
+
+    // Failed read_document is expandable and displays message
+    const readRow = stepElements[0].querySelector<HTMLButtonElement>('button.step-row')!;
+    expect(readRow).not.toBeNull();
+    expect(readRow.querySelector('.chevron')).not.toBeNull();
+    expect(stepElements[0].querySelector('.detail-collapse')?.getAttribute('data-open')).toBe('false');
+    readRow.click();
+    await page.waitForChanges();
+    expect(stepElements[0].querySelector('.detail-collapse')?.getAttribute('data-open')).toBe('true');
+    expect(stepElements[0].querySelector('.tool-error-message')?.textContent).toBe('PDF is encrypted and requires a password.');
+
+    // Failed search_web displays error field
+    expect(stepElements[1].querySelector('button.step-row .chevron')).not.toBeNull();
+    expect(stepElements[1].querySelector('.tool-error-message')?.textContent).toBe('Search provider timed out.');
+
+    // Failed tool without error/message text still expands with fallback text
+    expect(stepElements[2].querySelector('button.step-row .chevron')).not.toBeNull();
+    expect(stepElements[2].querySelector('.tool-error-message')?.textContent).toBe(
+      'This tool call failed without returning an error message.',
+    );
+
+    // Successful search_web remains static (not expandable)
+    expect(stepElements[3].querySelector('.step-row.static')).not.toBeNull();
+    expect(stepElements[3].querySelector('.chevron')).toBeNull();
   });
 
   it('resolves real filenames and frame labels and makes only inspect_file steps expandable', async () => {

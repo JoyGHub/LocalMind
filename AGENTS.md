@@ -194,8 +194,8 @@ Tool definitions live in `src/services/tools/`; registration, cloud restrictions
 | `compress_image`                  | Compress or resize a local image via the backend                             |
 | `reverse_image_search`            | Reverse-search a local image via SerpApi / Google Lens (approval-gated)      |
 | `extract_image_text`              | Run local RapidOCR text extraction on an image                               |
-| `inspect_file`                    | Inspect metadata/structure of a staged file, image, or archive               |
-| `read_document`                   | Paginated text/table extraction (PDF with OCR, DOCX, ODT, RTF, PPTX/ODP, EPUB, EML/MBOX, IPYNB, HTML, archive members, text/code) |
+| `inspect_file`                    | Inspect metadata/structure of a staged file or image                         |
+| `read_document`                   | Paginated text/table extraction (PDF with OCR, DOCX, ODT, RTF, PPTX/ODP, EPUB, EML/MBOX, IPYNB, HTML, text/code) |
 | `search_document`                 | Search text across staged documents                                          |
 | `query_tabular_data`              | Query CSV/TSV/Excel/Parquet/SQLite files with SQL                            |
 | `transcribe_media`                | Transcribe staged audio/video using faster-whisper                           |

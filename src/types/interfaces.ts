@@ -1024,7 +1024,7 @@ export interface StagedImageInfo {
   height: number;
 }
 
-export type StagedFileCategory = 'text' | 'code' | 'document' | 'spreadsheet' | 'presentation' | 'ebook' | 'archive' | 'audio' | 'video';
+export type StagedFileCategory = 'text' | 'code' | 'document' | 'spreadsheet' | 'presentation' | 'ebook' | 'audio' | 'video';
 
 export interface StagedFileInfo {
   fileId: string;

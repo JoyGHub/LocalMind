@@ -59,6 +59,14 @@ class FilesBlueprintTests(unittest.TestCase):
         self.assertEqual(unsupported.status_code, 400)
         self.assertIn(".doc", unsupported.get_json()["error"])
 
+        unsupported_zip = self.client.post(
+            "/api/files/upload",
+            data={"file": (io.BytesIO(b"PK\x03\x04"), "archive.zip")},
+            content_type="multipart/form-data",
+        )
+        self.assertEqual(unsupported_zip.status_code, 400)
+        self.assertIn(".zip", unsupported_zip.get_json()["error"])
+
         empty = self.client.post(
             "/api/files/upload",
             data={"file": (io.BytesIO(b""), "empty.txt")},

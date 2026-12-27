@@ -34,6 +34,36 @@ function parseAskUserAnswer(message?: Message): string | undefined {
   return undefined;
 }
 
+function extractToolErrorMessage(message?: Message): string | undefined {
+  if (!message || message.role !== 'tool' || typeof message.content !== 'string') return undefined;
+  const trimmed = message.content.trim();
+  if (!trimmed) return undefined;
+  try {
+    const parsed: unknown = JSON.parse(trimmed);
+    if (typeof parsed === 'string' && parsed.trim()) {
+      return parsed.trim();
+    }
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+      const record = parsed as Record<string, unknown>;
+      for (const key of ['error', 'message', 'detail', 'reason', 'stderr']) {
+        const val = record[key];
+        if (typeof val === 'string' && val.trim()) {
+          return val.trim();
+        }
+      }
+      if (record.error && typeof record.error === 'object' && !Array.isArray(record.error)) {
+        const nested = record.error as Record<string, unknown>;
+        if (typeof nested.message === 'string' && nested.message.trim()) {
+          return nested.message.trim();
+        }
+      }
+    }
+  } catch {
+    return trimmed;
+  }
+  return undefined;
+}
+
 function renderParts(parts: StatusPart[]) {
   return parts.map(part => (part.emphasis ? <strong>{part.text}</strong> : part.text));
 }
@@ -234,6 +264,17 @@ export class LocalMindWorkSummary {
           ></localmind-tool-approval-card>
         );
       }
+    }
+
+    if (!detailContent && !isRunning && step.state === 'failed') {
+      const errorText =
+        extractToolErrorMessage(step.resultMessage) ||
+        (step.timedOut ? 'This tool call timed out.' : 'This tool call failed without returning an error message.');
+      detailContent = (
+        <div class="tool-error-card" role="status">
+          <p class="tool-error-message">{errorText}</p>
+        </div>
+      );
     }
 
     if (!detailContent) {

@@ -675,35 +675,6 @@ function buildInspectionSections(payload: ParsedInspectionPayload): {
     return { rows, lists, preview };
   }
 
-  if (kind === 'archive') {
-    const entryCount = asFiniteNumber(details.entryCount);
-    if (entryCount !== undefined) rows.push({ label: 'Entries', value: formatNumber(entryCount) });
-    const totalUncompressed = asFiniteNumber(details.totalUncompressedBytes);
-    if (totalUncompressed !== undefined) rows.push({ label: 'Uncompressed', value: formatBytes(totalUncompressed) });
-    const decompressed = asFiniteNumber(details.decompressedBytes);
-    if (decompressed !== undefined) {
-      rows.push({
-        label: 'Decompressed',
-        value: `${formatBytes(decompressed)}${details.decompressedSizeCapped ? '+' : ''}`,
-      });
-    }
-    if (details.suspiciousCompressionRatio) {
-      rows.push({ label: 'Warning', value: 'High compression ratio detected' });
-    }
-    const entries = asArray(details.entries).map(asRecord).filter((e): e is Record<string, unknown> => Boolean(e));
-    if (entries.length > 0) {
-      lists.push({
-        title: `Contents (${entries.length}${details.entriesTruncated ? '+' : ''})`,
-        items: entries.map(entry => ({
-          primary: asNonEmptyString(entry.path) || '',
-          secondary: entry.isDir ? 'dir' : asFiniteNumber(entry.sizeBytes) !== undefined ? formatBytes(entry.sizeBytes as number) : undefined,
-        })),
-        truncated: Boolean(details.entriesTruncated),
-      });
-    }
-    return { rows, lists, preview };
-  }
-
   if (kind === 'env' || kind === 'ini' || kind === 'markdown' || kind === 'log' || kind === 'code' || kind === 'text') {
     const lineCount = asFiniteNumber(details.lineCount);
     if (lineCount !== undefined) rows.push({ label: 'Lines', value: formatNumber(lineCount) });

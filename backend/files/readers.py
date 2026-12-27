@@ -2,15 +2,11 @@ from __future__ import annotations
 
 import email
 import email.policy
-import gzip
-import io
 import json
 import mailbox
-import os
 import posixpath
 import re
 import stat
-import tarfile
 import xml.etree.ElementTree as ET
 import zipfile
 from pathlib import Path
@@ -184,56 +180,20 @@ def _table_rows_to_markdown(rows: List[List[Any]]) -> str:
     return "\n".join(lines)
 
 
-def _safe_member_path(raw_name: str) -> str:
-    cleaned = str(raw_name or "").replace("\\", "/").strip()
-    if not cleaned or cleaned.startswith("/") or re.match(r"^[A-Za-z]:", cleaned):
-        raise ValueError(f"Unsafe archive member path: {raw_name!r}")
-    parts = [p for p in cleaned.split("/") if p]
-    if any(p == ".." for p in parts):
-        raise ValueError(f"Unsafe archive member path: {raw_name!r}")
-    return posixpath.normpath("/".join(parts))
-
-
-def is_tar_gzip(path: Path, original_name: Optional[str] = None) -> bool:
-    name_lower = (original_name or path.name).lower()
-    if name_lower.endswith((".tar.gz", ".tgz")):
-        return True
-    if path.suffix.lower() != ".gz":
-        return False
-    try:
-        return tarfile.is_tarfile(str(path))
-    except Exception:
-        return False
-
-
 def _read_zip_member_bytes(zf: zipfile.ZipFile, info: zipfile.ZipInfo, max_bytes: int = MAX_ARCHIVE_MEMBER_BYTES) -> bytes:
     if info.is_dir():
-        raise ValueError("Selected archive entry is a directory.")
+        raise ValueError("Selected document archive entry is a directory.")
     if (info.external_attr >> 16) and stat.S_ISLNK(info.external_attr >> 16):
-        raise ValueError("Archive symlinks cannot be read.")
+        raise ValueError("Document archive symlinks cannot be read.")
     if info.file_size > max_bytes:
-        raise ValueError(f"Archive entry exceeds the {max_bytes // (1024 * 1024)} MB safety limit.")
+        raise ValueError(f"Document archive entry exceeds the {max_bytes // (1024 * 1024)} MB safety limit.")
     compressed = max(1, info.compress_size)
     if info.file_size > 1024 * 1024 and (info.file_size / compressed) > MAX_ZIP_BOMB_RATIO:
-        raise ValueError("Archive entry rejected due to suspicious compression ratio.")
+        raise ValueError("Document archive entry rejected due to suspicious compression ratio.")
     with zf.open(info, "r") as handle:
         data = handle.read(max_bytes + 1)
     if len(data) > max_bytes:
-        raise ValueError(f"Archive entry exceeds the {max_bytes // (1024 * 1024)} MB safety limit.")
-    return data
-
-
-def _read_tar_member_bytes(tf: tarfile.TarFile, member: tarfile.TarInfo, max_bytes: int = MAX_ARCHIVE_MEMBER_BYTES) -> bytes:
-    if not member.isfile() or member.issym() or member.islnk():
-        raise ValueError("Only regular files inside tar archives can be read.")
-    if member.size > max_bytes:
-        raise ValueError(f"Archive entry exceeds the {max_bytes // (1024 * 1024)} MB safety limit.")
-    handle = tf.extractfile(member)
-    if handle is None:
-        raise ValueError("Could not read archive entry.")
-    data = handle.read(max_bytes + 1)
-    if len(data) > max_bytes:
-        raise ValueError(f"Archive entry exceeds the {max_bytes // (1024 * 1024)} MB safety limit.")
+        raise ValueError(f"Document archive entry exceeds the {max_bytes // (1024 * 1024)} MB safety limit.")
     return data
 
 
@@ -797,45 +757,6 @@ def _parse_vcf_text(text: str) -> List[str]:
     return contacts
 
 
-def _read_archive_member_content(path: Path, extension: str, member_name: str, original_name: Optional[str]) -> Tuple[str, str, int]:
-    target_norm = _safe_member_path(member_name)
-    raw_bytes: Optional[bytes] = None
-    if extension == "zip":
-        with zipfile.ZipFile(str(path), "r") as zf:
-            for info in zf.infolist():
-                try:
-                    norm = _safe_member_path(info.filename)
-                except ValueError:
-                    continue
-                if norm == target_norm:
-                    raw_bytes = _read_zip_member_bytes(zf, info)
-                    break
-    elif extension in {"tar", "tgz"} or is_tar_gzip(path, original_name):
-        with tarfile.open(str(path), "r:*") as tf:
-            for member in tf.getmembers():
-                try:
-                    norm = _safe_member_path(member.name)
-                except ValueError:
-                    continue
-                if norm == target_norm:
-                    raw_bytes = _read_tar_member_bytes(tf, member)
-                    break
-    else:
-        raise ValueError("Plain .gz files do not contain named archive members. Omit archive_member to read the decompressed content.")
-
-    if raw_bytes is None:
-        raise FileNotFoundError(f'Archive member "{member_name}" was not found.')
-
-    if b"\x00" in raw_bytes[:4096]:
-        raise ValueError(f'Archive member "{member_name}" appears to be binary ({len(raw_bytes)} bytes).')
-
-    text, encoding = _decode_bytes(raw_bytes)
-    member_ext = storage.get_file_extension(target_norm)
-    if member_ext in {"html", "htm"}:
-        text = extract_html_content(text, base_url="", output_format="markdown").get("content", "")
-    return text, encoding, len(raw_bytes)
-
-
 def read_document(payload: Dict[str, Any]) -> Dict[str, Any]:
     if not isinstance(payload, dict):
         raise ValueError("A JSON request body is required.")
@@ -857,24 +778,6 @@ def read_document(payload: Dict[str, Any]) -> Dict[str, Any]:
     include_tables = payload.get("include_tables", True) is not False
     include_notes = payload.get("include_notes", True) is not False
     ocr_fallback = str(payload.get("ocr_fallback", "auto") or "auto")
-    archive_member = payload.get("archive_member")
-
-    if isinstance(archive_member, str) and archive_member.strip():
-        if ext not in storage.ARCHIVE_EXTENSIONS:
-            raise ValueError(f'archive_member is only valid for archive files, not ".{ext}".')
-        member_text, encoding, member_size = _read_archive_member_content(path, ext, archive_member.strip(), display_name)
-        sliced = _slice_content(member_text, start_index, max_length)
-        return {
-            "status": "success",
-            "kind": "archive_member",
-            "fileName": display_name,
-            "archiveMember": archive_member.strip(),
-            "extension": ext,
-            "encoding": encoding,
-            "memberSizeBytes": member_size,
-            **sliced,
-            "note": UNTRUSTED_NOTE,
-        }
 
     if ext == "pdf":
         sp = int(start_page) if isinstance(start_page, (int, float)) and not isinstance(start_page, bool) else 1
@@ -1032,35 +935,6 @@ def read_document(payload: Dict[str, Any]) -> Dict[str, Any]:
             "note": UNTRUSTED_NOTE,
         }
 
-    if ext == "gz" and not is_tar_gzip(path, display_name):
-        with gzip.open(str(path), "rb") as gz:
-            data = gz.read(MAX_ARCHIVE_MEMBER_BYTES + 1)
-        if len(data) > MAX_ARCHIVE_MEMBER_BYTES:
-            data = data[:MAX_ARCHIVE_MEMBER_BYTES]
-            gzip_truncated = True
-        else:
-            gzip_truncated = False
-        if b"\x00" in data[:4096]:
-            raise ValueError("Decompressed .gz content appears to be binary.")
-        text, encoding = _decode_bytes(data)
-        sliced = _slice_content(text, start_index, max_length)
-        if gzip_truncated:
-            sliced["truncated"] = True
-        return {
-            "status": "success",
-            "kind": "gzip_text",
-            "fileName": display_name,
-            "extension": ext,
-            "encoding": encoding,
-            **sliced,
-            "note": UNTRUSTED_NOTE,
-        }
-
-    if ext in storage.ARCHIVE_EXTENSIONS:
-        raise ValueError(
-            "Use inspect_file to list archive entries, then call read_document with archive_member set to the entry path you want to read."
-        )
-
     if ext in storage.SPREADSHEET_EXTENSIONS:
         raise ValueError(
             f'"{display_name}" is a structured tabular/database file. Use query_tabular_data to preview, describe, inspect formulas, or run read-only SQL queries.'
@@ -1149,7 +1023,7 @@ def read_document(payload: Dict[str, Any]) -> Dict[str, Any]:
     }
 
 
-def extract_searchable_units(path: Path, original_name: Optional[str] = None) -> List[Dict[str, str]]:
+def extract_searchable_units(path: Path) -> List[Dict[str, str]]:
     """Returns bounded (location, text) units for search_document."""
     ext = storage.get_file_extension(path.name)
     units: List[Dict[str, str]] = []
@@ -1217,47 +1091,6 @@ def extract_searchable_units(path: Path, original_name: Optional[str] = None) ->
                 line = " | ".join(str(cell) for cell in row if cell is not None and str(cell) != "")
                 if line:
                     units.append({"location": f'sheet "{sheet_name}" row {r_idx}', "text": line})
-        return units
-
-    if ext in storage.ARCHIVE_EXTENSIONS:
-        if ext == "zip":
-            with zipfile.ZipFile(str(path), "r") as zf:
-                for info in zf.infolist()[:200]:
-                    if info.is_dir() or info.file_size > 2 * 1024 * 1024:
-                        continue
-                    try:
-                        norm = _safe_member_path(info.filename)
-                        raw = _read_zip_member_bytes(zf, info, max_bytes=2 * 1024 * 1024)
-                    except ValueError:
-                        continue
-                    if b"\x00" in raw[:4096]:
-                        continue
-                    txt = _decode_bytes(raw)[0]
-                    for line_no, line in enumerate(txt.splitlines(), start=1):
-                        if len(units) >= MAX_SEARCH_UNITS:
-                            return units
-                        if line.strip():
-                            units.append({"location": f"{norm}:{line_no}", "text": line})
-            return units
-        if ext in {"tar", "tgz"} or is_tar_gzip(path, original_name):
-            with tarfile.open(str(path), "r:*") as tf:
-                for member in tf.getmembers()[:200]:
-                    if not member.isfile() or member.size > 2 * 1024 * 1024:
-                        continue
-                    try:
-                        norm = _safe_member_path(member.name)
-                        raw = _read_tar_member_bytes(tf, member, max_bytes=2 * 1024 * 1024)
-                    except ValueError:
-                        continue
-                    if b"\x00" in raw[:4096]:
-                        continue
-                    txt = _decode_bytes(raw)[0]
-                    for line_no, line in enumerate(txt.splitlines(), start=1):
-                        if len(units) >= MAX_SEARCH_UNITS:
-                            return units
-                        if line.strip():
-                            units.append({"location": f"{norm}:{line_no}", "text": line})
-            return units
         return units
 
     if ext in {"parquet", "sqlite", "sqlite3", "db"} or ext in storage.AUDIO_EXTENSIONS or ext in storage.VIDEO_EXTENSIONS:

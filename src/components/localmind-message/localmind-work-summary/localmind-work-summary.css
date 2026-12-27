@@ -183,6 +183,26 @@
   margin: 2px 0 10px;
 }
 
+.tool-error-card {
+  border: 1px solid var(--lm-status-danger-border);
+  border-radius: 8px;
+  background: var(--lm-status-danger-bg);
+  padding: 10px 12px;
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  max-height: 240px;
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--lm-scrollbar-thumb) transparent;
+}
+
+.tool-error-message {
+  margin: 0;
+  color: var(--lm-status-danger-text);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 .thinking-detail {
   padding: 2px 0 2px 12px;
   border-left: 1px solid var(--lm-border-subtle);

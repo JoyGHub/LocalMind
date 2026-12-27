@@ -1,13 +1,11 @@
 from __future__ import annotations
 
 import csv
-import gzip
 import io
 import json
 import math
 import re
 import sqlite3
-import tarfile
 import tomllib
 import zipfile
 from collections import Counter
@@ -1498,78 +1496,6 @@ def _inspect_jsonl(raw_bytes: bytes, display_name: str, extension: str) -> Dict[
     }
 
 
-def _inspect_archive(path: Path, display_name: str, extension: str, size_bytes: int) -> Dict[str, Any]:
-    entries: List[Dict[str, Any]] = []
-    total_uncompressed = 0
-    total_count = 0
-    suspicious = False
-
-    if extension == "zip":
-        with zipfile.ZipFile(str(path), "r") as zf:
-            infos = zf.infolist()
-            total_count = len(infos)
-            for info in infos[:100]:
-                total_uncompressed += info.file_size
-                ratio = info.file_size / max(1, info.compress_size)
-                if info.file_size > 1024 * 1024 and ratio > readers.MAX_ZIP_BOMB_RATIO:
-                    suspicious = True
-                entries.append({
-                    "path": info.filename,
-                    "sizeBytes": info.file_size,
-                    "isDir": info.is_dir(),
-                })
-            for info in infos[100:]:
-                total_uncompressed += info.file_size
-    elif extension in {"tar", "tgz"} or readers.is_tar_gzip(path, display_name):
-        with tarfile.open(str(path), "r:*") as tf:
-            members = tf.getmembers()
-            total_count = len(members)
-            for m in members[:100]:
-                total_uncompressed += m.size
-                entries.append({
-                    "path": m.name,
-                    "sizeBytes": m.size,
-                    "isDir": m.isdir(),
-                })
-            for m in members[100:]:
-                total_uncompressed += m.size
-    else:
-        with gzip.open(str(path), "rb") as gz:
-            data = gz.read(readers.MAX_ARCHIVE_MEMBER_BYTES + 1)
-        is_capped = len(data) > readers.MAX_ARCHIVE_MEMBER_BYTES
-        return {
-            "status": "success",
-            "kind": "archive",
-            "fileName": display_name,
-            "extension": extension,
-            "sizeBytes": size_bytes,
-            "summary": f"Gzip compressed file ({len(data)}{'+' if is_capped else ''} decompressed bytes).",
-            "details": {
-                "decompressedBytes": len(data),
-                "decompressedSizeCapped": is_capped,
-                "isText": b"\x00" not in data[:4096],
-            },
-            "note": UNTRUSTED_NOTE,
-        }
-
-    return {
-        "status": "success",
-        "kind": "archive",
-        "fileName": display_name,
-        "extension": extension,
-        "sizeBytes": size_bytes,
-        "summary": f"{extension.upper()} archive with {total_count} entry/entries ({total_uncompressed} uncompressed bytes).",
-        "details": {
-            "entryCount": total_count,
-            "totalUncompressedBytes": total_uncompressed,
-            "entriesTruncated": total_count > 100,
-            "suspiciousCompressionRatio": suspicious,
-            "entries": entries,
-        },
-        "note": UNTRUSTED_NOTE,
-    }
-
-
 def inspect_file(payload: Dict[str, Any]) -> Dict[str, Any]:
     if not isinstance(payload, dict):
         raise ValueError("A JSON request body is required.")
@@ -1615,8 +1541,6 @@ def inspect_file(payload: Dict[str, Any]) -> Dict[str, Any]:
         return _inspect_epub(path, resolved_name, size_bytes)
     if ext in {"eml", "mbox"}:
         return _inspect_email(path, resolved_name, ext, size_bytes)
-    if ext in storage.ARCHIVE_EXTENSIONS:
-        return _inspect_archive(path, resolved_name, ext, size_bytes)
     if ext in storage.AUDIO_EXTENSIONS or ext in storage.VIDEO_EXTENSIONS:
         return media.inspect_media_file(path, resolved_name, ext, size_bytes)
 

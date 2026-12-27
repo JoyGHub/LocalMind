@@ -187,22 +187,13 @@ class FileAnalysisTests(unittest.TestCase):
         )
         self.assertIn("Jane Doe", readers.read_document({"file_id": vcf_saved["fileName"]})["content"])
 
-    def test_archive_reading_and_zip_slip_rejection(self):
+    def test_rejects_archive_uploads(self):
         buf = io.BytesIO()
         with zipfile.ZipFile(buf, "w") as zf:
             zf.writestr("src/hello.py", "def hi():\n    return 'yo'\n")
-            zf.writestr("../escape.txt", "evil")
-        z_saved = storage.save_staged_file_bytes(buf.getvalue(), "bundle.zip")
-
-        z_insp = inspector.inspect_file({"file_id": z_saved["fileName"]})
-        self.assertEqual(z_insp["kind"], "archive")
-        self.assertEqual(z_insp["details"]["entryCount"], 2)
-
-        member = readers.read_document({"file_id": z_saved["fileName"], "archive_member": "src/hello.py"})
-        self.assertIn("def hi():", member["content"])
-
-        with self.assertRaises(ValueError):
-            readers.read_document({"file_id": z_saved["fileName"], "archive_member": "../escape.txt"})
+        for archive_name in ("bundle.zip", "bundle.tar", "bundle.gz", "bundle.tgz"):
+            with self.assertRaises(ValueError):
+                storage.save_staged_file_bytes(buf.getvalue(), archive_name)
 
     def test_pdf_ocr_fallback_mocked_and_text_line_pagination(self):
         writer = PdfWriter()

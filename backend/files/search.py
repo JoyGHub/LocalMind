@@ -84,7 +84,7 @@ def search_documents(payload: Dict[str, Any]) -> Dict[str, Any]:
             continue
 
         files_searched += 1
-        units = readers.extract_searchable_units(path, original_name=original_name)
+        units = readers.extract_searchable_units(path)
         for unit in units:
             text = unit["text"]
             for m in pattern.finditer(text):

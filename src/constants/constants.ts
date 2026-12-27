@@ -91,7 +91,6 @@ export const DOCUMENT_FILE_EXTENSIONS = ['pdf', 'docx', 'odt', 'rtf'] as const;
 export const SPREADSHEET_FILE_EXTENSIONS = ['xlsx', 'xlsm', 'xls', 'xlsb', 'ods', 'parquet', 'sqlite', 'sqlite3', 'db'] as const;
 export const PRESENTATION_FILE_EXTENSIONS = ['pptx', 'odp'] as const;
 export const EBOOK_FILE_EXTENSIONS = ['epub'] as const;
-export const ARCHIVE_FILE_EXTENSIONS = ['zip', 'tar', 'gz', 'tgz'] as const;
 export const AUDIO_FILE_EXTENSIONS = ['mp3', 'wav', 'ogg', 'm4a', 'flac', 'aac', 'opus', 'wma'] as const;
 export const VIDEO_FILE_EXTENSIONS = ['mp4', 'webm', 'mov', 'mkv', 'avi'] as const;
 
@@ -124,12 +123,11 @@ export const ACCEPTED_FILE_EXTENSIONS: string[] = [
   ...SPREADSHEET_FILE_EXTENSIONS,
   ...PRESENTATION_FILE_EXTENSIONS,
   ...EBOOK_FILE_EXTENSIONS,
-  ...ARCHIVE_FILE_EXTENSIONS,
   ...AUDIO_FILE_EXTENSIONS,
   ...VIDEO_FILE_EXTENSIONS,
 ];
 
-const DATA_EXT_SET = new Set<string>([...SPREADSHEET_FILE_EXTENSIONS, ...ARCHIVE_FILE_EXTENSIONS]);
+const DATA_EXT_SET = new Set<string>([...SPREADSHEET_FILE_EXTENSIONS]);
 const AUDIO_EXT_SET = new Set<string>(AUDIO_FILE_EXTENSIONS);
 const VIDEO_EXT_SET = new Set<string>(VIDEO_FILE_EXTENSIONS);
 

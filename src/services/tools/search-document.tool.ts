@@ -92,7 +92,7 @@ function searchProjectSources(
 export const searchDocumentTool: ToolDefinition = {
   name: 'search_document',
   description:
-    'Search across one attached file, all attached files, or active project sources using text/phrase or regular expression matching. Returns exact locations (page, slide, chapter, sheet row, email message, notebook cell, archive member:line, or line number) and snippets. Use this to locate relevant passages in large PDFs, logs, spreadsheets, decks, e-books, archives, or project sources before calling read_document.',
+    'Search across one attached file, all attached files, or active project sources using text/phrase or regular expression matching. Returns exact locations (page, slide, chapter, sheet row, email message, notebook cell, or line number) and snippets. Use this to locate relevant passages in large PDFs, logs, spreadsheets, decks, e-books, or project sources before calling read_document.',
   parameters: {
     type: 'object',
     properties: {
