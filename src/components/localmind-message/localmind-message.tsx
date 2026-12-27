@@ -11,6 +11,7 @@ import { formatBytes, getIconForFile } from '../../utils/utils';
 const CARD_ENTER_DURATION_MS = 320;
 const CARD_ENTER_STAGGER_MS = 120;
 const MAX_ANSWER_GATE_MS = 1200;
+const STRUCTURAL_CONTAINER_TAGS = new Set(['table', 'thead', 'tbody', 'tfoot', 'tr', 'colgroup', 'ul', 'ol', 'dl']);
 
 @Component({
   tag: 'localmind-message',
@@ -350,25 +351,57 @@ export class LocalMindMessage {
     return false;
   }
 
+  private shouldSkipTextAnimation(node: Text, offset: number): boolean {
+    const remainingText = (node.textContent || '').slice(offset);
+    if (!/\S/.test(remainingText)) {
+      return true;
+    }
+
+    const parentTag = node.parentNode?.nodeType === 1 ? (node.parentNode as Element).tagName?.toLowerCase() : '';
+    if (parentTag && STRUCTURAL_CONTAINER_TAGS.has(parentTag)) {
+      return true;
+    }
+
+    return this.isInsideMathElement(node);
+  }
+
   animateTextFrom(content: Element, startIndex: number) {
-    if (typeof document === 'undefined' || typeof document.createTreeWalker !== 'function' || typeof NodeFilter === 'undefined') {
+    if (typeof document === 'undefined') {
       return;
     }
     const textNodes: Text[] = [];
-    const walker = document.createTreeWalker(content, NodeFilter.SHOW_TEXT);
-    let textNode: Node | null;
-    while ((textNode = walker.nextNode())) {
-      if (textNode instanceof Text) textNodes.push(textNode);
-    }
+    const collectTextNodes = (node: Node) => {
+      for (let child = node.firstChild; child; child = child.nextSibling) {
+        if (child.nodeType === 3) {
+          textNodes.push(child as Text);
+        } else if (child.nodeType === 1) {
+          collectTextNodes(child);
+        }
+      }
+    };
+    collectTextNodes(content);
 
     let position = 0;
     for (const node of textNodes) {
-      const textLength = node.textContent?.length || 0;
+      const text = node.textContent || '';
+      const textLength = text.length;
       const offset = Math.max(0, startIndex - position);
       position += textLength;
-      if (offset >= textLength || this.isInsideMathElement(node)) continue;
+      if (offset >= textLength || this.shouldSkipTextAnimation(node, offset)) continue;
 
-      const animatedNode = offset > 0 ? node.splitText(offset) : node;
+      let animatedNode: Text;
+      if (offset > 0) {
+        if (typeof node.splitText === 'function') {
+          animatedNode = node.splitText(offset);
+        } else {
+          node.textContent = text.slice(0, offset);
+          animatedNode = document.createTextNode(text.slice(offset));
+          node.parentNode?.insertBefore(animatedNode, node.nextSibling);
+        }
+      } else {
+        animatedNode = node;
+      }
+
       const wrapper = document.createElement('span');
       wrapper.className = 'assistant-response-token';
       animatedNode.parentNode?.replaceChild(wrapper, animatedNode);

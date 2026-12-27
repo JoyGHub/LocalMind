@@ -1069,4 +1069,42 @@ describe('localmind-message', () => {
     expect(content.querySelector('.katex .assistant-response-token')).toBeNull();
     expect(content.querySelector('math .assistant-response-token')).toBeNull();
   });
+
+  it('does not wrap whitespace text nodes inside table structure during streaming animation', async () => {
+    const page = await newSpecPage({
+      components: [LocalMindMessage],
+      html: '<localmind-message></localmind-message>',
+    });
+    const row1 = '<table><thead>\n<tr>\n<th>Quantity</th>\n<th>Result</th>\n</tr>\n</thead><tbody>\n<tr>\n<td>500 nm</td>\n<td>5e-7 m</td>\n</tr>\n</tbody></table>';
+    const row2 = '<table><thead>\n<tr>\n<th>Quantity</th>\n<th>Result</th>\n</tr>\n</thead><tbody>\n<tr>\n<td>500 nm</td>\n<td>5e-7 m</td>\n</tr>\n<tr>\n<td>1 kcal</td>\n<td>4184 J</td>\n</tr>\n</tbody></table>';
+
+    page.rootInstance.message = {
+      id: 'table-stream-msg',
+      role: 'assistant',
+      content: row1,
+      timestamp: 1,
+    };
+    page.rootInstance.isWritingAnswer = true;
+    page.rootInstance.isLastMessage = true;
+    await page.waitForChanges();
+
+    page.rootInstance.message = {
+      id: 'table-stream-msg',
+      role: 'assistant',
+      content: row2,
+      timestamp: 1,
+    };
+    await page.waitForChanges();
+
+    const content = page.root!.shadowRoot!.querySelector('.assistant-response-content')!;
+    expect(content.querySelector('table > .assistant-response-token')).toBeNull();
+    expect(content.querySelector('tbody > .assistant-response-token')).toBeNull();
+    expect(content.querySelector('tr > .assistant-response-token')).toBeNull();
+
+    // Cell contents still animate normally inside <td>
+    const rows = content.querySelectorAll('tbody tr');
+    expect(rows).toHaveLength(2);
+    expect(Array.from(rows[1].children).map(el => el.tagName.toLowerCase())).toEqual(['td', 'td']);
+    expect(rows[1].querySelector('td .assistant-response-token')).not.toBeNull();
+  });
 });
