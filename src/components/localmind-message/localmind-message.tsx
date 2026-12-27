@@ -370,6 +370,7 @@ export class LocalMindMessage {
           options={Array.isArray(call.function.arguments.options) ? call.function.arguments.options : []}
           allowCustom={call.function.arguments.allow_custom !== false}
           assistantMessage={assistantMessage}
+          callIndex={callIndex}
           history={this.history}
         ></localmind-question-card>
       );

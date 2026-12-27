@@ -25,13 +25,21 @@ describe('askUserTool', () => {
   it('defines the question, choices, and optional custom-answer schema', () => {
     expect(askUserTool.name).toBe('ask_user');
     expect(askUserTool.description).toMatch(/clarifying question/i);
+    expect(askUserTool.description).toContain(
+      'Provide 2–4 short, mutually exclusive, directly clickable answers. Use allow_custom: true to let the user type a free-text answer in addition to the options.',
+    );
     expect(askUserTool.parameters.required).toEqual(['question', 'options']);
     expect(askUserTool.parameters.properties.question.type).toBe('string');
     expect(askUserTool.parameters.properties.options).toMatchObject({
       type: 'array',
-      items: { type: 'string' },
+      items: {
+        type: 'string',
+        minLength: 1,
+        maxLength: 240,
+      },
       minItems: 2,
       maxItems: 4,
+      uniqueItems: true,
     });
     expect(askUserTool.parameters.properties.allow_custom).toMatchObject({
       type: 'boolean',
@@ -43,5 +51,94 @@ describe('askUserTool', () => {
     expect(AVAILABLE_TOOLS).toContain(askUserTool);
     expect(toolRegistry.get('ask_user')).toBe(askUserTool);
     expect(getOllamaToolsSchema().some(tool => tool.function.name === 'ask_user')).toBe(true);
+  });
+
+  it('accepts 2 to 4 valid unique options and preserves allow_custom defaults', async () => {
+    const twoOptions = await askUserTool.execute({
+      question: '  Which format?  ',
+      options: [' PDF ', 'Markdown'],
+    });
+    expect(twoOptions).toEqual({
+      question: 'Which format?',
+      options: ['PDF', 'Markdown'],
+      allow_custom: true,
+    });
+
+    const maxOption = 'a'.repeat(240);
+    const fourOptions = await askUserTool.execute({
+      question: 'Pick a style?',
+      options: ['Minimal', 'Bold', 'Playful', maxOption],
+      allow_custom: false,
+    });
+    expect(fourOptions).toEqual({
+      question: 'Pick a style?',
+      options: ['Minimal', 'Bold', 'Playful', maxOption],
+      allow_custom: false,
+    });
+  });
+
+  it('rejects 0 or 1 option regardless of allow_custom', async () => {
+    await expect(askUserTool.execute({ question: 'Which one?', options: [], allow_custom: true })).resolves.toEqual({
+      error: 'options must contain between 2 and 4 items.',
+    });
+    await expect(askUserTool.execute({ question: 'Which one?', options: [], allow_custom: false })).resolves.toEqual({
+      error: 'options must contain between 2 and 4 items.',
+    });
+    await expect(
+      askUserTool.execute({ question: 'Which one?', options: ['Only choice'], allow_custom: true }),
+    ).resolves.toEqual({
+      error: 'options must contain between 2 and 4 items.',
+    });
+    await expect(
+      askUserTool.execute({ question: 'Which one?', options: ['Only choice'], allow_custom: false }),
+    ).resolves.toEqual({
+      error: 'options must contain between 2 and 4 items.',
+    });
+  });
+
+  it('rejects more than 4 options', async () => {
+    await expect(
+      askUserTool.execute({
+        question: 'Pick a color?',
+        options: ['Red', 'Blue', 'Green', 'Yellow', 'Purple'],
+      }),
+    ).resolves.toEqual({
+      error: 'options must contain between 2 and 4 items.',
+    });
+
+    await expect(
+      askUserTool.execute({
+        question: 'Pick a number?',
+        options: Array.from({ length: 12 }, (_, idx) => `Option ${idx + 1}`),
+      }),
+    ).resolves.toEqual({
+      error: 'options must contain between 2 and 4 items.',
+    });
+  });
+
+  it('rejects empty, overly long, non-string, or duplicate options and blank questions', async () => {
+    await expect(
+      askUserTool.execute({ question: 'Pick one?', options: ['Valid', '   '] }),
+    ).resolves.toEqual({
+      error: 'Each option must be a non-empty string between 1 and 240 characters.',
+    });
+
+    await expect(
+      askUserTool.execute({ question: 'Pick one?', options: ['Valid', 'a'.repeat(241)] }),
+    ).resolves.toEqual({
+      error: 'Each option must be at most 240 characters long.',
+    });
+
+    await expect(
+      askUserTool.execute({ question: 'Pick one?', options: ['PDF', ' PDF '] }),
+    ).resolves.toEqual({
+      error: 'options must contain unique items without duplicates.',
+    });
+
+    await expect(
+      askUserTool.execute({ question: '   ', options: ['PDF', 'Markdown'] }),
+    ).resolves.toEqual({
+      error: 'question must be a non-empty string.',
+    });
   });
 });

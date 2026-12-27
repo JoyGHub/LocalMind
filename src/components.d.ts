@@ -264,6 +264,7 @@ export namespace Components {
     interface LocalmindQuestionCard {
         "allowCustom": boolean;
         "assistantMessage": Message;
+        "callIndex"?: number;
         "history": Message[];
         "options": string[];
         "question": string;
@@ -1931,6 +1932,7 @@ declare namespace LocalJSX {
     interface LocalmindQuestionCard {
         "allowCustom"?: boolean;
         "assistantMessage": Message;
+        "callIndex"?: number;
         "history"?: Message[];
         "onUserQuestionAnswered"?: (event: LocalmindQuestionCardCustomEvent<{ answer: string; assistantMessageId: string }>) => void;
         "options"?: string[];

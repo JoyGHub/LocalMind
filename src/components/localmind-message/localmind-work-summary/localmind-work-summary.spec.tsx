@@ -297,4 +297,48 @@ describe('localmind-work-summary', () => {
     expect(stepElements[2].querySelector('.step-row .chevron')).not.toBeNull();
     expect(stepElements[2].querySelector('localmind-tool-approval-card')).not.toBeNull();
   });
+
+  it('renders validation-failed ask_user steps as failed without an interactive question card', async () => {
+    const failedAskCall = { function: { name: 'ask_user', arguments: { question: 'Color?', options: ['Only one'] } } };
+    const assistantMsg: Message = {
+      id: 'a-failed-ask',
+      role: 'assistant',
+      content: '',
+      timestamp: 1,
+      workflowId: 'wf-failed-ask',
+      tool_calls: [failedAskCall],
+    };
+    const errorMsg: Message = {
+      id: 't-failed-ask',
+      role: 'tool',
+      name: 'ask_user',
+      content: JSON.stringify({ error: 'options must contain between 2 and 4 items.' }),
+      timestamp: 2,
+      workflowId: 'wf-failed-ask',
+    };
+
+    const page = await newSpecPage({
+      components: [LocalMindWorkSummary, LocalMindAgentStatus, LocalMindQuestionCard],
+      html: '<localmind-work-summary></localmind-work-summary>',
+    });
+    const el = page.root as WorkSummaryEl;
+    el.history = [assistantMsg, errorMsg];
+    el.steps = [
+      {
+        kind: 'tool',
+        key: 'a-failed-ask:0',
+        call: failedAskCall,
+        assistantMessage: assistantMsg,
+        callIndex: 0,
+        resultMessage: errorMsg,
+        state: 'failed',
+      },
+    ];
+    el.doneLabel = 'Worked for 2s';
+    await page.waitForChanges();
+
+    const step = el.shadowRoot!.querySelector('.step')!;
+    expect(step.querySelector('.step-suffix.failed')?.textContent).toBe(' · failed');
+    expect(step.querySelector('localmind-question-card')).toBeNull();
+  });
 });

@@ -13,10 +13,11 @@ export interface ToolDefinition {
         type: string;
         description: string;
         enum?: string[];
-        items?: { type: string; description?: string; enum?: string[] };
+        items?: { type: string; description?: string; enum?: string[]; minLength?: number; maxLength?: number };
         default?: boolean | number | string;
         minItems?: number;
         maxItems?: number;
+        uniqueItems?: boolean;
         minimum?: number;
         maximum?: number;
       }

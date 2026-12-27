@@ -11,7 +11,6 @@
 .question-card {
   box-sizing: border-box;
   width: 100%;
-  max-width: 560px;
   padding: 18px 20px;
   border: 1px solid var(--lm-settings-card-border);
   border-radius: 14px;
@@ -239,47 +238,6 @@
 
 .submit-custom-btn:focus-visible::part(base) {
   box-shadow: 0 0 0 3px var(--lm-focus-ring);
-}
-
-.question-footer {
-  display: flex;
-  align-items: center;
-  justify-content: flex-start;
-  padding-top: 10px;
-  border-top: 1px solid var(--lm-settings-divider);
-}
-
-.decide-option {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  padding: 6px 11px;
-  border: 1px solid transparent;
-  border-radius: 8px;
-  background: transparent;
-  color: var(--lm-accent-text);
-  font: inherit;
-  font-size: 13px;
-  font-weight: 550;
-  cursor: pointer;
-  transition:
-    background-color 0.15s ease,
-    border-color 0.15s ease,
-    color 0.15s ease;
-}
-
-.decide-option:hover {
-  background: var(--lm-accent-soft-bg);
-  border-color: var(--lm-border-accent);
-}
-
-.decide-option:focus-visible {
-  outline: none;
-  box-shadow: 0 0 0 3px var(--lm-focus-ring);
-}
-
-.decide-option sl-icon {
-  font-size: 13px;
 }
 
 .selected-answer {

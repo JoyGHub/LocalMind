@@ -71,4 +71,42 @@ describe('OllamaService catalog methods', () => {
     expect(fetchMock).toHaveBeenCalledWith('http://localhost:5000/api/models/catalog/owner/model%20name/tags');
     expect(result).toEqual(payload);
   });
+
+  it('omits empty assistant messages without content, tool_calls, or images from chat requests', async () => {
+    const stream = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.close();
+      },
+    });
+    const fetchMock = jest.fn(async (_url: unknown, _init?: RequestInit) => ({ ok: true, status: 200, statusText: 'OK', body: stream }));
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+
+    await ollamaService.chat(
+      'qwen3:8b',
+      [
+        { id: 'u1', role: 'user', content: 'Hello', timestamp: 1 },
+        { id: 'a1', role: 'assistant', content: '', thinking: 'Thought only', timestamp: 2 },
+        {
+          id: 'a2',
+          role: 'assistant',
+          content: '',
+          tool_calls: [{ function: { name: 'ask_user', arguments: { question: 'Pick?', options: ['A', 'B'] } } }],
+          timestamp: 3,
+        },
+        { id: 't1', role: 'tool', name: 'ask_user', content: '{"answer":"A"}', timestamp: 4 },
+      ],
+      false,
+    );
+
+    const requestBody = JSON.parse((fetchMock.mock.calls[0][1] as RequestInit).body as string);
+    expect(requestBody.messages).toEqual([
+      { role: 'user', content: 'Hello' },
+      {
+        role: 'assistant',
+        content: '',
+        tool_calls: [{ function: { name: 'ask_user', arguments: { question: 'Pick?', options: ['A', 'B'] } } }],
+      },
+      { role: 'tool', name: 'ask_user', content: '{"answer":"A"}' },
+    ]);
+  });
 });

@@ -352,6 +352,7 @@ describe('ChatService.executeWorkflow image-to-image context', () => {
 describe('ChatService.ask_user workflow', () => {
   afterEach(() => {
     jest.restoreAllMocks();
+    (storeService.commitMessageToDB as jest.Mock).mockClear();
     mockState.activeMessages = [];
   });
 
@@ -416,6 +417,100 @@ describe('ChatService.ask_user workflow', () => {
     expect(onComplete).toHaveBeenCalledTimes(1);
   });
 
+  it('returns a validation error to the model instead of pausing on invalid ask_user options', async () => {
+    mockState.activeMessages = [
+      { id: 'user-1', conversationId: 'conv-1', role: 'user', content: 'Build me an app', timestamp: 1 },
+    ];
+    jest.spyOn(storeService, 'pushMessageToUI').mockImplementation((message: any) => {
+      mockState.activeMessages = [...mockState.activeMessages, message];
+    });
+    jest.spyOn(storeService, 'updateMessageInUI').mockImplementation((id: string, updates: any) => {
+      mockState.activeMessages = mockState.activeMessages.map((message: any) => (message.id === id ? { ...message, ...updates } : message));
+    });
+    const commitSpy = jest.spyOn(storeService, 'commitMessageToDB').mockResolvedValue();
+    const chatSpy = jest
+      .spyOn(ollamaService, 'chat')
+      .mockResolvedValueOnce(
+        new ReadableStream<Uint8Array>({
+          start(controller) {
+            controller.enqueue(
+              new TextEncoder().encode(
+                `data: ${JSON.stringify({
+                  message: {
+                    tool_calls: [
+                      {
+                        function: {
+                          name: 'ask_user',
+                          arguments: {
+                            question: 'Which platform?',
+                            options: ['Web', 'iOS', 'Android', 'Desktop', 'CLI'],
+                          },
+                        },
+                      },
+                    ],
+                  },
+                  done: true,
+                })}\n\n`,
+              ),
+            );
+            controller.close();
+          },
+        }),
+      )
+      .mockResolvedValueOnce(
+        new ReadableStream<Uint8Array>({
+          start(controller) {
+            controller.enqueue(
+              new TextEncoder().encode(
+                `data: ${JSON.stringify({
+                  message: {
+                    tool_calls: [
+                      {
+                        function: {
+                          name: 'ask_user',
+                          arguments: {
+                            question: 'Which platform?',
+                            options: ['Web', 'Mobile', 'Desktop'],
+                          },
+                        },
+                      },
+                    ],
+                  },
+                  done: true,
+                })}\n\n`,
+              ),
+            );
+            controller.close();
+          },
+        }),
+      );
+    const executeToolSpy = jest.spyOn(toolService, 'executeToolCalls');
+    const onComplete = jest.fn();
+    const chatService = new ChatService();
+    jest.spyOn(chatService, 'scrollToBottom').mockImplementation(() => {});
+
+    await chatService.executeWorkflow(model, 'off', onComplete);
+
+    expect(executeToolSpy).not.toHaveBeenCalled();
+    expect(chatSpy).toHaveBeenCalledTimes(2);
+    const errorToolMsg = mockState.activeMessages.find(
+      (message: any) => message.role === 'tool' && message.name === 'ask_user',
+    );
+    expect(errorToolMsg).toBeDefined();
+    expect(JSON.parse(errorToolMsg.content)).toEqual({
+      error: 'options must contain between 2 and 4 items.',
+    });
+    expect(commitSpy).toHaveBeenCalledWith(errorToolMsg);
+    expect(chatSpy.mock.calls[1][1]).toContainEqual(
+      expect.objectContaining({
+        role: 'tool',
+        name: 'ask_user',
+        content: JSON.stringify({ error: 'options must contain between 2 and 4 items.' }),
+      }),
+    );
+    expect(onComplete).toHaveBeenCalledTimes(1);
+  });
+
   it('persists the selected answer as a tool message and resumes generation with it in context', async () => {
     const assistant: any = {
       id: 'assistant-question',
@@ -424,7 +519,9 @@ describe('ChatService.ask_user workflow', () => {
       content: '',
       timestamp: 1,
       workflowId: 'workflow-question',
-      tool_calls: [{ function: { name: 'ask_user', arguments: { question: 'Which platform?', options: ['Web'] } } }],
+      tool_calls: [
+        { function: { name: 'ask_user', arguments: { question: 'Which platform?', options: ['Web', 'Mobile'] } } },
+      ],
     };
     mockState.activeMessages = [
       { id: 'user-1', conversationId: 'conv-1', role: 'user', content: 'Build me an app', timestamp: 0 },
@@ -463,6 +560,136 @@ describe('ChatService.ask_user workflow', () => {
     expect(commitSpy).toHaveBeenCalledWith(toolMessage);
     expect(chatSpy).toHaveBeenCalledTimes(1);
     expect(chatSpy.mock.calls[0][1]).toContainEqual(expect.objectContaining({ role: 'tool', name: 'ask_user', content: JSON.stringify({ answer: 'Web' }) }));
+    expect(onComplete).toHaveBeenCalledTimes(1);
+  });
+
+  it('handles multiple ask_user calls in one assistant message sequentially and in order', async () => {
+    const assistant: any = {
+      id: 'assistant-parallel-ask',
+      conversationId: 'conv-1',
+      role: 'assistant',
+      content: '',
+      timestamp: 1,
+      workflowId: 'workflow-parallel',
+      tool_calls: [
+        { function: { name: 'ask_user', arguments: { question: 'Case 1?', options: ['Yes', 'No'] } } },
+        { function: { name: 'ask_user', arguments: { question: 'Case 2?', options: ['A', 'B'] } } },
+        { function: { name: 'ask_user', arguments: { question: 'Case 3?', options: ['X', 'Y', 'Z'] } } },
+      ],
+    };
+    mockState.activeMessages = [
+      { id: 'user-1', conversationId: 'conv-1', role: 'user', content: 'Test cases 1-3', timestamp: 0 },
+      assistant,
+    ];
+    jest.spyOn(storeService, 'pushMessageToUI').mockImplementation((message: any) => {
+      mockState.activeMessages = [...mockState.activeMessages, message];
+    });
+    jest.spyOn(storeService, 'updateMessageInUI').mockImplementation((id: string, updates: any) => {
+      mockState.activeMessages = mockState.activeMessages.map((message: any) => (message.id === id ? { ...message, ...updates } : message));
+    });
+    jest.spyOn(storeService, 'commitMessageToDB').mockResolvedValue();
+    const chatSpy = jest.spyOn(ollamaService, 'chat').mockResolvedValue(
+      new ReadableStream<Uint8Array>({
+        start(controller) {
+          controller.enqueue(
+            new TextEncoder().encode(
+              `data: ${JSON.stringify({ message: { content: 'All 3 cases recorded.' }, done: true })}\n\n`,
+            ),
+          );
+          controller.close();
+        },
+      }),
+    );
+    const onComplete = jest.fn();
+    const chatService = new ChatService();
+    jest.spyOn(chatService, 'scrollToBottom').mockImplementation(() => {});
+
+    await chatService.submitUserAnswer('Yes', model, 'off', onComplete, assistant.id);
+    expect(chatSpy).not.toHaveBeenCalled();
+
+    await chatService.submitUserAnswer('B', model, 'off', onComplete, assistant.id);
+    expect(chatSpy).not.toHaveBeenCalled();
+
+    await chatService.submitUserAnswer('custom d', model, 'off', onComplete, assistant.id);
+    expect(chatSpy).toHaveBeenCalledTimes(1);
+
+    const toolAnswers = mockState.activeMessages
+      .filter((message: any) => message.role === 'tool' && message.name === 'ask_user')
+      .map((message: any) => JSON.parse(message.content).answer);
+    expect(toolAnswers).toEqual(['Yes', 'B', 'custom d']);
+  });
+
+  it('strips empty thinking-only assistant turns on retry and restores thinking on second retry', async () => {
+    const thinkingModel = {
+      ...model,
+      capabilities: ['tools', 'thinking'],
+    };
+    mockState.activeMessages = [
+      { id: 'user-1', conversationId: 'conv-1', role: 'user', content: 'Run case 4', timestamp: 1 },
+    ];
+    jest.spyOn(storeService, 'pushMessageToUI').mockImplementation((message: any) => {
+      mockState.activeMessages = [...mockState.activeMessages, message];
+    });
+    jest.spyOn(storeService, 'updateMessageInUI').mockImplementation((id: string, updates: any) => {
+      mockState.activeMessages = mockState.activeMessages.map((message: any) => (message.id === id ? { ...message, ...updates } : message));
+    });
+    jest.spyOn(storeService, 'commitMessageToDB').mockResolvedValue();
+
+    const makeStream = (payload: Record<string, unknown>) =>
+      new ReadableStream<Uint8Array>({
+        start(controller) {
+          controller.enqueue(new TextEncoder().encode(`data: ${JSON.stringify(payload)}\n\n`));
+          controller.close();
+        },
+      });
+
+    const chatSpy = jest
+      .spyOn(ollamaService, 'chat')
+      .mockResolvedValueOnce(makeStream({ message: { thinking: 'Thinking about Case 4' }, done: true }))
+      .mockResolvedValueOnce(makeStream({ message: { content: '' }, done: true }))
+      .mockResolvedValueOnce(
+        makeStream({
+          message: {
+            tool_calls: [
+              {
+                function: {
+                  name: 'ask_user',
+                  arguments: { question: 'Case 4?', options: ['A', 'B', 'C', 'D'], allow_custom: false },
+                },
+              },
+            ],
+          },
+          done: true,
+        }),
+      );
+
+    const onComplete = jest.fn();
+    const chatService = new ChatService();
+    jest.spyOn(chatService, 'scrollToBottom').mockImplementation(() => {});
+
+    await chatService.executeWorkflow(thinkingModel, 'medium', onComplete);
+
+    expect(chatSpy).toHaveBeenCalledTimes(3);
+    // Attempt 1: medium thinking
+    expect(chatSpy.mock.calls[0][2]).toBe('medium');
+    // Retry 1: think disabled, and no empty assistant message in context
+    expect(chatSpy.mock.calls[1][2]).toBe(false);
+    expect(
+      (chatSpy.mock.calls[1][1] as any[]).some(
+        msg => msg.role === 'assistant' && !msg.content?.trim() && !(msg.tool_calls?.length > 0),
+      ),
+    ).toBe(false);
+    // Retry 2: restores medium thinking and succeeds with Case 4 ask_user tool call
+    expect(chatSpy.mock.calls[2][2]).toBe('medium');
+    expect(
+      (chatSpy.mock.calls[2][1] as any[]).some(
+        msg => msg.role === 'assistant' && !msg.content?.trim() && !(msg.tool_calls?.length > 0),
+      ),
+    ).toBe(false);
+    const askMessage = mockState.activeMessages.find(
+      (msg: any) => msg.role === 'assistant' && msg.tool_calls?.[0]?.function?.name === 'ask_user',
+    );
+    expect(askMessage).toBeDefined();
     expect(onComplete).toHaveBeenCalledTimes(1);
   });
 });

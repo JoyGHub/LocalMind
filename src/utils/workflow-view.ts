@@ -237,6 +237,7 @@ export function buildWorkflowView(
           }
           return;
         }
+        const { state } = deriveToolStepState(part.call, resultMessage, options.isLive);
         steps.push({
           kind: 'tool',
           key,
@@ -244,7 +245,7 @@ export function buildWorkflowView(
           assistantMessage: entry.msg,
           callIndex,
           resultMessage,
-          state: 'done',
+          state,
         });
         return;
       }

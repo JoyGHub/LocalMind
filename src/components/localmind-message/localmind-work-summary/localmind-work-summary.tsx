@@ -155,13 +155,14 @@ export class LocalMindWorkSummary {
             : null;
 
     let detailContent: unknown = null;
-    if (toolName === 'ask_user') {
+    if (toolName === 'ask_user' && step.state !== 'failed') {
       detailContent = (
         <localmind-question-card
           question={String(step.call.function.arguments?.question || '')}
           options={Array.isArray(step.call.function.arguments?.options) ? step.call.function.arguments.options : []}
           allowCustom={step.call.function.arguments?.allow_custom !== false}
           assistantMessage={step.assistantMessage}
+          callIndex={step.callIndex}
           history={this.history}
         ></localmind-question-card>
       );

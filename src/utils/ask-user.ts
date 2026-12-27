@@ -1,9 +1,112 @@
 import type { Message } from '../types/interfaces';
+import { getToolCallResolutionMessage } from './tool-approval';
+
+export const ASK_USER_MIN_OPTIONS = 2;
+export const ASK_USER_MAX_OPTIONS = 4;
+export const ASK_USER_OPTION_MIN_LENGTH = 1;
+export const ASK_USER_OPTION_MAX_LENGTH = 240;
+
+export interface AskUserValidationResult {
+  valid: boolean;
+  question?: string;
+  options?: string[];
+  allow_custom?: boolean;
+  error?: string;
+}
+
+export const validateAskUserArgs = (args: unknown): AskUserValidationResult => {
+  if (!args || typeof args !== 'object' || Array.isArray(args)) {
+    return {
+      valid: false,
+      error: 'Invalid ask_user arguments: expected an object with question and options.',
+    };
+  }
+
+  const record = args as Record<string, unknown>;
+  const rawQuestion = record.question;
+  if (typeof rawQuestion !== 'string' || !rawQuestion.trim()) {
+    return {
+      valid: false,
+      error: 'question must be a non-empty string.',
+    };
+  }
+
+  const rawOptions = record.options;
+  if (
+    !Array.isArray(rawOptions) ||
+    rawOptions.length < ASK_USER_MIN_OPTIONS ||
+    rawOptions.length > ASK_USER_MAX_OPTIONS
+  ) {
+    return {
+      valid: false,
+      error: `options must contain between ${ASK_USER_MIN_OPTIONS} and ${ASK_USER_MAX_OPTIONS} items.`,
+    };
+  }
+
+  const normalizedOptions: string[] = [];
+  const seen = new Set<string>();
+
+  for (const item of rawOptions) {
+    if (typeof item !== 'string') {
+      return {
+        valid: false,
+        error: `Each option must be a non-empty string between ${ASK_USER_OPTION_MIN_LENGTH} and ${ASK_USER_OPTION_MAX_LENGTH} characters.`,
+      };
+    }
+
+    const trimmed = item.trim();
+    if (trimmed.length < ASK_USER_OPTION_MIN_LENGTH) {
+      return {
+        valid: false,
+        error: `Each option must be a non-empty string between ${ASK_USER_OPTION_MIN_LENGTH} and ${ASK_USER_OPTION_MAX_LENGTH} characters.`,
+      };
+    }
+
+    if (trimmed.length > ASK_USER_OPTION_MAX_LENGTH) {
+      return {
+        valid: false,
+        error: `Each option must be at most ${ASK_USER_OPTION_MAX_LENGTH} characters long.`,
+      };
+    }
+
+    if (seen.has(trimmed)) {
+      return {
+        valid: false,
+        error: 'options must contain unique items without duplicates.',
+      };
+    }
+
+    seen.add(trimmed);
+    normalizedOptions.push(trimmed);
+  }
+
+  return {
+    valid: true,
+    question: rawQuestion.trim(),
+    options: normalizedOptions,
+    allow_custom: record.allow_custom !== false,
+  };
+};
 
 export const isAskUserCall = (message: Message): boolean =>
   Boolean(message.tool_calls?.some(call => call.function.name === 'ask_user'));
 
-export const getAskUserAnswerMessage = (messages: Message[], assistantMessage: Message): Message | undefined => {
+export const getAskUserAnswerMessage = (
+  messages: Message[],
+  assistantMessage?: Message,
+  callIndex?: number,
+): Message | undefined => {
+  if (!assistantMessage) return undefined;
+
+  if (typeof callIndex === 'number') {
+    return getToolCallResolutionMessage(messages, assistantMessage, callIndex);
+  }
+
+  const firstAskIndex = assistantMessage.tool_calls?.findIndex(call => call.function.name === 'ask_user') ?? -1;
+  if (firstAskIndex >= 0) {
+    return getToolCallResolutionMessage(messages, assistantMessage, firstAskIndex);
+  }
+
   const assistantIndex = messages.findIndex(message => message.id === assistantMessage.id);
   if (assistantIndex < 0) return undefined;
 
@@ -15,11 +118,28 @@ export const getAskUserAnswerMessage = (messages: Message[], assistantMessage: M
   );
 };
 
+export const getPendingAskUserCallIndices = (messages: Message[], assistantMessage: Message): number[] => {
+  const toolCalls = assistantMessage.tool_calls ?? [];
+  const pendingIndices: number[] = [];
+
+  for (let callIndex = 0; callIndex < toolCalls.length; callIndex++) {
+    if (toolCalls[callIndex]?.function?.name !== 'ask_user') continue;
+    if (!getToolCallResolutionMessage(messages, assistantMessage, callIndex)) {
+      pendingIndices.push(callIndex);
+    }
+  }
+
+  return pendingIndices;
+};
+
+export const getPendingAskUserCallIndex = (messages: Message[], assistantMessage: Message): number =>
+  getPendingAskUserCallIndices(messages, assistantMessage)[0] ?? -1;
+
 export const getPendingAskUserMessage = (messages: Message[]): Message | undefined => {
   for (let index = messages.length - 1; index >= 0; index--) {
     const message = messages[index];
     if (message.role === 'user') return undefined;
-    if (message.role === 'assistant' && isAskUserCall(message) && !getAskUserAnswerMessage(messages, message)) {
+    if (message.role === 'assistant' && isAskUserCall(message) && getPendingAskUserCallIndex(messages, message) >= 0) {
       return message;
     }
   }

@@ -41,13 +41,21 @@ class OllamaService {
       throw new Error('No messages provided');
     }
 
-    const cleanedMessages = messages.map(msg => ({
-      role: msg.role,
-      content: msg.content || '',
-      ...(msg.tool_calls ? { tool_calls: msg.tool_calls } : {}),
-      ...(msg.name ? { name: msg.name } : {}),
-      ...(msg.images && msg.images.length > 0 ? { images: msg.images } : {}),
-    }));
+    const cleanedMessages = messages
+      .filter(
+        msg =>
+          msg.role !== 'assistant' ||
+          Boolean(msg.content?.trim()) ||
+          Boolean(msg.tool_calls && msg.tool_calls.length > 0) ||
+          Boolean(msg.images && msg.images.length > 0),
+      )
+      .map(msg => ({
+        role: msg.role,
+        content: msg.content || '',
+        ...(msg.tool_calls ? { tool_calls: msg.tool_calls } : {}),
+        ...(msg.name ? { name: msg.name } : {}),
+        ...(msg.images && msg.images.length > 0 ? { images: msg.images } : {}),
+      }));
 
     const isCloud = cloudOptions?.isCloud ?? isCloudModelName(model);
     const apiKey = (settingsState.ollamaCloudApiKey || '').trim();

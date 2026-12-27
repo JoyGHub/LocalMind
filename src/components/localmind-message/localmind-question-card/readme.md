@@ -11,6 +11,7 @@
 | ------------------------------- | -------------- | ----------- | ----------- | ----------- |
 | `allowCustom`                   | `allow-custom` |             | `boolean`   | `true`      |
 | `assistantMessage` _(required)_ | --             |             | `Message`   | `undefined` |
+| `callIndex`                     | `call-index`   |             | `number`    | `undefined` |
 | `history`                       | --             |             | `Message[]` | `[]`        |
 | `options`                       | --             |             | `string[]`  | `[]`        |
 | `question`                      | `question`     |             | `string`    | `''`        |

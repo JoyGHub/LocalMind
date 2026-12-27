@@ -1,6 +1,6 @@
-import { Component, Element, Event, EventEmitter, h, Prop, State } from '@stencil/core';
+import { Component, Element, Event, EventEmitter, h, Prop, State, Watch } from '@stencil/core';
 import type { Message } from '../../../types/interfaces';
-import { getAskUserAnswerMessage } from '../../../utils/ask-user';
+import { ASK_USER_MAX_OPTIONS, getAskUserAnswerMessage } from '../../../utils/ask-user';
 
 @Component({
   tag: 'localmind-question-card',
@@ -14,6 +14,7 @@ export class LocalMindQuestionCard {
   @Prop() options: string[] = [];
   @Prop() allowCustom = true;
   @Prop() assistantMessage!: Message;
+  @Prop() callIndex?: number;
   @Prop() history: Message[] = [];
 
   @Event({ bubbles: true, composed: true }) userQuestionAnswered!: EventEmitter<{ answer: string; assistantMessageId: string }>;
@@ -21,6 +22,13 @@ export class LocalMindQuestionCard {
   @State() customAnswer = '';
   @State() submittedAnswer?: string;
   customInputEl?: (HTMLElement & { value: string }) | null;
+
+  @Watch('callIndex')
+  @Watch('assistantMessage')
+  handleQuestionTargetChange() {
+    this.submittedAnswer = undefined;
+    this.customAnswer = '';
+  }
 
   componentDidLoad() {
     this.bindCustomInput();
@@ -43,7 +51,7 @@ export class LocalMindQuestionCard {
   }
 
   getSavedAnswer(): string | undefined {
-    const savedAnswer = getAskUserAnswerMessage(this.history, this.assistantMessage)?.content;
+    const savedAnswer = getAskUserAnswerMessage(this.history, this.assistantMessage, this.callIndex)?.content;
     if (!savedAnswer) return undefined;
     try {
       const parsed: unknown = JSON.parse(savedAnswer);
@@ -80,6 +88,10 @@ export class LocalMindQuestionCard {
     const savedAnswer = this.getSavedAnswer();
     const selectedAnswer = this.submittedAnswer || savedAnswer;
     const locked = Boolean(selectedAnswer);
+    const visibleOptions = (Array.isArray(this.options) ? this.options : [])
+      .map(option => (typeof option === 'string' ? option.trim() : ''))
+      .filter((option, index, list) => option.length > 0 && list.indexOf(option) === index)
+      .slice(0, ASK_USER_MAX_OPTIONS);
 
     return (
       <section class={{ 'question-card': true, 'question-card-locked': locked }} aria-label="Clarifying question">
@@ -96,9 +108,9 @@ export class LocalMindQuestionCard {
           </div>
         ) : (
           <div class="question-body">
-            {this.options.length > 0 && (
+            {visibleOptions.length > 0 && (
               <div class="question-options">
-                {this.options.map((option, index) => (
+                {visibleOptions.map((option, index) => (
                   <button
                     key={`${index}-${option}`}
                     type="button"
@@ -138,12 +150,6 @@ export class LocalMindQuestionCard {
                 </sl-button>
               </form>
             )}
-            <div class="question-footer">
-              <button type="button" class="decide-option" onClick={() => this.handleAnswer('Decide for me')}>
-                <sl-icon name="stars" aria-hidden="true"></sl-icon>
-                <span>Decide for me</span>
-              </button>
-            </div>
           </div>
         )}
       </section>

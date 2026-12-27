@@ -459,4 +459,39 @@ describe('workflow-view', () => {
 
     expect(cards).toEqual([imgAtt, mapAtt, diagramAtt, { type: 'map', mapData: legacyMapData }]);
   });
+
+  it('marks validation-failed ask_user calls as failed steps instead of interactive cards', () => {
+    const invalidAskCall: ToolCall = {
+      function: { name: 'ask_user', arguments: { question: 'Which one?', options: ['Only one'] } },
+    };
+    const round1: Message = {
+      id: 'a-invalid-ask',
+      role: 'assistant',
+      content: '',
+      timestamp: 1,
+      workflowId: 'wf-invalid-ask',
+      tool_calls: [invalidAskCall],
+      parts: [{ type: 'tool_call', call: invalidAskCall }],
+    };
+    const validationError: Message = {
+      id: 't-invalid-ask',
+      role: 'tool',
+      name: 'ask_user',
+      content: JSON.stringify({ error: 'options must contain between 2 and 4 items.' }),
+      timestamp: 2,
+      workflowId: 'wf-invalid-ask',
+    };
+
+    const history = [round1, validationError];
+    const view = buildWorkflowView(history, history, { isLive: false, projectSourcesCount: 0 });
+
+    expect(view.interactiveCalls).toEqual([]);
+    expect(view.steps).toHaveLength(1);
+    expect(view.steps[0]).toMatchObject({
+      kind: 'tool',
+      call: invalidAskCall,
+      resultMessage: validationError,
+      state: 'failed',
+    });
+  });
 });

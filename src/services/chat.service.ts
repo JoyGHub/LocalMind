@@ -11,7 +11,7 @@ import { appendMessagePart, getMessageAttachments, getMessageParts } from '../ut
 import { collectConversationFiles, formatConversationFilesContext, hasFileAnalysisTools } from '../utils/conversation-files';
 import { collectConversationImages, formatConversationImagesContext } from '../utils/conversation-images';
 import { collectConversationWidgets, formatConversationWidgetsContext } from '../utils/conversation-widgets';
-import { getPendingAskUserMessage } from '../utils/ask-user';
+import { getPendingAskUserCallIndices, getPendingAskUserMessage, validateAskUserArgs } from '../utils/ask-user';
 import {
   evaluateToolApprovalRequirement,
   getPendingApprovalCalls,
@@ -151,18 +151,24 @@ export class ChatService {
       throw new Error('This clarifying question has already been answered or is no longer active.');
     }
 
-    const toolMessage: Message = {
-      id: nanoid(),
-      conversationId: state.activeConversationId ?? undefined,
-      role: 'tool',
-      name: 'ask_user',
-      content: JSON.stringify({ answer, ...(bypassedCard ? { bypassed_card: true } : {}) }),
-      timestamp: Date.now(),
-      workflowId: pendingMessage.workflowId,
-    };
-    storeService.pushMessageToUI(toolMessage);
-    await storeService.commitMessageToDB(toolMessage);
-    return toolMessage;
+    const pendingIndices = getPendingAskUserCallIndices(state.activeMessages, pendingMessage);
+    const resolveCount = bypassedCard ? Math.max(1, pendingIndices.length) : 1;
+    let lastToolMessage!: Message;
+    for (let i = 0; i < resolveCount; i++) {
+      const toolMessage: Message = {
+        id: nanoid(),
+        conversationId: state.activeConversationId ?? undefined,
+        role: 'tool',
+        name: 'ask_user',
+        content: JSON.stringify({ answer, ...(bypassedCard ? { bypassed_card: true } : {}) }),
+        timestamp: Date.now(),
+        workflowId: pendingMessage.workflowId,
+      };
+      storeService.pushMessageToUI(toolMessage);
+      await storeService.commitMessageToDB(toolMessage);
+      lastToolMessage = toolMessage;
+    }
+    return lastToolMessage;
   }
 
   private buildDeniedToolPayload(call: ToolCall, customError?: string): Record<string, unknown> {
@@ -399,9 +405,28 @@ export class ChatService {
         continue;
       }
 
-      const needsUserInput =
-        toolName === 'ask_user' ||
-        evaluateToolApprovalRequirement(call, state.activeMessages, projectSourcesCount).required;
+      if (toolName === 'ask_user') {
+        const validation = validateAskUserArgs(call.function.arguments);
+        if (!validation.valid) {
+          const validationErrorMessage: Message = {
+            id: nanoid(),
+            conversationId: conversationId ?? undefined,
+            role: 'tool',
+            name: 'ask_user',
+            content: JSON.stringify({ error: validation.error }),
+            timestamp: Date.now(),
+            workflowId,
+          };
+          if (isActiveConversation()) {
+            storeService.pushMessageToUI(validationErrorMessage);
+          }
+          await storeService.commitMessageToDB(validationErrorMessage);
+          continue;
+        }
+        return 'paused';
+      }
+
+      const needsUserInput = evaluateToolApprovalRequirement(call, state.activeMessages, projectSourcesCount).required;
       if (needsUserInput) {
         return 'paused';
       }
@@ -765,7 +790,7 @@ export class ChatService {
         : undefined;
 
     const maxContinuationAttempts = 3;
-    const maxEmptyResponseAttempts = 1;
+    const maxEmptyResponseAttempts = 2;
 
     try {
       const ctxBeforeTurn = calculateContextUsage({
@@ -883,7 +908,15 @@ export class ChatService {
           ...(imageContextMessage ? [imageContextMessage] : []),
           ...(fileContextMessage ? [fileContextMessage] : []),
           ...(widgetContextMessage ? [widgetContextMessage] : []),
-          ...contextMessages.map(msg => {
+          ...contextMessages
+            .filter(
+              msg =>
+                msg.role !== 'assistant' ||
+                Boolean(msg.content?.trim()) ||
+                Boolean(msg.tool_calls && msg.tool_calls.length > 0) ||
+                Boolean(msg.images && msg.images.length > 0),
+            )
+            .map(msg => {
             let payloadContent = msg.content;
 
             if (msg.hiddenContext) {
@@ -1011,10 +1044,17 @@ export class ChatService {
               : settingsState.maxTokens
             : undefined;
 
+        const thinkForAttempt =
+          continuationAttempts > 0
+            ? false
+            : emptyResponseAttempts === 1
+              ? false
+              : activeThinkSetting;
+
         const chatStream = await ollamaService.chat(
           model.model,
           mappedMessages,
-          activeThinkSetting && continuationAttempts === 0 && emptyResponseAttempts === 0 ? activeThinkSetting : false,
+          thinkForAttempt,
           activeToolsSchema,
           controller.signal,
           {
@@ -1086,9 +1126,15 @@ export class ChatService {
           }
         }
         const turnHasOutput = Boolean(finalizedMessage?.content.trim() || toolCallsDetected?.length);
+        const turnHasPersistedContent = Boolean(
+          finalizedMessage?.content.trim() ||
+            finalizedMessage?.thinking?.trim() ||
+            toolCallsDetected?.length ||
+            (finalizedMessage ? getMessageAttachments(finalizedMessage).length > 0 : false),
+        );
         workflowHasOutput ||= turnHasOutput;
 
-        if (finalizedMessage) {
+        if (finalizedMessage && turnHasPersistedContent) {
           await storeService.commitMessageToDB(finalizedMessage);
           if (controller.signal.aborted) return;
         }
@@ -1117,6 +1163,7 @@ export class ChatService {
         };
 
         if (toolCallsDetected.length > 0) {
+          emptyResponseAttempts = 0;
           const executionStatus = await this.executeRemainingToolCalls(
             assistantMessageId,
             conversationId,
@@ -1174,13 +1221,22 @@ export class ChatService {
         }
 
         const finalContent = finalizedMessage?.content.trim() ?? '';
-        if ((!finalContent || this.isProgressOnlyResponse(finalContent)) && detectedAttachments.length === 0) {
+        const isProgressOnly = Boolean(finalContent && this.isProgressOnlyResponse(finalContent));
+        if ((!finalContent || isProgressOnly) && detectedAttachments.length === 0) {
           if (emptyResponseAttempts >= maxEmptyResponseAttempts) {
+            if (!turnHasPersistedContent && isActiveConversation()) {
+              await storeService.removeMessagesFrom([assistantMessageId]);
+            }
             throw new Error('The model did not produce a user-facing answer. Please try again or use a different model.');
           }
 
+          if (!turnHasPersistedContent && isActiveConversation()) {
+            await storeService.removeMessagesFrom([assistantMessageId]);
+          }
           emptyResponseAttempts++;
-          continuationPrompt = 'Provide the completed, user-facing answer now. Do not provide more thinking or progress updates. Use the available conversation and tool results.';
+          continuationPrompt = isProgressOnly
+            ? 'Do not stop at a progress update. Either call the next needed tool or provide the completed, user-facing answer now using the conversation and tool results.'
+            : 'Your previous response was empty. Either call the next needed tool or provide a clear, user-facing answer now using the conversation and tool results.';
           continue;
         }
 
@@ -1439,7 +1495,7 @@ export class ChatService {
     return (
       paragraphs.length > 0 &&
       paragraphs.every(paragraph =>
-        /^(?:(?:excellent|great|perfect|good)\b(?:\s+data)?[.!,:-]?\s*)?(?:let me|i['’]ll|i will|i am going to|i['’]m going to|i need to|allow me to)\b/i.test(paragraph),
+        /^(?:(?:excellent|great|perfect|good)\b(?:\s+data)?[.!,:-]?\s*)?(?:let me(?!\s+know\b)|i['’]ll|i will|i am going to|i['’]m going to|i need to|allow me to)\b/i.test(paragraph),
       )
     );
   }

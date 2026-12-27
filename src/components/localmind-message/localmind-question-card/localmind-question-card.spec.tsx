@@ -82,16 +82,6 @@ describe('localmind-question-card', () => {
     expect((answered.mock.calls[0][0] as CustomEvent).detail.answer).toBe('Use Svelte');
   });
 
-  it('offers Decide for me as a quick answer', async () => {
-    const page = await createPage();
-    const answered = jest.fn();
-    page.root!.addEventListener('userQuestionAnswered', answered);
-
-    page.root!.shadowRoot!.querySelector('.decide-option')!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-
-    expect((answered.mock.calls[0][0] as CustomEvent).detail.answer).toBe('Decide for me');
-  });
-
   it('locks the card and highlights the answer from a following tool message', async () => {
     const history: Message[] = [
       assistantMessage,
@@ -110,5 +100,72 @@ describe('localmind-question-card', () => {
     expect(page.root!.shadowRoot!.querySelector('.question-option')).toBeNull();
     expect(page.root!.shadowRoot!.querySelector('.selected-answer')?.textContent).toContain('PDF');
     expect(page.root!.shadowRoot!.querySelector('.custom-answer')).toBeNull();
+  });
+
+  it('caps rendered options at 4 and removes empty or duplicate entries defensively', async () => {
+    const page = await newSpecPage({
+      components: [LocalMindQuestionCard],
+      html: '<localmind-question-card></localmind-question-card>',
+    });
+    page.rootInstance.assistantMessage = assistantMessage;
+    page.rootInstance.question = 'Pick one?';
+    page.rootInstance.options = ['  Alpha ', '', 'Alpha', 'Beta', 'Gamma', 'Delta', 'Epsilon'];
+    page.rootInstance.history = [];
+    await page.waitForChanges();
+
+    const labels = Array.from(page.root!.shadowRoot!.querySelectorAll<HTMLElement>('.option-label')).map(
+      el => el.textContent,
+    );
+    expect(labels).toEqual(['Alpha', 'Beta', 'Gamma', 'Delta']);
+  });
+
+  it('tracks saved answers per callIndex when one assistant message contains multiple ask_user calls', async () => {
+    const multiAskAssistant: Message = {
+      id: 'assistant-multi-ask',
+      role: 'assistant',
+      content: '',
+      timestamp: 1,
+      workflowId: 'workflow-multi',
+      tool_calls: [
+        { function: { name: 'ask_user', arguments: { question: 'First?', options: ['Yes', 'No'] } } },
+        { function: { name: 'ask_user', arguments: { question: 'Second?', options: ['Red', 'Blue'] } } },
+      ],
+    };
+    const history: Message[] = [
+      multiAskAssistant,
+      {
+        id: 'ask-answer-1',
+        role: 'tool',
+        name: 'ask_user',
+        content: JSON.stringify({ answer: 'Yes' }),
+        timestamp: 2,
+        workflowId: 'workflow-multi',
+      },
+    ];
+
+    const firstPage = await newSpecPage({
+      components: [LocalMindQuestionCard],
+      html: '<localmind-question-card></localmind-question-card>',
+    });
+    firstPage.rootInstance.assistantMessage = multiAskAssistant;
+    firstPage.rootInstance.callIndex = 0;
+    firstPage.rootInstance.question = 'First?';
+    firstPage.rootInstance.options = ['Yes', 'No'];
+    firstPage.rootInstance.history = history;
+    await firstPage.waitForChanges();
+    expect(firstPage.root!.shadowRoot!.querySelector('.selected-answer')?.textContent).toContain('Yes');
+
+    const secondPage = await newSpecPage({
+      components: [LocalMindQuestionCard],
+      html: '<localmind-question-card></localmind-question-card>',
+    });
+    secondPage.rootInstance.assistantMessage = multiAskAssistant;
+    secondPage.rootInstance.callIndex = 1;
+    secondPage.rootInstance.question = 'Second?';
+    secondPage.rootInstance.options = ['Red', 'Blue'];
+    secondPage.rootInstance.history = history;
+    await secondPage.waitForChanges();
+    expect(secondPage.root!.shadowRoot!.querySelector('.selected-answer')).toBeNull();
+    expect(secondPage.root!.shadowRoot!.querySelectorAll('.question-option')).toHaveLength(2);
   });
 });
