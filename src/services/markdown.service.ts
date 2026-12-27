@@ -13,7 +13,15 @@ const SAFE_DATA_IMAGE_PREFIXES = [
   'data:image/gif;base64,',
 ];
 
-const DOMPURIFY_CONFIG = {
+export interface MarkdownRenderOptions {
+  /**
+   * Render code blocks as lightweight, non-interactive `<pre><code>` blocks
+   * without copy/download chrome (used inside thinking/work-summary traces).
+   */
+  plainCodeBlocks?: boolean;
+}
+
+const BASE_DOMPURIFY_CONFIG = {
   USE_PROFILES: { html: true, mathMl: true },
   FORBID_TAGS: [
     'script',
@@ -31,8 +39,17 @@ const DOMPURIFY_CONFIG = {
     'svg',
     'foreignObject',
   ],
+};
+
+const DOMPURIFY_CONFIG = {
+  ...BASE_DOMPURIFY_CONFIG,
   ADD_TAGS: ['localmind-code-download', 'sl-copy-button'],
-  ADD_ATTR: ['code', 'extension', 'value', 'target', 'rel', 'aria-hidden', 'data-katex-placeholder'],
+  ADD_ATTR: ['code', 'extension', 'value', 'hoist', 'target', 'rel', 'aria-hidden', 'data-katex-placeholder'],
+};
+
+const DOMPURIFY_PLAIN_CONFIG = {
+  ...BASE_DOMPURIFY_CONFIG,
+  ADD_ATTR: ['target', 'rel', 'aria-hidden', 'data-katex-placeholder'],
 };
 
 export function escapeHtml(value: string): string {
@@ -122,8 +139,10 @@ const FALLBACK_ALLOWED_ATTRS = new Set([
   'stretchy', 'fence', 'separator', 'lspace', 'rspace', 'accent', 'displaystyle',
   'scriptlevel', 'columnalign', 'rowspacing', 'columnspacing',
   // Custom element attributes
-  'code', 'extension', 'value', 'data-katex-placeholder',
+  'code', 'extension', 'value', 'hoist', 'data-katex-placeholder',
 ]);
+
+const FALLBACK_INTERACTIVE_CODE_TAGS = new Set(['localmind-code-download', 'sl-copy-button']);
 
 function sanitizeNodeAttributes(node: Element): void {
   const tagName = node.tagName ? node.tagName.toLowerCase() : '';
@@ -151,7 +170,7 @@ function sanitizeNodeAttributes(node: Element): void {
   }
 }
 
-function sanitizeFallbackHtml(rawHtml: string): string {
+function sanitizeFallbackHtml(rawHtml: string, plainCodeBlocks = false): string {
   if (typeof document === 'undefined') {
     return escapeHtml(rawHtml);
   }
@@ -178,7 +197,7 @@ function sanitizeFallbackHtml(rawHtml: string): string {
 
       walk(el);
 
-      if (!FALLBACK_ALLOWED_TAGS.has(tag)) {
+      if (!FALLBACK_ALLOWED_TAGS.has(tag) || (plainCodeBlocks && FALLBACK_INTERACTIVE_CODE_TAGS.has(tag))) {
         while (el.firstChild) {
           parent.insertBefore(el.firstChild, el);
         }
@@ -209,6 +228,7 @@ export class MarkdownService {
   private static renderSeq = 0;
   private static activeMathBlocks: Map<string, string> | null = null;
   private static activeMathNonce = '';
+  private static activePlainCodeBlocks = false;
 
   private static registerDomPurifyHooks() {
     if (this.hooksRegistered || typeof DOMPurify?.addHook !== 'function') {
@@ -353,6 +373,11 @@ export class MarkdownService {
     renderer.code = ({ text, lang }) => {
       const rawLang = typeof lang === 'string' ? lang.trim().split(/\s+/)[0] || '' : '';
       const safeLang = SAFE_LANG_REGEX.test(rawLang) ? rawLang : '';
+
+      if (MarkdownService.activePlainCodeBlocks) {
+        return `<pre class="code-block-plain"><code>${escapeHtml(text)}</code></pre>`;
+      }
+
       let highlighted = escapeHtml(text);
 
       try {
@@ -366,14 +391,21 @@ export class MarkdownService {
       const fileExt = safeLang || 'txt';
       const escapedCopyValue = escapeHtml(text);
       const languageClass = safeLang ? `hljs ${safeLang}` : 'hljs';
+      const displayLang = safeLang || 'text';
+      const trimmedEnd = text.replace(/\r?\n$/, '');
+      const lineCount = trimmedEnd.length === 0 ? 0 : trimmedEnd.split(/\r?\n/).length;
+      const lineLabel = lineCount === 1 ? '1 line' : `${lineCount} lines`;
 
       return `
         <div class="code-block-container">
           <div class="code-header">
-            <span class="language-tag">${escapeHtml(safeLang)}</span>
-            <div style="display: flex; gap: 4px;">
+            <div class="code-header-meta">
+              <span class="language-tag">${escapeHtml(displayLang)}</span>
+              ${lineCount > 0 ? `<span class="code-line-count">${lineLabel}</span>` : ''}
+            </div>
+            <div class="code-header-actions">
+              <sl-copy-button value="${escapedCopyValue}" hoist></sl-copy-button>
               <localmind-code-download code="${encodedText}" extension="${fileExt}"></localmind-code-download>
-              <sl-copy-button value="${escapedCopyValue}"></sl-copy-button>
             </div>
           </div>
           <pre class="code-block"><code class="${languageClass}">${highlighted}</code></pre>
@@ -387,12 +419,14 @@ export class MarkdownService {
     this.initialized = true;
   }
 
-  static render(markdown: string): string {
+  static render(markdown: string, options?: MarkdownRenderOptions): string {
     this.initialize();
+    const plainCodeBlocks = Boolean(options?.plainCodeBlocks);
     const mathBlocks = new Map<string, string>();
     const nonce = `lm-katex-${++this.renderSeq}-${Math.random().toString(36).slice(2, 10)}`;
     this.activeMathBlocks = mathBlocks;
     this.activeMathNonce = nonce;
+    this.activePlainCodeBlocks = plainCodeBlocks;
 
     let rawHtml: string;
     try {
@@ -400,9 +434,13 @@ export class MarkdownService {
     } finally {
       this.activeMathBlocks = null;
       this.activeMathNonce = '';
+      this.activePlainCodeBlocks = false;
     }
 
-    const sanitized = DOMPurify.isSupported ? DOMPurify.sanitize(rawHtml, DOMPURIFY_CONFIG) : sanitizeFallbackHtml(rawHtml);
+    const purifyConfig = plainCodeBlocks ? DOMPURIFY_PLAIN_CONFIG : DOMPURIFY_CONFIG;
+    const sanitized = DOMPurify.isSupported
+      ? DOMPurify.sanitize(rawHtml, purifyConfig)
+      : sanitizeFallbackHtml(rawHtml, plainCodeBlocks);
     if (mathBlocks.size === 0) {
       return sanitized;
     }

@@ -1,8 +1,10 @@
 import { describe, expect, it, jest } from '@jest/globals';
 import { newSpecPage } from '@stencil/core/testing';
 
+const renderMarkdownMock = jest.fn((markdown: string, _options?: { plainCodeBlocks?: boolean }) => markdown);
+
 jest.mock('../../../services/markdown.service', () => ({
-  MarkdownService: { render: (markdown: string) => markdown },
+  MarkdownService: { render: (markdown: string, options?: { plainCodeBlocks?: boolean }) => renderMarkdownMock(markdown, options) },
 }));
 
 import { LocalMindAgentStatus } from '../../localmind-agent-status/localmind-agent-status';
@@ -572,5 +574,23 @@ describe('localmind-work-summary', () => {
     const approvalCard = stepElements[4].querySelector('localmind-tool-approval-card');
     expect(approvalCard?.shadowRoot?.textContent).toContain('frame at 00:01.5');
     expect(approvalCard?.shadowRoot?.textContent).not.toContain('img_1');
+  });
+
+  it('renders thinking and intermediate text steps with plainCodeBlocks enabled', async () => {
+    renderMarkdownMock.mockClear();
+    const page = await newSpecPage({
+      components: [LocalMindWorkSummary, LocalMindAgentStatus],
+      html: '<localmind-work-summary></localmind-work-summary>',
+    });
+    const el = page.root as WorkSummaryEl;
+    el.steps = [
+      { kind: 'thinking', key: 'a1:0', content: '```py\nprint(1)\n```', durationMs: 1000, live: false },
+      { kind: 'text', key: 'a1:1', content: 'Checking snippet:\n\n    const x = 1;' },
+    ];
+    el.doneLabel = 'Worked for 2s';
+    await page.waitForChanges();
+
+    expect(renderMarkdownMock).toHaveBeenCalledWith('```py\nprint(1)\n```', { plainCodeBlocks: true });
+    expect(renderMarkdownMock).toHaveBeenCalledWith('Checking snippet:\n\n    const x = 1;', { plainCodeBlocks: true });
   });
 });

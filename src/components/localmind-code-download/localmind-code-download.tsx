@@ -3,6 +3,7 @@ import { FILE_EXTENSIONS_MAP } from '../../constants/constants';
 
 @Component({
   tag: 'localmind-code-download',
+  styleUrl: 'localmind-code-download.css',
   shadow: true,
 })
 export class LocalMindCodeDownload {
@@ -31,10 +32,10 @@ export class LocalMindCodeDownload {
 
   render() {
     return (
-      <sl-tooltip content="Download" placement="top">
-        <sl-button variant="text" size="medium" circle onClick={() => this.downloadCode()}>
-          <sl-icon name="download" label="Download" style={{ color: 'var(--lm-text-secondary)' }}></sl-icon>
-        </sl-button>
+      <sl-tooltip content="Download" placement="top" hoist>
+        <button type="button" class="download-btn" part="button" aria-label="Download code" onClick={() => this.downloadCode()}>
+          <sl-icon name="download" aria-hidden="true"></sl-icon>
+        </button>
       </sl-tooltip>
     );
   }

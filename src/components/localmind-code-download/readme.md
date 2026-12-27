@@ -13,6 +13,13 @@
 | `extension`         | `extension` |             | `string` | `'txt'`     |
 
 
+## Shadow Parts
+
+| Part       | Description |
+| ---------- | ----------- |
+| `"button"` |             |
+
+
 ## Dependencies
 
 ### Used by

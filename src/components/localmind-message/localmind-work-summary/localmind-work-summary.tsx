@@ -143,7 +143,7 @@ export class LocalMindWorkSummary {
         <div class="detail-collapse" data-open={String(isStepOpen)} aria-hidden={isStepOpen ? undefined : 'true'}>
           <div class="detail-inner" id={`${this.stepsId}-${step.key}`}>
             <div class="step-detail">
-              <div class="thinking-detail" innerHTML={MarkdownService.render(step.content)}></div>
+              <div class="thinking-detail" innerHTML={MarkdownService.render(step.content, { plainCodeBlocks: true })}></div>
             </div>
           </div>
         </div>
@@ -162,7 +162,7 @@ export class LocalMindWorkSummary {
           aria-expanded={String(isStepOpen)}
           onClick={() => this.toggleStep(step.key)}
         >
-          <div class="step-text" innerHTML={MarkdownService.render(step.content)}></div>
+          <div class="step-text" innerHTML={MarkdownService.render(step.content, { plainCodeBlocks: true })}></div>
         </button>
       </div>
     );
@@ -338,7 +338,7 @@ export class LocalMindWorkSummary {
               <div class={{ 'steps-inner': true, 'is-single-thinking': Boolean(singleThinkingStep) }} id={this.stepsId}>
                 {singleThinkingStep ? (
                   <div class="step-detail">
-                    <div class="thinking-detail" innerHTML={MarkdownService.render(singleThinkingStep.content)}></div>
+                    <div class="thinking-detail" innerHTML={MarkdownService.render(singleThinkingStep.content, { plainCodeBlocks: true })}></div>
                   </div>
                 ) : (
                   this.steps.map(step => {

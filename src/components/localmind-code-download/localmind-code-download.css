@@ -1,0 +1,32 @@
+:host {
+  display: inline-flex;
+  align-items: center;
+  color: var(--lm-text-secondary);
+}
+
+.download-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--sl-spacing-x-small, 0.5rem);
+  border: 0;
+  border-radius: var(--sl-border-radius-medium, 0.25rem);
+  background: transparent;
+  color: inherit;
+  font-size: inherit;
+  line-height: 1;
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease;
+}
+
+.download-btn:hover {
+  color: var(--lm-text-primary);
+}
+
+.download-btn:focus-visible {
+  outline: 2px solid var(--lm-accent-text);
+  outline-offset: 2px;
+}

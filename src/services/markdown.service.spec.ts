@@ -146,4 +146,57 @@ describe('MarkdownService security sanitization', () => {
     expect(host.querySelectorAll('.katex')).toHaveLength(1);
     expect(host.textContent).toContain('$5 and $10 (or $5-$10)');
   });
+
+  it('renders header metadata (language badge, line count, and actions) for normal code blocks', () => {
+    const md = ['```python', 'def add(a, b):', '    return a + b', '```', '', '```', 'plain line', '```'].join('\n');
+    const html = MarkdownService.render(md);
+    const host = document.createElement('div');
+    host.innerHTML = html;
+
+    const containers = host.querySelectorAll('.code-block-container');
+    expect(containers).toHaveLength(2);
+
+    expect(containers[0].querySelector('.language-tag')?.textContent).toBe('python');
+    expect(containers[0].querySelector('.code-line-count')?.textContent).toBe('2 lines');
+    expect(containers[0].querySelector('localmind-code-download')).not.toBeNull();
+    expect(containers[0].querySelector('sl-copy-button')?.hasAttribute('hoist')).toBe(true);
+
+    expect(containers[1].querySelector('.language-tag')?.textContent).toBe('text');
+    expect(containers[1].querySelector('.code-line-count')?.textContent).toBe('1 line');
+  });
+
+  it('omits copy and download buttons in plainCodeBlocks mode for fenced, indented, and raw code tags', () => {
+    const md = [
+      'Thinking about code:',
+      '',
+      '```python',
+      'x = 1',
+      'print(x)',
+      '```',
+      '',
+      'And an indented block:',
+      '',
+      '    const y = 2;',
+      '    return y;',
+      '',
+      'Raw tags: <localmind-code-download code="a" extension="js"></localmind-code-download><sl-copy-button value="b"></sl-copy-button>',
+      '',
+      'Math still works: $E = mc^2$.',
+    ].join('\n');
+
+    const html = MarkdownService.render(md, { plainCodeBlocks: true });
+    const host = document.createElement('div');
+    host.innerHTML = html;
+
+    expect(host.querySelector('localmind-code-download')).toBeNull();
+    expect(host.querySelector('sl-copy-button')).toBeNull();
+    expect(host.querySelector('.code-block-container')).toBeNull();
+    expect(host.querySelector('.code-header')).toBeNull();
+
+    const plainBlocks = host.querySelectorAll('pre.code-block-plain > code');
+    expect(plainBlocks).toHaveLength(2);
+    expect(plainBlocks[0].textContent).toContain('print(x)');
+    expect(plainBlocks[1].textContent).toContain('const y = 2;');
+    expect(host.querySelector('.katex')).not.toBeNull();
+  });
 });

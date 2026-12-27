@@ -46,9 +46,9 @@
   --lm-user-attachment-border-hover: var(--lm-settings-control-border-hover);
   --lm-assistant-text: #414141;
   --lm-fade-transparent: rgba(255, 255, 255, 0);
-  --lm-code-bg: #f0f4fa7a;
-  --lm-code-header-bg: #f0f4fa7a;
-  --lm-code-border: transparent;
+  --lm-code-bg: #f7f7f8;
+  --lm-code-header-bg: #ffffff;
+  --lm-code-border: #e6e6e9;
 
   /* Borders */
   --lm-border-subtle: #f0f0f0;
@@ -233,8 +233,8 @@
   --lm-user-attachment-border-hover: #524d49;
   --lm-assistant-text: #d4d0ca;
   --lm-fade-transparent: rgba(30, 29, 28, 0);
-  --lm-code-bg: #151414;
-  --lm-code-header-bg: #2d2b2a;
+  --lm-code-bg: #171615;
+  --lm-code-header-bg: #22211f;
   --lm-code-border: #2e2d2b;
 
   /* Borders */

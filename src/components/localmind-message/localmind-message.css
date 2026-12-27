@@ -233,12 +233,18 @@
 .code-block-container {
   display: flex;
   flex-direction: column;
-  margin: 12px 0;
+  margin: 14px 0;
   max-width: 100%;
-  background: var(--lm-code-bg);
+  background: var(--lm-settings-card-bg);
   border: 1px solid var(--lm-code-border);
-  border-radius: 12px;
+  border-radius: 14px;
+  box-shadow: var(--lm-shadow-subtle);
   overflow: hidden;
+  line-height: 1.4;
+  font-family:
+    system-ui,
+    -apple-system,
+    sans-serif;
 }
 
 .code-header {
@@ -246,24 +252,94 @@
   flex-direction: row;
   justify-content: space-between;
   align-items: center;
-  padding: 8px 14px;
-  font-weight: 600;
-  font-size: 0.82em;
+  gap: 12px;
+  padding: 9px 14px;
   background: var(--lm-code-header-bg);
-  border-bottom: 1px solid var(--lm-code-border);
+  border-bottom: 1px solid var(--lm-settings-divider);
   color: var(--lm-text-secondary);
+}
+
+.code-header-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex-wrap: wrap;
 }
 
 .language-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--lm-settings-control-border);
+  background: var(--lm-settings-nested-bg);
   color: var(--lm-text-secondary);
   text-transform: lowercase;
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace;
+  font-size: 0.72rem;
+  font-weight: 600;
+  line-height: 1.5;
 }
 
+.code-line-count {
+  color: var(--lm-text-muted);
+  font-size: 0.76rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.3;
+}
+
+.code-header-actions {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 6px;
+}
+
+.code-header localmind-code-download,
 .code-header sl-copy-button {
+  display: inline-flex;
+  align-items: center;
   color: var(--lm-text-secondary);
-  --sl-color-neutral-600: var(--lm-text-secondary);
-  --sl-color-neutral-700: var(--lm-text-primary);
+  font-size: 0.88rem;
+  --success-color: var(--lm-status-success-text);
+  --error-color: var(--lm-status-danger-text);
+}
+
+.code-header localmind-code-download:hover,
+.code-header sl-copy-button:hover {
+  color: var(--lm-accent-text);
+}
+
+.code-header localmind-code-download::part(button),
+.code-header sl-copy-button::part(button) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid var(--lm-settings-control-border);
+  border-radius: 999px;
+  background: var(--lm-settings-control-bg);
+  font-size: 0.88rem;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease;
+}
+
+.code-header localmind-code-download::part(button):hover,
+.code-header sl-copy-button::part(button):hover {
+  background: var(--lm-settings-control-hover-bg);
+  border-color: var(--lm-settings-control-border-hover);
+}
+
+.code-header localmind-code-download::part(button):focus-visible,
+.code-header sl-copy-button::part(button):focus-visible {
+  outline: 2px solid var(--lm-accent-text);
+  outline-offset: 2px;
 }
 
 .code-block {
@@ -272,7 +348,10 @@
   overflow-x: auto;
   background: var(--lm-code-bg);
   color: var(--lm-hljs-base);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace;
+  font-size: 0.84rem;
   line-height: 1.55;
+  tab-size: 2;
   scrollbar-width: thin;
   scrollbar-color: var(--lm-scrollbar-thumb) transparent;
 }
@@ -280,8 +359,8 @@
 .code-block code {
   background-color: transparent;
   color: var(--lm-hljs-base);
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace;
-  font-size: 0.88em;
+  font-family: inherit;
+  font-size: inherit;
 }
 
 .hljs {
