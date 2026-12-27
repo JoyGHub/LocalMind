@@ -96,7 +96,7 @@ describe('localmind-message', () => {
     const answerOrder = Array.from(
       page.root!.shadowRoot!.querySelectorAll('.assistant-response-content, .map-widgets'),
     ).map(element => (element.classList.contains('map-widgets') ? 'map' : 'text'));
-    expect(answerOrder).toEqual(['text', 'map', 'text']);
+    expect(answerOrder).toEqual(['map', 'text', 'text']);
   });
 
   it('renders diagram attachments through Mermaid without changing Markdown rendering', async () => {
@@ -613,5 +613,436 @@ describe('localmind-message', () => {
     expect(widgetCard).not.toBeNull();
     expect(widgetCard!.shadowRoot!.querySelector('.widget-title')?.textContent).toBe('Spline Playground');
     expect(page.root!.shadowRoot!.querySelector('localmind-message-actions')).not.toBeNull();
+  });
+
+  it('renders all generated card types chronologically above the final answer without animation for saved messages', async () => {
+    const page = await newSpecPage({
+      components: [LocalMindMessage],
+      html: '<localmind-message></localmind-message>',
+    });
+    page.rootInstance.isWorkflowLive = false;
+    page.rootInstance.isWritingAnswer = false;
+    page.rootInstance.message = {
+      id: 'saved-multi-card',
+      role: 'assistant',
+      content: 'All generated cards are above.',
+      timestamp: 1,
+      attachments: [
+        { type: 'pdf', name: 'report.pdf', url: '/api/files/report.pdf', pageCount: 2 },
+        { type: 'generated-image', name: 'hero.png', url: '/api/image-gen/images/hero.png' },
+        { type: 'diagram', title: 'Flow', mermaidCode: 'flowchart LR\nA-->B' },
+        { type: 'chart', id: 'c1', chartType: 'bar', title: 'Revenue', categories: ['Q1'], series: [{ name: 'Rev', data: [10] }] },
+        { type: 'math-plot', id: 'p1', plotType: '2d_explicit', title: 'Sine', expressions: [{ id: 'e1', label: 'sin(x)', expr: 'sin(x)', color: '#3b82f6' }], xRange: [-3, 3] },
+        { type: 'widget', id: 'w1', title: 'Demo Widget', html: '<div>Hi</div>' },
+        { type: 'diff', id: 'd1', title: 'Patch', beforeLabel: 'a.ts', afterLabel: 'b.ts', before: 'a', after: 'b', additions: 1, deletions: 1, hunkCount: 1, isIdentical: false },
+        { type: 'map', mapData: { center: [2.35, 48.85], userLocation: null, places: [] } },
+      ],
+    };
+    await page.waitForChanges();
+
+    const block = page.root!.shadowRoot!.querySelector('.generated-cards-block');
+    const answer = page.root!.shadowRoot!.querySelector('.assistant-answer-section');
+    expect(block).not.toBeNull();
+    expect(answer).not.toBeNull();
+
+    // Cards block precedes the final answer in DOM order
+    const topOrder = Array.from(
+      page.root!.shadowRoot!.querySelectorAll('.generated-cards-block, .assistant-answer-section'),
+    ).map(el => (el.classList.contains('generated-cards-block') ? 'cards' : 'answer'));
+    expect(topOrder).toEqual(['cards', 'answer']);
+
+    // Exact chronological creation order preserved across all 8 card types
+    const renderedTags = Array.from(block!.querySelectorAll('.generated-card-item')).map(item =>
+      item.firstElementChild!.tagName.toLowerCase(),
+    );
+    expect(renderedTags).toEqual([
+      'localmind-pdf-card',
+      'localmind-generated-image-card',
+      'localmind-diagram-card',
+      'localmind-chart-card',
+      'localmind-math-plot-card',
+      'localmind-widget-card',
+      'localmind-diff-card',
+      'localmind-map',
+    ]);
+
+    // Saved messages do not animate
+    expect(block!.querySelectorAll('.generated-card-item.is-entering')).toHaveLength(0);
+    expect(answer!.querySelector('.assistant-response-content')?.textContent).toBe('All generated cards are above.');
+  });
+
+  it('hides cards while tools run in a live workflow, staggers their fade-in above the answer, and gates text until reveal completes', async () => {
+    jest.useFakeTimers({
+      doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask', 'requestAnimationFrame', 'cancelAnimationFrame'],
+    });
+    try {
+      const page = await newSpecPage({
+        components: [LocalMindMessage, LocalMindWorkSummary, LocalMindAgentStatus],
+        html: '<localmind-message></localmind-message>',
+      });
+      const revealSpy = jest.fn();
+      page.root!.addEventListener('messageContentRevealed', revealSpy);
+
+      const imgCall = { function: { name: 'generate_image', arguments: { prompt: 'sunset' } } };
+      const chartCall = { function: { name: 'render_chart', arguments: { title: 'Sales' } } };
+      const diagCall = { function: { name: 'render_diagram', arguments: { title: 'Arch' } } };
+      const imgAtt = { type: 'generated-image' as const, name: 'sunset.png', url: '/api/image-gen/images/sunset.png' };
+      const chartAtt = { type: 'chart' as const, id: 'c1', chartType: 'bar' as const, title: 'Sales', categories: ['Q1'], series: [{ name: 'S', data: [1] }] };
+      const diagAtt = { type: 'diagram' as const, title: 'Arch', mermaidCode: 'flowchart LR\nA-->B' };
+
+      const round1 = {
+        id: 'live-1',
+        role: 'assistant' as const,
+        content: '',
+        timestamp: 1,
+        workflowId: 'wf-live',
+        tool_calls: [imgCall, chartCall, diagCall],
+        parts: [
+          { type: 'tool_call' as const, call: imgCall },
+          { type: 'tool_call' as const, call: chartCall },
+          { type: 'tool_call' as const, call: diagCall },
+        ],
+        attachments: [imgAtt, chartAtt],
+      };
+      const t1 = { id: 't1', role: 'tool' as const, name: 'generate_image', content: '{"status":"ok"}', timestamp: 2, workflowId: 'wf-live' };
+      const t2 = { id: 't2', role: 'tool' as const, name: 'render_chart', content: '{"status":"ok"}', timestamp: 3, workflowId: 'wf-live' };
+
+      // Tools still running (diagCall unresolved) -> generated cards must remain hidden
+      page.rootInstance.message = round1;
+      page.rootInstance.workflowMessages = [round1, t1, t2];
+      page.rootInstance.history = [round1, t1, t2];
+      page.rootInstance.isWorkflowLive = true;
+      page.rootInstance.isWritingAnswer = true;
+      page.rootInstance.isLastMessage = true;
+      await page.waitForChanges();
+
+      expect(page.root!.shadowRoot!.querySelector('.generated-cards-block')).toBeNull();
+      expect(page.root!.shadowRoot!.querySelector('.assistant-response-content')).toBeNull();
+
+      // All tools done, final answer starts streaming
+      const t3 = { id: 't3', role: 'tool' as const, name: 'render_diagram', content: '{"status":"ok"}', timestamp: 4, workflowId: 'wf-live' };
+      const round2 = {
+        id: 'live-2',
+        role: 'assistant' as const,
+        content: 'Here are the visuals above.',
+        timestamp: 5,
+        workflowId: 'wf-live',
+        parts: [{ type: 'text' as const, content: 'Here are the visuals above.' }],
+      };
+      const mergedDisplay = {
+        ...round1,
+        content: 'Here are the visuals above.',
+        attachments: [imgAtt, chartAtt, diagAtt],
+      };
+
+      page.rootInstance.message = mergedDisplay;
+      page.rootInstance.workflowMessages = [round1, t1, t2, t3, round2];
+      page.rootInstance.history = [round1, t1, t2, t3, round2];
+      await page.waitForChanges();
+
+      // Cards reveal sequentially (120ms apart) while answer text stays gated until the last card finishes (560ms)
+      let cardItems = Array.from(page.root!.shadowRoot!.querySelectorAll<HTMLElement>('.generated-card-item'));
+      expect(cardItems.map(el => el.firstElementChild!.tagName.toLowerCase())).toEqual(['localmind-generated-image-card']);
+      expect(cardItems[0].classList.contains('is-entering')).toBe(true);
+      expect(page.root!.shadowRoot!.querySelector('.assistant-response-content')).toBeNull();
+
+      jest.advanceTimersByTime(120);
+      await page.waitForChanges();
+      cardItems = Array.from(page.root!.shadowRoot!.querySelectorAll<HTMLElement>('.generated-card-item'));
+      expect(cardItems.map(el => el.firstElementChild!.tagName.toLowerCase())).toEqual([
+        'localmind-generated-image-card',
+        'localmind-chart-card',
+      ]);
+      expect(page.root!.shadowRoot!.querySelector('.assistant-response-content')).toBeNull();
+
+      jest.advanceTimersByTime(120);
+      await page.waitForChanges();
+      cardItems = Array.from(page.root!.shadowRoot!.querySelectorAll<HTMLElement>('.generated-card-item'));
+      expect(cardItems.map(el => el.firstElementChild!.tagName.toLowerCase())).toEqual([
+        'localmind-generated-image-card',
+        'localmind-chart-card',
+        'localmind-diagram-card',
+      ]);
+      expect(cardItems.every(el => el.classList.contains('is-entering'))).toBe(true);
+      expect(page.root!.shadowRoot!.querySelector('.assistant-response-content')).toBeNull();
+
+      // Still gated at 559 ms (240 + 320 = 560 ms)
+      jest.advanceTimersByTime(319);
+      await page.waitForChanges();
+      expect(page.root!.shadowRoot!.querySelector('.assistant-response-content')).toBeNull();
+
+      // Released at 560 ms, below the cards block
+      jest.advanceTimersByTime(1);
+      await page.waitForChanges();
+      const answerContent = page.root!.shadowRoot!.querySelector('.assistant-response-content');
+      expect(answerContent?.textContent).toBe('Here are the visuals above.');
+      expect(revealSpy).toHaveBeenCalledTimes(4);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('shows ask_user immediately while keeping already-generated cards hidden until all tool calls finish', async () => {
+    jest.useFakeTimers({
+      doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask', 'requestAnimationFrame', 'cancelAnimationFrame'],
+    });
+    try {
+      const page = await newSpecPage({
+        components: [LocalMindMessage, LocalMindQuestionCard, LocalMindWorkSummary, LocalMindAgentStatus],
+        html: '<localmind-message></localmind-message>',
+      });
+      const imgCall = { function: { name: 'generate_image', arguments: { prompt: 'logo' } } };
+      const askCall = { function: { name: 'ask_user', arguments: { question: 'Dark or light?', options: ['Dark', 'Light'] } } };
+      const imgAtt = { type: 'generated-image' as const, name: 'logo.png', url: '/api/image-gen/images/logo.png' };
+      const diagAtt = { type: 'diagram' as const, title: 'Brand System', mermaidCode: 'flowchart LR\nA-->B' };
+
+      const round1 = {
+        id: 'ask-wf-1',
+        role: 'assistant' as const,
+        content: '',
+        timestamp: 1,
+        workflowId: 'wf-ask',
+        tool_calls: [imgCall, askCall],
+        parts: [
+          { type: 'tool_call' as const, call: imgCall },
+          { type: 'tool_call' as const, call: askCall },
+        ],
+        attachments: [imgAtt],
+      };
+      const imgTool = { id: 't-img', role: 'tool' as const, name: 'generate_image', content: '{"status":"ok"}', timestamp: 2, workflowId: 'wf-ask' };
+
+      // Paused on ask_user (isWorkflowLive = false, interactiveCalls = [ask_user])
+      page.rootInstance.message = round1;
+      page.rootInstance.workflowMessages = [round1, imgTool];
+      page.rootInstance.history = [round1, imgTool];
+      page.rootInstance.isWorkflowLive = false;
+      page.rootInstance.isWritingAnswer = false;
+      await page.waitForChanges();
+
+      expect(page.root!.shadowRoot!.querySelector('localmind-question-card')).not.toBeNull();
+      expect(page.root!.shadowRoot!.querySelector('.generated-cards-block')).toBeNull();
+
+      // User answers -> workflow resumes live and creates a second card before final answer
+      const askTool = { id: 't-ask', role: 'tool' as const, name: 'ask_user', content: '{"answer":"Dark"}', timestamp: 3, workflowId: 'wf-ask' };
+      const diagCall = { function: { name: 'render_diagram', arguments: { title: 'Brand System' } } };
+      const round2 = {
+        id: 'ask-wf-2',
+        role: 'assistant' as const,
+        content: '',
+        timestamp: 4,
+        workflowId: 'wf-ask',
+        tool_calls: [diagCall],
+        parts: [{ type: 'tool_call' as const, call: diagCall }],
+        attachments: [diagAtt],
+      };
+      const diagTool = { id: 't-diag', role: 'tool' as const, name: 'render_diagram', content: '{"status":"ok"}', timestamp: 5, workflowId: 'wf-ask' };
+      const round3 = {
+        id: 'ask-wf-3',
+        role: 'assistant' as const,
+        content: 'Updated for Dark theme.',
+        timestamp: 6,
+        workflowId: 'wf-ask',
+        parts: [{ type: 'text' as const, content: 'Updated for Dark theme.' }],
+      };
+
+      // Still running resumed tool call -> still hidden
+      page.rootInstance.message = { ...round1, attachments: [imgAtt] };
+      page.rootInstance.workflowMessages = [round1, imgTool, askTool, round2];
+      page.rootInstance.history = [round1, imgTool, askTool, round2];
+      page.rootInstance.isWorkflowLive = true;
+      await page.waitForChanges();
+      expect(page.root!.shadowRoot!.querySelector('.generated-cards-block')).toBeNull();
+
+      // Final answer starts -> cards reveal sequentially in chronological order
+      page.rootInstance.message = { ...round1, content: 'Updated for Dark theme.', attachments: [imgAtt, diagAtt] };
+      page.rootInstance.workflowMessages = [round1, imgTool, askTool, round2, diagTool, round3];
+      page.rootInstance.history = [round1, imgTool, askTool, round2, diagTool, round3];
+      await page.waitForChanges();
+
+      let items = Array.from(page.root!.shadowRoot!.querySelectorAll<HTMLElement>('.generated-card-item'));
+      expect(items.map(el => el.firstElementChild!.tagName.toLowerCase())).toEqual(['localmind-generated-image-card']);
+
+      jest.advanceTimersByTime(120);
+      await page.waitForChanges();
+      items = Array.from(page.root!.shadowRoot!.querySelectorAll<HTMLElement>('.generated-card-item'));
+      expect(items.map(el => el.firstElementChild!.tagName.toLowerCase())).toEqual([
+        'localmind-generated-image-card',
+        'localmind-diagram-card',
+      ]);
+
+      jest.advanceTimersByTime(320);
+      await page.waitForChanges();
+      expect(page.root!.shadowRoot!.querySelector('.assistant-response-content')?.textContent).toBe('Updated for Dark theme.');
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('reveals cards on toolBudgetPaused and animates only newly created cards after Continue', async () => {
+    jest.useFakeTimers({
+      doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask', 'requestAnimationFrame', 'cancelAnimationFrame'],
+    });
+    try {
+      const page = await newSpecPage({
+        components: [LocalMindMessage, LocalMindWorkSummary, LocalMindAgentStatus],
+        html: '<localmind-message></localmind-message>',
+      });
+      const imgAtt = { type: 'generated-image' as const, name: 'step1.png', url: '/api/image-gen/images/step1.png' };
+      const pdfAtt = { type: 'pdf' as const, name: 'step2.pdf', url: '/api/files/step2.pdf' };
+      const call1 = { function: { name: 'generate_image', arguments: { prompt: 'step 1' } } };
+      const t1 = { id: 'tb-t1', role: 'tool' as const, name: 'generate_image', content: '{"status":"ok"}', timestamp: 2, workflowId: 'wf-budget' };
+
+      // Live while working
+      const liveMsg = {
+        id: 'budget-1',
+        role: 'assistant' as const,
+        content: '',
+        timestamp: 1,
+        workflowId: 'wf-budget',
+        tool_calls: [call1],
+        parts: [{ type: 'tool_call' as const, call: call1 }],
+        attachments: [imgAtt],
+      };
+      page.rootInstance.message = liveMsg;
+      page.rootInstance.workflowMessages = [liveMsg, t1];
+      page.rootInstance.history = [liveMsg, t1];
+      page.rootInstance.isWorkflowLive = true;
+      page.rootInstance.isWritingAnswer = true;
+      await page.waitForChanges();
+      expect(page.root!.shadowRoot!.querySelector('.generated-cards-block')).toBeNull();
+
+      // Hits tool budget pause -> card reveals, then banner shows after 320ms
+      const pausedMsg = {
+        ...liveMsg,
+        toolBudgetPaused: { reason: 'Paused after 20 tool calls.', rounds: 5, toolCalls: 20 },
+      };
+      page.rootInstance.message = pausedMsg;
+      page.rootInstance.workflowMessages = [pausedMsg, t1];
+      page.rootInstance.history = [pausedMsg, t1];
+      page.rootInstance.isWorkflowLive = false;
+      page.rootInstance.isWritingAnswer = false;
+      await page.waitForChanges();
+
+      const firstItems = Array.from(page.root!.shadowRoot!.querySelectorAll<HTMLElement>('.generated-card-item'));
+      expect(firstItems).toHaveLength(1);
+      expect(firstItems[0].classList.contains('is-entering')).toBe(true);
+      firstItems[0].dispatchEvent(new Event('animationend'));
+      jest.advanceTimersByTime(320);
+      await page.waitForChanges();
+      expect(page.root!.shadowRoot!.querySelector('.tool-budget-banner')).not.toBeNull();
+
+      // User clicks Continue -> earlier card stays visible while new PDF is held hidden
+      const resumedMsg = {
+        ...liveMsg,
+        toolBudgetPaused: undefined,
+        attachments: [imgAtt, pdfAtt],
+      };
+      page.rootInstance.message = resumedMsg;
+      page.rootInstance.workflowMessages = [resumedMsg, t1];
+      page.rootInstance.history = [resumedMsg, t1];
+      page.rootInstance.isWorkflowLive = true;
+      page.rootInstance.isWritingAnswer = true;
+      await page.waitForChanges();
+      expect(page.root!.shadowRoot!.querySelectorAll('.generated-card-item')).toHaveLength(1);
+
+      // Final answer arrives -> only the new PDF card animates with 0ms delay
+      const finalRound = {
+        id: 'budget-2',
+        role: 'assistant' as const,
+        content: 'All done.',
+        timestamp: 3,
+        workflowId: 'wf-budget',
+        parts: [{ type: 'text' as const, content: 'All done.' }],
+      };
+      page.rootInstance.message = { ...resumedMsg, content: 'All done.' };
+      page.rootInstance.workflowMessages = [resumedMsg, t1, finalRound];
+      page.rootInstance.history = [resumedMsg, t1, finalRound];
+      await page.waitForChanges();
+
+      const allItems = Array.from(page.root!.shadowRoot!.querySelectorAll<HTMLElement>('.generated-card-item'));
+      expect(allItems).toHaveLength(2);
+      expect(allItems[0].classList.contains('is-entering')).toBe(false);
+      expect(allItems[1].classList.contains('is-entering')).toBe(true);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('caps total stagger gate wait at 1200ms for large card batches and skips animation under reduced motion', async () => {
+    jest.useFakeTimers({
+      doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask', 'requestAnimationFrame', 'cancelAnimationFrame'],
+    });
+    try {
+      // 1. Large batch of 10 cards caps answer gate at <= 1200ms
+      const page = await newSpecPage({
+        components: [LocalMindMessage],
+        html: '<localmind-message></localmind-message>',
+      });
+      const tenCards = Array.from({ length: 10 }, (_, idx) => ({
+        type: 'generated-image' as const,
+        name: `img-${idx + 1}.png`,
+        url: `/api/image-gen/images/img-${idx + 1}.png`,
+      }));
+      const baseMsg = {
+        id: 'batch-10',
+        role: 'assistant' as const,
+        content: '',
+        timestamp: 1,
+        workflowId: 'wf-10',
+        attachments: tenCards,
+      };
+      page.rootInstance.message = baseMsg;
+      page.rootInstance.workflowMessages = [baseMsg];
+      page.rootInstance.history = [baseMsg];
+      page.rootInstance.isWorkflowLive = true;
+      await page.waitForChanges();
+      expect(page.root!.shadowRoot!.querySelector('.generated-cards-block')).toBeNull();
+
+      const answeredMsg = { ...baseMsg, content: 'Ten images above.', parts: [{ type: 'text' as const, content: 'Ten images above.' }] };
+      page.rootInstance.message = answeredMsg;
+      page.rootInstance.workflowMessages = [answeredMsg];
+      page.rootInstance.history = [answeredMsg];
+      await page.waitForChanges();
+
+      expect(page.root!.shadowRoot!.querySelectorAll('.generated-card-item')).toHaveLength(1);
+      expect(page.root!.shadowRoot!.querySelector('.assistant-response-content')).toBeNull();
+
+      jest.advanceTimersByTime(1200);
+      await page.waitForChanges();
+      expect(page.root!.shadowRoot!.querySelectorAll('.generated-card-item')).toHaveLength(10);
+      expect(page.root!.shadowRoot!.querySelector('.assistant-response-content')?.textContent).toBe('Ten images above.');
+
+      // 2. Reduced motion renders cards and answer immediately with no .is-entering class
+      const reducedPage = await newSpecPage({
+        components: [LocalMindMessage],
+        html: '<localmind-message></localmind-message>',
+      });
+      (reducedPage.win as any).matchMedia = jest.fn(() => ({ matches: true }));
+      const reducedBase = {
+        id: 'reduced-1',
+        role: 'assistant' as const,
+        content: '',
+        timestamp: 1,
+        workflowId: 'wf-reduced',
+        attachments: tenCards.slice(0, 3),
+      };
+      reducedPage.rootInstance.message = reducedBase;
+      reducedPage.rootInstance.workflowMessages = [reducedBase];
+      reducedPage.rootInstance.history = [reducedBase];
+      reducedPage.rootInstance.isWorkflowLive = true;
+      await reducedPage.waitForChanges();
+
+      const reducedDone = { ...reducedBase, content: 'Instant reply.', parts: [{ type: 'text' as const, content: 'Instant reply.' }] };
+      reducedPage.rootInstance.message = reducedDone;
+      reducedPage.rootInstance.workflowMessages = [reducedDone];
+      reducedPage.rootInstance.history = [reducedDone];
+      await reducedPage.waitForChanges();
+
+      expect(reducedPage.root!.shadowRoot!.querySelectorAll('.generated-card-item')).toHaveLength(3);
+      expect(reducedPage.root!.shadowRoot!.querySelectorAll('.generated-card-item.is-entering')).toHaveLength(0);
+      expect(reducedPage.root!.shadowRoot!.querySelector('.assistant-response-content')?.textContent).toBe('Instant reply.');
+    } finally {
+      jest.useRealTimers();
+    }
   });
 });

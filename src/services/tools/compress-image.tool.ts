@@ -304,7 +304,7 @@ export const compressImageTool: ToolDefinition = {
         quality: result.quality,
         metadataStripped: result.metadataStripped,
         ...(result.targetSizeKb !== null ? { targetSizeKb: result.targetSizeKb, targetMet: result.targetMet } : {}),
-        message: `Compressed ${targetImage.id} to ${result.format.toUpperCase()} (${result.width}x${result.height}): ${originalLabel} → ${compressedLabel} (${deltaLabel}).${targetNote} The compressed image card with direct download is already displayed in the chat UI — briefly confirm the savings without outputting markdown image links.`,
+        message: `Compressed ${targetImage.id} to ${result.format.toUpperCase()} (${result.width}x${result.height}): ${originalLabel} → ${compressedLabel} (${deltaLabel}).${targetNote} The compressed image card with direct download will be displayed above your reply in the chat UI — briefly confirm the savings without outputting markdown image links.`,
         attachment: {
           type: 'generated-image',
           url: fullImageUrl,

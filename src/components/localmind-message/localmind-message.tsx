@@ -1,12 +1,15 @@
 import { Component, Element, Event, EventEmitter, h, Listen, Prop, State, Watch } from '@stencil/core';
-import { ChartAttachment, CodeExecutionSandboxMode, DiffAttachment, MathPlotAttachment, Message, MessageAttachment, MessagePart, PdfAttachment, WidgetAttachment } from '../../types/interfaces';
+import { CodeExecutionSandboxMode, Message, MessageAttachment, MessagePart } from '../../types/interfaces';
 import { MarkdownService } from '../../services/markdown.service';
-import { getMessageAttachments } from '../../utils/message-parts';
 import { toImageDataUri } from '../../utils/conversation-images';
 import { evaluateToolApprovalRequirement, hasUntrustedContext } from '../../utils/tool-approval';
 import { getToolLiveLabel, StatusPart } from '../../utils/tool-status';
-import { buildWorkflowView, getLiveActivity, getWorkDoneLabel, InteractiveCallItem } from '../../utils/workflow-view';
+import { buildWorkflowView, getLiveActivity, getWorkDoneLabel, getWorkflowGeneratedCards, InteractiveCallItem, WorkflowView } from '../../utils/workflow-view';
 import { formatBytes, getIconForFile } from '../../utils/utils';
+
+const CARD_ENTER_DURATION_MS = 320;
+const CARD_ENTER_STAGGER_MS = 120;
+const MAX_ANSWER_GATE_MS = 1200;
 
 @Component({
   tag: 'localmind-message',
@@ -28,9 +31,14 @@ export class LocalMindMessage {
   @Prop() codeExecutionSandboxMode: CodeExecutionSandboxMode = 'wasm';
 
   @Event({ bubbles: true, composed: true }) continueWorkflowRequested!: EventEmitter<{ assistantMessageId: string }>;
+  @Event({ bubbles: true, composed: true }) messageContentRevealed!: EventEmitter<{ messageId: string }>;
 
   @State() isHovered = false;
   @State() isEditing = false;
+  @State() revealedCardCount = 0;
+  @State() isAnswerGated = false;
+  @State() answerJustRevealed = false;
+  @State() cardAnimationVersion = 0;
 
   @Event({ bubbles: true, composed: true }) editUserMessageEvent!: EventEmitter<{ messageId: string; content: string }>;
   @Event({ bubbles: true, composed: true }) fullscreenImageRequested!: EventEmitter<{
@@ -42,6 +50,208 @@ export class LocalMindMessage {
   @Event({ bubbles: true, composed: true }) fullscreenDiagramRequested!: EventEmitter<{ svg: string; title: string; fileName?: string }>;
 
   previousResponseText: string | null = null;
+
+  private initializedMessageId: string | null = null;
+  private wasObservedLive = false;
+  private targetRevealCount = 0;
+  private activeStaggerMs = CARD_ENTER_STAGGER_MS;
+  private enteringCardIndices = new Set<number>();
+  private revealStepTimer: ReturnType<typeof setTimeout> | null = null;
+  private answerGateTimer: ReturnType<typeof setTimeout> | null = null;
+  private isDisconnected = false;
+  private pendingView: WorkflowView | null = null;
+  private pendingGeneratedCards: MessageAttachment[] = [];
+
+  connectedCallback() {
+    this.isDisconnected = false;
+  }
+
+  disconnectedCallback() {
+    this.isDisconnected = true;
+    this.clearRevealTimers();
+  }
+
+  componentWillRender() {
+    this.syncGeneratedCardsState();
+  }
+
+  private clearRevealTimers() {
+    if (this.revealStepTimer !== null) {
+      clearTimeout(this.revealStepTimer);
+      this.revealStepTimer = null;
+    }
+    if (this.answerGateTimer !== null) {
+      clearTimeout(this.answerGateTimer);
+      this.answerGateTimer = null;
+    }
+  }
+
+  private prefersReducedMotion(): boolean {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false;
+    return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  }
+
+  private resetCardRevealState(messageId: string | null) {
+    this.clearRevealTimers();
+    this.initializedMessageId = messageId;
+    this.wasObservedLive = false;
+    this.targetRevealCount = 0;
+    this.revealedCardCount = 0;
+    this.activeStaggerMs = CARD_ENTER_STAGGER_MS;
+    this.enteringCardIndices.clear();
+    this.isAnswerGated = false;
+    this.answerJustRevealed = false;
+    this.pendingView = null;
+    this.pendingGeneratedCards = [];
+  }
+
+  private scheduleNextCardReveal() {
+    if (this.revealStepTimer !== null || this.revealedCardCount >= this.targetRevealCount) {
+      return;
+    }
+    this.revealStepTimer = setTimeout(() => {
+      this.revealStepTimer = null;
+      if (this.isDisconnected || this.revealedCardCount >= this.targetRevealCount) return;
+      const nextIndex = this.revealedCardCount;
+      this.enteringCardIndices.add(nextIndex);
+      this.revealedCardCount = nextIndex + 1;
+      this.messageContentRevealed.emit({ messageId: this.message?.id ?? '' });
+      if (this.revealedCardCount < this.targetRevealCount) {
+        this.scheduleNextCardReveal();
+      }
+    }, this.activeStaggerMs);
+  }
+
+  private scheduleAnswerGateRelease(durationMs: number) {
+    if (this.answerGateTimer !== null) {
+      clearTimeout(this.answerGateTimer);
+      this.answerGateTimer = null;
+    }
+    this.answerGateTimer = setTimeout(() => {
+      this.answerGateTimer = null;
+      if (this.isDisconnected) return;
+      if (this.revealStepTimer !== null) {
+        clearTimeout(this.revealStepTimer);
+        this.revealStepTimer = null;
+      }
+      if (this.revealedCardCount < this.targetRevealCount) {
+        for (let i = this.revealedCardCount; i < this.targetRevealCount; i++) {
+          this.enteringCardIndices.add(i);
+        }
+        this.revealedCardCount = this.targetRevealCount;
+      }
+      this.isAnswerGated = false;
+      this.answerJustRevealed = true;
+      this.messageContentRevealed.emit({ messageId: this.message?.id ?? '' });
+    }, durationMs);
+  }
+
+  private handleCardEnterAnimationEnd(index: number, event: AnimationEvent) {
+    if (event.target !== event.currentTarget) return;
+    if (event.animationName && event.animationName !== 'generated-card-enter') return;
+    if (this.enteringCardIndices.delete(index)) {
+      this.cardAnimationVersion++;
+    }
+  }
+
+  private syncGeneratedCardsState() {
+    if (!this.message || this.message.role !== 'assistant') {
+      const nextId = this.message?.id ?? null;
+      if (this.initializedMessageId !== nextId) {
+        this.resetCardRevealState(nextId);
+      }
+      return;
+    }
+
+    const effectiveWorkflowMessages = this.workflowMessages.length > 0 ? this.workflowMessages : [this.message];
+    const effectiveHistory = this.history.length > 0 ? this.history : effectiveWorkflowMessages;
+    const view = buildWorkflowView(effectiveWorkflowMessages, effectiveHistory, {
+      isLive: this.isWorkflowLive,
+      projectSourcesCount: this.projectSourcesCount,
+    });
+    const cards = getWorkflowGeneratedCards(this.message, effectiveWorkflowMessages, view);
+    const hasPendingInteractiveCall = view.interactiveCalls.length > 0;
+    const hasRunningToolStep = view.steps.some(step => step.kind === 'tool' && step.state === 'running');
+    const hasAnswerText = view.answerText.trim().length > 0;
+
+    if (this.message.id !== this.initializedMessageId) {
+      this.resetCardRevealState(this.message.id);
+      this.wasObservedLive = this.isWorkflowLive;
+
+      if (!this.isWorkflowLive && !hasPendingInteractiveCall) {
+        this.targetRevealCount = cards.length;
+        this.revealedCardCount = cards.length;
+        this.pendingView = view;
+        this.pendingGeneratedCards = cards;
+        return;
+      }
+    }
+
+    this.pendingView = view;
+    this.pendingGeneratedCards = cards;
+
+    if (this.isWorkflowLive) {
+      this.wasObservedLive = true;
+    }
+
+    if (cards.length < this.targetRevealCount) {
+      this.targetRevealCount = cards.length;
+      if (this.revealedCardCount > cards.length) {
+        this.revealedCardCount = cards.length;
+      }
+      for (const idx of Array.from(this.enteringCardIndices)) {
+        if (idx >= cards.length) {
+          this.enteringCardIndices.delete(idx);
+        }
+      }
+    }
+
+    if (cards.length <= this.targetRevealCount) {
+      return;
+    }
+
+    const canRevealLiveAnswer = this.isWorkflowLive && !hasPendingInteractiveCall && !hasRunningToolStep && hasAnswerText;
+    const canRevealSettled = !this.isWorkflowLive && !hasPendingInteractiveCall;
+
+    if (!canRevealLiveAnswer && !canRevealSettled) {
+      return;
+    }
+
+    const startIndex = this.revealedCardCount;
+    const batchCount = cards.length - startIndex;
+    this.targetRevealCount = cards.length;
+
+    const shouldAnimate = this.wasObservedLive && !this.prefersReducedMotion();
+    if (!shouldAnimate) {
+      this.clearRevealTimers();
+      this.revealedCardCount = cards.length;
+      this.isAnswerGated = false;
+      this.messageContentRevealed.emit({ messageId: this.message.id });
+      return;
+    }
+
+    const effectiveStaggerMs =
+      batchCount > 1
+        ? Math.min(CARD_ENTER_STAGGER_MS, Math.floor((MAX_ANSWER_GATE_MS - CARD_ENTER_DURATION_MS) / (batchCount - 1)))
+        : 0;
+    const gateDurationMs = Math.min(MAX_ANSWER_GATE_MS, (batchCount - 1) * effectiveStaggerMs + CARD_ENTER_DURATION_MS);
+
+    this.activeStaggerMs = effectiveStaggerMs;
+    this.enteringCardIndices.add(startIndex);
+    this.revealedCardCount = startIndex + 1;
+    this.answerJustRevealed = false;
+    this.isAnswerGated = true;
+
+    if (this.revealStepTimer !== null) {
+      clearTimeout(this.revealStepTimer);
+      this.revealStepTimer = null;
+    }
+    if (this.revealedCardCount < this.targetRevealCount) {
+      this.scheduleNextCardReveal();
+    }
+    this.scheduleAnswerGateRelease(gateDurationMs);
+    this.messageContentRevealed.emit({ messageId: this.message.id });
+  }
 
   @Watch('message')
   handleMessageChange(newMessage: Message | undefined, oldMessage: Message | undefined) {
@@ -125,6 +335,9 @@ export class LocalMindMessage {
   }
 
   animateTextFrom(content: Element, startIndex: number) {
+    if (typeof document === 'undefined' || typeof document.createTreeWalker !== 'function' || typeof NodeFilter === 'undefined') {
+      return;
+    }
     const textNodes: Text[] = [];
     const walker = document.createTreeWalker(content, NodeFilter.SHOW_TEXT);
     let textNode: Node | null;
@@ -233,14 +446,73 @@ export class LocalMindMessage {
     return 'File';
   }
 
-  renderAnswerPart(part: MessagePart, index: number) {
-    if (part.type === 'map') {
-      return (
-        <div key={`map-${index}`} class="map-widgets">
-          <localmind-map mapData={part.mapData}></localmind-map>
-        </div>
-      );
+  private getCardKey(attachment: MessageAttachment, index: number): string {
+    switch (attachment.type) {
+      case 'generated-image':
+      case 'pdf':
+        return `${attachment.type}:${attachment.url}:${index}`;
+      case 'diagram':
+        return `diagram:${attachment.title}:${index}`;
+      case 'chart':
+      case 'math-plot':
+      case 'widget':
+      case 'diff':
+        return `${attachment.type}:${attachment.id || attachment.title}:${index}`;
+      case 'map':
+        return `map:${index}`;
     }
+  }
+
+  private renderGeneratedCardContent(attachment: MessageAttachment) {
+    switch (attachment.type) {
+      case 'generated-image':
+        return (
+          <localmind-generated-image-card
+            image={attachment}
+            onImageClick={this.handleGeneratedImageClick}
+          ></localmind-generated-image-card>
+        );
+      case 'diagram':
+        return (
+          <localmind-diagram-card
+            diagram={attachment}
+            messageId={this.message.id}
+            onFullscreenDiagram={this.handleDiagramFullscreen}
+          ></localmind-diagram-card>
+        );
+      case 'chart':
+        return <localmind-chart-card chart={attachment}></localmind-chart-card>;
+      case 'math-plot':
+        return <localmind-math-plot-card plot={attachment}></localmind-math-plot-card>;
+      case 'widget':
+        return <localmind-widget-card widget={attachment} messageId={this.message.id}></localmind-widget-card>;
+      case 'diff':
+        return <localmind-diff-card diff={attachment}></localmind-diff-card>;
+      case 'pdf':
+        return <localmind-pdf-card pdf={attachment}></localmind-pdf-card>;
+      case 'map':
+        return <localmind-map mapData={attachment.mapData}></localmind-map>;
+    }
+  }
+
+  private renderGeneratedCard(attachment: MessageAttachment, index: number) {
+    const isEntering = this.enteringCardIndices.has(index);
+    return (
+      <div
+        key={this.getCardKey(attachment, index)}
+        class={{
+          'generated-card-item': true,
+          'is-entering': isEntering,
+          'map-widgets': attachment.type === 'map',
+        }}
+        onAnimationEnd={isEntering ? (event: AnimationEvent) => this.handleCardEnterAnimationEnd(index, event) : undefined}
+      >
+        {this.renderGeneratedCardContent(attachment)}
+      </div>
+    );
+  }
+
+  renderAnswerPart(part: MessagePart, index: number) {
     if (part.type === 'text') {
       return <div key={`text-${index}`} class="assistant-response-content" innerHTML={MarkdownService.render(part.content)}></div>;
     }
@@ -250,29 +522,20 @@ export class LocalMindMessage {
   render() {
     if (!this.message) return null;
 
-    const attachments = getMessageAttachments(this.message);
-    const generatedImages = attachments.filter((attachment): attachment is Extract<MessageAttachment, { type: 'generated-image' }> => attachment.type === 'generated-image');
-    const diagrams = attachments.filter((attachment): attachment is Extract<MessageAttachment, { type: 'diagram' }> => attachment.type === 'diagram');
-    const charts = attachments.filter((attachment): attachment is ChartAttachment => attachment.type === 'chart');
-    const mathPlots = attachments.filter((attachment): attachment is MathPlotAttachment => attachment.type === 'math-plot');
-    const widgets = attachments.filter((attachment): attachment is WidgetAttachment => attachment.type === 'widget');
-    const diffs = attachments.filter((attachment): attachment is DiffAttachment => attachment.type === 'diff');
-    const pdfs = attachments.filter((attachment): attachment is PdfAttachment => attachment.type === 'pdf');
-    const attachedImageFiles = (this.message.attachedFiles ?? []).filter(file => file.type?.startsWith('image/'));
-    const attachedImageUris = (this.message.images ?? []).map((img, idx) => {
-      const fileMeta = attachedImageFiles[idx];
-      return {
-        src: toImageDataUri(img, fileMeta?.type),
-        name: fileMeta?.name || `image-${idx + 1}.png`,
-        size: typeof fileMeta?.size === 'number' ? fileMeta.size : this.estimateBase64ByteSize(img),
-      };
-    });
-    const nonImageAttachedFiles = this.message.images?.length
-      ? (this.message.attachedFiles ?? []).filter(file => !file.type?.startsWith('image/'))
-      : (this.message.attachedFiles ?? []);
-    const hasUserAttachments = Boolean(this.message.images?.length || this.message.attachedFiles?.length);
-
     if (this.message.role === 'user') {
+      const attachedImageFiles = (this.message.attachedFiles ?? []).filter(file => file.type?.startsWith('image/'));
+      const attachedImageUris = (this.message.images ?? []).map((img, idx) => {
+        const fileMeta = attachedImageFiles[idx];
+        return {
+          src: toImageDataUri(img, fileMeta?.type),
+          name: fileMeta?.name || `image-${idx + 1}.png`,
+          size: typeof fileMeta?.size === 'number' ? fileMeta.size : this.estimateBase64ByteSize(img),
+        };
+      });
+      const nonImageAttachedFiles = this.message.images?.length
+        ? (this.message.attachedFiles ?? []).filter(file => !file.type?.startsWith('image/'))
+        : (this.message.attachedFiles ?? []);
+      const hasUserAttachments = Boolean(this.message.images?.length || this.message.attachedFiles?.length);
       const hasUserText = this.message.content.trim() !== '';
       const hasRenderedAttachments = attachedImageUris.length > 0 || nonImageAttachedFiles.length > 0;
 
@@ -342,10 +605,16 @@ export class LocalMindMessage {
 
     const effectiveWorkflowMessages = this.workflowMessages.length > 0 ? this.workflowMessages : [this.message];
     const effectiveHistory = this.history.length > 0 ? this.history : effectiveWorkflowMessages;
-    const view = buildWorkflowView(effectiveWorkflowMessages, effectiveHistory, {
-      isLive: this.isWorkflowLive,
-      projectSourcesCount: this.projectSourcesCount,
-    });
+    const view =
+      this.pendingView ??
+      buildWorkflowView(effectiveWorkflowMessages, effectiveHistory, {
+        isLive: this.isWorkflowLive,
+        projectSourcesCount: this.projectSourcesCount,
+      });
+    const generatedCards = this.pendingView
+      ? this.pendingGeneratedCards
+      : getWorkflowGeneratedCards(this.message, effectiveWorkflowMessages, view);
+    const visibleGeneratedCards = generatedCards.slice(0, this.revealedCardCount);
     const shouldMountSummary = view.steps.length > 0 || this.isWorkflowLive;
     const showSummaryHeader = view.steps.length > 0 || (this.isWorkflowLive && view.answerText.length === 0);
     const liveActivity = this.isWorkflowLive ? getLiveActivity(view, view.lastRound) : null;
@@ -360,6 +629,7 @@ export class LocalMindMessage {
       liveLabelKey = 'writing';
     }
     const doneLabel = getWorkDoneLabel(view, this.message);
+    const showAnswerParts = view.answerParts.length > 0 && !this.isAnswerGated;
 
     return (
       <div
@@ -392,62 +662,24 @@ export class LocalMindMessage {
           </div>
         ))}
 
-        {view.answerParts.map((part, index) => this.renderAnswerPart(part, index))}
+        {visibleGeneratedCards.length > 0 && (
+          <div class="generated-cards-block" data-card-animation-version={String(this.cardAnimationVersion)}>
+            {visibleGeneratedCards.map((card, index) => this.renderGeneratedCard(card, index))}
+          </div>
+        )}
 
-        {generatedImages.map((generatedImage, index) => (
-          <localmind-generated-image-card
-            key={`${generatedImage.url}-${index}`}
-            image={generatedImage}
-            onImageClick={this.handleGeneratedImageClick}
-          ></localmind-generated-image-card>
-        ))}
+        {showAnswerParts && (
+          <div
+            class={{
+              'assistant-answer-section': true,
+              'is-entering': this.answerJustRevealed && !this.isWritingAnswer,
+            }}
+          >
+            {view.answerParts.map((part, index) => this.renderAnswerPart(part, index))}
+          </div>
+        )}
 
-        {diagrams.map((diagram, index) => (
-          <localmind-diagram-card
-            key={`${diagram.title}-${index}`}
-            diagram={diagram}
-            messageId={this.message.id}
-            onFullscreenDiagram={this.handleDiagramFullscreen}
-          ></localmind-diagram-card>
-        ))}
-
-        {charts.map((chart, index) => (
-          <localmind-chart-card
-            key={chart.id || `${chart.title}-${index}`}
-            chart={chart}
-          ></localmind-chart-card>
-        ))}
-
-        {mathPlots.map((plot, index) => (
-          <localmind-math-plot-card
-            key={plot.id || `${plot.title}-${index}`}
-            plot={plot}
-          ></localmind-math-plot-card>
-        ))}
-
-        {widgets.map((widget, index) => (
-          <localmind-widget-card
-            key={widget.id || `${widget.title}-${index}`}
-            widget={widget}
-            messageId={this.message.id}
-          ></localmind-widget-card>
-        ))}
-
-        {diffs.map((diff, index) => (
-          <localmind-diff-card
-            key={diff.id || `${diff.title}-${index}`}
-            diff={diff}
-          ></localmind-diff-card>
-        ))}
-
-        {pdfs.map((pdf, index) => (
-          <localmind-pdf-card
-            key={`${pdf.url}-${index}`}
-            pdf={pdf}
-          ></localmind-pdf-card>
-        ))}
-
-        {this.message.toolBudgetPaused && !this.isWritingAnswer && (
+        {this.message.toolBudgetPaused && !this.isWritingAnswer && !this.isAnswerGated && (
           <div class="tool-budget-banner" role="status">
             <div class="tool-budget-info">
               <sl-icon name="shield-exclamation" aria-hidden="true"></sl-icon>
@@ -464,7 +696,7 @@ export class LocalMindMessage {
           </div>
         )}
 
-        {this.message.role === 'assistant' && !this.isWritingAnswer && (this.message.content || widgets.length > 0 || diffs.length > 0 || charts.length > 0 || mathPlots.length > 0 || generatedImages.length > 0 || diagrams.length > 0 || pdfs.length > 0) && (
+        {this.message.role === 'assistant' && !this.isWritingAnswer && !this.isAnswerGated && (this.message.content || generatedCards.length > 0) && (
           <localmind-message-actions message={this.message} visible={this.isHovered} isLastMessage={this.isLastMessage}></localmind-message-actions>
         )}
       </div>

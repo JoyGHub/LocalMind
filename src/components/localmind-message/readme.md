@@ -29,6 +29,7 @@
 | `editUserMessageEvent`       |             | `CustomEvent<{ messageId: string; content: string; }>`                                          |
 | `fullscreenDiagramRequested` |             | `CustomEvent<{ svg: string; title: string; fileName?: string; }>`                               |
 | `fullscreenImageRequested`   |             | `CustomEvent<{ src: string; alt: string; fileName?: string; originalDownloadLabel?: string; }>` |
+| `messageContentRevealed`     |             | `CustomEvent<{ messageId: string; }>`                                                           |
 
 
 ## Dependencies
@@ -43,10 +44,6 @@
 - [localmind-code-execution](localmind-code-execution)
 - [localmind-package-install-approval](localmind-package-install-approval)
 - [localmind-tool-approval-card](localmind-tool-approval-card)
-- [localmind-map](localmind-map)
-- [localmind-user-message-edit](localmind-user-message-edit)
-- [localmind-message-actions](localmind-message-actions)
-- [localmind-work-summary](localmind-work-summary)
 - [localmind-generated-image-card](localmind-generated-image-card)
 - [localmind-diagram-card](localmind-diagram-card)
 - [localmind-chart-card](localmind-chart-card)
@@ -54,6 +51,10 @@
 - [localmind-widget-card](localmind-widget-card)
 - [localmind-diff-card](localmind-diff-card)
 - [localmind-pdf-card](localmind-pdf-card)
+- [localmind-map](localmind-map)
+- [localmind-user-message-edit](localmind-user-message-edit)
+- [localmind-message-actions](localmind-message-actions)
+- [localmind-work-summary](localmind-work-summary)
 
 ### Graph
 ```mermaid
@@ -62,10 +63,6 @@ graph TD;
   localmind-message --> localmind-code-execution
   localmind-message --> localmind-package-install-approval
   localmind-message --> localmind-tool-approval-card
-  localmind-message --> localmind-map
-  localmind-message --> localmind-user-message-edit
-  localmind-message --> localmind-message-actions
-  localmind-message --> localmind-work-summary
   localmind-message --> localmind-generated-image-card
   localmind-message --> localmind-diagram-card
   localmind-message --> localmind-chart-card
@@ -73,6 +70,10 @@ graph TD;
   localmind-message --> localmind-widget-card
   localmind-message --> localmind-diff-card
   localmind-message --> localmind-pdf-card
+  localmind-message --> localmind-map
+  localmind-message --> localmind-user-message-edit
+  localmind-message --> localmind-message-actions
+  localmind-message --> localmind-work-summary
   localmind-code-execution --> localmind-code-download
   localmind-message-actions --> localmind-message-stats
   localmind-work-summary --> localmind-question-card

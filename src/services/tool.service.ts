@@ -178,7 +178,8 @@ export class ToolService {
         (toolResult.attachment?.type === 'widget' ||
           toolResult.attachment?.type === 'diff' ||
           toolResult.attachment?.type === 'chart' ||
-          toolResult.attachment?.type === 'math-plot');
+          toolResult.attachment?.type === 'math-plot' ||
+          toolResult.attachment?.type === 'map');
       const serializedToolResult = omitAttachmentFromToolLog
         ? (() => {
             const { attachment: _omittedAttachment, ...rest } = toolResult;

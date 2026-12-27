@@ -769,7 +769,7 @@ export const plotMathTool: ToolDefinition = {
       title,
       symbolic: symbolicSummary,
       ...(Object.keys(analysis).length > 0 ? { analysis } : {}),
-      message: `Rendered ${plotType.replace(/_/g, ' ')} math plot "${title}". The interactive plot card is already displayed in the chat UI.`,
+      message: `Rendered ${plotType.replace(/_/g, ' ')} math plot "${title}". The interactive plot card will be displayed above your reply in the chat UI.`,
       attachment,
     };
   },

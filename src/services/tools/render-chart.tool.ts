@@ -822,7 +822,7 @@ export const renderChartTool: ToolDefinition = {
       feedback.finalValue = steps[steps.length - 1]?.end;
     }
 
-    feedback.message = `Rendered ${getChartTypeLabel(chartType).toLowerCase()} "${title}". The interactive chart card is already displayed in the chat UI.`;
+    feedback.message = `Rendered ${getChartTypeLabel(chartType).toLowerCase()} "${title}". The interactive chart card will be displayed above your reply in the chat UI.`;
     feedback.attachment = baseAttachment;
 
     return feedback;

@@ -1280,4 +1280,35 @@ describe('ChatService auto-scroll integration', () => {
 
     service.setScrollController(null, fakeController);
   });
+
+  it('includes above-reply artifact placement guidance in the system prompt for tool-capable models', async () => {
+    const toolModel = {
+      name: 'llama3.2',
+      model: 'llama3.2',
+      label: 'llama3.2',
+      formattedSize: '4 GB',
+      modified_at: '',
+      size: 0,
+      digest: '',
+      details: { parent_model: '', format: '', family: '', families: [], parameter_size: '', quantization_level: '' },
+      capabilities: ['tools'],
+    };
+    mockState.activeMessages = [{ id: 'u1', conversationId: 'conv-1', role: 'user', content: 'Plot a chart', timestamp: 1 }];
+    const chatSpy = jest.spyOn(ollamaService, 'chat').mockResolvedValueOnce(
+      new ReadableStream<Uint8Array>({
+        start(controller) {
+          controller.enqueue(new TextEncoder().encode(`data: ${JSON.stringify({ message: { content: 'Done.' }, done: true })}\n\n`));
+          controller.close();
+        },
+      }),
+    );
+
+    const service = new ChatService();
+    jest.spyOn(service, 'scrollToBottom').mockImplementation(() => {});
+    await service.executeWorkflow(toolModel, 'off', () => {});
+
+    const sentMessages = chatSpy.mock.calls[0]?.[1] as Array<{ role: string; content: string }>;
+    const systemMsg = sentMessages?.find(msg => msg.role === 'system');
+    expect(systemMsg?.content).toContain('directly above your final reply');
+  });
 });

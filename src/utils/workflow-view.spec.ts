@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@jest/globals';
 import { Message, ToolCall } from '../types/interfaces';
-import { buildWorkflowView, getLiveActivity, getWorkDoneLabel, getWorkflowAnswerText } from './workflow-view';
+import { buildWorkflowView, getLiveActivity, getWorkDoneLabel, getWorkflowAnswerText, getWorkflowGeneratedCards } from './workflow-view';
 
 describe('workflow-view', () => {
   it('returns no steps for a plain answer', () => {
@@ -145,8 +145,8 @@ describe('workflow-view', () => {
     };
     const history = [round1, toolMsg, round2];
     const view = buildWorkflowView(history, history, { isLive: false, projectSourcesCount: 0 });
+    expect(view.legacyMapAttachments).toEqual([{ type: 'map', mapData }]);
     expect(view.answerParts).toEqual([
-      { type: 'map', mapData },
       { type: 'text', content: '\n\nError: dropped' },
       { type: 'text', content: 'Continued text.' },
     ]);
@@ -419,5 +419,44 @@ describe('workflow-view', () => {
     expect(liveView.steps[0]).toMatchObject({ kind: 'tool', call: tool1, state: 'done' });
     expect(liveView.steps[1]).toMatchObject({ kind: 'tool', call: tool2, state: 'running' });
     expect(getLiveActivity(liveView, assistantMsg)).toMatchObject({ kind: 'tool', call: tool2 });
+  });
+
+  it('collects generated cards in chronological creation order and deduplicates legacy maps', () => {
+    const imgAtt = { type: 'generated-image' as const, name: 'one.png', url: '/api/image-gen/images/one.png' };
+    const mapData = { center: [10, 20] as [number, number], userLocation: null, places: [] };
+    const mapAtt = { type: 'map' as const, mapData };
+    const diagramAtt = { type: 'diagram' as const, title: 'Flow', mermaidCode: 'flowchart LR\nA-->B' };
+    const legacyMapData = { center: [30, 40] as [number, number], userLocation: null, places: [] };
+
+    const round1: Message = {
+      id: 'a1',
+      role: 'assistant',
+      content: '',
+      timestamp: 1,
+      workflowId: 'wf-cards',
+      attachments: [imgAtt, mapAtt],
+      parts: [{ type: 'map', mapData }],
+    };
+    const round2: Message = {
+      id: 'a2',
+      role: 'assistant',
+      content: 'Done.',
+      timestamp: 2,
+      workflowId: 'wf-cards',
+      attachments: [diagramAtt],
+      parts: [
+        { type: 'map', mapData: legacyMapData },
+        { type: 'text', content: 'Done.' },
+      ],
+    };
+    const mergedDisplay: Message = {
+      ...round1,
+      attachments: [imgAtt, mapAtt, diagramAtt],
+    };
+
+    const view = buildWorkflowView([round1, round2], [round1, round2], { isLive: false, projectSourcesCount: 0 });
+    const cards = getWorkflowGeneratedCards(mergedDisplay, [round1, round2], view);
+
+    expect(cards).toEqual([imgAtt, mapAtt, diagramAtt, { type: 'map', mapData: legacyMapData }]);
   });
 });

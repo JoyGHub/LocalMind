@@ -214,7 +214,7 @@ export function formatDistance(origin: MapCoordinates | null, destination: MapCo
   return distance < 1000 ? `${Math.round(distance)} m` : `${(distance / 1000).toFixed(1)} km`;
 }
 
-export async function readMapToolStream(response: Response, messageId: string | undefined): Promise<unknown> {
+export async function readMapToolStream(response: Response, _messageId?: string): Promise<unknown> {
   if (!response.ok) {
     const body = await response.text();
     throw new Error(body || `Map tool request failed with status ${response.status}`);
@@ -227,6 +227,7 @@ export async function readMapToolStream(response: Response, messageId: string | 
   let dataLines: string[] = [];
   let toolResult: unknown;
   let hasToolResult = false;
+  let mapData: MapWidgetData | null = null;
 
   const dispatchEvent = () => {
     if (dataLines.length === 0) {
@@ -235,9 +236,7 @@ export async function readMapToolStream(response: Response, messageId: string | 
     }
     const data = dataLines.join('\n');
     if (eventName === 'map_widget') {
-      if (!messageId) throw new Error('Could not identify the assistant message for the map results.');
-      const mapData = parseMapWidgetData(data);
-      window.dispatchEvent(new CustomEvent<MapWidgetEventDetail>('mapWidgetEvent', { detail: { messageId, mapData } }));
+      mapData = parseMapWidgetData(data);
     } else if (eventName === 'tool_result') {
       const result = JSON.parse(data) as { result?: unknown };
       if (!result.result || typeof result.result !== 'object') throw new Error('Map tool returned an invalid result.');
@@ -272,5 +271,18 @@ export async function readMapToolStream(response: Response, messageId: string | 
   if (buffer) processLine(buffer);
   dispatchEvent();
   if (!hasToolResult) throw new Error('Map tool stream ended without a result.');
+  if (mapData && toolResult && typeof toolResult === 'object' && !Array.isArray(toolResult)) {
+    const baseResult = toolResult as Record<string, unknown>;
+    const existingNote = typeof baseResult.message === 'string' ? baseResult.message.trim() : '';
+    const placementNote = 'The interactive map card will be displayed above your reply in the chat UI.';
+    return {
+      ...baseResult,
+      message: existingNote ? `${existingNote} ${placementNote}` : placementNote,
+      attachment: {
+        type: 'map' as const,
+        mapData,
+      },
+    };
+  }
   return toolResult;
 }

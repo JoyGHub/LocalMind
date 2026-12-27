@@ -368,6 +368,10 @@ export function serializeMessageForCompaction(
           }
           return `interactive widget "${att.title}"${stateSuffix}`;
         }
+        if (att.type === 'map') {
+          const count = Array.isArray(att.mapData?.places) ? att.mapData.places.length : 0;
+          return `map (${count} place${count === 1 ? '' : 's'})`;
+        }
         return `pdf "${att.name}"`;
       });
       body = `${body ? `${body}\n` : ''}[Attachments: ${labels.join(', ')}]`;

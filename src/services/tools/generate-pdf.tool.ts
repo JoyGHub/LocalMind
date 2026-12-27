@@ -237,7 +237,7 @@ export const generatePdfTool: ToolDefinition = {
       const pageWord = pageCount === 1 ? 'page' : 'pages';
       return {
         status: 'success',
-        message: `Generated ${fileName} (${pageCount} ${pageWord}${sizeLabel ? `, ${sizeLabel}` : ''}).`,
+        message: `Generated ${fileName} (${pageCount} ${pageWord}${sizeLabel ? `, ${sizeLabel}` : ''}). The PDF card will be displayed above your reply in the chat UI.`,
         fileName,
         pageCount,
         sizeBytes,

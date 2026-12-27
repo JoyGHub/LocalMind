@@ -39,7 +39,7 @@ export const renderDiagramTool: ToolDefinition = {
     }
 
     return {
-      message: `Rendered diagram: ${title}`,
+      message: `Rendered diagram: ${title}. The diagram card will be displayed above your reply in the chat UI — do not repeat the Mermaid code.`,
       attachment: {
         type: 'diagram',
         title,

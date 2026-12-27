@@ -1006,6 +1006,7 @@ declare global {
     };
     interface HTMLLocalmindMessageElementEventMap {
         "continueWorkflowRequested": { assistantMessageId: string };
+        "messageContentRevealed": { messageId: string };
         "editUserMessageEvent": { messageId: string; content: string };
         "fullscreenImageRequested": {
     src: string;
@@ -1830,6 +1831,7 @@ declare namespace LocalJSX {
     fileName?: string;
     originalDownloadLabel?: string;
   }>) => void;
+        "onMessageContentRevealed"?: (event: LocalmindMessageCustomEvent<{ messageId: string }>) => void;
         "projectSourcesCount"?: number;
         "workflowMessages"?: Message[];
     }

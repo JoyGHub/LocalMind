@@ -160,7 +160,7 @@ export const generateImageTool: ToolDefinition = {
 
       return {
         status: 'success',
-        message: `Image ${modeLabel} successfully using ${result.modelName} (${result.width}x${result.height}, file: ${result.fileName}). The image is already displayed in the chat UI — briefly describe the result without outputting markdown image links.`,
+        message: `Image ${modeLabel} successfully using ${result.modelName} (${result.width}x${result.height}, file: ${result.fileName}). The image will be displayed above your reply in the chat UI — briefly describe the result without outputting markdown image links.`,
         attachment: {
           type: 'generated-image',
           url: result.imageUrl,

@@ -94,10 +94,6 @@ graph TD;
   localmind-message --> localmind-code-execution
   localmind-message --> localmind-package-install-approval
   localmind-message --> localmind-tool-approval-card
-  localmind-message --> localmind-map
-  localmind-message --> localmind-user-message-edit
-  localmind-message --> localmind-message-actions
-  localmind-message --> localmind-work-summary
   localmind-message --> localmind-generated-image-card
   localmind-message --> localmind-diagram-card
   localmind-message --> localmind-chart-card
@@ -105,6 +101,10 @@ graph TD;
   localmind-message --> localmind-widget-card
   localmind-message --> localmind-diff-card
   localmind-message --> localmind-pdf-card
+  localmind-message --> localmind-map
+  localmind-message --> localmind-user-message-edit
+  localmind-message --> localmind-message-actions
+  localmind-message --> localmind-work-summary
   localmind-code-execution --> localmind-code-download
   localmind-message-actions --> localmind-message-stats
   localmind-work-summary --> localmind-question-card

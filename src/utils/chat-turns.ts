@@ -178,7 +178,9 @@ function buildAssistantResponsePreview(
   let hasThinking = false;
 
   for (const msg of assistantMessages) {
-    allAttachments.push(...getMessageAttachments(msg));
+    const msgAttachments = getMessageAttachments(msg);
+    allAttachments.push(...msgAttachments);
+    mapCount += msgAttachments.filter(att => att.type === 'map').length;
     mapCount += msg.mapWidgets?.length ?? 0;
     mapCount += msg.parts?.filter(part => part.type === 'map').length ?? 0;
     if (msg.tool_calls?.some(call => call.function?.name === 'ask_user')) {

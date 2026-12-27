@@ -263,6 +263,11 @@ export function formatConversationAsMarkdown(
           }
           return widgetSections.join('\n\n');
         }
+        if (att.type === 'map') {
+          const places = Array.isArray(att.mapData?.places) ? att.mapData.places : [];
+          const summary = places.map((p: any) => `  - ${p.name || 'Place'}`).join('\n');
+          return `- Map Results (${places.length})${summary ? `\n${summary}` : ''}`;
+        }
         return `- PDF attachment: \`${att.name}\``;
       });
       sections.push(`#### Attachments\n\n${attLines.join('\n')}`);

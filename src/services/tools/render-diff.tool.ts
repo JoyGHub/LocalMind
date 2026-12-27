@@ -296,7 +296,7 @@ export const renderDiffTool: ToolDefinition = {
         hunkCount: model.hunkCount,
         isIdentical: model.isIdentical,
         ...(truncated ? { truncated: true } : {}),
-        message: `${summary} The diff card is already displayed in the chat UI.`,
+        message: `${summary} The diff card will be displayed above your reply in the chat UI.`,
         attachment,
       };
     } catch (error: any) {

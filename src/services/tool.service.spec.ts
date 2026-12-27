@@ -297,6 +297,39 @@ describe('ToolService.executeToolCalls', () => {
     expect(attachments).toEqual([imgAttachment, diagramAttachment]);
   });
 
+  it('collects map attachments chronologically and omits mapData payload from serialized tool log', async () => {
+    const mapAttachment = {
+      type: 'map' as const,
+      mapData: {
+        center: [2.3522, 48.8566] as [number, number],
+        userLocation: null,
+        places: [{ name: 'Cafe Paris', lat: 48.8566, lon: 2.3522 }],
+      },
+    };
+    mockToolRegistry.set('search_place_by_query', {
+      name: 'search_place_by_query',
+      execute: jest.fn(async () => ({
+        places: [{ name: 'Cafe Paris' }],
+        message: 'The interactive map card will be displayed above your reply in the chat UI.',
+        attachment: mapAttachment,
+      })),
+    });
+
+    const service = new ToolService();
+    const attachments = await service.executeToolCalls(
+      [{ function: { name: 'search_place_by_query', arguments: { query: 'Cafe Paris' } } }],
+      'conv-1',
+      'wf-map',
+    );
+
+    expect(attachments).toEqual([mapAttachment]);
+    const toolMessage = mockState.activeMessages.find(msg => msg.role === 'tool' && msg.name === 'search_place_by_query');
+    expect(toolMessage).toBeDefined();
+    const parsed = JSON.parse(toolMessage!.content);
+    expect(parsed.attachment).toBeUndefined();
+    expect(parsed.places).toEqual([{ name: 'Cafe Paris' }]);
+  });
+
   it('does not push or update tool messages in UI after switching conversations mid-execution', async () => {
     mockState.activeConversationId = 'conv-1';
     mockToolRegistry.set('slow_tool', {

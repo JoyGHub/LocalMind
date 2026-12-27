@@ -353,6 +353,11 @@ export interface PdfAttachment {
   storedFileName?: string;
 }
 
+export interface MapAttachment {
+  type: 'map';
+  mapData: MapWidgetData;
+}
+
 export type MessageAttachment =
   | {
       type: 'diagram';
@@ -378,7 +383,8 @@ export type MessageAttachment =
       strength?: number;
       compression?: CompressedImageMetadata;
     }
-  | PdfAttachment;
+  | PdfAttachment
+  | MapAttachment;
 
 export interface CloudModelPricing {
   model: string;

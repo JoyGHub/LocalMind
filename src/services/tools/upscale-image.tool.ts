@@ -155,7 +155,7 @@ export const upscaleImageTool: ToolDefinition = {
 
       return {
         status: 'success',
-        message: `Image upscaled ${result.scale}x from ${result.originalWidth}x${result.originalHeight} to ${result.width}x${result.height} using ${result.modelName}. The upscaled image is already displayed in the chat UI — briefly confirm the new resolution without outputting markdown image links.`,
+        message: `Image upscaled ${result.scale}x from ${result.originalWidth}x${result.originalHeight} to ${result.width}x${result.height} using ${result.modelName}. The upscaled image will be displayed above your reply in the chat UI — briefly confirm the new resolution without outputting markdown image links.`,
         attachment: {
           type: 'generated-image',
           url: fullImageUrl,

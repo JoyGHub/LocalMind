@@ -141,4 +141,51 @@ describe('chat-export Markdown formatting', () => {
     expect(md).toContain('```css\n#box { padding: 8px; }\n```');
     expect(md).toContain('```javascript\nwindow.lm.saveState({ radius: 42 });\n```');
   });
+
+  it('exports unified map attachments cleanly', () => {
+    const conversation: Conversation = {
+      id: 'conv-map',
+      name: 'Map Export',
+      createdAt: Date.UTC(2026, 11, 26, 0, 0, 0),
+      updatedAt: Date.UTC(2026, 11, 26, 0, 2, 0),
+      isTemporary: false,
+    };
+    const messages: Message[] = [
+      {
+        id: 'm-map',
+        conversationId: 'conv-map',
+        role: 'assistant',
+        content: 'Found cafes above.',
+        timestamp: Date.UTC(2026, 11, 26, 0, 1, 0),
+        attachments: [
+          {
+            type: 'map',
+            mapData: {
+              center: [2.35, 48.85],
+              userLocation: null,
+              places: [
+                {
+                  id: 'flore-1',
+                  name: 'Cafe Flore',
+                  category: 'cafe',
+                  address: '172 Bd Saint-Germain, Paris',
+                  opening_hours: '07:30-01:30',
+                  lat: 48.854,
+                  lon: 2.332,
+                },
+              ],
+            },
+          },
+        ],
+      },
+    ];
+
+    const md = formatConversationAsMarkdown(conversation, messages, {
+      exportedAt: new Date(Date.UTC(2026, 11, 26, 0, 3, 0)),
+    });
+
+    expect(md).toContain('- Map Results (1)');
+    expect(md).toContain('  - Cafe Flore');
+    expect(md).not.toContain('PDF attachment');
+  });
 });

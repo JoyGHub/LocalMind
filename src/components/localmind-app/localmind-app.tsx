@@ -386,6 +386,11 @@ export class LocalMindApp {
     }
   }
 
+  @Listen('messageContentRevealed')
+  handleMessageContentRevealed() {
+    this.autoScroll.scrollToBottom();
+  }
+
   @Listen('continueWorkflowRequested')
   async handleContinueWorkflowRequested(event: CustomEvent<{ assistantMessageId: string }>) {
     if (!this.selectedModel) {

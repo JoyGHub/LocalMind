@@ -1,6 +1,6 @@
-import { Message, MessagePart, ToolCall } from '../types/interfaces';
+import { MapAttachment, Message, MessageAttachment, MessagePart, ToolCall } from '../types/interfaces';
 import { formatWorkDuration } from './duration-format';
-import { getMessageParts } from './message-parts';
+import { getMessageAttachments, getMessageParts } from './message-parts';
 import { getPendingApprovalCalls, getToolCallResolutionMessage } from './tool-approval';
 
 export type ToolStepState = 'running' | 'done' | 'failed' | 'denied' | 'awaiting-approval';
@@ -30,6 +30,7 @@ export interface InteractiveCallItem {
 export interface WorkflowView {
   steps: WorkStep[];
   answerParts: MessagePart[];
+  legacyMapAttachments: MapAttachment[];
   answerText: string;
   interactiveCalls: InteractiveCallItem[];
   hasToolOrTextSteps: boolean;
@@ -168,6 +169,7 @@ export function buildWorkflowView(
 
   const steps: WorkStep[] = [];
   const answerParts: MessagePart[] = [];
+  const legacyMapAttachments: MapAttachment[] = [];
   const answerTextItems: Array<{ msgId: string; content: string }> = [];
   const interactiveCalls: InteractiveCallItem[] = [];
 
@@ -208,7 +210,7 @@ export function buildWorkflowView(
     }
 
     if (part.type === 'map') {
-      answerParts.push(part);
+      legacyMapAttachments.push({ type: 'map', mapData: part.mapData });
       return;
     }
 
@@ -288,12 +290,50 @@ export function buildWorkflowView(
   return {
     steps,
     answerParts,
+    legacyMapAttachments,
     answerText: joinAnswerText(answerTextItems),
     interactiveCalls,
     hasToolOrTextSteps,
     ...(thinkingDurationMs !== undefined ? { thinkingDurationMs } : {}),
     lastRound,
   };
+}
+
+export function getWorkflowGeneratedCards(
+  displayMessage: Message,
+  workflowMessages: Message[],
+  view: WorkflowView,
+): MessageAttachment[] {
+  const cards: MessageAttachment[] = [];
+  const seenAttachments = new Set<MessageAttachment>();
+  const seenMapData = new Set<MapAttachment['mapData']>();
+
+  const pushAttachment = (attachment: MessageAttachment) => {
+    if (seenAttachments.has(attachment)) return;
+    if (attachment.type === 'map') {
+      if (seenMapData.has(attachment.mapData)) return;
+      seenMapData.add(attachment.mapData);
+    }
+    seenAttachments.add(attachment);
+    cards.push(attachment);
+  };
+
+  for (const attachment of getMessageAttachments(displayMessage)) {
+    pushAttachment(attachment);
+  }
+
+  for (const msg of workflowMessages) {
+    if (msg.role !== 'assistant') continue;
+    for (const attachment of getMessageAttachments(msg)) {
+      pushAttachment(attachment);
+    }
+  }
+
+  for (const legacyMap of view.legacyMapAttachments) {
+    pushAttachment(legacyMap);
+  }
+
+  return cards;
 }
 
 export function getLiveActivity(view: WorkflowView, lastRound: Message | undefined): LiveActivity {

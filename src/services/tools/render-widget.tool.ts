@@ -164,7 +164,7 @@ export const renderWidgetTool: ToolDefinition = {
       status: 'rendered',
       widgetId,
       title,
-      message: `Rendered interactive widget: ${title}`,
+      message: `Rendered interactive widget: ${title}. The widget card will be displayed above your reply in the chat UI.`,
       attachment,
     };
   },
