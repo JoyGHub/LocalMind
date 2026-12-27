@@ -1,7 +1,8 @@
 import { Component, Element, Event, EventEmitter, h, Listen, Prop, State, Watch } from '@stencil/core';
 import { CodeExecutionSandboxMode, Message, MessageAttachment, MessagePart } from '../../types/interfaces';
 import { MarkdownService } from '../../services/markdown.service';
-import { toImageDataUri } from '../../utils/conversation-images';
+import { collectConversationFiles } from '../../utils/conversation-files';
+import { collectConversationImages, toImageDataUri } from '../../utils/conversation-images';
 import { evaluateToolApprovalRequirement, hasUntrustedContext } from '../../utils/tool-approval';
 import { getToolLiveLabel, StatusPart } from '../../utils/tool-status';
 import { buildWorkflowView, getLiveActivity, getWorkDoneLabel, getWorkflowGeneratedCards, InteractiveCallItem, WorkflowView } from '../../utils/workflow-view';
@@ -417,6 +418,7 @@ export class LocalMindMessage {
         pendingApproval={pendingApproval}
         reason={reason || approvalCheck.reason}
         untrustedReasons={untrusted.reasons}
+        history={historyForApproval}
       ></localmind-tool-approval-card>
     );
   }
@@ -623,7 +625,11 @@ export class LocalMindMessage {
     let liveLabel: StatusPart[] = [{ text: 'Thinking…' }];
     let liveLabelKey = 'thinking';
     if (liveActivity?.kind === 'tool') {
-      liveLabel = getToolLiveLabel(liveActivity.call, liveActivity.progress);
+      const lastRoundId = view.lastRound?.id;
+      const liveHistory = lastRoundId ? effectiveHistory.filter(msg => msg.id !== lastRoundId) : effectiveHistory;
+      const files = collectConversationFiles(liveHistory).entries;
+      const images = collectConversationImages(liveHistory).entries;
+      liveLabel = getToolLiveLabel(liveActivity.call, liveActivity.progress, { files, images });
       liveLabelKey = liveActivity.key;
     } else if (liveActivity?.kind === 'writing') {
       liveLabel = [{ text: 'Writing response…' }];

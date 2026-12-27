@@ -116,7 +116,7 @@ function deriveToolStepState(
   if (parsed?.denied === true) {
     return { state: 'denied' };
   }
-  if (parsed?.error || parsed?.success === false) {
+  if (parsed?.error || parsed?.success === false || parsed?.status === 'error') {
     const timedOut = call.function.name === 'execute_code' && parsed.exit_code === null;
     return { state: 'failed', ...(timedOut ? { timedOut: true } : {}) };
   }

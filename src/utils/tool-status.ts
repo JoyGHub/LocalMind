@@ -1,4 +1,6 @@
-import { ToolCall } from '../types/interfaces';
+import { Message, ToolCall } from '../types/interfaces';
+import { ConversationFileEntry, resolveConversationFile } from './conversation-files';
+import { ConversationImageEntry, getImageDisplayLabel, resolveConversationImage } from './conversation-images';
 
 export type StatusPart = { text: string; emphasis?: boolean };
 
@@ -9,9 +11,148 @@ export interface ToolStatus {
 
 export type ToolStatusTense = 'present' | 'past';
 
+export interface ToolStatusContext {
+  files?: ConversationFileEntry[];
+  images?: ConversationImageEntry[];
+  resultMessage?: Message;
+}
+
+const IMAGE_ALIAS_RE = /^img_\d+$/i;
+const IMAGE_KEYWORD_ALIASES = new Set([
+  'latest_image',
+  'latest_upload',
+  'last_upload',
+  'latest_generated',
+  'last_generated',
+]);
+
 function getText(args: Record<string, any> | undefined, key: string): string | undefined {
   const value = args?.[key];
   return typeof value === 'string' && value.trim() ? value.trim() : undefined;
+}
+
+function parseResultPayload(message?: Message): Record<string, unknown> | null {
+  if (!message || message.role !== 'tool' || typeof message.content !== 'string') return null;
+  try {
+    const parsed: unknown = JSON.parse(message.content);
+    return parsed && typeof parsed === 'object' ? (parsed as Record<string, unknown>) : null;
+  } catch {
+    return null;
+  }
+}
+
+function getStringField(payload: Record<string, unknown> | null, key: string): string | undefined {
+  const value = payload?.[key];
+  return typeof value === 'string' && value.trim() ? value.trim() : undefined;
+}
+
+function findImageEntry(
+  rawRef: string | undefined,
+  images: ConversationImageEntry[],
+  fallbackToLatest: boolean,
+): ConversationImageEntry | undefined {
+  if (images.length === 0) return undefined;
+  if (rawRef) {
+    const normalized = rawRef.toLowerCase() === 'latest_image' ? 'latest' : rawRef;
+    const byStaged = [...images].reverse().find(entry => entry.stagedImageId === normalized);
+    if (byStaged) return byStaged;
+    return resolveConversationImage(normalized, images);
+  }
+  return fallbackToLatest ? images[images.length - 1] : undefined;
+}
+
+export function resolveImageDisplayLabel(
+  rawRef: string | undefined,
+  context?: ToolStatusContext,
+  options: { fallbackToLatest?: boolean } = {},
+): string | undefined {
+  const images = context?.images ?? [];
+  const fallbackToLatest = options.fallbackToLatest ?? false;
+  const matched = findImageEntry(rawRef, images, fallbackToLatest);
+  if (matched) {
+    return getImageDisplayLabel(matched, images) || rawRef;
+  }
+
+  const payload = parseResultPayload(context?.resultMessage);
+  const resultImageId = getStringField(payload, 'imageId') || getStringField(payload, 'id');
+  if (resultImageId) {
+    const byResultId = findImageEntry(resultImageId, images, false);
+    if (byResultId) {
+      return getImageDisplayLabel(byResultId, images) || rawRef;
+    }
+  }
+
+  const resultFileName = getStringField(payload, 'originalName') || getStringField(payload, 'fileName');
+  if (resultFileName) {
+    return resultFileName;
+  }
+
+  return rawRef;
+}
+
+export function resolveFileDisplayLabel(
+  rawRef: string | undefined,
+  context?: ToolStatusContext,
+  options: { allowImages?: boolean; preferVideoWhenOmitted?: boolean; fallbackToLatest?: boolean } = {},
+): string | undefined {
+  const files = context?.files ?? [];
+  const images = context?.images ?? [];
+  const allowImages = options.allowImages ?? false;
+  const preferVideoWhenOmitted = options.preferVideoWhenOmitted ?? false;
+  const fallbackToLatest = options.fallbackToLatest ?? true;
+
+  if (rawRef) {
+    const lower = rawRef.toLowerCase();
+    const looksLikeImageAlias = IMAGE_ALIAS_RE.test(lower) || IMAGE_KEYWORD_ALIASES.has(lower);
+    if (allowImages && looksLikeImageAlias) {
+      return resolveImageDisplayLabel(rawRef, context, { fallbackToLatest: false });
+    }
+
+    const matchedFile = resolveConversationFile(rawRef, files);
+    if (matchedFile?.originalName) {
+      return matchedFile.originalName;
+    }
+
+    if (allowImages) {
+      const matchedImage = findImageEntry(rawRef, images, false);
+      if (matchedImage) {
+        return getImageDisplayLabel(matchedImage, images) || rawRef;
+      }
+    }
+  }
+
+  const payload = parseResultPayload(context?.resultMessage);
+  const resultOriginalName = getStringField(payload, 'originalName');
+  if (resultOriginalName) {
+    return resultOriginalName;
+  }
+  const resultId = getStringField(payload, 'id');
+  if (allowImages && resultId && IMAGE_ALIAS_RE.test(resultId)) {
+    const byResultId = findImageEntry(resultId, images, false);
+    if (byResultId) {
+      return getImageDisplayLabel(byResultId, images) || rawRef;
+    }
+  }
+  const resultFileName = getStringField(payload, 'fileName');
+  if (resultFileName) {
+    return resultFileName;
+  }
+
+  if (!rawRef && fallbackToLatest) {
+    if (files.length > 0) {
+      const targetFile = preferVideoWhenOmitted
+        ? ([...files].reverse().find(entry => entry.category === 'video') ?? files[files.length - 1])
+        : files[files.length - 1];
+      if (targetFile?.originalName) {
+        return targetFile.originalName;
+      }
+    }
+    if (allowImages && images.length > 0) {
+      return getImageDisplayLabel(images[images.length - 1], images);
+    }
+  }
+
+  return rawRef;
 }
 
 function formatUrlDetail(rawUrl: string | undefined): string | undefined {
@@ -72,7 +213,11 @@ function withDetail(
   );
 }
 
-export function getToolStatus(call: ToolCall, tense: ToolStatusTense = 'present'): ToolStatus {
+export function getToolStatus(
+  call: ToolCall,
+  tense: ToolStatusTense = 'present',
+  context?: ToolStatusContext,
+): ToolStatus {
   const name = call?.function?.name ?? '';
   const args = call?.function?.arguments ?? {};
   const isPresent = tense === 'present';
@@ -83,21 +228,81 @@ export function getToolStatus(call: ToolCall, tense: ToolStatusTense = 'present'
     case 'fetch_web_page':
       return withDetail('globe', isPresent ? 'Reading ' : 'Read ', formatUrlDetail(getText(args, 'url')), 'the requested web page', tense);
     case 'inspect_file':
-      return withDetail('file-earmark-search', isPresent ? 'Inspecting ' : 'Inspected ', getText(args, 'file_id'), 'the attached file', tense);
+      return withDetail(
+        'file-earmark-search',
+        isPresent ? 'Inspecting ' : 'Inspected ',
+        resolveFileDisplayLabel(getText(args, 'file_id'), context, { allowImages: true }),
+        'the attached file',
+        tense,
+      );
     case 'read_document':
-      return withDetail('file-earmark-text', isPresent ? 'Reading ' : 'Read ', getText(args, 'file_id'), 'the attached document', tense);
-    case 'search_document':
-      return withDetail('search', isPresent ? 'Searching files for ' : 'Searched files for ', getText(args, 'query'), 'matches', tense);
+      return withDetail(
+        'file-earmark-text',
+        isPresent ? 'Reading ' : 'Read ',
+        resolveFileDisplayLabel(getText(args, 'file_id'), context),
+        'the attached document',
+        tense,
+      );
+    case 'search_document': {
+      const requestedFile = getText(args, 'file_id');
+      const targetFile = requestedFile
+        ? resolveFileDisplayLabel(requestedFile, context, { fallbackToLatest: false })
+        : undefined;
+      const query = getText(args, 'query');
+      if (targetFile) {
+        return buildStatus(
+          'search',
+          [
+            { text: isPresent ? 'Searching ' : 'Searched ' },
+            { text: targetFile, emphasis: true },
+            { text: ' for ' },
+            { text: query || 'matches', emphasis: Boolean(query) },
+          ],
+          tense,
+        );
+      }
+      return withDetail('search', isPresent ? 'Searching files for ' : 'Searched files for ', query, 'matches', tense);
+    }
     case 'query_tabular_data':
-      return withDetail('table', isPresent ? 'Querying ' : 'Queried ', getText(args, 'file_id'), 'the attached dataset', tense);
+      return withDetail(
+        'table',
+        isPresent ? 'Querying ' : 'Queried ',
+        resolveFileDisplayLabel(getText(args, 'file_id'), context),
+        'the attached dataset',
+        tense,
+      );
     case 'transcribe_media':
-      return withDetail('mic', isPresent ? 'Transcribing ' : 'Transcribed ', getText(args, 'file_id'), 'the attached media', tense);
+      return withDetail(
+        'mic',
+        isPresent ? 'Transcribing ' : 'Transcribed ',
+        resolveFileDisplayLabel(getText(args, 'file_id'), context),
+        'the attached media',
+        tense,
+      );
     case 'extract_video_frames':
-      return withDetail('film', isPresent ? 'Extracting frames from ' : 'Extracted frames from ', getText(args, 'file_id'), 'the attached video', tense);
+      return withDetail(
+        'film',
+        isPresent ? 'Extracting frames from ' : 'Extracted frames from ',
+        resolveFileDisplayLabel(getText(args, 'file_id'), context, { allowImages: true, preferVideoWhenOmitted: true }),
+        'the attached video',
+        tense,
+      );
     case 'extract_image_text':
-      return withDetail('card-text', isPresent ? 'Reading text in ' : 'Read text in ', getText(args, 'image_id'), 'the image', tense);
+      return withDetail(
+        'card-text',
+        isPresent ? 'Reading text in ' : 'Read text in ',
+        resolveImageDisplayLabel(getText(args, 'image_id'), context, { fallbackToLatest: true }),
+        'the image',
+        tense,
+      );
     case 'reverse_image_search':
-      return withDetail('image', isPresent ? 'Searching the web for ' : 'Searched the web for ', getText(args, 'image_id'), 'the image', tense);
+      return withDetail(
+        'image',
+        isPresent ? 'Searching the web for ' : 'Searched the web for ',
+        resolveImageDisplayLabel(getText(args, 'image_id'), context, { fallbackToLatest: true }),
+        'the image',
+        tense,
+      );
     case 'search_place_by_query':
       return withDetail('geo-alt', isPresent ? 'Finding places matching ' : 'Found places matching ', getText(args, 'query'), 'your search', tense);
     case 'search_nearby_places':
@@ -137,7 +342,13 @@ export function getToolStatus(call: ToolCall, tense: ToolStatusTense = 'present'
     case 'generate_image': {
       const inputImage = getText(args, 'input_image');
       if (inputImage) {
-        return withDetail('image', isPresent ? 'Editing ' : 'Edited ', inputImage, 'your image', tense);
+        return withDetail(
+          'image',
+          isPresent ? 'Editing ' : 'Edited ',
+          resolveImageDisplayLabel(inputImage, context, { fallbackToLatest: false }),
+          'your image',
+          tense,
+        );
       }
       return withDetail('image', isPresent ? 'Generating an image of ' : 'Generated an image of ', getText(args, 'prompt'), 'your description', tense);
     }
@@ -207,7 +418,11 @@ export function getToolStatus(call: ToolCall, tense: ToolStatusTense = 'present'
   }
 }
 
-export function getToolLiveLabel(call: ToolCall, progress?: unknown): StatusPart[] {
+export function getToolLiveLabel(
+  call: ToolCall,
+  progress?: unknown,
+  context?: ToolStatusContext,
+): StatusPart[] {
   const name = call?.function?.name ?? '';
   if (progress && typeof progress === 'object') {
     const payload = progress as Record<string, unknown>;
@@ -230,5 +445,5 @@ export function getToolLiveLabel(call: ToolCall, progress?: unknown): StatusPart
     }
   }
 
-  return getToolStatus(call, 'present').parts;
+  return getToolStatus(call, 'present', context).parts;
 }

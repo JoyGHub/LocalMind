@@ -4,6 +4,7 @@ import {
   collectConversationImages,
   extractServerImagePathsFromMessages,
   formatConversationImagesContext,
+  getImageDisplayLabel,
   normalizeLocalServerImagePath,
   resolveConversationImage,
   toImageDataUri,
@@ -71,6 +72,47 @@ describe('conversation-images', () => {
     const summary = formatConversationImagesContext(index.entries);
     expect(summary).toContain('img_1: uploaded image (file: "cat.png")');
     expect(summary).toContain('img_2: generated image (file: "gen-1.png", prompt: "watercolor cat") [most recent]');
+    expect(summary).toContain('actual filenames or frame timestamps');
+  });
+
+  it('produces readable display labels for extracted video frames and disambiguates multiple videos', () => {
+    const singleVideoHistory: Message[] = [
+      {
+        id: 't-frames-1',
+        role: 'tool',
+        name: 'extract_video_frames',
+        timestamp: 1,
+        content: JSON.stringify({
+          status: 'success',
+          originalName: 'clip1.mp4',
+          frames: [
+            { imageId: 'f1', fileName: 'f1.jpg', imageUrl: '/api/upscale/uploads/f1.jpg', formattedTime: '00:01.5' },
+          ],
+        }),
+      },
+    ];
+    const singleIndex = collectConversationImages(singleVideoHistory);
+    expect(getImageDisplayLabel(singleIndex.entries[0], singleIndex.entries)).toBe('frame at 00:01.5');
+
+    const multiVideoHistory: Message[] = [
+      ...singleVideoHistory,
+      {
+        id: 't-frames-2',
+        role: 'tool',
+        name: 'extract_video_frames',
+        timestamp: 2,
+        content: JSON.stringify({
+          status: 'success',
+          originalName: 'clip2.mp4',
+          frames: [
+            { imageId: 'f2', fileName: 'f2.jpg', imageUrl: '/api/upscale/uploads/f2.jpg', formattedTime: '00:04.2' },
+          ],
+        }),
+      },
+    ];
+    const multiIndex = collectConversationImages(multiVideoHistory);
+    expect(getImageDisplayLabel(multiIndex.entries[0], multiIndex.entries)).toBe('frame at 00:01.5 (clip1.mp4)');
+    expect(getImageDisplayLabel(multiIndex.entries[1], multiIndex.entries)).toBe('frame at 00:04.2 (clip2.mp4)');
   });
 
   it('normalizes local server image paths and extracts all deletable refs from messages', () => {

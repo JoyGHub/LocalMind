@@ -1,6 +1,8 @@
 import { Component, h, Prop, State } from '@stencil/core';
 import { MarkdownService } from '../../../services/markdown.service';
 import { CodeExecutionSandboxMode, Message } from '../../../types/interfaces';
+import { collectConversationFiles } from '../../../utils/conversation-files';
+import { collectConversationImages } from '../../../utils/conversation-images';
 import { formatWorkDuration } from '../../../utils/duration-format';
 import { evaluateToolApprovalRequirement, hasUntrustedContext, isGatedApprovalTool } from '../../../utils/tool-approval';
 import { getToolLiveLabel, getToolStatus, StatusPart } from '../../../utils/tool-status';
@@ -136,13 +138,27 @@ export class LocalMindWorkSummary {
     );
   }
 
-  private renderToolStep(step: Extract<WorkStep, { kind: 'tool' }>) {
+  private getHistoryForToolLabel(step: Extract<WorkStep, { kind: 'tool' }>): Message[] {
+    const base = this.getHistoryBeforeStep(step);
+    return base.filter(msg => msg.id !== step.assistantMessage.id);
+  }
+
+  private renderToolStep(
+    step: Extract<WorkStep, { kind: 'tool' }>,
+  ) {
     const toolName = step.call.function.name;
     const isStepOpen = this.expandedSteps.has(step.key);
     const isRunning = step.state === 'running';
+    const parsedResult = parseToolProgress(step.resultMessage);
+    const labelHistory = this.getHistoryForToolLabel(step);
+    const statusContext = {
+      files: labelHistory.length > 0 ? collectConversationFiles(labelHistory).entries : [],
+      images: labelHistory.length > 0 ? collectConversationImages(labelHistory).entries : [],
+      resultMessage: step.resultMessage,
+    };
     const labelParts = isRunning
-      ? getToolLiveLabel(step.call, parseToolProgress(step.resultMessage))
-      : getToolStatus(step.call, 'past').parts;
+      ? getToolLiveLabel(step.call, parsedResult, statusContext)
+      : getToolStatus(step.call, 'past', statusContext).parts;
 
     const askUserAnswer = toolName === 'ask_user' ? parseAskUserAnswer(step.resultMessage) : undefined;
     const suffix =
@@ -166,6 +182,16 @@ export class LocalMindWorkSummary {
           history={this.history}
         ></localmind-question-card>
       );
+    } else if (toolName === 'inspect_file') {
+      const hasInspectDetails = Boolean(
+        step.resultMessage &&
+          parsedResult &&
+          typeof parsedResult === 'object' &&
+          (parsedResult as Record<string, unknown>).running !== true,
+      );
+      if (hasInspectDetails) {
+        detailContent = <localmind-file-inspection resultMessage={step.resultMessage}></localmind-file-inspection>;
+      }
     } else if (toolName === 'execute_code') {
       detailContent = (
         <localmind-code-execution
@@ -204,6 +230,7 @@ export class LocalMindWorkSummary {
             pendingApproval={false}
             reason={approvalCheck.reason}
             untrustedReasons={untrusted.reasons}
+            history={labelHistory}
           ></localmind-tool-approval-card>
         );
       }

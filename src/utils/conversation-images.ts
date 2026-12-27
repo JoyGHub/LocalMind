@@ -13,6 +13,9 @@ export interface ConversationImageEntry {
   stagedImageId?: string;
   width?: number;
   height?: number;
+  isExtractedFrame?: boolean;
+  frameTimeLabel?: string;
+  frameSourceName?: string;
 }
 
 export interface ConversationImageIndex {
@@ -220,7 +223,8 @@ export function collectConversationImages(messages: Message[]): ConversationImag
           for (const frame of parsed.frames) {
             if (!frame || typeof frame.imageUrl !== 'string' || !frame.imageUrl) continue;
             const stagedImageId = typeof frame.imageId === 'string' ? frame.imageId : extractServerImageId(frame.imageUrl);
-            const timeLabel = typeof frame.formattedTime === 'string' ? `at ${frame.formattedTime}` : undefined;
+            const formattedTime = typeof frame.formattedTime === 'string' && frame.formattedTime.trim() ? frame.formattedTime.trim() : undefined;
+            const timeLabel = formattedTime ? `at ${formattedTime}` : undefined;
             const descParts = ['extracted frame', timeLabel, sourceLabel ? `from ${sourceLabel}` : undefined].filter(Boolean);
             const entry: ConversationImageEntry = {
               id: `img_${++counter}`,
@@ -230,6 +234,9 @@ export function collectConversationImages(messages: Message[]): ConversationImag
               fileName: typeof frame.fileName === 'string' ? frame.fileName : undefined,
               prompt: descParts.join(' '),
               imageData: frame.imageUrl,
+              isExtractedFrame: true,
+              ...(formattedTime ? { frameTimeLabel: formattedTime } : {}),
+              ...(typeof sourceLabel === 'string' && sourceLabel.trim() ? { frameSourceName: sourceLabel.trim() } : {}),
               ...(stagedImageId ? { stagedImageId } : {}),
               ...(typeof frame.width === 'number' ? { width: frame.width } : {}),
               ...(typeof frame.height === 'number' ? { height: frame.height } : {}),
@@ -288,6 +295,34 @@ export function resolveConversationImage(reference: string, entries: Conversatio
   }
 
   return undefined;
+}
+
+/**
+ * Returns a human-readable display label for a conversation image entry:
+ * - Extracted video frames: `"frame at 00:01.5"` (or `"frame at 00:01.5 (video.mp4)"` when frames from multiple videos exist)
+ * - Uploaded/generated images: their real `fileName` when available
+ */
+export function getImageDisplayLabel(
+  entry: ConversationImageEntry,
+  allEntries?: ConversationImageEntry[],
+): string | undefined {
+  if (entry.isExtractedFrame) {
+    const baseLabel = entry.frameTimeLabel ? `frame at ${entry.frameTimeLabel}` : 'extracted frame';
+    if (entry.frameSourceName && Array.isArray(allEntries)) {
+      const distinctSources = new Set(
+        allEntries
+          .filter(item => item.isExtractedFrame && item.frameSourceName)
+          .map(item => item.frameSourceName),
+      );
+      if (distinctSources.size > 1) {
+        return `${baseLabel} (${entry.frameSourceName})`;
+      }
+    }
+    return baseLabel;
+  }
+
+  const fileName = entry.fileName?.trim();
+  return fileName || undefined;
 }
 
 /**
@@ -354,8 +389,8 @@ export function formatConversationImagesContext(
 
   const header =
     capabilities.length > 0
-      ? `Images available in this conversation for ${capabilities.join(' and ')}:`
-      : 'Images available in this conversation:';
+      ? `Images available in this conversation for ${capabilities.join(' and ')} (use the img_N IDs for tool calls, but refer to images by their actual filenames or frame timestamps in your replies to the user):`
+      : 'Images available in this conversation (refer to images by their actual filenames or frame timestamps in your replies to the user rather than internal IDs like img_1):';
 
   return [header, ...lines].join('\n');
 }

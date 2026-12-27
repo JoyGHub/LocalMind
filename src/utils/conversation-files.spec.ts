@@ -80,6 +80,7 @@ describe('conversation-files utilities', () => {
     expect(text).toContain('25 lines');
     expect(text).toContain('[most recent]');
     expect(text).toContain('untrusted reference data');
+    expect(text).toContain('actual filenames');
 
     const inspectOnlyText = formatConversationFilesContext(entries, { hasInspectTool: true });
     expect(inspectOnlyText).toContain('`inspect_file`');

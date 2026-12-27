@@ -80,4 +80,113 @@ describe('tool-status', () => {
       ),
     ).toBe('Upscaling image (64%)…');
   });
+
+  it('resolves attached file and image IDs to actual filenames and readable frame timestamps', () => {
+    const files = [
+      {
+        id: 'file_1',
+        messageId: 'u1',
+        role: 'user' as const,
+        fileId: 'vid1',
+        fileName: 'vid1.mp4',
+        originalName: '2026-11-04-102730615.mp4',
+        fileUrl: '/api/files/vid1.mp4',
+        extension: 'mp4',
+        mimeType: 'video/mp4',
+        category: 'video' as const,
+        sizeBytes: 639_642,
+      },
+      {
+        id: 'file_2',
+        messageId: 'u2',
+        role: 'user' as const,
+        fileId: 'doc1',
+        fileName: 'doc1.pdf',
+        originalName: 'Q4 Report.pdf',
+        fileUrl: '/api/files/doc1.pdf',
+        extension: 'pdf',
+        mimeType: 'application/pdf',
+        category: 'document' as const,
+        sizeBytes: 2048,
+      },
+    ];
+
+    const images = [
+      {
+        id: 'img_1',
+        source: 'upload' as const,
+        messageId: 't-frames',
+        role: 'tool' as const,
+        fileName: 'abc123.jpg',
+        imageData: 'http://localhost:5000/api/upscale/uploads/abc123.jpg',
+        stagedImageId: 'abc123',
+        isExtractedFrame: true,
+        frameTimeLabel: '00:01.5',
+        frameSourceName: '2026-11-04-102730615.mp4',
+      },
+      {
+        id: 'img_2',
+        source: 'upload' as const,
+        messageId: 'u3',
+        role: 'user' as const,
+        fileName: 'receipt.png',
+        imageData: 'data:image/png;base64,iVBORw0KGgo=',
+      },
+    ];
+
+    const ctx = { files, images };
+
+    expect(
+      renderParts(getToolStatus({ function: { name: 'inspect_file', arguments: { file_id: 'file_1' } } }, 'past', ctx).parts),
+    ).toBe('Inspected 2026-11-04-102730615.mp4');
+    expect(
+      renderParts(getToolStatus({ function: { name: 'transcribe_media', arguments: { file_id: 'file_1' } } }, 'past', ctx).parts),
+    ).toBe('Transcribed 2026-11-04-102730615.mp4');
+    expect(
+      renderParts(
+        getToolStatus({ function: { name: 'extract_video_frames', arguments: { file_id: 'file_1' } } }, 'past', ctx).parts,
+      ),
+    ).toBe('Extracted frames from 2026-11-04-102730615.mp4');
+    expect(
+      renderParts(getToolStatus({ function: { name: 'read_document', arguments: { file_id: 'file_2' } } }, 'past', ctx).parts),
+    ).toBe('Read Q4 Report.pdf');
+    expect(
+      renderParts(
+        getToolStatus(
+          { function: { name: 'search_document', arguments: { file_id: 'file_2', query: 'revenue' } } },
+          'past',
+          ctx,
+        ).parts,
+      ),
+    ).toBe('Searched Q4 Report.pdf for revenue');
+    expect(
+      renderParts(
+        getToolStatus({ function: { name: 'query_tabular_data', arguments: { file_id: 'latest' } } }, 'present', ctx).parts,
+      ),
+    ).toBe('Querying Q4 Report.pdf…');
+
+    expect(
+      renderParts(
+        getToolStatus({ function: { name: 'extract_image_text', arguments: { image_id: 'img_1' } } }, 'past', ctx).parts,
+      ),
+    ).toBe('Read text in frame at 00:01.5');
+    expect(
+      renderParts(
+        getToolStatus({ function: { name: 'reverse_image_search', arguments: { image_id: 'img_1' } } }, 'past', ctx).parts,
+      ),
+    ).toBe('Searched the web for frame at 00:01.5');
+    expect(
+      renderParts(
+        getToolStatus({ function: { name: 'extract_image_text', arguments: { image_id: 'img_2' } } }, 'past', ctx).parts,
+      ),
+    ).toBe('Read text in receipt.png');
+    expect(
+      renderParts(
+        getToolStatus({ function: { name: 'generate_image', arguments: { input_image: 'img_2', prompt: 'sketch' } } }, 'past', ctx).parts,
+      ),
+    ).toBe('Edited receipt.png');
+    expect(
+      renderParts(getToolStatus({ function: { name: 'inspect_file', arguments: { file_id: 'img_1' } } }, 'past', ctx).parts),
+    ).toBe('Inspected frame at 00:01.5');
+  });
 });

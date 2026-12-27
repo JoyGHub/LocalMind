@@ -7,6 +7,7 @@ jest.mock('../../../services/markdown.service', () => ({
 
 import { LocalMindAgentStatus } from '../../localmind-agent-status/localmind-agent-status';
 import { LocalMindCodeExecution } from '../localmind-code-execution/localmind-code-execution';
+import { LocalMindFileInspection } from '../localmind-file-inspection/localmind-file-inspection';
 import { LocalMindQuestionCard } from '../localmind-question-card/localmind-question-card';
 import { LocalMindToolApprovalCard } from '../localmind-tool-approval-card/localmind-tool-approval-card';
 import { LocalMindWorkSummary } from './localmind-work-summary';
@@ -340,5 +341,142 @@ describe('localmind-work-summary', () => {
     const step = el.shadowRoot!.querySelector('.step')!;
     expect(step.querySelector('.step-suffix.failed')?.textContent).toBe(' · failed');
     expect(step.querySelector('localmind-question-card')).toBeNull();
+  });
+
+  it('resolves real filenames and frame labels and makes only inspect_file steps expandable', async () => {
+    const userMsg: Message = {
+      id: 'u1',
+      role: 'user',
+      content: 'Analyze this video',
+      timestamp: 1,
+      stagedFiles: [
+        {
+          fileId: 'vid-abc',
+          fileName: 'vid-abc.mp4',
+          originalName: '2026-11-04-102730615.mp4',
+          fileUrl: '/api/files/vid-abc.mp4',
+          extension: 'mp4',
+          mimeType: 'video/mp4',
+          category: 'video',
+          sizeBytes: 639_642,
+        },
+      ],
+    };
+    const inspectCall = { function: { name: 'inspect_file', arguments: { file_id: 'file_1' } } };
+    const transcribeCall = { function: { name: 'transcribe_media', arguments: { file_id: 'file_1' } } };
+    const extractCall = { function: { name: 'extract_video_frames', arguments: { file_id: 'file_1' } } };
+    const ocrCall = { function: { name: 'extract_image_text', arguments: { image_id: 'img_1' } } };
+    const reverseCall = { function: { name: 'reverse_image_search', arguments: { image_id: 'img_1' } } };
+
+    const assistantMsg: Message = {
+      id: 'a1',
+      role: 'assistant',
+      content: '',
+      timestamp: 2,
+      workflowId: 'wf-video',
+      tool_calls: [inspectCall, transcribeCall, extractCall, ocrCall, reverseCall],
+    };
+    const inspectMsg: Message = {
+      id: 't-inspect',
+      role: 'tool',
+      name: 'inspect_file',
+      timestamp: 3,
+      workflowId: 'wf-video',
+      content: JSON.stringify({
+        status: 'success',
+        kind: 'video',
+        id: 'file_1',
+        originalName: '2026-11-04-102730615.mp4',
+        extension: 'mp4',
+        sizeBytes: 639_642,
+        summary: 'MP4 video, 00:09.3, 360x640 @ 30.0 fps.',
+        details: { formattedDuration: '00:09.3', hasAudio: true, hasEmbeddedSubtitles: false, videoStreams: [], audioStreams: [], subtitleStreams: [] },
+      }),
+    };
+    const transcribeMsg: Message = {
+      id: 't-transcribe',
+      role: 'tool',
+      name: 'transcribe_media',
+      timestamp: 4,
+      workflowId: 'wf-video',
+      content: JSON.stringify({ status: 'success', id: 'file_1', originalName: '2026-11-04-102730615.mp4', content: '' }),
+    };
+    const framesMsg: Message = {
+      id: 't-frames',
+      role: 'tool',
+      name: 'extract_video_frames',
+      timestamp: 5,
+      workflowId: 'wf-video',
+      content: JSON.stringify({
+        status: 'success',
+        id: 'file_1',
+        originalName: '2026-11-04-102730615.mp4',
+        frames: [{ imageId: 'f1', fileName: 'f1.jpg', imageUrl: '/api/upscale/uploads/f1.jpg', formattedTime: '00:01.5' }],
+      }),
+    };
+    const ocrMsg: Message = {
+      id: 't-ocr',
+      role: 'tool',
+      name: 'extract_image_text',
+      timestamp: 6,
+      workflowId: 'wf-video',
+      content: JSON.stringify({ status: 'success', imageId: 'img_1', text: 'SEPHORA' }),
+    };
+    const reverseMsg: Message = {
+      id: 't-reverse',
+      role: 'tool',
+      name: 'reverse_image_search',
+      timestamp: 7,
+      workflowId: 'wf-video',
+      content: JSON.stringify({ denied: true, message: 'User denied' }),
+    };
+
+    const page = await newSpecPage({
+      components: [LocalMindWorkSummary, LocalMindAgentStatus, LocalMindFileInspection, LocalMindToolApprovalCard],
+      html: '<localmind-work-summary></localmind-work-summary>',
+    });
+    const el = page.root as WorkSummaryEl;
+    el.history = [userMsg, assistantMsg, inspectMsg, transcribeMsg, framesMsg, ocrMsg, reverseMsg];
+    el.steps = [
+      { kind: 'tool', key: 'a1:0', call: inspectCall, assistantMessage: assistantMsg, callIndex: 0, resultMessage: inspectMsg, state: 'done' },
+      { kind: 'tool', key: 'a1:1', call: transcribeCall, assistantMessage: assistantMsg, callIndex: 1, resultMessage: transcribeMsg, state: 'done' },
+      { kind: 'tool', key: 'a1:2', call: extractCall, assistantMessage: assistantMsg, callIndex: 2, resultMessage: framesMsg, state: 'done' },
+      { kind: 'tool', key: 'a1:3', call: ocrCall, assistantMessage: assistantMsg, callIndex: 3, resultMessage: ocrMsg, state: 'done' },
+      { kind: 'tool', key: 'a1:4', call: reverseCall, assistantMessage: assistantMsg, callIndex: 4, resultMessage: reverseMsg, state: 'denied' },
+    ];
+    el.doneLabel = 'Worked for 37s';
+    await page.waitForChanges();
+
+    el.shadowRoot!.querySelector<HTMLButtonElement>('.work-header')!.click();
+    await page.waitForChanges();
+
+    const stepElements = el.shadowRoot!.querySelectorAll('.step');
+    expect(stepElements).toHaveLength(5);
+
+    expect(stepElements[0].querySelector('.step-row')?.textContent).toContain('Inspected 2026-11-04-102730615.mp4');
+    expect(stepElements[0].querySelector('.step-row .chevron')).not.toBeNull();
+
+    expect(stepElements[1].querySelector('.step-row')?.textContent).toContain('Transcribed 2026-11-04-102730615.mp4');
+    expect(stepElements[1].querySelector('.step-row .chevron')).toBeNull();
+
+    expect(stepElements[2].querySelector('.step-row')?.textContent).toContain('Extracted frames from 2026-11-04-102730615.mp4');
+    expect(stepElements[2].querySelector('.step-row .chevron')).toBeNull();
+
+    expect(stepElements[3].querySelector('.step-row')?.textContent).toContain('Read text in frame at 00:01.5');
+    expect(stepElements[3].querySelector('.step-row .chevron')).toBeNull();
+
+    expect(stepElements[4].querySelector('.step-row')?.textContent).toContain('Searched the web for frame at 00:01.5 · denied');
+    expect(stepElements[4].querySelector('.step-row .chevron')).not.toBeNull();
+
+    // Expanding inspect_file shows tailored inspection metadata
+    stepElements[0].querySelector<HTMLButtonElement>('.step-row')!.click();
+    await page.waitForChanges();
+    const inspectionEl = stepElements[0].querySelector('localmind-file-inspection');
+    expect(inspectionEl?.shadowRoot?.textContent).toContain('MP4 video, 00:09.3, 360x640 @ 30.0 fps.');
+
+    // Approval card for reverse_image_search also shows readable frame label instead of img_1
+    const approvalCard = stepElements[4].querySelector('localmind-tool-approval-card');
+    expect(approvalCard?.shadowRoot?.textContent).toContain('frame at 00:01.5');
+    expect(approvalCard?.shadowRoot?.textContent).not.toContain('img_1');
   });
 });

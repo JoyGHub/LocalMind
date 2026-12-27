@@ -7,15 +7,16 @@
 
 ## Properties
 
-| Property            | Attribute          | Description | Type       | Default     |
-| ------------------- | ------------------ | ----------- | ---------- | ----------- |
-| `assistantMessage`  | --                 |             | `Message`  | `undefined` |
-| `call` _(required)_ | --                 |             | `ToolCall` | `undefined` |
-| `callIndex`         | `call-index`       |             | `number`   | `0`         |
-| `pendingApproval`   | `pending-approval` |             | `boolean`  | `false`     |
-| `reason`            | `reason`           |             | `string`   | `undefined` |
-| `resultMessage`     | --                 |             | `Message`  | `undefined` |
-| `untrustedReasons`  | --                 |             | `string[]` | `[]`        |
+| Property            | Attribute          | Description | Type        | Default     |
+| ------------------- | ------------------ | ----------- | ----------- | ----------- |
+| `assistantMessage`  | --                 |             | `Message`   | `undefined` |
+| `call` _(required)_ | --                 |             | `ToolCall`  | `undefined` |
+| `callIndex`         | `call-index`       |             | `number`    | `0`         |
+| `history`           | --                 |             | `Message[]` | `[]`        |
+| `pendingApproval`   | `pending-approval` |             | `boolean`   | `false`     |
+| `reason`            | `reason`           |             | `string`    | `undefined` |
+| `resultMessage`     | --                 |             | `Message`   | `undefined` |
+| `untrustedReasons`  | --                 |             | `string[]`  | `[]`        |
 
 
 ## Events

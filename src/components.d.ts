@@ -129,6 +129,9 @@ export namespace Components {
         "fullscreen": boolean;
         "initialViewMode"?: 'split' | 'unified';
     }
+    interface LocalmindFileInspection {
+        "resultMessage"?: Message;
+    }
     interface LocalmindFullscreenChart {
         "chart": ChartAttachment;
     }
@@ -353,6 +356,7 @@ export namespace Components {
         "assistantMessage"?: Message;
         "call": ToolCall;
         "callIndex": number;
+        "history": Message[];
         "pendingApproval": boolean;
         "reason"?: string;
         "resultMessage"?: Message;
@@ -815,6 +819,12 @@ declare global {
     var HTMLLocalmindDiffCardElement: {
         prototype: HTMLLocalmindDiffCardElement;
         new (): HTMLLocalmindDiffCardElement;
+    };
+    interface HTMLLocalmindFileInspectionElement extends Components.LocalmindFileInspection, HTMLStencilElement {
+    }
+    var HTMLLocalmindFileInspectionElement: {
+        prototype: HTMLLocalmindFileInspectionElement;
+        new (): HTMLLocalmindFileInspectionElement;
     };
     interface HTMLLocalmindFullscreenChartElementEventMap {
         "closeFullscreen": void;
@@ -1564,6 +1574,7 @@ declare global {
         "localmind-delete-modal": HTMLLocalmindDeleteModalElement;
         "localmind-diagram-card": HTMLLocalmindDiagramCardElement;
         "localmind-diff-card": HTMLLocalmindDiffCardElement;
+        "localmind-file-inspection": HTMLLocalmindFileInspectionElement;
         "localmind-fullscreen-chart": HTMLLocalmindFullscreenChartElement;
         "localmind-fullscreen-diagram": HTMLLocalmindFullscreenDiagramElement;
         "localmind-fullscreen-diff": HTMLLocalmindFullscreenDiffElement;
@@ -1752,6 +1763,9 @@ declare namespace LocalJSX {
     diff: DiffAttachment;
     viewMode: 'split' | 'unified';
   }>) => void;
+    }
+    interface LocalmindFileInspection {
+        "resultMessage"?: Message;
     }
     interface LocalmindFullscreenChart {
         "chart": ChartAttachment;
@@ -2013,6 +2027,7 @@ declare namespace LocalJSX {
         "assistantMessage"?: Message;
         "call": ToolCall;
         "callIndex"?: number;
+        "history"?: Message[];
         "onToolApprovalDecided"?: (event: LocalmindToolApprovalCardCustomEvent<{
     assistantMessageId: string;
     callIndex: number;
@@ -2080,6 +2095,7 @@ declare namespace LocalJSX {
         "localmind-delete-modal": LocalmindDeleteModal;
         "localmind-diagram-card": LocalmindDiagramCard;
         "localmind-diff-card": LocalmindDiffCard;
+        "localmind-file-inspection": LocalmindFileInspection;
         "localmind-fullscreen-chart": LocalmindFullscreenChart;
         "localmind-fullscreen-diagram": LocalmindFullscreenDiagram;
         "localmind-fullscreen-diff": LocalmindFullscreenDiff;
@@ -2161,6 +2177,7 @@ declare module "@stencil/core" {
             "localmind-delete-modal": LocalJSX.LocalmindDeleteModal & JSXBase.HTMLAttributes<HTMLLocalmindDeleteModalElement>;
             "localmind-diagram-card": LocalJSX.LocalmindDiagramCard & JSXBase.HTMLAttributes<HTMLLocalmindDiagramCardElement>;
             "localmind-diff-card": LocalJSX.LocalmindDiffCard & JSXBase.HTMLAttributes<HTMLLocalmindDiffCardElement>;
+            "localmind-file-inspection": LocalJSX.LocalmindFileInspection & JSXBase.HTMLAttributes<HTMLLocalmindFileInspectionElement>;
             "localmind-fullscreen-chart": LocalJSX.LocalmindFullscreenChart & JSXBase.HTMLAttributes<HTMLLocalmindFullscreenChartElement>;
             "localmind-fullscreen-diagram": LocalJSX.LocalmindFullscreenDiagram & JSXBase.HTMLAttributes<HTMLLocalmindFullscreenDiagramElement>;
             "localmind-fullscreen-diff": LocalJSX.LocalmindFullscreenDiff & JSXBase.HTMLAttributes<HTMLLocalmindFullscreenDiffElement>;

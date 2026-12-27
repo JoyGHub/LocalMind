@@ -1,6 +1,8 @@
 import { Component, Event, EventEmitter, h, Prop, State, Watch } from '@stencil/core';
 import type { Message, ToolCall } from '../../../types/interfaces';
 import { dbService } from '../../../services/database.service';
+import { collectConversationImages } from '../../../utils/conversation-images';
+import { resolveImageDisplayLabel } from '../../../utils/tool-status';
 
 interface ToolResolutionPayload {
   denied?: boolean;
@@ -35,6 +37,7 @@ export class LocalMindToolApprovalCard {
   @Prop() pendingApproval: boolean = false;
   @Prop() reason?: string;
   @Prop() untrustedReasons: string[] = [];
+  @Prop() history: Message[] = [];
 
   @Event({ bubbles: true, composed: true }) toolApprovalDecided!: EventEmitter<{
     assistantMessageId: string;
@@ -110,13 +113,20 @@ export class LocalMindToolApprovalCard {
     const args = this.call.function.arguments || {};
 
     if (name === 'reverse_image_search') {
+      const rawImageId = typeof args.image_id === 'string' && args.image_id.trim() ? args.image_id.trim() : undefined;
+      const images = this.history.length > 0 ? collectConversationImages(this.history).entries : [];
+      const resolvedImageLabel = resolveImageDisplayLabel(
+        rawImageId,
+        { images, resultMessage: this.resultMessage },
+        { fallbackToLatest: true },
+      );
       return {
         icon: 'image',
         title: 'Upload image for reverse search',
         approveLabel: 'Approve upload',
         rows: [
           { label: 'Destination', value: 'SerpApi / Google Lens (external upload, expires in 10 min)', isCode: false },
-          { label: 'Image', value: String(args.image_id || 'Latest conversation image'), isCode: true },
+          { label: 'Image', value: resolvedImageLabel || 'Latest conversation image', isCode: true },
           ...(args.search_type ? [{ label: 'Mode', value: String(args.search_type), isCode: true }] : []),
         ],
       };

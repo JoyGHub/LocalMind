@@ -1,0 +1,135 @@
+:host {
+  display: block;
+}
+
+.inspection-card {
+  border: 1px solid var(--lm-settings-card-border);
+  border-radius: 8px;
+  background: var(--lm-settings-nested-bg);
+  padding: 10px 12px;
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  color: var(--lm-text-secondary);
+  max-height: 360px;
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--lm-scrollbar-thumb) transparent;
+}
+
+.inspection-card.is-error {
+  border-color: var(--lm-status-danger-border);
+  background: var(--lm-status-danger-bg);
+}
+
+.inspection-error {
+  margin: 0;
+  color: var(--lm-status-danger-text);
+}
+
+.inspection-summary {
+  margin: 0 0 8px;
+  color: var(--lm-text-primary);
+  font-weight: 500;
+}
+
+.inspection-summary:last-child {
+  margin-bottom: 0;
+}
+
+.inspection-grid {
+  display: grid;
+  grid-template-columns: minmax(88px, auto) minmax(0, 1fr);
+  column-gap: 14px;
+  row-gap: 4px;
+  margin: 0;
+}
+
+.inspection-row {
+  display: contents;
+}
+
+.inspection-label {
+  margin: 0;
+  color: var(--lm-text-muted);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.inspection-value {
+  margin: 0;
+  color: var(--lm-text-primary);
+  overflow-wrap: anywhere;
+}
+
+.inspection-value.is-code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace;
+  font-size: 0.78rem;
+}
+
+.inspection-section {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--lm-settings-divider);
+}
+
+.inspection-section-title {
+  margin-bottom: 5px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--lm-text-muted);
+  letter-spacing: 0.01em;
+}
+
+.inspection-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.inspection-list-item {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 0;
+}
+
+.inspection-list-primary {
+  color: var(--lm-text-primary);
+  overflow-wrap: anywhere;
+}
+
+.inspection-list-secondary {
+  color: var(--lm-text-muted);
+  font-size: 0.775rem;
+  text-align: right;
+  flex: 0 1 auto;
+  overflow-wrap: anywhere;
+}
+
+.inspection-truncated {
+  margin-top: 4px;
+  font-size: 0.75rem;
+  color: var(--lm-text-muted);
+}
+
+.inspection-preview {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--lm-settings-card-border);
+  background: var(--lm-settings-recessed-bg);
+  color: var(--lm-text-primary);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace;
+  font-size: 0.775rem;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 160px;
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--lm-scrollbar-thumb) transparent;
+}

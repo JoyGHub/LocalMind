@@ -29,6 +29,7 @@
 ### Depends on
 
 - [localmind-question-card](../localmind-question-card)
+- [localmind-file-inspection](../localmind-file-inspection)
 - [localmind-code-execution](../localmind-code-execution)
 - [localmind-package-install-approval](../localmind-package-install-approval)
 - [localmind-tool-approval-card](../localmind-tool-approval-card)
@@ -38,6 +39,7 @@
 ```mermaid
 graph TD;
   localmind-work-summary --> localmind-question-card
+  localmind-work-summary --> localmind-file-inspection
   localmind-work-summary --> localmind-code-execution
   localmind-work-summary --> localmind-package-install-approval
   localmind-work-summary --> localmind-tool-approval-card
