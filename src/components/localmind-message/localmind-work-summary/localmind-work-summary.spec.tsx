@@ -237,7 +237,7 @@ describe('localmind-work-summary', () => {
     expect(rows[1].textContent).toContain('Thought for 4s');
   });
 
-  it('renders answered ask_user and same-batch gated add_memory as expandable step rows', async () => {
+  it('renders answered ask_user as a non-expandable step row and same-batch gated add_memory as expandable', async () => {
     const askCall = { function: { name: 'ask_user', arguments: { question: 'Color?', options: ['Option A', 'Option B'] } } };
     const searchCall = { function: { name: 'search_web', arguments: { query: 'cats' } } };
     const memoryCall = { function: { name: 'add_memory', arguments: { content: 'Likes cats' } } };
@@ -290,10 +290,10 @@ describe('localmind-work-summary', () => {
 
     const stepElements = el.shadowRoot!.querySelectorAll('.step');
     expect(stepElements).toHaveLength(3);
-    expect(stepElements[0].querySelector('.step-row')?.textContent).toContain('Asked Color?');
+    expect(stepElements[0].querySelector('.step-row.static')?.textContent).toContain('Asked Color?');
     expect(stepElements[0].querySelector('.step-suffix.answered')?.textContent).toBe(' · Option A');
-    expect(stepElements[0].querySelector('.step-row .chevron')).not.toBeNull();
-    expect(stepElements[0].querySelector('localmind-question-card')).not.toBeNull();
+    expect(stepElements[0].querySelector('.step-row .chevron')).toBeNull();
+    expect(stepElements[0].querySelector('localmind-question-card')).toBeNull();
 
     // add_memory ran after search_web in the same batch, so it must remain inspectable with a chevron
     expect(stepElements[2].querySelector('.step-row')?.textContent).toContain('Saved a memory');

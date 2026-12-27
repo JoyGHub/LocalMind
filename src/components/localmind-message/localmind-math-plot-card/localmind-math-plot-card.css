@@ -1,13 +1,15 @@
 :host {
   display: block;
   width: 100%;
+  box-sizing: border-box;
 }
 
 .math-card {
   display: flex;
   flex-direction: column;
   width: 100%;
-  margin-top: 12px;
+  box-sizing: border-box;
+  margin: 0;
   overflow: hidden;
   border: 1px solid var(--lm-settings-card-border);
   border-radius: 14px;
@@ -20,7 +22,6 @@
 }
 
 .math-card.is-fullscreen {
-  margin-top: 0;
   height: 100%;
   border: 0;
   border-radius: 0;
@@ -289,6 +290,8 @@
 
 .math-canvas {
   display: block;
+  max-width: 100%;
+  box-sizing: border-box;
   border-radius: 8px;
   border: 1px solid var(--lm-settings-card-border);
   cursor: grab;

@@ -684,7 +684,8 @@ export class LocalMindMessage {
       liveLabelKey = 'writing';
     }
     const doneLabel = getWorkDoneLabel(view, this.message);
-    const showAnswerParts = view.answerParts.length > 0 && !this.isAnswerGated;
+    const renderedAnswerParts = view.answerParts.filter(part => part.type === 'text' && part.content.trim().length > 0);
+    const showAnswerParts = renderedAnswerParts.length > 0 && !this.isAnswerGated;
 
     return (
       <div
@@ -731,7 +732,7 @@ export class LocalMindMessage {
               'is-entering': this.answerJustRevealed && !this.isWritingAnswer,
             }}
           >
-            {view.answerParts.map((part, index) => this.renderAnswerPart(part, index))}
+            {renderedAnswerParts.map((part, index) => this.renderAnswerPart(part, index))}
           </div>
         )}
 

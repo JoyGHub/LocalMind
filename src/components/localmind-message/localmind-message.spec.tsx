@@ -557,10 +557,11 @@ describe('localmind-message', () => {
     page.rootInstance.history = [assistantMsg, askToolMsg, searchToolMsg];
     await page.waitForChanges();
 
-    // Answered ask_user is folded inside work-summary, not pinned outside
+    // Answered ask_user is folded inside work-summary as a static row, not pinned outside or expandable
     expect(page.root!.shadowRoot!.querySelector('.interactive-call-item localmind-question-card')).toBeNull();
     const summary = page.root!.shadowRoot!.querySelector('localmind-work-summary')!;
-    expect(summary.shadowRoot!.querySelector('localmind-question-card')).not.toBeNull();
+    expect(summary.shadowRoot!.querySelector('localmind-question-card')).toBeNull();
+    expect(summary.shadowRoot!.querySelector('.step-row.static .step-suffix.answered')?.textContent).toBe(' · Red');
 
     // Pending execute_code receives untrusted warning from same-batch search_web
     const codeCard = page.root!.shadowRoot!.querySelector<HTMLElement>('localmind-code-execution')!;
@@ -1106,5 +1107,41 @@ describe('localmind-message', () => {
     expect(rows).toHaveLength(2);
     expect(Array.from(rows[1].children).map(el => el.tagName.toLowerCase())).toEqual(['td', 'td']);
     expect(rows[1].querySelector('td .assistant-response-token')).not.toBeNull();
+  });
+
+  it('omits whitespace-only answer parts so the first rendered answer block directly follows generated cards', async () => {
+    const page = await newSpecPage({
+      components: [LocalMindMessage],
+      html: '<localmind-message></localmind-message>',
+    });
+    page.rootInstance.isWorkflowLive = false;
+    page.rootInstance.isWritingAnswer = false;
+    page.rootInstance.message = {
+      id: 'whitespace-answer-parts',
+      role: 'assistant',
+      content: 'Summary below cards.',
+      timestamp: 1,
+      attachments: [{ type: 'diagram', title: 'Flow', mermaidCode: 'flowchart LR\nA-->B' }],
+      parts: [
+        { type: 'text', content: '   \n\n  ' },
+        { type: 'text', content: '<p>Summary below cards.</p>' },
+      ],
+    };
+    await page.waitForChanges();
+
+    const answerContents = page.root!.shadowRoot!.querySelectorAll('.assistant-answer-section > .assistant-response-content');
+    expect(answerContents).toHaveLength(1);
+    expect(answerContents[0].innerHTML).toBe('<p>Summary below cards.</p>');
+
+    page.rootInstance.message = {
+      id: 'whitespace-only-answer',
+      role: 'assistant',
+      content: '   ',
+      timestamp: 2,
+      attachments: [{ type: 'diagram', title: 'Flow', mermaidCode: 'flowchart LR\nA-->B' }],
+      parts: [{ type: 'text', content: ' \n ' }],
+    };
+    await page.waitForChanges();
+    expect(page.root!.shadowRoot!.querySelector('.assistant-answer-section')).toBeNull();
   });
 });

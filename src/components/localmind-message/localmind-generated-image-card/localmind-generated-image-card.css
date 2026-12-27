@@ -1,10 +1,13 @@
 :host {
   display: block;
   width: 100%;
+  box-sizing: border-box;
 }
 
 .generated-image-card {
   width: 100%;
+  box-sizing: border-box;
+  margin: 0;
   overflow: hidden;
   border: 1px solid var(--lm-settings-card-border);
   border-radius: 16px;

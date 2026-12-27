@@ -1,11 +1,13 @@
 :host {
   display: block;
+  width: 100%;
+  box-sizing: border-box;
 }
 
 .pdf-card {
   width: 100%;
   box-sizing: border-box;
-  margin-top: 12px;
+  margin: 0;
   padding: 14px 16px 16px;
   border: 1px solid var(--lm-settings-card-border);
   border-radius: 14px;
@@ -106,6 +108,7 @@
   align-items: center;
   justify-content: center;
   width: 100%;
+  box-sizing: border-box;
   min-height: 180px;
   padding: 16px;
   border: 1px solid var(--lm-settings-card-border);
