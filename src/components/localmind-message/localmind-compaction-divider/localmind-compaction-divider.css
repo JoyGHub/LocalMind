@@ -175,6 +175,16 @@
   margin-bottom: 0;
 }
 
+.summary-body .katex-display {
+  max-width: 100%;
+  margin: 8px 0;
+  padding: 2px 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: thin;
+  scrollbar-color: var(--lm-scrollbar-thumb) transparent;
+}
+
 .summary-note {
   margin-top: 10px;
   padding-top: 8px;

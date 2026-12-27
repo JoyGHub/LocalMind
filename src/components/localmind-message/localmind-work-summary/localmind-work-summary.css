@@ -262,6 +262,17 @@
   margin-bottom: 0;
 }
 
+.thinking-detail .katex-display,
+.step-text .katex-display {
+  max-width: 100%;
+  margin: 8px 0;
+  padding: 2px 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: thin;
+  scrollbar-color: var(--lm-scrollbar-thumb) transparent;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .chevron,
   .header-collapse,

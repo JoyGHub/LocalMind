@@ -47,6 +47,14 @@ export const config: Config = {
           src: '../node_modules/mermaid/dist/mermaid.min.js',
           dest: 'assets/mermaid.min.js',
         },
+        {
+          src: '../node_modules/katex/dist/katex.min.css',
+          dest: 'assets/katex/katex.min.css',
+        },
+        {
+          src: '../node_modules/katex/dist/fonts',
+          dest: 'assets/katex/fonts',
+        },
       ],
     },
   ],

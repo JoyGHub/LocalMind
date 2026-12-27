@@ -1045,4 +1045,28 @@ describe('localmind-message', () => {
       jest.useRealTimers();
     }
   });
+
+  it('loads local KaTeX CSS in assistant Shadow DOM and does not wrap math subtrees during streaming animation', async () => {
+    const page = await newSpecPage({
+      components: [LocalMindMessage],
+      html: '<localmind-message></localmind-message>',
+    });
+    page.rootInstance.message = {
+      id: 'math-msg',
+      role: 'assistant',
+      content: '<p>Result: <span class="katex"><span class="katex-mathml"><math><mi>x</mi></math></span><span class="katex-html">x</span></span> done</p>',
+      timestamp: 1,
+    };
+    page.rootInstance.isWritingAnswer = true;
+    page.rootInstance.isLastMessage = true;
+    await page.waitForChanges();
+
+    const shadow = page.root!.shadowRoot!;
+    const katexLink = shadow.querySelector('link[rel="stylesheet"][href="/assets/katex/katex.min.css"]');
+    expect(katexLink).not.toBeNull();
+
+    const content = shadow.querySelector('.assistant-response-content')!;
+    expect(content.querySelector('.katex .assistant-response-token')).toBeNull();
+    expect(content.querySelector('math .assistant-response-token')).toBeNull();
+  });
 });

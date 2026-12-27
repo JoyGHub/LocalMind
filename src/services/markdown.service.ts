@@ -32,7 +32,7 @@ const DOMPURIFY_CONFIG = {
     'foreignObject',
   ],
   ADD_TAGS: ['localmind-code-download', 'sl-copy-button'],
-  ADD_ATTR: ['code', 'extension', 'value', 'target', 'rel', 'aria-hidden'],
+  ADD_ATTR: ['code', 'extension', 'value', 'target', 'rel', 'aria-hidden', 'data-katex-placeholder'],
 };
 
 export function escapeHtml(value: string): string {
@@ -122,7 +122,7 @@ const FALLBACK_ALLOWED_ATTRS = new Set([
   'stretchy', 'fence', 'separator', 'lspace', 'rspace', 'accent', 'displaystyle',
   'scriptlevel', 'columnalign', 'rowspacing', 'columnspacing',
   // Custom element attributes
-  'code', 'extension', 'value',
+  'code', 'extension', 'value', 'data-katex-placeholder',
 ]);
 
 function sanitizeNodeAttributes(node: Element): void {
@@ -206,6 +206,9 @@ function sanitizeFallbackHtml(rawHtml: string): string {
 export class MarkdownService {
   static initialized = false;
   private static hooksRegistered = false;
+  private static renderSeq = 0;
+  private static activeMathBlocks: Map<string, string> | null = null;
+  private static activeMathNonce = '';
 
   private static registerDomPurifyHooks() {
     if (this.hooksRegistered || typeof DOMPurify?.addHook !== 'function') {
@@ -219,6 +222,27 @@ export class MarkdownService {
     this.hooksRegistered = true;
   }
 
+  private static renderMathToken(token: { text?: string; raw?: string; display?: boolean }, isBlock: boolean): string {
+    try {
+      const katexHtml = katex.renderToString(String(token?.text ?? ''), {
+        displayMode: Boolean(token?.display),
+        throwOnError: false,
+        trust: false,
+        strict: false,
+      });
+
+      if (this.activeMathBlocks) {
+        const key = `${this.activeMathNonce}-${this.activeMathBlocks.size}`;
+        this.activeMathBlocks.set(key, katexHtml);
+        return isBlock ? `<div data-katex-placeholder="${key}"></div>\n` : `<span data-katex-placeholder="${key}"></span>`;
+      }
+
+      return katexHtml;
+    } catch {
+      return escapeHtml(String(token?.raw ?? ''));
+    }
+  }
+
   static initialize() {
     if (this.initialized) {
       return;
@@ -228,41 +252,102 @@ export class MarkdownService {
 
     const renderer = new Renderer();
 
-    const mathExtension = {
-      name: 'math',
-      level: 'inline',
+    const blockMathExtension = {
+      name: 'blockMath',
+      level: 'block' as const,
       start(src: string) {
-        return src.indexOf('$');
+        const match = src.match(/(?:^|\n)[ \t]*(?:\$\$|\\\[)/);
+        if (!match || match.index === undefined) {
+          return undefined;
+        }
+        return match.index + (match[0].startsWith('\n') ? 1 : 0);
       },
       tokenizer(src: string) {
-        const match = src.match(/^\$+([^$]+)\$+/);
-
-        if (!match) {
-          return;
+        const dollarMatch = src.match(/^[ \t]*\$\$([\s\S]+?)\$\$[ \t]*(?:\n+|$)/);
+        if (dollarMatch && dollarMatch[1].trim()) {
+          return {
+            type: 'blockMath',
+            raw: dollarMatch[0],
+            text: dollarMatch[1].trim(),
+            display: true,
+          };
         }
 
-        return {
-          type: 'math',
-          raw: match[0],
-          text: match[1].trim(),
-          display: match[0].startsWith('$$'),
-        };
+        const bracketMatch = src.match(/^[ \t]*\\\[([\s\S]+?)\\\][ \t]*(?:\n+|$)/);
+        if (bracketMatch && bracketMatch[1].trim()) {
+          return {
+            type: 'blockMath',
+            raw: bracketMatch[0],
+            text: bracketMatch[1].trim(),
+            display: true,
+          };
+        }
+
+        return undefined;
       },
       renderer(token: any) {
-        try {
-          return katex.renderToString(token.text, {
-            displayMode: token.display,
-            throwOnError: false,
-            trust: false,
-          });
-        } catch {
-          return escapeHtml(String(token?.raw ?? ''));
+        return MarkdownService.renderMathToken(token, true);
+      },
+    };
+
+    const inlineMathExtension = {
+      name: 'inlineMath',
+      level: 'inline' as const,
+      start(src: string) {
+        const match = src.match(/\$|\\\(|\\\[/);
+        return match?.index;
+      },
+      tokenizer(src: string) {
+        const doubleDollar = src.match(/^\$\$([\s\S]+?)\$\$/);
+        if (doubleDollar && doubleDollar[1].trim()) {
+          return {
+            type: 'inlineMath',
+            raw: doubleDollar[0],
+            text: doubleDollar[1].trim(),
+            display: true,
+          };
         }
+
+        const bracket = src.match(/^\\\[([\s\S]+?)\\\]/);
+        if (bracket && bracket[1].trim()) {
+          return {
+            type: 'inlineMath',
+            raw: bracket[0],
+            text: bracket[1].trim(),
+            display: true,
+          };
+        }
+
+        const paren = src.match(/^\\\(([\s\S]+?)\\\)/);
+        if (paren && paren[1].trim()) {
+          return {
+            type: 'inlineMath',
+            raw: paren[0],
+            text: paren[1].trim(),
+            display: false,
+          };
+        }
+
+        // Guard against currency values like "$5 and $10" or "$5-$10"
+        const singleDollar = src.match(/^\$(?!\$)(?!\s)((?:\\.|[^$\\\n])+?)(?<!\s)\$(?!\d)/);
+        if (singleDollar && singleDollar[1].trim()) {
+          return {
+            type: 'inlineMath',
+            raw: singleDollar[0],
+            text: singleDollar[1].trim(),
+            display: false,
+          };
+        }
+
+        return undefined;
+      },
+      renderer(token: any) {
+        return MarkdownService.renderMathToken(token, false);
       },
     };
 
     marked.use({
-      extensions: [mathExtension],
+      extensions: [blockMathExtension, inlineMathExtension],
     });
 
     renderer.code = ({ text, lang }) => {
@@ -304,10 +389,27 @@ export class MarkdownService {
 
   static render(markdown: string): string {
     this.initialize();
-    const rawHtml = marked.parse(String(markdown ?? '')).toString();
-    if (DOMPurify.isSupported) {
-      return DOMPurify.sanitize(rawHtml, DOMPURIFY_CONFIG);
+    const mathBlocks = new Map<string, string>();
+    const nonce = `lm-katex-${++this.renderSeq}-${Math.random().toString(36).slice(2, 10)}`;
+    this.activeMathBlocks = mathBlocks;
+    this.activeMathNonce = nonce;
+
+    let rawHtml: string;
+    try {
+      rawHtml = marked.parse(String(markdown ?? '')).toString();
+    } finally {
+      this.activeMathBlocks = null;
+      this.activeMathNonce = '';
     }
-    return sanitizeFallbackHtml(rawHtml);
+
+    const sanitized = DOMPurify.isSupported ? DOMPurify.sanitize(rawHtml, DOMPURIFY_CONFIG) : sanitizeFallbackHtml(rawHtml);
+    if (mathBlocks.size === 0) {
+      return sanitized;
+    }
+
+    return sanitized.replace(
+      /<(div|span)\s+data-katex-placeholder="([^"]+)"><\/\1>/g,
+      (fullMatch, _tag, key: string) => mathBlocks.get(key) ?? fullMatch,
+    );
   }
 }

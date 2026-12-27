@@ -335,6 +335,21 @@ export class LocalMindMessage {
     }
   }
 
+  private isInsideMathElement(node: Node): boolean {
+    let current: Node | null = node.parentNode;
+    while (current) {
+      if (current.nodeType === 1) {
+        const el = current as Element;
+        const tag = el.tagName?.toLowerCase();
+        if (tag === 'math' || el.classList?.contains('katex') || el.classList?.contains('katex-display')) {
+          return true;
+        }
+      }
+      current = current.parentNode;
+    }
+    return false;
+  }
+
   animateTextFrom(content: Element, startIndex: number) {
     if (typeof document === 'undefined' || typeof document.createTreeWalker !== 'function' || typeof NodeFilter === 'undefined') {
       return;
@@ -351,7 +366,7 @@ export class LocalMindMessage {
       const textLength = node.textContent?.length || 0;
       const offset = Math.max(0, startIndex - position);
       position += textLength;
-      if (offset >= textLength) continue;
+      if (offset >= textLength || this.isInsideMathElement(node)) continue;
 
       const animatedNode = offset > 0 ? node.splitText(offset) : node;
       const wrapper = document.createElement('span');
@@ -649,6 +664,7 @@ export class LocalMindMessage {
         onMouseLeave={() => (this.isHovered = false)}
         id={this.message.id}
       >
+        <link rel="stylesheet" href="/assets/katex/katex.min.css" />
         {shouldMountSummary && (
           <localmind-work-summary
             steps={view.steps}

@@ -56,6 +56,7 @@ export class LocalMindCompactionDivider {
 
         {this.expanded && (
           <div class="summary-card">
+            <link rel="stylesheet" href="/assets/katex/katex.min.css" />
             <div class="summary-header">
               <div class="summary-meta">
                 <span class="meta-badge">{meta.trigger === 'auto' ? 'Auto' : 'Manual'}</span>

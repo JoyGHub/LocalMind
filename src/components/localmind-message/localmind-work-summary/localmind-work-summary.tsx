@@ -321,6 +321,7 @@ export class LocalMindWorkSummary {
     return (
       <div class="header-collapse" data-open={String(this.visible)}>
         <div class="header-inner">
+          <link rel="stylesheet" href="/assets/katex/katex.min.css" />
           <div class="work-summary">
             <button
               type="button"

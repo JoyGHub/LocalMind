@@ -100,4 +100,50 @@ describe('MarkdownService security sanitization', () => {
     expect(html).toContain('class="hljs js"');
     expect(escapeHtml(`a&b<c>"d"'e'`)).toBe('a&amp;b&lt;c&gt;&quot;d&quot;&#39;e&#39;');
   });
+
+  it('renders block display math, \\sqrt SVGs, \\boxed, and \\(...\\)/\\[...\\] while still blocking raw Markdown SVGs and unsafe LaTeX', () => {
+    const md = [
+      '**Metoda:** Mutăm termenul liber.',
+      '$$x^2 = 25 \\implies x = \\pm\\sqrt{25} = \\pm 5$$',
+      '**Soluții:** $\\boxed{x_1 = -5, x_2 = 5}$',
+      '',
+      'Inline \\(3x\\) and display:',
+      '\\[\\frac{1}{2}\\]',
+      '',
+      'Unsafe markdown SVG: <svg onload="alert(1)"><circle r="5"/></svg>',
+      'Unsafe LaTeX link: $\\href{javascript:alert(1)}{click}$',
+    ].join('\n');
+
+    const html = MarkdownService.render(md);
+    const host = document.createElement('div');
+    host.innerHTML = html;
+
+    // Display math broke out into its own block separate from Metoda and Soluții paragraphs
+    const paragraphs = Array.from(host.querySelectorAll('p')).map(p => p.textContent || '');
+    expect(paragraphs.some(text => text.includes('Metoda:') && !text.includes('Soluții:'))).toBe(true);
+    expect(paragraphs.some(text => text.includes('Soluții:') && !text.includes('Metoda:'))).toBe(true);
+
+    // KaTeX SVG radical for \sqrt{25} is preserved inside .katex-html
+    const katexSvgs = host.querySelectorAll('.katex-html svg');
+    expect(katexSvgs.length).toBeGreaterThan(0);
+
+    // \boxed and \(...\) / \[...\] rendered via KaTeX
+    expect(host.querySelector('.katex-html .fbox')).not.toBeNull();
+    expect(host.querySelectorAll('.katex-display').length).toBe(2);
+
+    // Raw Markdown SVG and unsafe LaTeX javascript: link remain blocked
+    expect(html).not.toContain('onload=');
+    expect(html).not.toContain('<circle');
+    expect(html).not.toMatch(/href\s*=\s*["']\s*javascript:/i);
+  });
+
+  it('does not treat currency values as inline math', () => {
+    const md = 'The price is $5 and $10 (or $5-$10), while $x^2 + 1$ is math.';
+    const html = MarkdownService.render(md);
+    const host = document.createElement('div');
+    host.innerHTML = html;
+
+    expect(host.querySelectorAll('.katex')).toHaveLength(1);
+    expect(host.textContent).toContain('$5 and $10 (or $5-$10)');
+  });
 });
