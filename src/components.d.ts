@@ -61,6 +61,7 @@ export namespace Components {
     interface LocalmindCodeDownload {
         "code": string;
         "extension": string;
+        "filename"?: string;
     }
     interface LocalmindCodeExecution {
         "assistantMessage"?: Message;
@@ -1676,6 +1677,7 @@ declare namespace LocalJSX {
     interface LocalmindCodeDownload {
         "code": string;
         "extension"?: string;
+        "filename"?: string;
     }
     interface LocalmindCodeExecution {
         "assistantMessage"?: Message;

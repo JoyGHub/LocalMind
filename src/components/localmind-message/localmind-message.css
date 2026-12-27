@@ -282,6 +282,18 @@
   line-height: 1.5;
 }
 
+.code-filename {
+  color: var(--lm-text-primary);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace;
+  font-size: 0.78rem;
+  font-weight: 600;
+  line-height: 1.3;
+  max-width: 260px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .code-line-count {
   color: var(--lm-text-muted);
   font-size: 0.76rem;
@@ -361,6 +373,62 @@
   color: var(--lm-hljs-base);
   font-family: inherit;
   font-size: inherit;
+}
+
+.code-block.has-line-numbers {
+  padding: 0;
+}
+
+.code-block.has-line-numbers > code {
+  display: table;
+  min-width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  counter-reset: code-line;
+}
+
+.code-block.has-line-numbers .code-line {
+  display: table-row;
+  counter-increment: code-line;
+}
+
+.code-block.has-line-numbers .code-line::before {
+  content: counter(code-line);
+  display: table-cell;
+  width: 1%;
+  min-width: 40px;
+  padding: 0 10px 0 12px;
+  text-align: right;
+  vertical-align: top;
+  color: var(--lm-text-muted);
+  background: var(--lm-settings-table-header-bg);
+  border-right: 1px solid var(--lm-settings-divider);
+  font-variant-numeric: tabular-nums;
+  user-select: none;
+  position: sticky;
+  left: 0;
+  z-index: 1;
+}
+
+.code-block.has-line-numbers .code-line-content {
+  display: table-cell;
+  padding: 0 16px 0 14px;
+  vertical-align: top;
+  white-space: pre;
+}
+
+.code-block.has-line-numbers .code-line-content:empty::after {
+  content: '\200b';
+}
+
+.code-block.has-line-numbers .code-line:first-child::before,
+.code-block.has-line-numbers .code-line:first-child .code-line-content {
+  padding-top: 12px;
+}
+
+.code-block.has-line-numbers .code-line:last-child::before,
+.code-block.has-line-numbers .code-line:last-child .code-line-content {
+  padding-bottom: 12px;
 }
 
 .hljs {

@@ -1,5 +1,5 @@
 import { Component, h, Prop } from '@stencil/core';
-import { FILE_EXTENSIONS_MAP } from '../../constants/constants';
+import { resolveExtensionForLanguage, sanitizeCodeFileName } from '../../utils/code-filename';
 
 @Component({
   tag: 'localmind-code-download',
@@ -9,19 +9,26 @@ import { FILE_EXTENSIONS_MAP } from '../../constants/constants';
 export class LocalMindCodeDownload {
   @Prop() code!: string;
   @Prop() extension: string = 'txt';
+  @Prop() filename?: string;
+
+  private getDownloadFileName(): string {
+    const sanitized = this.filename ? sanitizeCodeFileName(this.filename) : null;
+    if (sanitized) {
+      return sanitized;
+    }
+
+    const finalExt = resolveExtensionForLanguage(this.extension || 'txt');
+    return `snippet.${finalExt}`;
+  }
 
   downloadCode() {
     const text = decodeURIComponent(this.code);
-    const blob = new Blob([text], { type: 'text/plain' });
+    const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
     const url = URL.createObjectURL(blob);
 
     const a = document.createElement('a');
     a.href = url;
-
-    const rawExt = this.extension.toLowerCase();
-    const finalExt = FILE_EXTENSIONS_MAP[rawExt] || rawExt || 'txt';
-
-    a.download = `localmind-code-${Date.now()}.${finalExt}`;
+    a.download = this.getDownloadFileName();
 
     document.body.appendChild(a);
     a.click();
@@ -31,9 +38,16 @@ export class LocalMindCodeDownload {
   }
 
   render() {
+    const downloadName = this.getDownloadFileName();
     return (
-      <sl-tooltip content="Download" placement="top" hoist>
-        <button type="button" class="download-btn" part="button" aria-label="Download code" onClick={() => this.downloadCode()}>
+      <sl-tooltip content={`Download ${downloadName}`} placement="top" hoist>
+        <button
+          type="button"
+          class="download-btn"
+          part="button"
+          aria-label={`Download ${downloadName}`}
+          onClick={() => this.downloadCode()}
+        >
           <sl-icon name="download" aria-hidden="true"></sl-icon>
         </button>
       </sl-tooltip>

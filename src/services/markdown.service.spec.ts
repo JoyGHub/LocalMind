@@ -163,6 +163,68 @@ describe('MarkdownService security sanitization', () => {
 
     expect(containers[1].querySelector('.language-tag')?.textContent).toBe('text');
     expect(containers[1].querySelector('.code-line-count')?.textContent).toBe('1 line');
+    expect(containers[0].querySelector('pre.code-block.has-line-numbers')).not.toBeNull();
+    expect(containers[0].querySelectorAll('.code-line')).toHaveLength(2);
+    expect(containers[1].querySelector('pre.code-block.has-line-numbers')).toBeNull();
+    expect(containers[1].querySelectorAll('.code-line')).toHaveLength(0);
+  });
+
+  it('resolves explicit filenames into header + download and symbol-inferred filenames into download only', () => {
+    const md = [
+      '### `src/services/UserService.cs`',
+      '',
+      '```cs',
+      'public class UserService',
+      '{',
+      '    public string GetName() => "Ada";',
+      '}',
+      '```',
+      '',
+      'Here is a helper class:',
+      '',
+      '```cs',
+      'public class OrderProcessor',
+      '{',
+      '    public void Run() {}',
+      '}',
+      '```',
+      '',
+      '```ts title="utils/date.ts"',
+      'export const today = () => new Date();',
+      '```',
+      '',
+      '```python',
+      '# scraper.py',
+      'import urllib.request',
+      '```',
+    ].join('\n');
+
+    const html = MarkdownService.render(md);
+    const host = document.createElement('div');
+    host.innerHTML = html;
+
+    const containers = host.querySelectorAll('.code-block-container');
+    expect(containers).toHaveLength(4);
+
+    // 1. Explicit from preceding markdown heading -> shown in header AND passed to download
+    expect(containers[0].querySelector('.code-filename')?.textContent).toBe('UserService.cs');
+    expect(containers[0].querySelector('localmind-code-download')?.getAttribute('filename')).toBe('UserService.cs');
+    expect(containers[0].querySelectorAll('.code-line')).toHaveLength(4);
+
+    // 2. Symbol-inferred -> NOT shown in header, passed to download only
+    expect(containers[1].querySelector('.code-filename')).toBeNull();
+    expect(containers[1].querySelector('localmind-code-download')?.getAttribute('filename')).toBe('OrderProcessor.cs');
+    expect(containers[1].querySelectorAll('.code-line')).toHaveLength(4);
+
+    // 3. Explicit from fence title -> shown in header, 1-line block has no line numbers
+    expect(containers[2].querySelector('.code-filename')?.textContent).toBe('date.ts');
+    expect(containers[2].querySelector('localmind-code-download')?.getAttribute('filename')).toBe('date.ts');
+    expect(containers[2].querySelector('pre.code-block.has-line-numbers')).toBeNull();
+
+    // 4. Explicit from top comment -> shown in header AND passed to download
+    expect(containers[3].querySelector('.code-filename')?.textContent).toBe('scraper.py');
+    expect(containers[3].querySelector('localmind-code-download')?.getAttribute('filename')).toBe('scraper.py');
+    expect(containers[3].querySelectorAll('.code-line')).toHaveLength(2);
   });
 
   it('omits copy and download buttons in plainCodeBlocks mode for fenced, indented, and raw code tags', () => {

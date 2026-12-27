@@ -11,6 +11,7 @@
 | ------------------- | ----------- | ----------- | -------- | ----------- |
 | `code` _(required)_ | `code`      |             | `string` | `undefined` |
 | `extension`         | `extension` |             | `string` | `'txt'`     |
+| `filename`          | `filename`  |             | `string` | `undefined` |
 
 
 ## Shadow Parts

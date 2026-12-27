@@ -2,8 +2,9 @@ import { marked, Renderer } from 'marked';
 import katex from 'katex';
 import hljs from 'highlight.js';
 import DOMPurify from 'dompurify';
+import { collectPrecedingCodeContext, parseCodeFenceInfo, resolveCodeFileName } from '../utils/code-filename';
+import { formatCodeBlockLinesHtml } from '../utils/code-lines';
 
-const SAFE_LANG_REGEX = /^[a-z0-9_+-]+$/i;
 const ALLOWED_LINK_SCHEMES = new Set(['http:', 'https:', 'mailto:']);
 const SAFE_DATA_IMAGE_PREFIXES = [
   'data:image/png;base64,',
@@ -44,7 +45,7 @@ const BASE_DOMPURIFY_CONFIG = {
 const DOMPURIFY_CONFIG = {
   ...BASE_DOMPURIFY_CONFIG,
   ADD_TAGS: ['localmind-code-download', 'sl-copy-button'],
-  ADD_ATTR: ['code', 'extension', 'value', 'hoist', 'target', 'rel', 'aria-hidden', 'data-katex-placeholder'],
+  ADD_ATTR: ['code', 'extension', 'filename', 'value', 'hoist', 'target', 'rel', 'aria-hidden', 'data-katex-placeholder'],
 };
 
 const DOMPURIFY_PLAIN_CONFIG = {
@@ -139,7 +140,7 @@ const FALLBACK_ALLOWED_ATTRS = new Set([
   'stretchy', 'fence', 'separator', 'lspace', 'rspace', 'accent', 'displaystyle',
   'scriptlevel', 'columnalign', 'rowspacing', 'columnspacing',
   // Custom element attributes
-  'code', 'extension', 'value', 'hoist', 'data-katex-placeholder',
+  'code', 'extension', 'filename', 'value', 'hoist', 'data-katex-placeholder',
 ]);
 
 const FALLBACK_INTERACTIVE_CODE_TAGS = new Set(['localmind-code-download', 'sl-copy-button']);
@@ -229,6 +230,7 @@ export class MarkdownService {
   private static activeMathBlocks: Map<string, string> | null = null;
   private static activeMathNonce = '';
   private static activePlainCodeBlocks = false;
+  private static activeCodeContextMap: WeakMap<object, string> | null = null;
 
   private static registerDomPurifyHooks() {
     if (this.hooksRegistered || typeof DOMPurify?.addHook !== 'function') {
@@ -370,45 +372,57 @@ export class MarkdownService {
       extensions: [blockMathExtension, inlineMathExtension],
     });
 
-    renderer.code = ({ text, lang }) => {
-      const rawLang = typeof lang === 'string' ? lang.trim().split(/\s+/)[0] || '' : '';
-      const safeLang = SAFE_LANG_REGEX.test(rawLang) ? rawLang : '';
+    renderer.code = token => {
+      const { text, lang } = token;
+      const parsedFence = parseCodeFenceInfo(lang);
+      const safeLang = parsedFence.lang;
 
       if (MarkdownService.activePlainCodeBlocks) {
         return `<pre class="code-block-plain"><code>${escapeHtml(text)}</code></pre>`;
       }
 
-      let highlighted = escapeHtml(text);
+      const trimmedEnd = text.replace(/\r?\n$/, '');
+      let highlighted = escapeHtml(trimmedEnd);
 
       try {
         const validLanguage = safeLang && hljs.getLanguage(safeLang);
-        highlighted = validLanguage ? hljs.highlight(text, { language: safeLang }).value : hljs.highlightAuto(text).value;
+        highlighted = validLanguage ? hljs.highlight(trimmedEnd, { language: safeLang }).value : hljs.highlightAuto(trimmedEnd).value;
       } catch {
-        highlighted = escapeHtml(text);
+        highlighted = escapeHtml(trimmedEnd);
       }
+
+      const { html: codeInnerHtml, lineCount, hasLineNumbers } = formatCodeBlockLinesHtml(highlighted, trimmedEnd);
+      const precedingContext = MarkdownService.activeCodeContextMap?.get(token);
+      const resolvedFile = resolveCodeFileName({
+        rawLang: lang,
+        lang: safeLang,
+        code: text,
+        precedingContext,
+      });
 
       const encodedText = encodeURIComponent(text);
       const fileExt = safeLang || 'txt';
       const escapedCopyValue = escapeHtml(text);
+      const escapedFileName = escapeHtml(resolvedFile.fileName);
       const languageClass = safeLang ? `hljs ${safeLang}` : 'hljs';
       const displayLang = safeLang || 'text';
-      const trimmedEnd = text.replace(/\r?\n$/, '');
-      const lineCount = trimmedEnd.length === 0 ? 0 : trimmedEnd.split(/\r?\n/).length;
       const lineLabel = lineCount === 1 ? '1 line' : `${lineCount} lines`;
+      const preClass = hasLineNumbers ? 'code-block has-line-numbers' : 'code-block';
 
       return `
         <div class="code-block-container">
           <div class="code-header">
             <div class="code-header-meta">
               <span class="language-tag">${escapeHtml(displayLang)}</span>
+              ${resolvedFile.isExplicit ? `<span class="code-filename" title="${escapedFileName}">${escapedFileName}</span>` : ''}
               ${lineCount > 0 ? `<span class="code-line-count">${lineLabel}</span>` : ''}
             </div>
             <div class="code-header-actions">
               <sl-copy-button value="${escapedCopyValue}" hoist></sl-copy-button>
-              <localmind-code-download code="${encodedText}" extension="${fileExt}"></localmind-code-download>
+              <localmind-code-download code="${encodedText}" extension="${fileExt}" filename="${escapedFileName}"></localmind-code-download>
             </div>
           </div>
-          <pre class="code-block"><code class="${languageClass}">${highlighted}</code></pre>
+          <pre class="${preClass}"><code class="${languageClass}">${codeInnerHtml}</code></pre>
         </div>`;
     };
 
@@ -430,11 +444,14 @@ export class MarkdownService {
 
     let rawHtml: string;
     try {
-      rawHtml = marked.parse(String(markdown ?? '')).toString();
+      const tokens = marked.lexer(String(markdown ?? ''));
+      this.activeCodeContextMap = plainCodeBlocks ? null : collectPrecedingCodeContext(tokens);
+      rawHtml = marked.parser(tokens);
     } finally {
       this.activeMathBlocks = null;
       this.activeMathNonce = '';
       this.activePlainCodeBlocks = false;
+      this.activeCodeContextMap = null;
     }
 
     const purifyConfig = plainCodeBlocks ? DOMPURIFY_PLAIN_CONFIG : DOMPURIFY_CONFIG;
