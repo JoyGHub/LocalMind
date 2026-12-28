@@ -1,10 +1,7 @@
 from pathlib import Path
 from typing import Dict, Iterable, List
 
-if __package__:
-    from .storage import DEFAULT_MODELS_DIR, PROJECT_ROOT, get_models_dir
-else:
-    from storage import DEFAULT_MODELS_DIR, PROJECT_ROOT, get_models_dir
+from backend.image_gen.storage import DEFAULT_MODELS_DIR, PROJECT_ROOT, get_models_dir
 
 
 MODELS_DIR = DEFAULT_MODELS_DIR

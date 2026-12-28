@@ -810,13 +810,11 @@ export interface TtsVoice {
   gender: string;
   quality: string;
   sizeLabel: string;
-  builtIn: boolean;
   installed: boolean;
 }
 
 export interface TtsVoicesResponse {
   voices: TtsVoice[];
-  builtInVoiceId: string;
   voicesDir?: string;
   activeDownloads?: Record<string, TtsVoiceDownloadProgress>;
 }

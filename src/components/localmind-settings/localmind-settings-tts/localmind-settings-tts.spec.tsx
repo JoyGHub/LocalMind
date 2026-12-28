@@ -38,7 +38,6 @@ function makeVoices(): TtsVoice[] {
       gender: 'Male',
       quality: 'Medium',
       sizeLabel: '~63.2 MB',
-      builtIn: false,
       installed: false,
     },
     {
@@ -49,7 +48,6 @@ function makeVoices(): TtsVoice[] {
       gender: 'Female',
       quality: 'Medium',
       sizeLabel: '63.2 MB',
-      builtIn: false,
       installed: true,
     },
     {
@@ -60,7 +58,6 @@ function makeVoices(): TtsVoice[] {
       gender: 'Female',
       quality: 'Medium',
       sizeLabel: '63.2 MB',
-      builtIn: true,
       installed: true,
     },
   ];
@@ -91,7 +88,6 @@ describe('localmind-settings-tts', () => {
         gender: 'Female',
         quality: 'Medium',
         sizeLabel: '~60.3 MB',
-        builtIn: false,
         installed: false,
       },
       {
@@ -102,7 +98,6 @@ describe('localmind-settings-tts', () => {
         gender: 'Female',
         quality: 'Medium',
         sizeLabel: '60.3 MB',
-        builtIn: false,
         installed: true,
       },
       {
@@ -113,13 +108,11 @@ describe('localmind-settings-tts', () => {
         gender: 'Male',
         quality: 'Medium',
         sizeLabel: '60.3 MB',
-        builtIn: false,
         installed: true,
       },
     ];
     jest.spyOn(TtsService, 'getVoices').mockResolvedValue({
       voices,
-      builtInVoiceId: 'en_US-hfc_female-medium',
       voicesDir: 'models/tts',
     });
 
@@ -146,7 +139,7 @@ describe('localmind-settings-tts', () => {
     expect(rows[0].querySelector('.default-voice-btn')).toBeNull();
     expect(rows[0].querySelector('.delete-voice-btn')).not.toBeNull();
     expect(rows[2].querySelector('.default-voice-btn')).not.toBeNull();
-    expect(rows[2].querySelector('.delete-voice-btn')).toBeNull();
+    expect(rows[2].querySelector('.delete-voice-btn')).not.toBeNull();
     expect(rows[5].querySelector('.voice-cell-status')?.textContent?.trim()).toBe('');
     expect(rows[5].querySelector('.download-voice-btn')).not.toBeNull();
   });
@@ -154,7 +147,6 @@ describe('localmind-settings-tts', () => {
   it('does not overwrite saved defaultTtsVoice when backend returns an empty voice list', async () => {
     jest.spyOn(TtsService, 'getVoices').mockResolvedValue({
       voices: [],
-      builtInVoiceId: 'en_US-hfc_female-medium',
       voicesDir: 'models/tts',
     });
 
@@ -171,7 +163,6 @@ describe('localmind-settings-tts', () => {
   it('keeps previewingVoiceId active across the synchronous stop inside TtsService.previewVoice', async () => {
     jest.spyOn(TtsService, 'getVoices').mockResolvedValue({
       voices: makeVoices(),
-      builtInVoiceId: 'en_US-hfc_female-medium',
       voicesDir: 'models/tts',
     });
     jest.spyOn(TtsService, 'previewVoice').mockImplementation(async () => {
@@ -206,7 +197,6 @@ describe('localmind-settings-tts', () => {
         gender: 'Male',
         quality: 'Medium',
         sizeLabel: '~60.3 MB',
-        builtIn: false,
         installed: true,
       },
       {
@@ -217,7 +207,6 @@ describe('localmind-settings-tts', () => {
         gender: 'Male',
         quality: 'Medium',
         sizeLabel: '~60.3 MB',
-        builtIn: false,
         installed: true,
       },
       {
@@ -228,13 +217,11 @@ describe('localmind-settings-tts', () => {
         gender: 'Unknown',
         quality: 'Custom',
         sizeLabel: '60 MB',
-        builtIn: false,
         installed: true,
       },
     ];
     jest.spyOn(TtsService, 'getVoices').mockResolvedValue({
       voices: localizedVoices,
-      builtInVoiceId: 'en_US-hfc_female-medium',
       voicesDir: 'models/tts',
     });
     const previewSpy = jest.spyOn(TtsService, 'previewVoice').mockResolvedValue(undefined);
@@ -257,7 +244,6 @@ describe('localmind-settings-tts', () => {
   it('does not clobber a newer TtsService.onStateChange handler on disconnect', async () => {
     jest.spyOn(TtsService, 'getVoices').mockResolvedValue({
       voices: makeVoices(),
-      builtInVoiceId: 'en_US-hfc_female-medium',
       voicesDir: 'models/tts',
     });
 
@@ -277,7 +263,6 @@ describe('localmind-settings-tts', () => {
   it('stops active preview and invalidates cache when deleting a voice, and resets default voice', async () => {
     jest.spyOn(TtsService, 'getVoices').mockResolvedValue({
       voices: makeVoices(),
-      builtInVoiceId: 'en_US-hfc_female-medium',
       voicesDir: 'models/tts',
     });
     const deleteSpy = jest.spyOn(TtsService, 'deleteVoice').mockResolvedValue(undefined);
@@ -300,7 +285,7 @@ describe('localmind-settings-tts', () => {
 
     const resetBtn = page.root!.shadowRoot!.querySelector('sl-icon-button.reset-default-btn') as HTMLElement;
     resetBtn.click();
-    expect(settingsService.updateSetting).toHaveBeenCalledWith('defaultTtsVoice', 'en_US-hfc_female-medium');
+    expect(settingsService.updateSetting).toHaveBeenCalledWith('defaultTtsVoice', 'en_US-amy-medium');
   });
 
   it('filters the voices table by language without hiding the default voice dropdown options', async () => {
@@ -314,7 +299,6 @@ describe('localmind-settings-tts', () => {
         gender: 'Female',
         quality: 'Medium',
         sizeLabel: '~60.3 MB',
-        builtIn: false,
         installed: false,
       },
       {
@@ -325,13 +309,11 @@ describe('localmind-settings-tts', () => {
         gender: 'Male',
         quality: 'Medium',
         sizeLabel: '~60.3 MB',
-        builtIn: false,
         installed: false,
       },
     ];
     jest.spyOn(TtsService, 'getVoices').mockResolvedValue({
       voices,
-      builtInVoiceId: 'en_US-hfc_female-medium',
       voicesDir: 'models/tts',
     });
 

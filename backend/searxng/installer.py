@@ -8,15 +8,8 @@ import subprocess
 import sys
 from datetime import datetime, timezone
 
-if __package__ and "." in __package__:
-    from ..archive_utils import load_checksums_manifest
-    from . import process_manager
-elif __package__:
-    from archive_utils import load_checksums_manifest
-    from . import process_manager
-else:
-    from archive_utils import load_checksums_manifest
-    import process_manager
+from backend.archive_utils import load_checksums_manifest
+from backend.searxng import process_manager
 
 
 INSTALL_DIR = process_manager.INSTALL_DIR

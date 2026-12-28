@@ -13,20 +13,12 @@ from urllib.parse import urljoin, urlsplit
 
 import httpx
 
-if __package__:
-  from .network_security import (
-    PinnedIPTransport,
-    ResolvedTarget,
-    is_disallowed_public_ip,
-    resolve_and_validate_url,
-  )
-else:
-  from network_security import (
-    PinnedIPTransport,
-    ResolvedTarget,
-    is_disallowed_public_ip,
-    resolve_and_validate_url,
-  )
+from backend.network_security import (
+  PinnedIPTransport,
+  ResolvedTarget,
+  is_disallowed_public_ip,
+  resolve_and_validate_url,
+)
 
 DEFAULT_TIMEOUT_SECONDS = 15.0
 MAX_TIMEOUT_SECONDS = 30.0

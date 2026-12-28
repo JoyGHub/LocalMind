@@ -6,18 +6,11 @@ from urllib.parse import parse_qs, urlsplit
 
 import httpx
 
-if __package__:
-  from .network_security import (
-    BLOCKED_LOCALMIND_PORTS,
-    PinnedIPTransport,
-    resolve_and_validate_url,
-  )
-else:
-  from network_security import (
-    BLOCKED_LOCALMIND_PORTS,
-    PinnedIPTransport,
-    resolve_and_validate_url,
-  )
+from backend.network_security import (
+  BLOCKED_LOCALMIND_PORTS,
+  PinnedIPTransport,
+  resolve_and_validate_url,
+)
 
 
 PROVIDERS = {"tavily", "brave", "serper", "searxng", "duckduckgo"}
@@ -211,10 +204,7 @@ def _resolve_provider_api_key(config, provider_id):
     return key.strip()
   secret_key = f"web_search_{provider_id}"
   try:
-    if __package__:
-      from .secrets_store import ALLOWED_SECRET_KEYS, get_secret
-    else:
-      from secrets_store import ALLOWED_SECRET_KEYS, get_secret
+    from backend.secrets_store import ALLOWED_SECRET_KEYS, get_secret
     if secret_key in ALLOWED_SECRET_KEYS:
       stored = get_secret(secret_key)
       if isinstance(stored, str) and stored.strip():

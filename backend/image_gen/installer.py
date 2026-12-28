@@ -9,87 +9,32 @@ from fnmatch import fnmatch
 from pathlib import Path
 from typing import Callable, Dict, Optional
 
-if __package__ and "." in __package__:
-    from ..archive_utils import (
-        download_verified_file,
-        get_expected_asset_sha256,
-        load_checksums_manifest,
-        open_safe_url,
-        safe_extract_zip,
-        validate_asset_filename,
-        validate_download_url,
-    )
-    from .model_manager import get_active_model_downloads
-    from .storage import (
-        DEFAULT_INSTALL_DIR,
-        PROJECT_ROOT,
-        _format_gb_label,
-        _normalize_drive_id,
-        _remove_empty_dirs,
-        get_drive_disk_usage,
-        get_install_dir,
-        get_models_dir,
-        get_move_state,
-        get_selected_drive,
-        get_storage_status,
-        get_temp_dir,
-        operation_guard,
-        set_storage_drive,
-    )
-elif __package__:
-    from archive_utils import (
-        download_verified_file,
-        get_expected_asset_sha256,
-        load_checksums_manifest,
-        open_safe_url,
-        safe_extract_zip,
-        validate_asset_filename,
-        validate_download_url,
-    )
-    from .model_manager import get_active_model_downloads
-    from .storage import (
-        DEFAULT_INSTALL_DIR,
-        PROJECT_ROOT,
-        _format_gb_label,
-        _normalize_drive_id,
-        _remove_empty_dirs,
-        get_drive_disk_usage,
-        get_install_dir,
-        get_models_dir,
-        get_move_state,
-        get_selected_drive,
-        get_storage_status,
-        get_temp_dir,
-        operation_guard,
-        set_storage_drive,
-    )
-else:
-    from archive_utils import (
-        download_verified_file,
-        get_expected_asset_sha256,
-        load_checksums_manifest,
-        open_safe_url,
-        safe_extract_zip,
-        validate_asset_filename,
-        validate_download_url,
-    )
-    from model_manager import get_active_model_downloads
-    from storage import (
-        DEFAULT_INSTALL_DIR,
-        PROJECT_ROOT,
-        _format_gb_label,
-        _normalize_drive_id,
-        _remove_empty_dirs,
-        get_drive_disk_usage,
-        get_install_dir,
-        get_models_dir,
-        get_move_state,
-        get_selected_drive,
-        get_storage_status,
-        get_temp_dir,
-        operation_guard,
-        set_storage_drive,
-    )
+from backend.archive_utils import (
+    download_verified_file,
+    get_expected_asset_sha256,
+    load_checksums_manifest,
+    open_safe_url,
+    safe_extract_zip,
+    validate_asset_filename,
+    validate_download_url,
+)
+from backend.image_gen.model_manager import get_active_model_downloads
+from backend.image_gen.storage import (
+    DEFAULT_INSTALL_DIR,
+    PROJECT_ROOT,
+    _format_gb_label,
+    _normalize_drive_id,
+    _remove_empty_dirs,
+    get_drive_disk_usage,
+    get_install_dir,
+    get_models_dir,
+    get_move_state,
+    get_selected_drive,
+    get_storage_status,
+    get_temp_dir,
+    operation_guard,
+    set_storage_drive,
+)
 
 
 INSTALL_DIR = DEFAULT_INSTALL_DIR

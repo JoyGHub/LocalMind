@@ -7,18 +7,9 @@ from typing import Dict, Iterable, Optional, Tuple
 
 from piper import PiperVoice
 
-if __package__ and "." in __package__:
-    from ..archive_utils import get_catalog_file_sha256, normalize_sha256, open_safe_url, validate_download_url
-    from ..background_jobs import BackgroundJob, FileLockPool, JobRegistry
-    from .catalog import CATALOG_VOICES, MODELS_DIR, ensure_models_dir, get_built_in_voice_id, is_safe_voice_id
-elif __package__:
-    from archive_utils import get_catalog_file_sha256, normalize_sha256, open_safe_url, validate_download_url
-    from background_jobs import BackgroundJob, FileLockPool, JobRegistry
-    from .catalog import CATALOG_VOICES, MODELS_DIR, ensure_models_dir, get_built_in_voice_id, is_safe_voice_id
-else:
-    from archive_utils import get_catalog_file_sha256, normalize_sha256, open_safe_url, validate_download_url
-    from background_jobs import BackgroundJob, FileLockPool, JobRegistry
-    from catalog import CATALOG_VOICES, MODELS_DIR, ensure_models_dir, get_built_in_voice_id, is_safe_voice_id
+from backend.archive_utils import get_catalog_file_sha256, normalize_sha256, open_safe_url, validate_download_url
+from backend.background_jobs import BackgroundJob, FileLockPool, JobRegistry
+from backend.tts.catalog import CATALOG_VOICES, MODELS_DIR, ensure_models_dir, is_safe_voice_id
 
 
 _voice_cache: Dict[str, PiperVoice] = {}
@@ -245,9 +236,6 @@ def is_voice_downloading(voice_id: str) -> bool:
 
 
 def delete_voice(voice_id: str) -> bool:
-    if voice_id == get_built_in_voice_id():
-        raise ValueError("Built-in voice cannot be deleted.")
-
     if not isinstance(voice_id, str) or voice_id != voice_id.strip() or not is_safe_voice_id(voice_id):
         raise ValueError("Invalid voice ID.")
     if is_voice_downloading(voice_id):

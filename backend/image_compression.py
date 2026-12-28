@@ -7,12 +7,8 @@ from typing import Any, Dict, Optional, Tuple
 
 from PIL import Image, ImageOps
 
-if __package__:
-    from .upscaler import catalog as upscaler_catalog
-    from .upscaler import runner as upscaler_runner
-else:
-    from upscaler import catalog as upscaler_catalog
-    from upscaler import runner as upscaler_runner
+from backend.upscaler import catalog as upscaler_catalog
+from backend.upscaler import runner as upscaler_runner
 
 
 ALLOWED_FORMATS = {"webp", "jpeg", "jpg", "png"}

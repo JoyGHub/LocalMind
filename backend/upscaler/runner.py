@@ -20,13 +20,8 @@ from urllib.parse import urlsplit
 
 from PIL import Image, ImageOps
 
-if __package__:
-    from . import catalog, installer
-    from .catalog import catalog_with_disk_status
-else:
-    import catalog
-    import installer
-    from catalog import catalog_with_disk_status
+from backend.upscaler import catalog, installer
+from backend.upscaler.catalog import catalog_with_disk_status
 
 
 ALLOWED_IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".webp", ".bmp"}

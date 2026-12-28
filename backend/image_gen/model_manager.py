@@ -6,39 +6,16 @@ import shutil
 from pathlib import Path
 from typing import Dict, Iterable, Optional, Tuple
 
-if __package__ and "." in __package__:
-    from ..archive_utils import get_catalog_file_sha256, normalize_sha256, open_safe_url, validate_download_url
-    from ..background_jobs import BackgroundJob, ConflictError, FileLockPool, JobRegistry
-    from .catalog import CATALOG_MODELS, MODEL_EXTENSIONS, _active_models_dir
-    from .storage import (
-        _format_gb_label,
-        _remove_empty_dirs,
-        get_exclusive_operation,
-        operation_guard,
-        shared_operation,
-    )
-elif __package__:
-    from archive_utils import get_catalog_file_sha256, normalize_sha256, open_safe_url, validate_download_url
-    from background_jobs import BackgroundJob, ConflictError, FileLockPool, JobRegistry
-    from .catalog import CATALOG_MODELS, MODEL_EXTENSIONS, _active_models_dir
-    from .storage import (
-        _format_gb_label,
-        _remove_empty_dirs,
-        get_exclusive_operation,
-        operation_guard,
-        shared_operation,
-    )
-else:
-    from archive_utils import get_catalog_file_sha256, normalize_sha256, open_safe_url, validate_download_url
-    from background_jobs import BackgroundJob, ConflictError, FileLockPool, JobRegistry
-    from catalog import CATALOG_MODELS, MODEL_EXTENSIONS, _active_models_dir
-    from storage import (
-        _format_gb_label,
-        _remove_empty_dirs,
-        get_exclusive_operation,
-        operation_guard,
-        shared_operation,
-    )
+from backend.archive_utils import get_catalog_file_sha256, normalize_sha256, open_safe_url, validate_download_url
+from backend.background_jobs import BackgroundJob, ConflictError, FileLockPool, JobRegistry
+from backend.image_gen.catalog import CATALOG_MODELS, MODEL_EXTENSIONS, _active_models_dir
+from backend.image_gen.storage import (
+    _format_gb_label,
+    _remove_empty_dirs,
+    get_exclusive_operation,
+    operation_guard,
+    shared_operation,
+)
 
 SAFE_CUSTOM_MODEL_FILENAME_RE = re.compile(r"^[A-Za-z0-9._-]+$")
 _FILE_LOCKS = FileLockPool()

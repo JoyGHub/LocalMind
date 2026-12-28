@@ -487,10 +487,7 @@ def get_storage_status(
         )
 
     if installed_model_count is None:
-        if __package__:
-            from .catalog import catalog_with_disk_status
-        else:
-            from catalog import catalog_with_disk_status
+        from backend.image_gen.catalog import catalog_with_disk_status
         installed_model_count = sum(
             1 for entry in catalog_with_disk_status(create_dirs=False)
             if entry.get("installed")

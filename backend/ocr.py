@@ -8,10 +8,7 @@ from typing import Any, Dict, List, Optional, Tuple
 import numpy as np
 from PIL import Image, ImageOps
 
-if __package__:
-    from .upscaler import runner as upscaler_runner
-else:
-    from upscaler import runner as upscaler_runner
+from backend.upscaler import runner as upscaler_runner
 
 
 DEFAULT_PROFILE = "multi"

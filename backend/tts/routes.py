@@ -3,32 +3,17 @@ import json
 from fastapi import APIRouter, HTTPException, Response
 from fastapi.responses import StreamingResponse
 
-if __package__:
-    from .catalog import (
-        catalog_with_disk_status,
-        ensure_models_dir,
-        get_built_in_voice_id,
-    )
-    from .voice_manager import (
-        delete_voice,
-        find_catalog_voice,
-        get_active_voice_download_job,
-        get_active_voice_downloads,
-        start_or_attach_voice_download,
-    )
-else:
-    from catalog import (
-        catalog_with_disk_status,
-        ensure_models_dir,
-        get_built_in_voice_id,
-    )
-    from voice_manager import (
-        delete_voice,
-        find_catalog_voice,
-        get_active_voice_download_job,
-        get_active_voice_downloads,
-        start_or_attach_voice_download,
-    )
+from backend.tts.catalog import (
+    catalog_with_disk_status,
+    ensure_models_dir,
+)
+from backend.tts.voice_manager import (
+    delete_voice,
+    find_catalog_voice,
+    get_active_voice_download_job,
+    get_active_voice_downloads,
+    start_or_attach_voice_download,
+)
 
 
 tts_router = APIRouter(prefix="/api/tts", tags=["tts"])
@@ -51,7 +36,6 @@ async def list_tts_voices():
     ensure_models_dir()
     return {
         "voices": catalog_with_disk_status(),
-        "builtInVoiceId": get_built_in_voice_id(),
         "voicesDir": "models/tts",
         "activeDownloads": get_active_voice_downloads(),
     }
@@ -76,9 +60,6 @@ async def stream_tts_voice_download(voice_id: str):
 
 @tts_router.delete("/voices/{voice_id}")
 async def delete_tts_voice(voice_id: str):
-    if voice_id == get_built_in_voice_id():
-        raise HTTPException(status_code=400, detail="Built-in voice cannot be deleted.")
-
     try:
         deleted = delete_voice(voice_id)
     except ValueError as error:

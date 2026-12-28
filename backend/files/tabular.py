@@ -13,10 +13,7 @@ from urllib.parse import quote
 
 import duckdb
 
-if __package__ and "." in __package__:
-    from . import readers, storage
-else:
-    from files import readers, storage
+from backend.files import readers, storage
 
 SQL_QUERY_TIMEOUT_SECONDS = 30.0
 DUCKDB_MEMORY_LIMIT = "1GB"

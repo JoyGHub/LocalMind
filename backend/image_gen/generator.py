@@ -19,30 +19,17 @@ from typing import Any, Dict, Iterator, List, Optional, Tuple
 from urllib.request import Request, urlopen
 from urllib.parse import urlsplit
 
-if __package__:
-    from .catalog import CATALOG_MODELS, _active_models_dir, _format_weight_ref, iter_weight_files, supports_ref_edit_name
-    from .storage import (
-        DEFAULT_GENERATED_IMAGES_DIR,
-        DEFAULT_INSTALL_DIR,
-        PROJECT_ROOT,
-        ensure_data_gitignore,
-        get_all_generated_images_dirs,
-        get_generated_images_dir,
-        get_install_dir,
-        shared_operation,
-    )
-else:
-    from catalog import CATALOG_MODELS, _active_models_dir, _format_weight_ref, iter_weight_files, supports_ref_edit_name
-    from storage import (
-        DEFAULT_GENERATED_IMAGES_DIR,
-        DEFAULT_INSTALL_DIR,
-        PROJECT_ROOT,
-        ensure_data_gitignore,
-        get_all_generated_images_dirs,
-        get_generated_images_dir,
-        get_install_dir,
-        shared_operation,
-    )
+from backend.image_gen.catalog import CATALOG_MODELS, _active_models_dir, _format_weight_ref, iter_weight_files, supports_ref_edit_name
+from backend.image_gen.storage import (
+    DEFAULT_GENERATED_IMAGES_DIR,
+    DEFAULT_INSTALL_DIR,
+    PROJECT_ROOT,
+    ensure_data_gitignore,
+    get_all_generated_images_dirs,
+    get_generated_images_dir,
+    get_install_dir,
+    shared_operation,
+)
 
 
 INSTALL_DIR = DEFAULT_INSTALL_DIR

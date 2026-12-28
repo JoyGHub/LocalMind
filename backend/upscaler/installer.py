@@ -10,69 +10,26 @@ from fnmatch import fnmatch
 from pathlib import Path
 from typing import Callable, Dict, List, Optional, Tuple
 
-if __package__ and "." in __package__:
-    from ..archive_utils import (
-        download_verified_file,
-        get_expected_asset_sha256,
-        load_checksums_manifest,
-        open_safe_url,
-        safe_extract_zip,
-        validate_asset_filename,
-        validate_download_url,
-    )
-    from ..background_jobs import BackgroundJob, JobRegistry
-    from . import catalog
-    from .catalog import (
-        CATALOG_MODELS,
-        DEFAULT_INSTALL_DIR,
-        PROJECT_ROOT,
-        _active_bundled_models_dir,
-        _active_install_dir,
-        download_model,
-        scan_installed_pairs,
-    )
-elif __package__:
-    from archive_utils import (
-        download_verified_file,
-        get_expected_asset_sha256,
-        load_checksums_manifest,
-        open_safe_url,
-        safe_extract_zip,
-        validate_asset_filename,
-        validate_download_url,
-    )
-    from background_jobs import BackgroundJob, JobRegistry
-    from . import catalog
-    from .catalog import (
-        CATALOG_MODELS,
-        DEFAULT_INSTALL_DIR,
-        PROJECT_ROOT,
-        _active_bundled_models_dir,
-        _active_install_dir,
-        download_model,
-        scan_installed_pairs,
-    )
-else:
-    from archive_utils import (
-        download_verified_file,
-        get_expected_asset_sha256,
-        load_checksums_manifest,
-        open_safe_url,
-        safe_extract_zip,
-        validate_asset_filename,
-        validate_download_url,
-    )
-    from background_jobs import BackgroundJob, JobRegistry
-    import catalog
-    from catalog import (
-        CATALOG_MODELS,
-        DEFAULT_INSTALL_DIR,
-        PROJECT_ROOT,
-        _active_bundled_models_dir,
-        _active_install_dir,
-        download_model,
-        scan_installed_pairs,
-    )
+from backend.archive_utils import (
+    download_verified_file,
+    get_expected_asset_sha256,
+    load_checksums_manifest,
+    open_safe_url,
+    safe_extract_zip,
+    validate_asset_filename,
+    validate_download_url,
+)
+from backend.background_jobs import BackgroundJob, JobRegistry
+from backend.upscaler import catalog
+from backend.upscaler.catalog import (
+    CATALOG_MODELS,
+    DEFAULT_INSTALL_DIR,
+    PROJECT_ROOT,
+    _active_bundled_models_dir,
+    _active_install_dir,
+    download_model,
+    scan_installed_pairs,
+)
 
 
 PINNED_RELEASE_TAG = str(load_checksums_manifest()["upscayl_ncnn"]["tag"])

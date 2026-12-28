@@ -14,14 +14,9 @@ import httpx
 import numpy as np
 from PIL import Image, ImageSequence
 
-if __package__ and "." in __package__:
-    from . import storage
-    from ..upscaler import catalog as upscaler_catalog
-    from ..upscaler import runner as upscaler_runner
-else:
-    from files import storage
-    from upscaler import catalog as upscaler_catalog
-    from upscaler import runner as upscaler_runner
+from backend.files import storage
+from backend.upscaler import catalog as upscaler_catalog
+from backend.upscaler import runner as upscaler_runner
 
 
 TTS_STT_BASE_URL = "http://127.0.0.1:8000"
@@ -328,12 +323,8 @@ def _call_whisper_service(
     device: Optional[str] = None,
     compute_type: Optional[str] = None,
 ) -> Dict[str, Any]:
-    if __package__ and "." in __package__:
-        from ..http_security import TOKEN_HEADER_NAME, get_configured_api_token
-        from ..whisper_stt import validate_model_id, validate_runtime_options
-    else:
-        from http_security import TOKEN_HEADER_NAME, get_configured_api_token
-        from whisper_stt import validate_model_id, validate_runtime_options
+    from backend.http_security import TOKEN_HEADER_NAME, get_configured_api_token
+    from backend.whisper_stt import validate_model_id, validate_runtime_options
 
     form_data: Dict[str, str] = {"include_timestamps": "true"}
     if model:
@@ -399,10 +390,7 @@ def transcribe_media(payload: Dict[str, Any]) -> Dict[str, Any]:
     search_query = str(payload.get("search") or "").strip() or None
 
     if model or device or compute_type:
-        if __package__ and "." in __package__:
-            from ..whisper_stt import validate_model_id, validate_runtime_options
-        else:
-            from whisper_stt import validate_model_id, validate_runtime_options
+        from backend.whisper_stt import validate_model_id, validate_runtime_options
         if model:
             model = validate_model_id(model)
         if device or compute_type:

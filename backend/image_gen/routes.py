@@ -6,68 +6,32 @@ from pathlib import Path
 from urllib.parse import urlsplit
 from flask import Blueprint, Response, jsonify, request, send_from_directory
 
-if __package__ and "." in __package__:
-    from ..background_jobs import ConflictError, JobRegistry
-    from ..http_security import enforce_flask_local_request
-    from . import generator as image_generator
-elif __package__:
-    from background_jobs import ConflictError, JobRegistry
-    from http_security import enforce_flask_local_request
-    from . import generator as image_generator
-else:
-    from background_jobs import ConflictError, JobRegistry
-    from http_security import enforce_flask_local_request
-    import generator as image_generator
-
-if __package__:
-    from . import installer
-    from .catalog import CATALOG_MODELS, catalog_with_disk_status, ensure_model_dirs
-    from .model_manager import (
-        delete_all_models,
-        delete_model,
-        download_model,
-        get_active_model_download_job,
-        get_active_model_downloads,
-        start_or_attach_model_download,
-    )
-    from .storage import (
-        MOVE_SAFETY_BUFFER_BYTES,
-        _format_gb_label,
-        _normalize_drive_id,
-        get_active_operation,
-        get_all_generated_images_dirs,
-        get_drive_disk_usage,
-        get_models_dir,
-        get_selected_drive,
-        get_storage_status,
-        move_storage,
-        set_storage_drive,
-    )
-else:
-    import generator as image_generator
-    import installer
-    from catalog import CATALOG_MODELS, catalog_with_disk_status, ensure_model_dirs
-    from model_manager import (
-        delete_all_models,
-        delete_model,
-        download_model,
-        get_active_model_download_job,
-        get_active_model_downloads,
-        start_or_attach_model_download,
-    )
-    from storage import (
-        MOVE_SAFETY_BUFFER_BYTES,
-        _format_gb_label,
-        _normalize_drive_id,
-        get_active_operation,
-        get_all_generated_images_dirs,
-        get_drive_disk_usage,
-        get_models_dir,
-        get_selected_drive,
-        get_storage_status,
-        move_storage,
-        set_storage_drive,
-    )
+from backend.background_jobs import ConflictError, JobRegistry
+from backend.http_security import enforce_flask_local_request
+from backend.image_gen import generator as image_generator
+from backend.image_gen import installer
+from backend.image_gen.catalog import CATALOG_MODELS, catalog_with_disk_status, ensure_model_dirs
+from backend.image_gen.model_manager import (
+    delete_all_models,
+    delete_model,
+    download_model,
+    get_active_model_download_job,
+    get_active_model_downloads,
+    start_or_attach_model_download,
+)
+from backend.image_gen.storage import (
+    MOVE_SAFETY_BUFFER_BYTES,
+    _format_gb_label,
+    _normalize_drive_id,
+    get_active_operation,
+    get_all_generated_images_dirs,
+    get_drive_disk_usage,
+    get_models_dir,
+    get_selected_drive,
+    get_storage_status,
+    move_storage,
+    set_storage_drive,
+)
 
 
 image_gen_blueprint = Blueprint("image_gen", __name__, url_prefix="/api/image-gen")
@@ -114,10 +78,7 @@ def generate():
     client_socket = request.environ.get("werkzeug.socket")
 
     try:
-        if __package__:
-            from .generator import GenerationCancelledError, generate_image, generation_request_scope
-        else:
-            from generator import GenerationCancelledError, generate_image, generation_request_scope
+        from backend.image_gen.generator import GenerationCancelledError, generate_image, generation_request_scope
         with generation_request_scope(request_id=request_id, client_socket=client_socket):
             return jsonify(generate_image(data)), 200
     except GenerationCancelledError as error:
@@ -138,10 +99,7 @@ def cancel_generate():
     if isinstance(data, dict) and data.get("request_id") is not None:
         request_id = str(data.get("request_id")).strip() or None
 
-    if __package__:
-        from .generator import cancel_generation_request
-    else:
-        from generator import cancel_generation_request
+    from backend.image_gen.generator import cancel_generation_request
 
     cancelled = cancel_generation_request(request_id)
     response = {"cancelled": cancelled}

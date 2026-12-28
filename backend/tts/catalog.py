@@ -4,10 +4,8 @@ from typing import Dict, List, Optional, Tuple
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
-DEFAULT_MODEL_DIR = PROJECT_ROOT / "backend" / "default_voice_model"
 MODELS_DIR = PROJECT_ROOT / "models" / "tts"
 HUGGINGFACE_BASE_URL = "https://huggingface.co/rhasspy/piper-voices/resolve/6992629d6fdfcf57cbf19cae34e747a532a390f6/"
-FALLBACK_BUILT_IN_VOICE_ID = "en_US-hfc_female-medium"
 SAFE_VOICE_ID_RE = re.compile(r"^[A-Za-z0-9._-]+$")
 
 
@@ -147,19 +145,45 @@ def _pair_size_bytes(directory: Path, voice_id: str) -> int:
     return total
 
 
-def get_built_in_voice_id() -> str:
-    if DEFAULT_MODEL_DIR.exists():
-        for onnx_file in sorted(DEFAULT_MODEL_DIR.glob("*.onnx")):
-            if onnx_file.is_file() and onnx_file.stat().st_size > 0:
-                return onnx_file.stem
-    return FALLBACK_BUILT_IN_VOICE_ID
+def _find_first_installed_voice() -> Optional[Tuple[str, Path]]:
+    models_root = MODELS_DIR.resolve()
+    for voice in CATALOG_VOICES:
+        voice_id = voice["id"]
+        raw_onnx = MODELS_DIR / f"{voice_id}.onnx"
+        raw_json = MODELS_DIR / f"{voice_id}.onnx.json"
+        if raw_onnx.is_symlink() or raw_json.is_symlink():
+            continue
+        onnx_path = raw_onnx.resolve()
+        json_path = raw_json.resolve()
+        if (
+            onnx_path.parent == models_root
+            and json_path.parent == models_root
+            and onnx_path.is_file()
+            and onnx_path.stat().st_size > 0
+            and json_path.is_file()
+            and json_path.stat().st_size > 0
+        ):
+            return voice_id, onnx_path
 
+    for raw_onnx in sorted(MODELS_DIR.glob("*.onnx")):
+        stem = raw_onnx.stem
+        if not is_safe_voice_id(stem):
+            continue
+        raw_json = MODELS_DIR / f"{stem}.onnx.json"
+        if raw_onnx.is_symlink() or raw_json.is_symlink():
+            continue
+        onnx_path = raw_onnx.resolve()
+        json_path = raw_json.resolve()
+        if (
+            onnx_path.parent == models_root
+            and json_path.parent == models_root
+            and onnx_path.is_file()
+            and onnx_path.stat().st_size > 0
+            and json_path.is_file()
+            and json_path.stat().st_size > 0
+        ):
+            return stem, onnx_path
 
-def get_built_in_voice_path() -> Optional[Path]:
-    voice_id = get_built_in_voice_id()
-    candidate = DEFAULT_MODEL_DIR / f"{voice_id}.onnx"
-    if candidate.is_file() and candidate.stat().st_size > 0:
-        return candidate
     return None
 
 
@@ -174,7 +198,6 @@ def is_safe_voice_id(voice_id: Optional[str]) -> bool:
 
 def resolve_voice_model_path(voice_id: Optional[str]) -> Tuple[str, Path]:
     ensure_models_dir()
-    built_in_id = get_built_in_voice_id()
 
     if voice_id:
         cleaned = voice_id.strip()
@@ -195,38 +218,21 @@ def resolve_voice_model_path(voice_id: Optional[str]) -> Tuple[str, Path]:
                 ):
                     return cleaned, user_onnx
 
-            default_root = DEFAULT_MODEL_DIR.resolve()
-            raw_default_onnx = DEFAULT_MODEL_DIR / f"{cleaned}.onnx"
-            if not raw_default_onnx.is_symlink():
-                default_onnx = raw_default_onnx.resolve()
-                if (
-                    default_onnx.parent == default_root
-                    and default_onnx.is_file()
-                    and default_onnx.stat().st_size > 0
-                ):
-                    return cleaned, default_onnx
-
-    built_in_path = get_built_in_voice_path()
-    if built_in_path is None:
-        raise ValueError("No built-in Piper voice model found on disk.")
-    return built_in_id, built_in_path
+    fallback = _find_first_installed_voice()
+    if fallback is not None:
+        return fallback
+    raise ValueError("No Piper TTS voice installed. Install a voice in Settings → Text to Speech.")
 
 
 def catalog_with_disk_status() -> List[Dict]:
     ensure_models_dir()
-    built_in_id = get_built_in_voice_id()
     catalog_ids = {voice["id"] for voice in CATALOG_VOICES}
     entries: List[Dict] = []
 
     for voice in CATALOG_VOICES:
         voice_id = voice["id"]
-        is_built_in = voice_id == built_in_id
-        if is_built_in:
-            installed = (DEFAULT_MODEL_DIR / f"{voice_id}.onnx").is_file()
-            size_bytes = _pair_size_bytes(DEFAULT_MODEL_DIR, voice_id) if installed else 0
-        else:
-            installed = _has_valid_pair(MODELS_DIR, voice_id)
-            size_bytes = _pair_size_bytes(MODELS_DIR, voice_id) if installed else 0
+        installed = _has_valid_pair(MODELS_DIR, voice_id)
+        size_bytes = _pair_size_bytes(MODELS_DIR, voice_id) if installed else 0
 
         entries.append({
             "id": voice_id,
@@ -236,14 +242,13 @@ def catalog_with_disk_status() -> List[Dict]:
             "gender": voice["gender"],
             "quality": voice["quality"],
             "sizeLabel": format_size(size_bytes) if installed and size_bytes > 0 else voice["sizeLabel"],
-            "builtIn": is_built_in,
             "installed": installed,
         })
 
     # Include any custom <name>.onnx + <name>.onnx.json pairs manually placed in models/tts/
     for onnx_path in sorted(MODELS_DIR.glob("*.onnx")):
         stem = onnx_path.stem
-        if stem in catalog_ids or stem == built_in_id:
+        if stem in catalog_ids:
             continue
         if not _has_valid_pair(MODELS_DIR, stem):
             continue
@@ -256,7 +261,6 @@ def catalog_with_disk_status() -> List[Dict]:
             "gender": "Unknown",
             "quality": "Custom",
             "sizeLabel": format_size(size_bytes),
-            "builtIn": False,
             "installed": True,
         })
 

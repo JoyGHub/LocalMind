@@ -37,8 +37,8 @@
     "build": "stencil build",
     "start": "node scripts/start.mjs",
     "start:ui": "stencil build --dev --watch --serve",
-    "start:llm": "cd backend && node ../scripts/run-python.mjs llm_api.py",
-    "start:tts": "cd backend && node ../scripts/run-python.mjs -m uvicorn tts_api:app --host 127.0.0.1 --port 8000",
+    "start:llm": "node scripts/run-python.mjs -m backend.llm_api",
+    "start:tts": "node scripts/run-python.mjs -m uvicorn backend.tts_api:app --host 127.0.0.1 --port 8000",
     "test": "stencil test --spec --e2e",
     "test.watch": "stencil test --spec --e2e --watchAll",
     "generate": "stencil generate"

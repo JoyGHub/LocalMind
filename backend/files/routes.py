@@ -3,15 +3,8 @@ from __future__ import annotations
 from urllib.parse import urlsplit
 from flask import Blueprint, Flask, jsonify, request, send_from_directory
 
-if __package__ and "." in __package__:
-    from ..http_security import enforce_flask_local_request
-    from . import storage
-elif __package__:
-    from http_security import enforce_flask_local_request
-    from . import storage
-else:
-    from http_security import enforce_flask_local_request
-    import storage
+from backend.files import storage
+from backend.http_security import enforce_flask_local_request
 
 
 files_blueprint = Blueprint("files", __name__, url_prefix="/api/files")

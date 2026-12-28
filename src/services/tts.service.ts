@@ -129,7 +129,6 @@ export class TtsService {
 
   static async getVoices(): Promise<{
     voices: TtsVoice[];
-    builtInVoiceId: string;
     voicesDir: string;
     activeDownloads?: Record<string, TtsVoiceDownloadProgress>;
   }> {
@@ -141,7 +140,6 @@ export class TtsService {
     const data = (await response.json()) as TtsVoicesResponse;
     return {
       voices: Array.isArray(data.voices) ? data.voices : [],
-      builtInVoiceId: data.builtInVoiceId || 'en_US-hfc_female-medium',
       voicesDir: data.voicesDir || 'models/tts',
       activeDownloads: data.activeDownloads && typeof data.activeDownloads === 'object' ? data.activeDownloads : {},
     };

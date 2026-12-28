@@ -357,12 +357,10 @@ describe('backgroundTasksService & cross-tab / F5 persistence', () => {
       gender: 'Male',
       quality: 'Medium',
       sizeLabel: '~63 MB',
-      builtIn: false,
       installed: false,
     };
     jest.spyOn(TtsService, 'getVoices').mockResolvedValue({
       voices: [voice],
-      builtInVoiceId: 'en_US-hfc_female-medium',
       voicesDir: 'models/tts',
       activeDownloads: {},
     });

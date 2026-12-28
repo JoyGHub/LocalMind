@@ -18,14 +18,9 @@ from charset_normalizer import from_bytes
 from PIL import ExifTags, Image, ImageOps
 import yaml
 
-if __package__ and "." in __package__:
-    from . import media, readers, storage
-    from ..upscaler import runner as upscaler_runner
-    from ..web_fetch import extract_html_content
-else:
-    from files import media, readers, storage
-    from upscaler import runner as upscaler_runner
-    from web_fetch import extract_html_content
+from backend.files import media, readers, storage
+from backend.upscaler import runner as upscaler_runner
+from backend.web_fetch import extract_html_content
 
 
 MAX_KEYS_LIST = 40

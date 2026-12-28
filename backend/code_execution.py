@@ -769,10 +769,7 @@ def _stage_mounted_files(directory: Path, files: Any, *, allow_sensitive_files: 
   if len(files) > MAX_MOUNTED_FILES:
     raise ValueError(f"At most {MAX_MOUNTED_FILES} files can be mounted per execution.")
 
-  if __package__:
-    from .files import storage as file_storage
-  else:
-    from files import storage as file_storage
+  from backend.files import storage as file_storage
 
   inputs_dir = directory / "inputs"
   mounted: list[dict[str, Any]] = []

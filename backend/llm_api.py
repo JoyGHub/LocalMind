@@ -14,103 +14,52 @@ import time
 from urllib.parse import urlsplit
 from urllib.request import urlopen
 
-if __package__:
-  from .background_jobs import JobRegistry
-  from .cloud_account import CloudAccountError, get_cloud_balance, get_cloud_usage, resolve_ollama_api_key
-  from .cloud_pricing import get_cloud_pricing
-  from .code_execution import (
-    clear_installed_code_packages,
-    get_code_execution_status,
-    install_code_module,
-    is_sensitive_filename,
-    normalize_code_execution_request,
-    normalize_module_install_request,
-    normalize_sandbox_mode,
-    stream_code_execution,
-  )
-  from .geo_tools import DEFAULT_SEARCH_RADIUS_METERS, search_nearby_places, search_place_by_query, stream_tool_result
-  from .http_security import (
-    CORS_ALLOWED_HEADERS,
-    CORS_ALLOWED_METHODS,
-    LOCAL_ORIGIN_PATTERN,
-    enforce_flask_local_request,
-  )
-  from .ollama_catalog import (
-    CatalogCooldownError,
-    CatalogError,
-    CatalogValidationError,
-    fetch_model_tags,
-    is_valid_slug,
-    load_catalog,
-    refresh_catalog,
-  )
-  from .image_compression import compress_image
-  from .ocr import extract_image_text
-  from .reverse_image_search import SerpApiError, get_serpapi_account, search_image_with_serpapi
-  from .secrets_store import delete_secret, get_secrets_status, get_storage_backend_name, set_secret
-  from .system_info import normalize_system_info_request, stream_system_info
-  from .web_fetch import fetch_web_page
-  from .web_search import SearchProviderError, search_web
-else:
-  from background_jobs import JobRegistry
-  from cloud_account import CloudAccountError, get_cloud_balance, get_cloud_usage, resolve_ollama_api_key
-  from cloud_pricing import get_cloud_pricing
-  from code_execution import (
-    clear_installed_code_packages,
-    get_code_execution_status,
-    install_code_module,
-    is_sensitive_filename,
-    normalize_code_execution_request,
-    normalize_module_install_request,
-    normalize_sandbox_mode,
-    stream_code_execution,
-  )
-  from geo_tools import DEFAULT_SEARCH_RADIUS_METERS, search_nearby_places, search_place_by_query, stream_tool_result
-  from http_security import (
-    CORS_ALLOWED_HEADERS,
-    CORS_ALLOWED_METHODS,
-    LOCAL_ORIGIN_PATTERN,
-    enforce_flask_local_request,
-  )
-  from ollama_catalog import (
-    CatalogCooldownError,
-    CatalogError,
-    CatalogValidationError,
-    fetch_model_tags,
-    is_valid_slug,
-    load_catalog,
-    refresh_catalog,
-  )
-  from image_compression import compress_image
-  from ocr import extract_image_text
-  from reverse_image_search import SerpApiError, get_serpapi_account, search_image_with_serpapi
-  from secrets_store import delete_secret, get_secrets_status, get_storage_backend_name, set_secret
-  from system_info import normalize_system_info_request, stream_system_info
-  from web_fetch import fetch_web_page
-  from web_search import SearchProviderError, search_web
-
-if __package__:
-  from .files.inspector import inspect_file
-  from .files.media import extract_video_frames, transcribe_media
-  from .files.readers import read_document
-  from .files.routes import register_files_routes
-  from .files.search import search_documents
-  from .files.tabular import query_tabular_data
-  from .image_gen.routes import register_image_gen_routes
-  from .pdf_gen.routes import register_pdf_routes
-  from .searxng.routes import register_searxng_routes
-  from .upscaler.routes import register_upscaler_routes
-else:
-  from files.inspector import inspect_file
-  from files.media import extract_video_frames, transcribe_media
-  from files.readers import read_document
-  from files.routes import register_files_routes
-  from files.search import search_documents
-  from files.tabular import query_tabular_data
-  from image_gen.routes import register_image_gen_routes
-  from pdf_gen.routes import register_pdf_routes
-  from searxng.routes import register_searxng_routes
-  from upscaler.routes import register_upscaler_routes
+from backend.background_jobs import JobRegistry
+from backend.cloud_account import CloudAccountError, get_cloud_balance, get_cloud_usage, resolve_ollama_api_key
+from backend.cloud_pricing import get_cloud_pricing
+from backend.code_execution import (
+  clear_installed_code_packages,
+  get_code_execution_status,
+  install_code_module,
+  is_sensitive_filename,
+  normalize_code_execution_request,
+  normalize_module_install_request,
+  normalize_sandbox_mode,
+  stream_code_execution,
+)
+from backend.files.inspector import inspect_file
+from backend.files.media import extract_video_frames, transcribe_media
+from backend.files.readers import read_document
+from backend.files.routes import register_files_routes
+from backend.files.search import search_documents
+from backend.files.tabular import query_tabular_data
+from backend.geo_tools import DEFAULT_SEARCH_RADIUS_METERS, search_nearby_places, search_place_by_query, stream_tool_result
+from backend.http_security import (
+  CORS_ALLOWED_HEADERS,
+  CORS_ALLOWED_METHODS,
+  LOCAL_ORIGIN_PATTERN,
+  enforce_flask_local_request,
+)
+from backend.image_compression import compress_image
+from backend.image_gen.routes import register_image_gen_routes
+from backend.ocr import extract_image_text
+from backend.ollama_catalog import (
+  CatalogCooldownError,
+  CatalogError,
+  CatalogValidationError,
+  fetch_model_tags,
+  is_valid_slug,
+  load_catalog,
+  refresh_catalog,
+)
+from backend.pdf_gen.routes import register_pdf_routes
+from backend.reverse_image_search import SerpApiError, get_serpapi_account, search_image_with_serpapi
+from backend.searxng.routes import register_searxng_routes
+from backend.secrets_store import delete_secret, get_secrets_status, get_storage_backend_name, set_secret
+from backend.system_info import normalize_system_info_request, stream_system_info
+from backend.upscaler.routes import register_upscaler_routes
+from backend.web_fetch import fetch_web_page
+from backend.web_search import SearchProviderError, search_web
 
 # TODO: Decide between Fask and FastAPI, or maybe another one.
 
@@ -236,10 +185,7 @@ def execute_code_route():
   if isinstance(raw_files, list) and len(raw_files) > 5:
     return jsonify({"error": "At most 5 files can be mounted per execution."}), 400
   if raw_files:
-    if __package__:
-      from .files import storage as file_storage
-    else:
-      from files import storage as file_storage
+    from backend.files import storage as file_storage
     for item in raw_files:
       file_ref = item if isinstance(item, str) else (item.get("file_id") if isinstance(item, dict) else None)
       orig_name = "" if isinstance(item, str) else str(item.get("original_name") or "")
@@ -1160,10 +1106,7 @@ def _get_allowed_explorer_roots() -> list[Path]:
     _PROJECT_ROOT / "uploads",
   ]
   try:
-    if __package__:
-      from .image_gen.storage import get_all_generated_images_dirs, get_models_dir as get_image_gen_models_dir
-    else:
-      from image_gen.storage import get_all_generated_images_dirs, get_models_dir as get_image_gen_models_dir
+    from backend.image_gen.storage import get_all_generated_images_dirs, get_models_dir as get_image_gen_models_dir
     candidates.extend(get_all_generated_images_dirs())
     candidates.append(get_image_gen_models_dir())
   except Exception:

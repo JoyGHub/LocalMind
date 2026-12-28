@@ -2,19 +2,9 @@ import json
 import threading
 from flask import Blueprint, Response, jsonify
 
-if __package__ and "." in __package__:
-    from ..background_jobs import ConflictError, JobRegistry
-    from ..http_security import enforce_flask_local_request
-    from . import installer, process_manager
-elif __package__:
-    from background_jobs import ConflictError, JobRegistry
-    from http_security import enforce_flask_local_request
-    from . import installer, process_manager
-else:
-    from background_jobs import ConflictError, JobRegistry
-    from http_security import enforce_flask_local_request
-    import installer
-    import process_manager
+from backend.background_jobs import ConflictError, JobRegistry
+from backend.http_security import enforce_flask_local_request
+from backend.searxng import installer, process_manager
 
 
 searxng_blueprint = Blueprint("searxng", __name__, url_prefix="/api/searxng")

@@ -5,7 +5,6 @@ import { settingsService, settingsState } from '../../../services/settings.servi
 import { TtsService } from '../../../services/tts.service';
 import { LocalMindSettings, TtsVoice, TtsVoiceDownloadProgress } from '../../../types/interfaces';
 
-const FALLBACK_BUILT_IN_VOICE = 'en_US-hfc_female-medium';
 const DEFAULT_PREVIEW_TEXT = 'Hello! This is a short voice preview in English.';
 
 const PREVIEW_TEXT_BY_LANGUAGE: Record<string, string> = {
@@ -43,7 +42,6 @@ function getPreviewTextForVoice(voice: TtsVoice): string {
 export class LocalMindSettingsTts {
   @State() formValues: Partial<LocalMindSettings> = {};
   @State() voices: TtsVoice[] = [];
-  @State() builtInVoiceId: string = FALLBACK_BUILT_IN_VOICE;
   @State() voicesDir = 'models/tts';
   @State() selectedLanguage = 'all';
   @State() loading = false;
@@ -69,7 +67,7 @@ export class LocalMindSettingsTts {
   }
 
   private boundHandleVoiceChange: EventListener = event => {
-    const selectedVoiceId = (event.target as HTMLSelectElement | null)?.value || this.builtInVoiceId;
+    const selectedVoiceId = (event.target as HTMLSelectElement | null)?.value || this.installedVoices[0]?.id || '';
     this.setDefaultVoice(selectedVoiceId);
   };
 
@@ -147,7 +145,7 @@ export class LocalMindSettingsTts {
     if (candidate && this.installedVoices.some(voice => voice.id === candidate)) {
       return candidate;
     }
-    return this.builtInVoiceId;
+    return this.installedVoices[0]?.id || '';
   }
 
   private getVoiceLanguageKey(voice: TtsVoice): string {
@@ -196,7 +194,6 @@ export class LocalMindSettingsTts {
       const response = await TtsService.getVoices();
       if (this.isDisconnected || requestId !== this.loadRequestId) return;
       this.voices = response.voices;
-      this.builtInVoiceId = response.builtInVoiceId || FALLBACK_BUILT_IN_VOICE;
       this.voicesDir = response.voicesDir || 'models/tts';
       backgroundTasksService.reconcileTts(response.activeDownloads, response.voices);
       if (this.selectedLanguage !== 'all' && !this.voices.some(voice => this.getVoiceLanguageKey(voice) === this.selectedLanguage)) {
@@ -215,18 +212,24 @@ export class LocalMindSettingsTts {
   }
 
   ensureDefaultVoice() {
-    if (this.installedVoices.length === 0) return;
+    if (this.voices.length === 0) return;
+    if (this.installedVoices.length === 0) {
+      if (settingsState.defaultTtsVoice) {
+        settingsService.updateSetting('defaultTtsVoice', '');
+      }
+      return;
+    }
     const savedVoice = settingsState.defaultTtsVoice;
     const hasSavedVoice = this.installedVoices.some(voice => voice.id === savedVoice);
     if (!hasSavedVoice) {
-      settingsService.updateSetting('defaultTtsVoice', this.builtInVoiceId);
+      settingsService.updateSetting('defaultTtsVoice', this.installedVoices[0].id);
     }
   }
 
   syncFormValues() {
     this.formValues = {
       ...this.formValues,
-      defaultTtsVoice: settingsState.defaultTtsVoice || this.builtInVoiceId,
+      defaultTtsVoice: settingsState.defaultTtsVoice || this.installedVoices[0]?.id || '',
     };
   }
 
@@ -262,7 +265,7 @@ export class LocalMindSettingsTts {
   }
 
   async deleteVoice(voice: TtsVoice) {
-    if (voice.builtIn || this.deletingVoiceId) {
+    if (this.deletingVoiceId) {
       return;
     }
 
@@ -279,7 +282,8 @@ export class LocalMindSettingsTts {
       if (this.isDisconnected) return;
       const wasDefault = this.activeDefaultVoice === voice.id;
       if (wasDefault) {
-        this.setDefaultVoice(this.builtInVoiceId);
+        const nextVoice = this.installedVoices.find(v => v.id !== voice.id)?.id || '';
+        this.setDefaultVoice(nextVoice);
       }
       await this.loadVoices();
       Alert.success(`${voice.name} deleted.`);
@@ -318,6 +322,7 @@ export class LocalMindSettingsTts {
   }
 
   private renderResetDefaultVoiceButton() {
+    const firstInstalledId = this.installedVoices[0]?.id || '';
     return (
       <div class="reset-btn-slot">
         <sl-tooltip content="Reset to Default" placement="bottom">
@@ -325,8 +330,9 @@ export class LocalMindSettingsTts {
             name="arrow-counterclockwise"
             label="Reset to Default"
             class="reset-default-btn"
+            disabled={!firstInstalledId}
             onClick={(event: MouseEvent) => {
-              this.setDefaultVoice(this.builtInVoiceId);
+              this.setDefaultVoice(firstInstalledId);
               (event.currentTarget as HTMLElement | null)?.blur?.();
             }}
           ></sl-icon-button>
@@ -350,7 +356,6 @@ export class LocalMindSettingsTts {
             <div class="voice-name-row">
               <span class="voice-name">{voice.name}</span>
               {isDefault && <span class="voice-pill voice-pill-accent">Default</span>}
-              {voice.builtIn && <span class="voice-pill">Built-in</span>}
             </div>
             {subtitle && <div class="voice-subtitle">{subtitle}</div>}
           </div>
@@ -404,17 +409,15 @@ export class LocalMindSettingsTts {
                     ></sl-icon-button>
                   </sl-tooltip>
                 )}
-                {!voice.builtIn && (
-                  <sl-tooltip content="Delete" placement="bottom">
-                    <sl-icon-button
-                      class="voice-action-btn delete-voice-btn"
-                      name="trash"
-                      label={`Delete ${voice.name}`}
-                      disabled={isDeleting}
-                      onClick={() => void this.deleteVoice(voice)}
-                    ></sl-icon-button>
-                  </sl-tooltip>
-                )}
+                <sl-tooltip content="Delete" placement="bottom">
+                  <sl-icon-button
+                    class="voice-action-btn delete-voice-btn"
+                    name="trash"
+                    label={`Delete ${voice.name}`}
+                    disabled={isDeleting}
+                    onClick={() => void this.deleteVoice(voice)}
+                  ></sl-icon-button>
+                </sl-tooltip>
               </div>
             ) : (
               <sl-tooltip content={isDownloading ? 'Installing…' : 'Install'} placement="bottom">

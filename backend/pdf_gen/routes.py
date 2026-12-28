@@ -2,18 +2,9 @@ from __future__ import annotations
 
 from flask import Blueprint, Flask, jsonify, request
 
-if __package__ and "." in __package__:
-    from ..http_security import enforce_flask_local_request
-    from .browser import get_pdf_browser_status
-    from .renderer import PdfGenerationError, generate_pdf
-elif __package__:
-    from http_security import enforce_flask_local_request
-    from .browser import get_pdf_browser_status
-    from .renderer import PdfGenerationError, generate_pdf
-else:
-    from http_security import enforce_flask_local_request
-    from browser import get_pdf_browser_status
-    from renderer import PdfGenerationError, generate_pdf
+from backend.http_security import enforce_flask_local_request
+from backend.pdf_gen.browser import get_pdf_browser_status
+from backend.pdf_gen.renderer import PdfGenerationError, generate_pdf
 
 
 pdf_blueprint = Blueprint("pdf", __name__, url_prefix="/api/pdf")

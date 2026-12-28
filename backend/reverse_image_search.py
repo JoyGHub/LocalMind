@@ -9,12 +9,8 @@ from urllib.parse import urlsplit
 import httpx
 from PIL import Image, ImageOps
 
-if __package__:
-    from .secrets_store import get_secret
-    from .upscaler import runner as upscaler_runner
-else:
-    from secrets_store import get_secret
-    from upscaler import runner as upscaler_runner
+from backend.secrets_store import get_secret
+from backend.upscaler import runner as upscaler_runner
 
 # Prevent httpx/httpcore from logging query strings containing api_key.
 logging.getLogger("httpx").setLevel(logging.WARNING)

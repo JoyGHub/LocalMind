@@ -3,10 +3,7 @@ from __future__ import annotations
 import re
 from typing import Any, Dict, List
 
-if __package__ and "." in __package__:
-    from . import readers, storage
-else:
-    from files import readers, storage
+from backend.files import readers, storage
 
 
 DEFAULT_MAX_RESULTS = 20

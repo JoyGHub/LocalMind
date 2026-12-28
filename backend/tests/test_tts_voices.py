@@ -17,20 +17,16 @@ def _run_coro_sync(coro):
 
 
 class TestTtsVoices(unittest.TestCase):
-    def test_built_in_voice_detected_and_marked_installed(self) -> None:
-        built_in_id = catalog.get_built_in_voice_id()
-        self.assertEqual(built_in_id, "en_US-hfc_female-medium")
-
+    def test_catalog_voices_uninstalled_by_default(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             tmp_dir = Path(tmp)
             with patch.object(catalog, "MODELS_DIR", tmp_dir):
                 entries = catalog.catalog_with_disk_status()
-                built_in = next(e for e in entries if e["id"] == built_in_id)
-                self.assertTrue(built_in["builtIn"])
-                self.assertTrue(built_in["installed"])
+                hfc = next(e for e in entries if e["id"] == "en_US-hfc_female-medium")
+                self.assertFalse(hfc["installed"])
+                self.assertNotIn("builtIn", hfc)
 
                 amy = next(e for e in entries if e["id"] == "en_US-amy-medium")
-                self.assertFalse(amy["builtIn"])
                 self.assertFalse(amy["installed"])
 
     def test_custom_and_installed_voices_detected_on_disk(self) -> None:
@@ -48,15 +44,19 @@ class TestTtsVoices(unittest.TestCase):
                 by_id = {e["id"]: e for e in entries}
 
                 self.assertTrue(by_id["en_US-amy-medium"]["installed"])
-                self.assertFalse(by_id["en_US-amy-medium"]["builtIn"])
                 self.assertFalse(by_id["en_US-ryan-medium"]["installed"])
                 self.assertIn("my_custom_voice", by_id)
                 self.assertTrue(by_id["my_custom_voice"]["installed"])
-                self.assertFalse(by_id["my_custom_voice"]["builtIn"])
 
-    def test_resolve_voice_model_path_and_fallback(self) -> None:
+    def test_resolve_voice_model_path_fallback_and_empty_error(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             tmp_dir = Path(tmp)
+            with patch.object(catalog, "MODELS_DIR", tmp_dir):
+                with self.assertRaises(ValueError):
+                    catalog.resolve_voice_model_path(None)
+                with self.assertRaises(ValueError):
+                    catalog.resolve_voice_model_path("en_US-hfc_female-medium")
+
             amy_onnx = tmp_dir / "en_US-amy-medium.onnx"
             amy_onnx.write_bytes(b"onnx-data")
             (tmp_dir / "en_US-amy-medium.onnx.json").write_bytes(b"{}")
@@ -67,11 +67,12 @@ class TestTtsVoices(unittest.TestCase):
                 self.assertEqual(resolved_path, amy_onnx)
 
                 fallback_id, fallback_path = catalog.resolve_voice_model_path("nonexistent-voice")
-                self.assertEqual(fallback_id, "en_US-hfc_female-medium")
-                self.assertTrue(fallback_path.is_file())
+                self.assertEqual(fallback_id, "en_US-amy-medium")
+                self.assertEqual(fallback_path, amy_onnx)
 
-                default_id, _ = catalog.resolve_voice_model_path(None)
-                self.assertEqual(default_id, "en_US-hfc_female-medium")
+                default_id, default_path = catalog.resolve_voice_model_path(None)
+                self.assertEqual(default_id, "en_US-amy-medium")
+                self.assertEqual(default_path, amy_onnx)
 
     def test_piper_voice_cache_and_delete_eviction(self) -> None:
         voice_manager._voice_cache.clear()
@@ -97,16 +98,27 @@ class TestTtsVoices(unittest.TestCase):
                 self.assertFalse(json_file.exists())
                 self.assertNotIn("en_US-amy-medium", voice_manager._voice_cache)
 
-    def test_delete_built_in_voice_rejected(self) -> None:
-        with self.assertRaises(HTTPException) as ctx:
-            _run_coro_sync(routes.delete_tts_voice("en_US-hfc_female-medium"))
-        self.assertEqual(ctx.exception.status_code, 400)
+    def test_hfc_female_voice_can_be_deleted_when_installed(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_dir = Path(tmp)
+            (tmp_dir / "en_US-hfc_female-medium.onnx").write_bytes(b"onnx")
+            (tmp_dir / "en_US-hfc_female-medium.onnx.json").write_bytes(b"{}")
+            with patch.object(voice_manager, "MODELS_DIR", tmp_dir):
+                res = _run_coro_sync(routes.delete_tts_voice("en_US-hfc_female-medium"))
+                self.assertTrue(res["deleted"])
+                self.assertEqual(res["voiceId"], "en_US-hfc_female-medium")
+
+            with patch.object(voice_manager, "MODELS_DIR", tmp_dir):
+                with self.assertRaises(HTTPException) as ctx:
+                    _run_coro_sync(routes.delete_tts_voice("en_US-hfc_female-medium"))
+                self.assertEqual(ctx.exception.status_code, 404)
 
     def test_catalog_excludes_missing_ro_irina_and_includes_real_irina(self) -> None:
         ids = {voice["id"] for voice in catalog.CATALOG_VOICES}
         self.assertNotIn("ro_RO-irina-medium", ids)
         self.assertIn("ru_RU-irina-medium", ids)
         self.assertIn("ro_RO-mihai-medium", ids)
+        self.assertIn("en_US-hfc_female-medium", ids)
         self.assertGreaterEqual(len(catalog.CATALOG_VOICES), 40)
         self.assertEqual(len(ids), len(catalog.CATALOG_VOICES))
 
@@ -117,9 +129,8 @@ class TestTtsVoices(unittest.TestCase):
                  patch.object(voice_manager, "MODELS_DIR", tmp_dir):
                 for bad_id in ["D:evil", "C:foo", "a:b", "../escape", "..", ".", "foo/bar", "foo\\bar", "voice*glob"]:
                     with self.subTest(bad_id=bad_id):
-                        resolved_id, resolved_path = catalog.resolve_voice_model_path(bad_id)
-                        self.assertEqual(resolved_id, catalog.get_built_in_voice_id())
-                        self.assertEqual(resolved_path.resolve().parent, catalog.DEFAULT_MODEL_DIR.resolve())
+                        with self.assertRaises(ValueError):
+                            catalog.resolve_voice_model_path(bad_id)
                         with self.assertRaises(ValueError):
                             voice_manager.delete_voice(bad_id)
 

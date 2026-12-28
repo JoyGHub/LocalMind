@@ -6,12 +6,8 @@ import shutil
 from pathlib import Path
 from typing import Dict, Iterable, List, Optional, Tuple
 
-if __package__ and "." in __package__:
-    from ..archive_utils import get_catalog_file_sha256, normalize_sha256, open_safe_url, validate_download_url
-    from ..background_jobs import BackgroundJob, FileLockPool, JobRegistry
-else:
-    from archive_utils import get_catalog_file_sha256, normalize_sha256, open_safe_url, validate_download_url
-    from background_jobs import BackgroundJob, FileLockPool, JobRegistry
+from backend.archive_utils import get_catalog_file_sha256, normalize_sha256, open_safe_url, validate_download_url
+from backend.background_jobs import BackgroundJob, FileLockPool, JobRegistry
 
 _FILE_LOCKS = FileLockPool()
 _MODEL_DOWNLOAD_JOBS = JobRegistry()
@@ -185,10 +181,7 @@ def get_all_generated_images_dirs() -> List[Path]:
     dirs: List[Path] = [_active_generated_images_dir()]
     if GENERATED_IMAGES_DIR == DEFAULT_GENERATED_IMAGES_DIR:
         try:
-            if __package__:
-                from ..image_gen.storage import get_all_generated_images_dirs as get_image_gen_dirs
-            else:
-                from image_gen.storage import get_all_generated_images_dirs as get_image_gen_dirs
+            from backend.image_gen.storage import get_all_generated_images_dirs as get_image_gen_dirs
             for candidate in get_image_gen_dirs():
                 if candidate not in dirs:
                     dirs.append(candidate)

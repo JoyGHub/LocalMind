@@ -32,39 +32,13 @@ Ollama must be running for local model discovery and chat inference. `npm run st
 | `npm run test.watch`          | Run Stencil spec and E2E tests in watch mode                 |
 | `npx.cmd stencil test --spec` | Frontend unit/spec tests when PowerShell blocks npm scripts  |
 
-Backend test modules (`node scripts/run-python.mjs -m unittest <module>`):
+Backend tests live in `backend/tests/` and can be run all at once with:
 
 ```text
-backend.test_archive_utils
-backend.test_cloud_account
-backend.test_cloud_pricing
-backend.test_code_execution
-backend.test_file_analysis
-backend.test_files
-backend.test_geo_tools
-backend.test_http_security
-backend.test_image_compression
-backend.test_image_gen
-backend.test_inspect_file
-backend.test_llm_api_catalog
-backend.test_llm_api_cloud
-backend.test_llm_api_status
-backend.test_media
-backend.test_ocr
-backend.test_ollama_catalog
-backend.test_open_explorer
-backend.test_pdf_gen
-backend.test_resource_limits
-backend.test_reverse_image_search
-backend.test_searxng
-backend.test_secrets_and_redaction
-backend.test_system_info
-backend.test_tts_voices
-backend.test_upscaler
-backend.test_web_fetch
-backend.test_web_search
-backend.test_whisper_stt
+node scripts/run-python.mjs -m unittest discover -s backend/tests
 ```
+
+Or run an individual test module with `node scripts/run-python.mjs -m unittest backend.tests.<module>` (e.g. `backend.tests.test_tts_voices`).
 
 Environment and secrets:
 

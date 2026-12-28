@@ -26,15 +26,6 @@ from urllib.request import Request, urlopen
 
 logger = logging.getLogger(__name__)
 
-# Dual-import convention: preserve compatibility both as package module and script.
-if __package__:
-  _PACKAGE_MODE = True
-else:
-  _PACKAGE_MODE = False
-  _BACKEND_DIR = str(Path(__file__).resolve().parent)
-  if _BACKEND_DIR not in sys.path:
-    sys.path.insert(0, _BACKEND_DIR)
-
 SCHEMA_VERSION = 1
 
 OLLAMA_BASE_URL = "https://ollama.com"

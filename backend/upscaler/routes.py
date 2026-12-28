@@ -7,17 +7,8 @@ from typing import List
 from urllib.parse import urlsplit
 from flask import Blueprint, Response, jsonify, request, send_from_directory
 
-if __package__ and "." in __package__:
-    from ..http_security import enforce_flask_local_request
-    from . import catalog, installer, runner
-elif __package__:
-    from http_security import enforce_flask_local_request
-    from . import catalog, installer, runner
-else:
-    from http_security import enforce_flask_local_request
-    import catalog
-    import installer
-    import runner
+from backend.http_security import enforce_flask_local_request
+from backend.upscaler import catalog, installer, runner
 
 
 upscaler_blueprint = Blueprint("upscaler", __name__, url_prefix="/api/upscale")
