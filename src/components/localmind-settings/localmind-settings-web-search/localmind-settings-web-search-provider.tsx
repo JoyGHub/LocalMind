@@ -1,6 +1,7 @@
 import { Component, h, Listen, State } from '@stencil/core';
 import { WEB_SEARCH_PROVIDERS } from '../../../constants/web-search';
 import { Alert } from '../../../services/alert.service';
+import { backgroundTasksService, backgroundTasksState } from '../../../services/background-tasks.service';
 import { getWebSearchSecretKey, secretsService, secretsState } from '../../../services/secrets.service';
 import { searxngService } from '../../../services/searxng.service';
 import { settingsService, settingsState } from '../../../services/settings.service';
@@ -37,12 +38,44 @@ export class LocalMindSettingsWebSearchProvider {
     installedAt: null,
     installState: { ...IDLE_SEARXNG_PROGRESS },
   };
-  @State() searxngProgress: SearxngInstallProgress = { ...IDLE_SEARXNG_PROGRESS };
-  @State() searxngOperation: 'install' | 'start' | 'stop' | 'restart' | 'uninstall' | null = null;
-  @State() searxngError = '';
+  @State() localSearxngOperation: 'start' | 'stop' | 'restart' | 'uninstall' | null = null;
+  @State() localSearxngError = '';
   @State() searxngStatusError = '';
-  @State() failedSearxngAction: 'install' | 'start' = 'install';
+  @State() localFailedSearxngAction: 'install' | 'start' = 'install';
   @State() searxngStatusLoading = true;
+  @State() private taskTick = 0;
+
+  private isDisconnected = false;
+  private statusRequestId = 0;
+  private unsubscribeTaskUpdates?: () => void;
+  private unsubscribeTaskDone?: () => void;
+
+  private get searxngOperation(): 'install' | 'start' | 'stop' | 'restart' | 'uninstall' | null {
+    return backgroundTasksState.searxngOperation || this.localSearxngOperation;
+  }
+
+  private get searxngProgress(): SearxngInstallProgress {
+    return backgroundTasksState.searxngInstallProgress || IDLE_SEARXNG_PROGRESS;
+  }
+
+  private get searxngError(): string {
+    return this.localSearxngError || backgroundTasksState.searxngError;
+  }
+
+  private set searxngError(value: string) {
+    this.localSearxngError = value;
+    if (!value) {
+      backgroundTasksState.searxngError = '';
+    }
+  }
+
+  private get failedSearxngAction(): 'install' | 'start' {
+    return this.localSearxngError ? this.localFailedSearxngAction : backgroundTasksState.searxngFailedAction;
+  }
+
+  private set failedSearxngAction(value: 'install' | 'start') {
+    this.localFailedSearxngAction = value;
+  }
 
   private providerSelectEl?: HTMLElement & { value?: string };
   private apiKeyInputEl?: HTMLElement & { value?: string };
@@ -52,6 +85,19 @@ export class LocalMindSettingsWebSearchProvider {
   private boundHandleEndpointInput: EventListener = event => this.handleEndpointInput(event);
 
   componentWillLoad() {
+    this.isDisconnected = false;
+    this.unsubscribeTaskUpdates = backgroundTasksService.subscribe('searxng', () => {
+      if (!this.isDisconnected) {
+        this.taskTick = (this.taskTick + 1) % 1_000_000;
+      }
+    });
+    this.unsubscribeTaskDone = backgroundTasksService.onCompleted('searxng', () => {
+      if (!this.isDisconnected) {
+        this.searxngEndpoint = settingsState.webSearchSearxngEndpoint;
+        if (this.endpointInputEl) this.endpointInputEl.value = this.searxngEndpoint;
+        void this.refreshSearxngStatus();
+      }
+    });
     void this.refreshSearxngStatus();
     void secretsService.loadStatus();
   }
@@ -80,6 +126,12 @@ export class LocalMindSettingsWebSearchProvider {
   }
 
   disconnectedCallback() {
+    this.isDisconnected = true;
+    this.statusRequestId++;
+    this.unsubscribeTaskUpdates?.();
+    this.unsubscribeTaskUpdates = undefined;
+    this.unsubscribeTaskDone?.();
+    this.unsubscribeTaskDone = undefined;
     this.bindElementEvents(this.providerSelectEl, undefined, [['sl-change', this.boundHandleProviderChange]]);
     this.bindElementEvents(this.apiKeyInputEl, undefined, [
       ['sl-input', this.boundHandleApiKeyInput],
@@ -119,13 +171,20 @@ export class LocalMindSettingsWebSearchProvider {
   }
 
   async refreshSearxngStatus() {
+    const requestId = ++this.statusRequestId;
     try {
-      this.searxngStatus = await searxngService.getStatus();
+      const status = await searxngService.getStatus();
+      if (this.isDisconnected || requestId !== this.statusRequestId) return;
+      this.searxngStatus = status;
       this.searxngStatusError = '';
+      backgroundTasksService.reconcileSearxng(status);
     } catch (error) {
+      if (this.isDisconnected || requestId !== this.statusRequestId) return;
       this.searxngStatusError = error instanceof Error ? error.message : String(error);
     } finally {
-      this.searxngStatusLoading = false;
+      if (!this.isDisconnected && requestId === this.statusRequestId) {
+        this.searxngStatusLoading = false;
+      }
     }
   }
 
@@ -146,36 +205,21 @@ export class LocalMindSettingsWebSearchProvider {
 
   async installSearxng() {
     if (this.isSearxngBusy) return;
-    this.searxngOperation = 'install';
-    this.failedSearxngAction = 'install';
     this.searxngError = '';
     this.searxngStatusError = '';
-    this.searxngProgress = { ...IDLE_SEARXNG_PROGRESS, status: 'installing', stage: 'cloning', message: 'Preparing the SearXNG repository...' };
     try {
-      this.searxngStatus = await searxngService.install(progress => {
-        this.searxngProgress = progress;
-      });
+      const status = await backgroundTasksService.installSearxng();
+      if (this.isDisconnected) return;
+      this.searxngStatus = status;
       this.setLocalEndpoint();
-      Alert.success('Local SearXNG is installed and running.');
-    } catch (error) {
-      this.searxngError = error instanceof Error ? error.message : String(error);
-      this.searxngProgress = {
-        status: 'error',
-        stage: 'error',
-        percent: 100,
-        message: this.searxngError,
-        error: this.searxngError,
-      };
-      Alert.error(`SearXNG installation failed: ${this.searxngError}`);
-    } finally {
-      this.searxngOperation = null;
-      await this.refreshSearxngStatus();
+    } catch {
+      // Error state and alert are handled by backgroundTasksService.
     }
   }
 
   async startSearxng() {
     if (this.isSearxngBusy) return;
-    this.searxngOperation = 'start';
+    this.localSearxngOperation = 'start';
     this.failedSearxngAction = 'start';
     this.searxngError = '';
     this.searxngStatusError = '';
@@ -186,14 +230,14 @@ export class LocalMindSettingsWebSearchProvider {
       this.searxngError = error instanceof Error ? error.message : String(error);
       Alert.error(`Could not start SearXNG: ${this.searxngError}`);
     } finally {
-      this.searxngOperation = null;
+      this.localSearxngOperation = null;
       await this.refreshSearxngStatus();
     }
   }
 
   async stopSearxng() {
     if (this.isSearxngBusy) return;
-    this.searxngOperation = 'stop';
+    this.localSearxngOperation = 'stop';
     this.searxngError = '';
     this.searxngStatusError = '';
     try {
@@ -203,14 +247,14 @@ export class LocalMindSettingsWebSearchProvider {
       this.searxngError = error instanceof Error ? error.message : String(error);
       Alert.error(`Could not stop SearXNG: ${this.searxngError}`);
     } finally {
-      this.searxngOperation = null;
+      this.localSearxngOperation = null;
       await this.refreshSearxngStatus();
     }
   }
 
   async restartSearxng() {
     if (this.isSearxngBusy) return;
-    this.searxngOperation = 'restart';
+    this.localSearxngOperation = 'restart';
     this.failedSearxngAction = 'start';
     this.searxngError = '';
     this.searxngStatusError = '';
@@ -222,14 +266,14 @@ export class LocalMindSettingsWebSearchProvider {
       this.searxngError = error instanceof Error ? error.message : String(error);
       Alert.error(`Could not restart SearXNG: ${this.searxngError}`);
     } finally {
-      this.searxngOperation = null;
+      this.localSearxngOperation = null;
       await this.refreshSearxngStatus();
     }
   }
 
   async uninstallSearxng() {
     if (this.isSearxngBusy) return;
-    this.searxngOperation = 'uninstall';
+    this.localSearxngOperation = 'uninstall';
     this.searxngError = '';
     this.searxngStatusError = '';
     try {
@@ -252,7 +296,7 @@ export class LocalMindSettingsWebSearchProvider {
       this.searxngError = error instanceof Error ? error.message : String(error);
       Alert.error(`Could not uninstall SearXNG: ${this.searxngError}`);
     } finally {
-      this.searxngOperation = null;
+      this.localSearxngOperation = null;
       await this.refreshSearxngStatus();
     }
   }

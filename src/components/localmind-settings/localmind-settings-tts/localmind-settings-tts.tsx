@@ -1,5 +1,6 @@
 import { Component, h, Method, State } from '@stencil/core';
 import { Alert } from '../../../services/alert.service';
+import { backgroundTasksService, backgroundTasksState } from '../../../services/background-tasks.service';
 import { settingsService, settingsState } from '../../../services/settings.service';
 import { TtsService } from '../../../services/tts.service';
 import { LocalMindSettings, TtsVoice, TtsVoiceDownloadProgress } from '../../../types/interfaces';
@@ -47,11 +48,11 @@ export class LocalMindSettingsTts {
   @State() selectedLanguage = 'all';
   @State() loading = false;
   @State() backendError = '';
-  @State() downloadingVoices: Record<string, TtsVoiceDownloadProgress> = {};
   @State() deletingVoiceId: string | null = null;
   @State() previewingVoiceId: string | null = null;
   @State() previewGenerating = false;
   @State() previewPlaying = false;
+  @State() private taskTick = 0;
 
   private ttsSelectEl?: HTMLElement & { value?: string };
   private languageFilterEl?: HTMLElement & { value?: string };
@@ -60,6 +61,12 @@ export class LocalMindSettingsTts {
   private isDisconnected = false;
   private isStartingPreview = false;
   private loadRequestId = 0;
+  private unsubscribeTaskUpdates?: () => void;
+  private unsubscribeTaskDone?: () => void;
+
+  private get downloadingVoices(): Record<string, TtsVoiceDownloadProgress> {
+    return backgroundTasksState.ttsDownloads;
+  }
 
   private boundHandleVoiceChange: EventListener = event => {
     const selectedVoiceId = (event.target as HTMLSelectElement | null)?.value || this.builtInVoiceId;
@@ -85,6 +92,16 @@ export class LocalMindSettingsTts {
 
   componentWillLoad() {
     this.isDisconnected = false;
+    this.unsubscribeTaskUpdates = backgroundTasksService.subscribe('tts', () => {
+      if (!this.isDisconnected) {
+        this.taskTick = (this.taskTick + 1) % 1_000_000;
+      }
+    });
+    this.unsubscribeTaskDone = backgroundTasksService.onCompleted('tts', () => {
+      if (!this.isDisconnected) {
+        void this.loadVoices();
+      }
+    });
     this.previousTtsStateChange = TtsService.onStateChange;
     this.boundTtsStateHandler = ttsState => {
       this.previousTtsStateChange?.(ttsState);
@@ -105,6 +122,10 @@ export class LocalMindSettingsTts {
   disconnectedCallback() {
     this.isDisconnected = true;
     this.loadRequestId++;
+    this.unsubscribeTaskUpdates?.();
+    this.unsubscribeTaskUpdates = undefined;
+    this.unsubscribeTaskDone?.();
+    this.unsubscribeTaskDone = undefined;
     this.bindElementEvents(this.ttsSelectEl, undefined, [['sl-change', this.boundHandleVoiceChange]]);
     this.bindElementEvents(this.languageFilterEl, undefined, [['sl-change', this.boundHandleLanguageFilterChange]]);
     if (this.previewingVoiceId) {
@@ -177,6 +198,7 @@ export class LocalMindSettingsTts {
       this.voices = response.voices;
       this.builtInVoiceId = response.builtInVoiceId || FALLBACK_BUILT_IN_VOICE;
       this.voicesDir = response.voicesDir || 'models/tts';
+      backgroundTasksService.reconcileTts(response.activeDownloads, response.voices);
       if (this.selectedLanguage !== 'all' && !this.voices.some(voice => this.getVoiceLanguageKey(voice) === this.selectedLanguage)) {
         this.selectedLanguage = 'all';
       }
@@ -276,51 +298,7 @@ export class LocalMindSettingsTts {
     if (this.downloadingVoices[voice.id]) {
       return;
     }
-
-    this.downloadingVoices = {
-      ...this.downloadingVoices,
-      [voice.id]: {
-        voiceId: voice.id,
-        stage: 'downloading',
-        fileIndex: 1,
-        totalFiles: 2,
-        fileName: `${voice.id}.onnx`,
-        percent: 0,
-        downloadedBytes: 0,
-        totalBytes: 0,
-        message: `Starting download for ${voice.name}…`,
-      },
-    };
-
-    try {
-      await TtsService.downloadVoice(voice.id, progress => {
-        if (this.isDisconnected) return;
-        this.downloadingVoices = {
-          ...this.downloadingVoices,
-          [voice.id]: progress,
-        };
-      });
-
-      if (this.isDisconnected) return;
-      const finalProgress = this.downloadingVoices[voice.id];
-      if (finalProgress?.stage === 'error') {
-        Alert.error(finalProgress.error || finalProgress.message || `Failed to install ${voice.name}.`);
-        return;
-      }
-
-      await this.loadVoices();
-      Alert.success(`${voice.name} installed successfully.`);
-    } catch (error) {
-      if (this.isDisconnected) return;
-      const message = error instanceof Error ? error.message : `Failed to install ${voice.name}.`;
-      Alert.error(message);
-    } finally {
-      if (!this.isDisconnected) {
-        const next = { ...this.downloadingVoices };
-        delete next[voice.id];
-        this.downloadingVoices = next;
-      }
-    }
+    await backgroundTasksService.downloadTtsVoice(voice);
   }
 
   @Method()

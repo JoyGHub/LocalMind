@@ -818,6 +818,7 @@ export interface TtsVoicesResponse {
   voices: TtsVoice[];
   builtInVoiceId: string;
   voicesDir?: string;
+  activeDownloads?: Record<string, TtsVoiceDownloadProgress>;
 }
 
 export interface TtsVoiceDownloadProgress {
@@ -837,6 +838,13 @@ export type TranscriptionDeviceType = 'auto' | 'cuda' | 'cpu';
 
 export type TranscriptionComputeType = 'auto' | 'int8_float16' | 'int8' | 'float16';
 
+export interface WhisperDownloadProgress {
+  modelId: string;
+  stage: 'downloading' | 'completed' | 'error';
+  message: string;
+  error?: string;
+}
+
 export interface WhisperStatus {
   backendOnline: boolean;
   activeModel: string;
@@ -845,6 +853,7 @@ export interface WhisperStatus {
   computeType: string | null;
   fallbackReason: string | null;
   isLoaded: boolean;
+  activeDownloads?: Record<string, WhisperDownloadProgress>;
 }
 
 export interface WhisperModelInfo {
@@ -858,6 +867,16 @@ export interface WhisperModelInfo {
   languages: string;
   recommended: boolean;
   installed: boolean;
+  downloading?: boolean;
+}
+
+export interface OllamaActivePull {
+  model: string;
+  status: string;
+  progress?: number;
+  completed?: number;
+  total?: number;
+  error?: string;
 }
 
 export interface TranscribeResult {
@@ -946,6 +965,8 @@ export interface ImageGenEngineStatus {
   repoUrl: string;
   storage?: ImageGenStorageStatus;
   installState: ImageGenInstallProgress;
+  moveState?: ImageGenMoveProgress | null;
+  activeDownloads?: Record<string, ImageGenModelDownloadProgress>;
 }
 
 export interface ImageGenModel {
@@ -970,6 +991,7 @@ export interface ImageGenModelsResponse {
   models: ImageGenModel[];
   modelsDir: string;
   installedCount: number;
+  activeDownloads?: Record<string, ImageGenModelDownloadProgress>;
 }
 
 export type ImageGenEditMode = 'auto' | 'img2img' | 'ref';
@@ -1061,6 +1083,7 @@ export interface UpscalerStatus {
   modelsDir?: string;
   gpus?: UpscalerGpuDevice[];
   installState: UpscalerInstallProgress;
+  activeDownloads?: Record<string, UpscalerModelDownloadProgress>;
 }
 
 export interface UpscalerModel {
@@ -1083,6 +1106,7 @@ export interface UpscalerModelsResponse {
   models: UpscalerModel[];
   modelsDir: string;
   installedCount: number;
+  activeDownloads?: Record<string, UpscalerModelDownloadProgress>;
 }
 
 export interface UpscalerModelDownloadProgress {

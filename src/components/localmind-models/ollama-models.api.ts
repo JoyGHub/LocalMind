@@ -4,6 +4,7 @@ interface PullProgress {
   status?: string;
   completed?: number;
   total?: number;
+  progress?: number;
   error?: string;
 }
 
@@ -24,10 +25,10 @@ function getResponseError(body: string, status: number): string {
   return `Request failed with status ${status}.`;
 }
 
-export async function installOllamaModel(modelName: string, onProgress: (progress: ModelInstallProgress) => void): Promise<void> {
-  const stream = await ollamaService.downloadModel(modelName);
-  if (!stream) throw new Error('Ollama did not provide an installation progress stream.');
-
+async function consumeOllamaPullStream(
+  stream: ReadableStream,
+  onProgress: (progress: ModelInstallProgress) => void,
+): Promise<void> {
   const reader = stream.getReader();
   const decoder = new TextDecoder('utf-8');
   let buffer = '';
@@ -61,6 +62,8 @@ export async function installOllamaModel(modelName: string, onProgress: (progres
     const completed = update.completed;
     if (typeof total === 'number' && Number.isFinite(total) && total > 0 && typeof completed === 'number' && Number.isFinite(completed)) {
       latestProgress = Math.min(100, Math.max(0, (completed / total) * 100));
+    } else if (typeof update.progress === 'number' && Number.isFinite(update.progress)) {
+      latestProgress = Math.min(100, Math.max(0, update.progress));
     }
     if (status.toLowerCase() === 'success') {
       latestProgress = 100;
@@ -87,6 +90,19 @@ export async function installOllamaModel(modelName: string, onProgress: (progres
   }
 
   if (!isSuccessful) throw new Error('The model download ended before Ollama reported success.');
+}
+
+export async function installOllamaModel(modelName: string, onProgress: (progress: ModelInstallProgress) => void): Promise<void> {
+  const stream = await ollamaService.downloadModel(modelName);
+  if (!stream) throw new Error('Ollama did not provide an installation progress stream.');
+  await consumeOllamaPullStream(stream, onProgress);
+}
+
+export async function attachOllamaModelPull(modelName: string, onProgress: (progress: ModelInstallProgress) => void): Promise<boolean> {
+  const stream = await ollamaService.attachPullStream(modelName);
+  if (!stream) return false;
+  await consumeOllamaPullStream(stream, onProgress);
+  return true;
 }
 
 export async function deleteOllamaModel(modelName: string): Promise<void> {

@@ -4,22 +4,45 @@ import os
 import re
 import shutil
 from pathlib import Path
-from typing import Dict, Iterable
+from typing import Dict, Iterable, Optional, Tuple
 
 if __package__ and "." in __package__:
     from ..archive_utils import get_catalog_file_sha256, normalize_sha256, open_safe_url, validate_download_url
+    from ..background_jobs import BackgroundJob, ConflictError, FileLockPool, JobRegistry
     from .catalog import CATALOG_MODELS, MODEL_EXTENSIONS, _active_models_dir
-    from .storage import _format_gb_label, _remove_empty_dirs, operation_guard, shared_operation
+    from .storage import (
+        _format_gb_label,
+        _remove_empty_dirs,
+        get_exclusive_operation,
+        operation_guard,
+        shared_operation,
+    )
 elif __package__:
     from archive_utils import get_catalog_file_sha256, normalize_sha256, open_safe_url, validate_download_url
+    from background_jobs import BackgroundJob, ConflictError, FileLockPool, JobRegistry
     from .catalog import CATALOG_MODELS, MODEL_EXTENSIONS, _active_models_dir
-    from .storage import _format_gb_label, _remove_empty_dirs, operation_guard, shared_operation
+    from .storage import (
+        _format_gb_label,
+        _remove_empty_dirs,
+        get_exclusive_operation,
+        operation_guard,
+        shared_operation,
+    )
 else:
     from archive_utils import get_catalog_file_sha256, normalize_sha256, open_safe_url, validate_download_url
+    from background_jobs import BackgroundJob, ConflictError, FileLockPool, JobRegistry
     from catalog import CATALOG_MODELS, MODEL_EXTENSIONS, _active_models_dir
-    from storage import _format_gb_label, _remove_empty_dirs, operation_guard, shared_operation
+    from storage import (
+        _format_gb_label,
+        _remove_empty_dirs,
+        get_exclusive_operation,
+        operation_guard,
+        shared_operation,
+    )
 
 SAFE_CUSTOM_MODEL_FILENAME_RE = re.compile(r"^[A-Za-z0-9._-]+$")
+_FILE_LOCKS = FileLockPool()
+_MODEL_DOWNLOAD_JOBS = JobRegistry()
 
 
 def find_catalog_model(model_id: str) -> Dict | None:
@@ -66,86 +89,137 @@ def download_model(model_id: str) -> Iterable[Dict]:
             target = target_dir / filename
             part = target.with_name(target.name + ".part")
 
-            if target.is_file() and target.stat().st_size > 0:
-                yield download_progress(
-                    model_id, "downloading", file_index, total_files, filename, 100,
-                    target.stat().st_size, target.stat().st_size,
-                    f"{filename} already downloaded",
-                )
-                continue
-
-            downloaded = 0
-            total_bytes = 0
-            try:
-                safe_url = validate_download_url(url)
-                raw_expected = artifact.get("sha256") or get_catalog_file_sha256(safe_url, filename)
-                expected_sha256 = normalize_sha256(raw_expected) if raw_expected else None
-                hasher = hashlib.sha256()
-                part.unlink(missing_ok=True)
-                with open_safe_url(safe_url, timeout=60) as response, part.open("wb") as handle:
-                    content_length = response.headers.get("Content-Length")
-                    if content_length:
-                        try:
-                            total_bytes = int(content_length)
-                        except ValueError:
-                            total_bytes = 0
-
-                    if total_bytes > 0:
-                        try:
-                            free_bytes = shutil.disk_usage(target_dir).free
-                            if free_bytes < total_bytes:
-                                raise RuntimeError(
-                                    f"Not enough free disk space in {models_dir} for {filename} "
-                                    f"(need {_format_gb_label(total_bytes)}, {_format_gb_label(free_bytes)} available)."
-                                )
-                        except OSError:
-                            pass
-
+            with _FILE_LOCKS.lock_path(target):
+                if target.is_file() and target.stat().st_size > 0:
                     yield download_progress(
-                        model_id, "downloading", file_index, total_files, filename, 0,
-                        0, total_bytes, f"Downloading {filename}",
+                        model_id, "downloading", file_index, total_files, filename, 100,
+                        target.stat().st_size, target.stat().st_size,
+                        f"{filename} already downloaded",
                     )
+                    continue
 
-                    while True:
-                        chunk = response.read(1024 * 1024)
-                        if not chunk:
-                            break
-                        handle.write(chunk)
-                        hasher.update(chunk)
-                        downloaded += len(chunk)
-                        percent = int((downloaded / total_bytes) * 100) if total_bytes else 0
+                downloaded = 0
+                total_bytes = 0
+                try:
+                    safe_url = validate_download_url(url)
+                    raw_expected = artifact.get("sha256") or get_catalog_file_sha256(safe_url, filename)
+                    expected_sha256 = normalize_sha256(raw_expected) if raw_expected else None
+                    hasher = hashlib.sha256()
+                    part.unlink(missing_ok=True)
+                    with open_safe_url(safe_url, timeout=60) as response, part.open("wb") as handle:
+                        content_length = response.headers.get("Content-Length")
+                        if content_length:
+                            try:
+                                total_bytes = int(content_length)
+                            except ValueError:
+                                total_bytes = 0
+
+                        if total_bytes > 0:
+                            try:
+                                free_bytes = shutil.disk_usage(target_dir).free
+                                if free_bytes < total_bytes:
+                                    raise RuntimeError(
+                                        f"Not enough free disk space in {models_dir} for {filename} "
+                                        f"(need {_format_gb_label(total_bytes)}, {_format_gb_label(free_bytes)} available)."
+                                    )
+                            except OSError:
+                                pass
+
                         yield download_progress(
-                            model_id, "downloading", file_index, total_files, filename,
-                            percent, downloaded, total_bytes, f"Downloading {filename}",
+                            model_id, "downloading", file_index, total_files, filename, 0,
+                            0, total_bytes, f"Downloading {filename}",
                         )
 
-                if downloaded <= 0:
-                    raise RuntimeError(f"Downloaded file is empty: {filename}")
-                if expected_sha256 and not hmac.compare_digest(hasher.hexdigest().lower(), expected_sha256):
-                    raise RuntimeError(f"SHA-256 verification failed for {filename}.")
-                os.replace(part, target)
-            except Exception as error:
-                try:
-                    part.unlink(missing_ok=True)
-                except OSError:
-                    pass
-                detail = str(error).strip()
-                if not detail:
-                    message = f"Failed to download {filename}"
-                elif filename in detail:
-                    message = detail
-                else:
-                    message = f"Failed to download {filename}: {detail}"
-                yield download_progress(
-                    model_id, "error", file_index, total_files, filename, 100,
-                    downloaded, total_bytes, message, message,
-                )
-                return
+                        while True:
+                            chunk = response.read(1024 * 1024)
+                            if not chunk:
+                                break
+                            handle.write(chunk)
+                            hasher.update(chunk)
+                            downloaded += len(chunk)
+                            percent = int((downloaded / total_bytes) * 100) if total_bytes else 0
+                            yield download_progress(
+                                model_id, "downloading", file_index, total_files, filename,
+                                percent, downloaded, total_bytes, f"Downloading {filename}",
+                            )
+
+                    if downloaded <= 0:
+                        raise RuntimeError(f"Downloaded file is empty: {filename}")
+                    if expected_sha256 and not hmac.compare_digest(hasher.hexdigest().lower(), expected_sha256):
+                        raise RuntimeError(f"SHA-256 verification failed for {filename}.")
+                    os.replace(part, target)
+                except Exception as error:
+                    try:
+                        part.unlink(missing_ok=True)
+                    except OSError:
+                        pass
+                    detail = str(error).strip()
+                    if not detail:
+                        message = f"Failed to download {filename}"
+                    elif filename in detail:
+                        message = detail
+                    else:
+                        message = f"Failed to download {filename}: {detail}"
+                    yield download_progress(
+                        model_id, "error", file_index, total_files, filename, 100,
+                        downloaded, total_bytes, message, message,
+                    )
+                    return
 
         yield download_progress(
             model_id, "completed", total_files, total_files, "",
             100, 0, 0, f"{model['name']} download completed",
         )
+
+
+def start_or_attach_model_download(model_id: str) -> Tuple[BackgroundJob, bool]:
+    model = find_catalog_model(model_id)
+    if not model:
+        raise ValueError(f"Unknown image model: {model_id}")
+
+    artifacts = model["files"]
+    first_file = artifacts[0]["filename"] if artifacts else ""
+    initial = download_progress(
+        model_id,
+        "downloading",
+        1,
+        len(artifacts),
+        first_file,
+        0,
+        0,
+        0,
+        f"Starting download for {model['name']}...",
+    )
+
+    def conflict_check() -> Optional[str]:
+        exclusive = get_exclusive_operation()
+        if exclusive:
+            return f"Cannot download {model_id} while {exclusive} is in progress."
+        return None
+
+    def worker(emit):
+        for event in download_model(model_id):
+            emit(event)
+
+    def error_event(exc: Exception) -> Dict:
+        msg = str(exc) or f"Failed to download {model['name']}"
+        return download_progress(model_id, "error", 1, len(artifacts), first_file, 100, 0, 0, msg, msg)
+
+    return _MODEL_DOWNLOAD_JOBS.start_or_attach(
+        model_id,
+        worker,
+        initial_event=initial,
+        error_event_fn=error_event,
+        conflict_check=conflict_check,
+    )
+
+
+def get_active_model_download_job(model_id: str) -> Optional[BackgroundJob]:
+    return _MODEL_DOWNLOAD_JOBS.get_active_job(model_id)
+
+
+def get_active_model_downloads() -> Dict[str, Dict]:
+    return _MODEL_DOWNLOAD_JOBS.get_active_states()
 
 
 def _catalog_model_installed(model: Dict, models_dir: Path) -> bool:

@@ -15,6 +15,7 @@ from urllib.parse import urlsplit
 from urllib.request import urlopen
 
 if __package__:
+  from .background_jobs import JobRegistry
   from .cloud_account import CloudAccountError, get_cloud_balance, get_cloud_usage, resolve_ollama_api_key
   from .cloud_pricing import get_cloud_pricing
   from .code_execution import (
@@ -51,6 +52,7 @@ if __package__:
   from .web_fetch import fetch_web_page
   from .web_search import SearchProviderError, search_web
 else:
+  from background_jobs import JobRegistry
   from cloud_account import CloudAccountError, get_cloud_balance, get_cloud_usage, resolve_ollama_api_key
   from cloud_pricing import get_cloud_pricing
   from code_execution import (
@@ -875,35 +877,95 @@ def list_models():
   except Exception as e:
     return jsonify({"error": str(e)}), 500
 
+_OLLAMA_PULL_JOBS = JobRegistry()
+
+
+def _sse_response_from_pull_job(job, include_initial: bool = True):
+  def events():
+    for chunk in job.iter_events(include_initial=include_initial):
+      yield f"data: {json.dumps(chunk)}\n\n"
+
+  return Response(
+    events(),
+    mimetype="text/event-stream",
+    headers={"Cache-Control": "no-cache, no-transform"},
+  )
+
+
+def _start_or_attach_ollama_pull(model: str):
+  model_name = model.strip()
+
+  def worker(emit):
+    latest_progress = 0.0
+    stream = ollama.pull(model_name, stream=True)
+    for chunk in stream:
+      payload = dict(chunk)
+      total = payload.get("total")
+      completed = payload.get("completed")
+      status = str(payload.get("status") or "")
+      if isinstance(total, (int, float)) and total > 0 and isinstance(completed, (int, float)):
+        latest_progress = min(100.0, max(0.0, (float(completed) / float(total)) * 100.0))
+      if status.lower() == "success":
+        latest_progress = 100.0
+      payload["model"] = model_name
+      payload["progress"] = latest_progress
+      emit(payload)
+
+  def error_event(exc: Exception):
+    return {"model": model_name, "error": str(exc) or f"Failed to pull {model_name}"}
+
+  return _OLLAMA_PULL_JOBS.start_or_attach(
+    model_name,
+    worker,
+    initial_event={"model": model_name, "status": "Starting download...", "progress": 0.0},
+    error_event_fn=error_event,
+  )
+
+
+@app.route("/api/models/pulls", methods=["GET"])
+def active_model_pulls():
+  return jsonify({"activePulls": _OLLAMA_PULL_JOBS.get_active_states()})
+
+
 @app.route("/api/models/pull", methods=["POST"])
 def pull_model():
   data = request.get_json(silent=True) or {}
-  model = data.get("model")
+  model = str(data.get("model") or "").strip()
 
   if not model:
     return jsonify({"error": "No model provided"}), 400
 
-  return Response(
-    stream_ollama_pull(model),
-    mimetype="text/event-stream"
-  )
+  job, created = _start_or_attach_ollama_pull(model)
+  return _sse_response_from_pull_job(job, include_initial=not created)
+
+
+@app.route("/api/models/pull/stream", methods=["GET"])
+def stream_active_pull():
+  model = str(request.args.get("model") or "").strip()
+  if not model:
+    return jsonify({"error": "No model provided"}), 400
+
+  job = _OLLAMA_PULL_JOBS.get_active_job(model)
+  if job is None:
+    return "", 204
+  return _sse_response_from_pull_job(job)
+
 
 def stream_ollama_pull(model):
-  try:
-    stream = ollama.pull(model, stream=True)
-    for chunk in stream:
-      # Yields status chunks (e.g., pulling manifest, downloading layers) for frontend progress tracking
-      yield f"data: {json.dumps(dict(chunk))}\n\n"
-  except Exception as e:
-    yield f"data: {json.dumps({'error': str(e)})}\n\n"
+  job, _ = _start_or_attach_ollama_pull(model)
+  for chunk in job.iter_events():
+    yield f"data: {json.dumps(chunk)}\n\n"
 
 @app.route("/api/models", methods=["DELETE"])
 def delete_model():
   data = request.get_json(silent=True) or {}
-  model = data.get("model")
+  model = str(data.get("model") or "").strip()
 
   if not model:
     return jsonify({"error": "No model provided"}), 400
+
+  if _OLLAMA_PULL_JOBS.is_active(model):
+    return jsonify({"error": f"Cannot delete '{model}' while it is downloading."}), 409
 
   try:
     ollama.delete(model)

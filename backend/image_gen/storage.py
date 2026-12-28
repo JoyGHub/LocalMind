@@ -26,7 +26,25 @@ LOW_DISK_SPACE_BYTES = 10 * 1024 ** 3  # 10 GB
 _ACTIVE_OP_LOCK = threading.Lock()
 _EXCLUSIVE_OPERATION: Optional[str] = None
 _SHARED_OPERATIONS: Dict[str, int] = {}
+_MOVE_STATE_LOCK = threading.Lock()
+_MOVE_STATE: Optional[Dict] = None
 logger = logging.getLogger(__name__)
+
+
+def _set_move_state(state: Optional[Dict]) -> None:
+    global _MOVE_STATE
+    with _MOVE_STATE_LOCK:
+        _MOVE_STATE = dict(state) if state is not None else None
+
+
+def get_move_state() -> Optional[Dict]:
+    with _MOVE_STATE_LOCK:
+        return dict(_MOVE_STATE) if _MOVE_STATE is not None else None
+
+
+def get_exclusive_operation() -> Optional[str]:
+    with _ACTIVE_OP_LOCK:
+        return _EXCLUSIVE_OPERATION
 
 
 def _is_windows() -> bool:
@@ -640,173 +658,183 @@ def move_storage(raw_drive: str, callback: Callable[[Dict], None]) -> Dict:
     if target_drive == current_drive:
         raise ValueError(f"Image generation files are already on {target_drive}.")
 
-    with operation_guard("moving storage"):
-        src_paths = get_active_paths()
-        dst_paths = _compute_drive_paths(target_drive)
+    def emit(state: Dict) -> None:
+        if state.get("status") == "moving":
+            _set_move_state(state)
+        else:
+            _set_move_state(None)
+        callback(state)
 
-        _check_drive_writable(dst_paths["storageRoot"])
+    try:
+        with operation_guard("moving storage"):
+            src_paths = get_active_paths()
+            dst_paths = _compute_drive_paths(target_drive)
 
-        file_pairs: List[Tuple[Path, Path, int]] = []
-        for key in ("installDir", "modelsDir", "generatedImagesDir"):
-            file_pairs.extend(_iter_files_for_move(src_paths[key], dst_paths[key]))
+            _check_drive_writable(dst_paths["storageRoot"])
 
-        total_bytes = sum(size for _, _, size in file_pairs)
-        free_bytes, total_drive_bytes = get_drive_disk_usage(target_drive)
-        if total_drive_bytes <= 0:
-            raise ValueError(f"Target drive {target_drive} is not accessible.")
-        required_bytes = total_bytes + MOVE_SAFETY_BUFFER_BYTES
-        if total_bytes > 0 and free_bytes < required_bytes:
-            raise ValueError(
-                f"Not enough free disk space on {target_drive}. "
-                f"Need {_format_gb_label(required_bytes)}, only {_format_gb_label(free_bytes)} available."
-            )
+            file_pairs: List[Tuple[Path, Path, int]] = []
+            for key in ("installDir", "modelsDir", "generatedImagesDir"):
+                file_pairs.extend(_iter_files_for_move(src_paths[key], dst_paths[key]))
 
-        callback({
-            "status": "moving",
-            "stage": "preparing",
-            "percent": 2,
-            "currentItem": "",
-            "copiedBytes": 0,
-            "totalBytes": total_bytes,
-            "message": f"Preparing to move {len(file_pairs)} file(s) to {target_drive}",
-            "error": None,
-        })
+            total_bytes = sum(size for _, _, size in file_pairs)
+            free_bytes, total_drive_bytes = get_drive_disk_usage(target_drive)
+            if total_drive_bytes <= 0:
+                raise ValueError(f"Target drive {target_drive} is not accessible.")
+            required_bytes = total_bytes + MOVE_SAFETY_BUFFER_BYTES
+            if total_bytes > 0 and free_bytes < required_bytes:
+                raise ValueError(
+                    f"Not enough free disk space on {target_drive}. "
+                    f"Need {_format_gb_label(required_bytes)}, only {_format_gb_label(free_bytes)} available."
+                )
 
-        copied_bytes = 0
-        created_dest_files: List[Path] = []
-        created_part_files: List[Path] = []
-        committed = False
-
-        try:
-            for src_file, dst_file, file_size in file_pairs:
-                dst_file.parent.mkdir(parents=True, exist_ok=True)
-                part_file = dst_file.with_name(dst_file.name + ".part")
-                created_part_files.append(part_file)
-
-                with src_file.open("rb") as src_handle, part_file.open("wb") as dst_handle:
-                    while True:
-                        chunk = src_handle.read(4 * 1024 * 1024)
-                        if not chunk:
-                            break
-                        dst_handle.write(chunk)
-                        copied_bytes += len(chunk)
-                        percent = 5 + (int((copied_bytes / total_bytes) * 85) if total_bytes else 85)
-                        callback({
-                            "status": "moving",
-                            "stage": "copying",
-                            "percent": min(90, percent),
-                            "currentItem": src_file.name,
-                            "copiedBytes": copied_bytes,
-                            "totalBytes": total_bytes,
-                            "message": f"Moving {src_file.name}",
-                            "error": None,
-                        })
-
-                if part_file.stat().st_size != file_size:
-                    raise RuntimeError(f"Size verification failed after copying {src_file.name}.")
-                shutil.copymode(src_file, part_file)
-                existed_before = dst_file.exists()
-                os.replace(part_file, dst_file)
-                created_part_files.remove(part_file)
-                if not existed_before:
-                    created_dest_files.append(dst_file)
-
-            callback({
+            emit({
                 "status": "moving",
-                "stage": "verifying",
-                "percent": 92,
+                "stage": "preparing",
+                "percent": 2,
                 "currentItem": "",
-                "copiedBytes": copied_bytes,
+                "copiedBytes": 0,
                 "totalBytes": total_bytes,
-                "message": "Updating storage configuration",
+                "message": f"Preparing to move {len(file_pairs)} file(s) to {target_drive}",
                 "error": None,
             })
 
-            _update_moved_meta(dst_paths["installDir"])
+            copied_bytes = 0
+            created_dest_files: List[Path] = []
+            created_part_files: List[Path] = []
+            committed = False
 
-            existing_config = _read_config()
-            known_dirs = list(existing_config.get("knownGeneratedImageDirs") or [])
-            new_gen_dir_str = str(dst_paths["generatedImagesDir"])
-            old_gen_dir_str = str(src_paths["generatedImagesDir"])
-            if old_gen_dir_str not in known_dirs and src_paths["generatedImagesDir"].is_dir():
-                known_dirs.append(old_gen_dir_str)
-            known_dirs = [d for d in known_dirs if d != new_gen_dir_str]
+            try:
+                for src_file, dst_file, file_size in file_pairs:
+                    dst_file.parent.mkdir(parents=True, exist_ok=True)
+                    part_file = dst_file.with_name(dst_file.name + ".part")
+                    created_part_files.append(part_file)
 
-            _write_config({
-                "storageMode": str(dst_paths["storageMode"]),
-                "drive": target_drive,
-                "storageRoot": str(dst_paths["storageRoot"]),
-                "knownGeneratedImageDirs": known_dirs,
+                    with src_file.open("rb") as src_handle, part_file.open("wb") as dst_handle:
+                        while True:
+                            chunk = src_handle.read(4 * 1024 * 1024)
+                            if not chunk:
+                                break
+                            dst_handle.write(chunk)
+                            copied_bytes += len(chunk)
+                            percent = 5 + (int((copied_bytes / total_bytes) * 85) if total_bytes else 85)
+                            emit({
+                                "status": "moving",
+                                "stage": "copying",
+                                "percent": min(90, percent),
+                                "currentItem": src_file.name,
+                                "copiedBytes": copied_bytes,
+                                "totalBytes": total_bytes,
+                                "message": f"Moving {src_file.name}",
+                                "error": None,
+                            })
+
+                    if part_file.stat().st_size != file_size:
+                        raise RuntimeError(f"Size verification failed after copying {src_file.name}.")
+                    shutil.copymode(src_file, part_file)
+                    existed_before = dst_file.exists()
+                    os.replace(part_file, dst_file)
+                    created_part_files.remove(part_file)
+                    if not existed_before:
+                        created_dest_files.append(dst_file)
+
+                emit({
+                    "status": "moving",
+                    "stage": "verifying",
+                    "percent": 92,
+                    "currentItem": "",
+                    "copiedBytes": copied_bytes,
+                    "totalBytes": total_bytes,
+                    "message": "Updating storage configuration",
+                    "error": None,
+                })
+
+                _update_moved_meta(dst_paths["installDir"])
+
+                existing_config = _read_config()
+                known_dirs = list(existing_config.get("knownGeneratedImageDirs") or [])
+                new_gen_dir_str = str(dst_paths["generatedImagesDir"])
+                old_gen_dir_str = str(src_paths["generatedImagesDir"])
+                if old_gen_dir_str not in known_dirs and src_paths["generatedImagesDir"].is_dir():
+                    known_dirs.append(old_gen_dir_str)
+                known_dirs = [d for d in known_dirs if d != new_gen_dir_str]
+
+                _write_config({
+                    "storageMode": str(dst_paths["storageMode"]),
+                    "drive": target_drive,
+                    "storageRoot": str(dst_paths["storageRoot"]),
+                    "knownGeneratedImageDirs": known_dirs,
+                })
+                committed = True
+
+            except Exception:
+                if not committed:
+                    for part_file in created_part_files:
+                        try:
+                            part_file.unlink(missing_ok=True)
+                        except OSError:
+                            pass
+                    for dst_file in created_dest_files:
+                        try:
+                            dst_file.unlink(missing_ok=True)
+                        except OSError:
+                            pass
+                    _remove_empty_dirs(dst_paths["storageRoot"], preserve_root=False)
+                raise
+
+            # Post-commit cleanup is non-destructive: destination files and config
+            # are already committed, so cleanup failures must never roll them back.
+            emit({
+                "status": "moving",
+                "stage": "cleaning_up",
+                "percent": 96,
+                "currentItem": "",
+                "copiedBytes": total_bytes,
+                "totalBytes": total_bytes,
+                "message": f"Cleaning up files on {current_drive}",
+                "error": None,
             })
-            committed = True
 
-        except Exception:
-            if not committed:
-                for part_file in created_part_files:
-                    try:
-                        part_file.unlink(missing_ok=True)
-                    except OSError:
-                        pass
-                for dst_file in created_dest_files:
-                    try:
-                        dst_file.unlink(missing_ok=True)
-                    except OSError:
-                        pass
-                _remove_empty_dirs(dst_paths["storageRoot"], preserve_root=False)
-            raise
+            for src_file, _, _ in file_pairs:
+                try:
+                    src_file.unlink(missing_ok=True)
+                except OSError as exc:
+                    logger.warning("Failed to remove moved source file %s: %s", src_file, exc)
 
-        # Post-commit cleanup is non-destructive: destination files and config
-        # are already committed, so cleanup failures must never roll them back.
-        callback({
-            "status": "moving",
-            "stage": "cleaning_up",
-            "percent": 96,
+            try:
+                for key in ("installDir", "modelsDir", "generatedImagesDir", "tempDir"):
+                    preserve_root = key == "generatedImagesDir" and src_paths[key] == DEFAULT_GENERATED_IMAGES_DIR
+                    _remove_empty_dirs(src_paths[key], preserve_root=preserve_root)
+
+                if src_paths["storageMode"] == "custom":
+                    _remove_empty_dirs(src_paths["storageRoot"], preserve_root=False)
+                else:
+                    _remove_empty_dirs(PROJECT_ROOT / "modules" / "image-gen", preserve_root=False)
+            except OSError as exc:
+                logger.warning("Failed to remove empty source directories during storage move: %s", exc)
+
+            try:
+                if not src_paths["generatedImagesDir"].is_dir() or not any(src_paths["generatedImagesDir"].iterdir()):
+                    pruned_known = [d for d in known_dirs if d != old_gen_dir_str and Path(d).is_dir()]
+                    if pruned_known != known_dirs:
+                        _write_config({
+                            "storageMode": str(dst_paths["storageMode"]),
+                            "drive": target_drive,
+                            "storageRoot": str(dst_paths["storageRoot"]),
+                            "knownGeneratedImageDirs": pruned_known,
+                        })
+            except OSError as exc:
+                logger.warning("Failed to prune knownGeneratedImageDirs after storage move: %s", exc)
+
+        emit({
+            "status": "completed",
+            "stage": "completed",
+            "percent": 100,
             "currentItem": "",
             "copiedBytes": total_bytes,
             "totalBytes": total_bytes,
-            "message": f"Cleaning up files on {current_drive}",
+            "message": f"Moved image generation files to {target_drive}",
             "error": None,
         })
-
-        for src_file, _, _ in file_pairs:
-            try:
-                src_file.unlink(missing_ok=True)
-            except OSError as exc:
-                logger.warning("Failed to remove moved source file %s: %s", src_file, exc)
-
-        try:
-            for key in ("installDir", "modelsDir", "generatedImagesDir", "tempDir"):
-                preserve_root = key == "generatedImagesDir" and src_paths[key] == DEFAULT_GENERATED_IMAGES_DIR
-                _remove_empty_dirs(src_paths[key], preserve_root=preserve_root)
-
-            if src_paths["storageMode"] == "custom":
-                _remove_empty_dirs(src_paths["storageRoot"], preserve_root=False)
-            else:
-                _remove_empty_dirs(PROJECT_ROOT / "modules" / "image-gen", preserve_root=False)
-        except OSError as exc:
-            logger.warning("Failed to remove empty source directories during storage move: %s", exc)
-
-        try:
-            if not src_paths["generatedImagesDir"].is_dir() or not any(src_paths["generatedImagesDir"].iterdir()):
-                pruned_known = [d for d in known_dirs if d != old_gen_dir_str and Path(d).is_dir()]
-                if pruned_known != known_dirs:
-                    _write_config({
-                        "storageMode": str(dst_paths["storageMode"]),
-                        "drive": target_drive,
-                        "storageRoot": str(dst_paths["storageRoot"]),
-                        "knownGeneratedImageDirs": pruned_known,
-                    })
-        except OSError as exc:
-            logger.warning("Failed to prune knownGeneratedImageDirs after storage move: %s", exc)
-
-    callback({
-        "status": "completed",
-        "stage": "completed",
-        "percent": 100,
-        "currentItem": "",
-        "copiedBytes": total_bytes,
-        "totalBytes": total_bytes,
-        "message": f"Moved image generation files to {target_drive}",
-        "error": None,
-    })
-    return get_storage_status()
+        return get_storage_status()
+    finally:
+        _set_move_state(None)

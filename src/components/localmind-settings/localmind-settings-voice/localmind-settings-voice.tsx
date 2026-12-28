@@ -1,5 +1,6 @@
 import { Component, h, Method, State } from '@stencil/core';
 import { Alert } from '../../../services/alert.service';
+import { backgroundTasksService, backgroundTasksState } from '../../../services/background-tasks.service';
 import { settingsService, settingsState } from '../../../services/settings.service';
 import { audioRecorderService } from '../../../services/speech-recognition.service';
 import { TranscriptionComputeType, TranscriptionDeviceType, WhisperModelInfo, WhisperStatus } from '../../../types/interfaces';
@@ -59,8 +60,21 @@ export class LocalMindSettingsVoice {
   @State() loading = true;
   @State() preloading = false;
   @State() unloading = false;
-  @State() downloadingModelId: string | null = null;
   @State() deletingModelId: string | null = null;
+  @State() private taskTick = 0;
+
+  private unsubscribeTaskUpdates?: () => void;
+  private unsubscribeTaskDone?: () => void;
+  private suppressNextRevisionRefresh = false;
+
+  private get downloadingModelId(): string | null {
+    const keys = Object.keys(backgroundTasksState.whisperDownloads);
+    return keys.length > 0 ? keys[0] : null;
+  }
+
+  private isModelDownloading(modelId: string): boolean {
+    return Boolean(backgroundTasksState.whisperDownloads[modelId]);
+  }
 
   @State() selectedModel: string = settingsState.transcriptionModel || DEFAULT_MODEL;
   @State() selectedLanguage: string = settingsState.transcriptionLanguage || DEFAULT_LANGUAGE;
@@ -82,6 +96,21 @@ export class LocalMindSettingsVoice {
 
   componentWillLoad() {
     this.isDisconnected = false;
+    this.unsubscribeTaskUpdates = backgroundTasksService.subscribe('whisper', () => {
+      if (!this.isDisconnected) {
+        this.taskTick = (this.taskTick + 1) % 1_000_000;
+      }
+    });
+    this.unsubscribeTaskDone = backgroundTasksService.onCompleted('whisper', () => {
+      if (this.suppressNextRevisionRefresh) {
+        this.suppressNextRevisionRefresh = false;
+        return;
+      }
+      if (!this.isDisconnected) {
+        this.syncFromSettings();
+        void this.refreshAll();
+      }
+    });
     this.syncFromSettings();
     void this.refreshAll();
   }
@@ -89,6 +118,10 @@ export class LocalMindSettingsVoice {
   disconnectedCallback() {
     this.isDisconnected = true;
     this.refreshRequestId++;
+    this.unsubscribeTaskUpdates?.();
+    this.unsubscribeTaskUpdates = undefined;
+    this.unsubscribeTaskDone?.();
+    this.unsubscribeTaskDone = undefined;
     this.languageSelectEl = this.bindElementEvent(this.languageSelectEl, undefined, this.boundHandleLanguageChange);
     this.deviceSelectEl = this.bindElementEvent(this.deviceSelectEl, undefined, this.boundHandleDeviceChange);
     this.computeSelectEl = this.bindElementEvent(this.computeSelectEl, undefined, this.boundHandleComputeChange);
@@ -175,6 +208,7 @@ export class LocalMindSettingsVoice {
         const models = await audioRecorderService.getModels();
         if (this.isDisconnected || requestId !== this.refreshRequestId) return;
         this.models = models;
+        backgroundTasksService.reconcileWhisper(this.status, this.models);
       } else {
         this.models = [];
       }
@@ -233,33 +267,29 @@ export class LocalMindSettingsVoice {
   }
 
   async handleDownloadModel(modelId: string) {
-    if (this.downloadingModelId !== null || this.deletingModelId === modelId) return;
+    if (this.isModelDownloading(modelId) || this.deletingModelId === modelId) return;
 
     const hadSelectedInstalled = this.hasSelectedInstalledModel();
-    this.downloadingModelId = modelId;
+    this.suppressNextRevisionRefresh = true;
     try {
-      const status = await audioRecorderService.downloadModel(modelId);
-      const models = await audioRecorderService.getModels();
+      const status = await backgroundTasksService.downloadWhisperModel(modelId, {
+        autoSelectIfNoneInstalled: !hadSelectedInstalled,
+      });
       if (this.isDisconnected) return;
       this.status = status;
-      this.models = models;
-      if (!hadSelectedInstalled) {
-        this.selectedModel = modelId;
-        settingsService.updateSetting('transcriptionModel', modelId);
-      }
-      Alert.success(`Downloaded "${modelId}".`);
-    } catch (err: any) {
+      this.syncFromSettings();
+      const models = await audioRecorderService.getModels();
       if (this.isDisconnected) return;
-      Alert.error(err?.message || `Failed to download "${modelId}".`);
+      this.models = models;
+    } catch {
+      // Error alert is handled by backgroundTasksService.
     } finally {
-      if (!this.isDisconnected) {
-        this.downloadingModelId = null;
-      }
+      this.suppressNextRevisionRefresh = false;
     }
   }
 
   async handleDeleteModel(modelId: string) {
-    if (this.deletingModelId !== null || this.downloadingModelId === modelId) return;
+    if (this.deletingModelId !== null || this.isModelDownloading(modelId)) return;
 
     this.deletingModelId = modelId;
     try {
@@ -526,7 +556,7 @@ export class LocalMindSettingsVoice {
   private renderModelRow(model: WhisperModelInfo) {
     const isSelected = this.selectedModel === model.id;
     const isDefault = model.installed && isSelected;
-    const isDownloading = this.downloadingModelId === model.id;
+    const isDownloading = this.isModelDownloading(model.id);
     const isDeleting = this.deletingModelId === model.id;
 
     return (
@@ -602,7 +632,7 @@ export class LocalMindSettingsVoice {
                   class="model-action-btn download-model-btn"
                   name="download"
                   label={`Download ${model.name}`}
-                  disabled={this.downloadingModelId !== null || this.deletingModelId !== null}
+                  disabled={isDownloading || this.deletingModelId !== null}
                   onClick={() => void this.handleDownloadModel(model.id)}
                 ></sl-icon-button>
               </sl-tooltip>

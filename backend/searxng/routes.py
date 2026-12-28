@@ -3,12 +3,15 @@ import threading
 from flask import Blueprint, Response, jsonify
 
 if __package__ and "." in __package__:
+    from ..background_jobs import ConflictError, JobRegistry
     from ..http_security import enforce_flask_local_request
     from . import installer, process_manager
 elif __package__:
+    from background_jobs import ConflictError, JobRegistry
     from http_security import enforce_flask_local_request
     from . import installer, process_manager
 else:
+    from background_jobs import ConflictError, JobRegistry
     from http_security import enforce_flask_local_request
     import installer
     import process_manager
@@ -19,6 +22,19 @@ searxng_blueprint.before_request(enforce_flask_local_request)
 _operation_lock = threading.Lock()
 _state_lock = threading.Lock()
 _install_state = {"status": "idle", "stage": "idle", "percent": 0, "message": "", "error": None}
+_INSTALL_JOBS = JobRegistry()
+
+
+def _sse_response_from_job(job, include_initial: bool = True):
+    def events():
+        for state in job.iter_events(include_initial=include_initial):
+            yield f"data: {json.dumps(state)}\n\n"
+
+    return Response(
+        events(),
+        mimetype="text/event-stream",
+        headers={"Cache-Control": "no-cache, no-transform"},
+    )
 
 
 def _set_install_state(progress):
@@ -64,28 +80,73 @@ def status():
 
 @searxng_blueprint.route("/install", methods=["POST"])
 def install():
-    def events():
-        if not _operation_lock.acquire(blocking=False):
-            payload = {"status": "error", "stage": "error", "percent": 100, "message": "Another SearXNG operation is already in progress.", "error": "Another SearXNG operation is already in progress."}
+    existing_job = _INSTALL_JOBS.get_active_job("searxng")
+    if existing_job is not None:
+        return _sse_response_from_job(existing_job)
+
+    if not _operation_lock.acquire(blocking=False):
+        existing_job = _INSTALL_JOBS.get_active_job("searxng")
+        if existing_job is not None:
+            return _sse_response_from_job(existing_job)
+
+        def conflict_events():
+            payload = {
+                "status": "error",
+                "stage": "error",
+                "percent": 100,
+                "message": "Another SearXNG operation is already in progress.",
+                "error": "Another SearXNG operation is already in progress.",
+            }
             yield f"data: {json.dumps(payload)}\n\n"
-            return
+
+        return Response(
+            conflict_events(),
+            mimetype="text/event-stream",
+            headers={"Cache-Control": "no-cache, no-transform"},
+        )
+
+    def run_install(emit):
         try:
             for progress in installer.install_searxng():
                 _set_install_state(progress)
-                yield f"data: {json.dumps(progress)}\n\n"
+                emit(progress)
         except Exception as error:
             message = str(error) or "SearXNG installation failed."
             progress = {"status": "error", "stage": "error", "percent": 100, "message": message, "error": message}
             _set_install_state(progress)
-            yield f"data: {json.dumps(progress)}\n\n"
+            emit(progress)
         finally:
             _operation_lock.release()
 
-    return Response(
-        events(),
-        mimetype="text/event-stream",
-        headers={"Cache-Control": "no-cache, no-transform"},
-    )
+    try:
+        initial = {
+            "status": "installing",
+            "stage": "cloning",
+            "percent": 0,
+            "message": "Preparing the SearXNG repository...",
+            "error": None,
+        }
+        _set_install_state(initial)
+        job, created = _INSTALL_JOBS.start_or_attach(
+            "searxng",
+            run_install,
+            initial_event=initial,
+        )
+        if not created:
+            _operation_lock.release()
+    except Exception:
+        _operation_lock.release()
+        raise
+
+    return _sse_response_from_job(job, include_initial=not created)
+
+
+@searxng_blueprint.route("/install/stream", methods=["GET"])
+def install_stream():
+    job = _INSTALL_JOBS.get_active_job("searxng")
+    if job is None:
+        return "", 204
+    return _sse_response_from_job(job, include_initial=True)
 
 
 @searxng_blueprint.route("/install", methods=["DELETE"])

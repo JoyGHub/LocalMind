@@ -9,6 +9,11 @@ import time
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
+if __package__:
+    from .background_jobs import BackgroundJob, JobRegistry
+else:
+    from background_jobs import BackgroundJob, JobRegistry
+
 logger = logging.getLogger(__name__)
 
 _DLL_DIR_HANDLES: List[Any] = []
@@ -210,6 +215,7 @@ class WhisperSTTManager:
         self._fallback_reason: Optional[str] = None
         self._gpu_name_checked: bool = False
         self._gpu_name: Optional[str] = None
+        self._download_jobs = JobRegistry()
 
     def detect_gpu_name(self) -> Optional[str]:
         if self._gpu_name_checked:
@@ -457,30 +463,80 @@ class WhisperSTTManager:
                 "computeType": compute_type,
                 "fallbackReason": fallback_reason,
                 "isLoaded": self._model is not None,
+                "activeDownloads": self.get_active_downloads(),
             }
 
     def get_models(self) -> List[Dict[str, Any]]:
+        active_downloads = self.get_active_downloads()
         models: List[Dict[str, Any]] = []
         for entry in WHISPER_MODELS:
             models.append(
                 {
                     **entry,
                     "installed": is_model_installed(entry["id"]),
+                    "downloading": entry["id"] in active_downloads,
                 }
             )
         return models
 
-    def download_model_by_id(self, model_id: str) -> Dict[str, Any]:
+    def get_active_downloads(self) -> Dict[str, Dict[str, Any]]:
+        return self._download_jobs.get_active_states()
+
+    def get_active_download_job(self, model_id: str) -> Optional[BackgroundJob]:
+        return self._download_jobs.get_active_job(model_id)
+
+    def start_or_attach_download(self, model_id: str) -> Tuple[BackgroundJob, bool]:
         if model_id not in _MODELS_BY_ID:
             raise ValueError(f"Unknown Whisper model: {model_id}")
         repo_id = resolve_repo_id(model_id)
-        logger.info("Downloading Whisper model %s (%s)", model_id, repo_id)
-        download_model(repo_id)
+
+        def worker(emit):
+            logger.info("Downloading Whisper model %s (%s)", model_id, repo_id)
+            emit({
+                "modelId": model_id,
+                "stage": "downloading",
+                "message": f"Downloading {model_id}...",
+            })
+            download_model(repo_id)
+            emit({
+                "modelId": model_id,
+                "stage": "completed",
+                "message": f"Downloaded {model_id}",
+            })
+            return self.get_status()
+
+        def error_event(exc: Exception) -> Dict[str, Any]:
+            msg = str(exc) or f"Failed to download Whisper model {model_id}"
+            return {
+                "modelId": model_id,
+                "stage": "error",
+                "message": msg,
+                "error": msg,
+            }
+
+        return self._download_jobs.start_or_attach(
+            model_id,
+            worker,
+            initial_event={
+                "modelId": model_id,
+                "stage": "downloading",
+                "message": f"Downloading {model_id}...",
+            },
+            error_event_fn=error_event,
+        )
+
+    def download_model_by_id(self, model_id: str) -> Dict[str, Any]:
+        job, _ = self.start_or_attach_download(model_id)
+        job.wait()
+        if job.error:
+            raise RuntimeError(job.error)
         return self.get_status()
 
     def delete_model_by_id(self, model_id: str) -> Dict[str, Any]:
         if model_id not in _MODELS_BY_ID:
             raise ValueError(f"Unknown Whisper model: {model_id}")
+        if self._download_jobs.is_active(model_id):
+            raise RuntimeError(f"Cannot delete Whisper model '{model_id}' while it is downloading.")
         with self._lock:
             if self._model is not None and self._active_model == model_id:
                 self._unload_unlocked()

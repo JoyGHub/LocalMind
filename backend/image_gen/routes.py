@@ -7,19 +7,29 @@ from urllib.parse import urlsplit
 from flask import Blueprint, Response, jsonify, request, send_from_directory
 
 if __package__ and "." in __package__:
+    from ..background_jobs import ConflictError, JobRegistry
     from ..http_security import enforce_flask_local_request
     from . import generator as image_generator
 elif __package__:
+    from background_jobs import ConflictError, JobRegistry
     from http_security import enforce_flask_local_request
     from . import generator as image_generator
 else:
+    from background_jobs import ConflictError, JobRegistry
     from http_security import enforce_flask_local_request
     import generator as image_generator
 
 if __package__:
     from . import installer
     from .catalog import CATALOG_MODELS, catalog_with_disk_status, ensure_model_dirs
-    from .model_manager import delete_all_models, delete_model, download_model
+    from .model_manager import (
+        delete_all_models,
+        delete_model,
+        download_model,
+        get_active_model_download_job,
+        get_active_model_downloads,
+        start_or_attach_model_download,
+    )
     from .storage import (
         MOVE_SAFETY_BUFFER_BYTES,
         _format_gb_label,
@@ -37,7 +47,14 @@ else:
     import generator as image_generator
     import installer
     from catalog import CATALOG_MODELS, catalog_with_disk_status, ensure_model_dirs
-    from model_manager import delete_all_models, delete_model, download_model
+    from model_manager import (
+        delete_all_models,
+        delete_model,
+        download_model,
+        get_active_model_download_job,
+        get_active_model_downloads,
+        start_or_attach_model_download,
+    )
     from storage import (
         MOVE_SAFETY_BUFFER_BYTES,
         _format_gb_label,
@@ -57,6 +74,20 @@ image_gen_blueprint = Blueprint("image_gen", __name__, url_prefix="/api/image-ge
 image_gen_blueprint.before_request(enforce_flask_local_request)
 ALLOWED_IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".webp"}
 LOCAL_ORIGIN_HOSTS = {"localhost", "127.0.0.1", "::1"}
+_INSTALL_JOBS = JobRegistry()
+_MOVE_JOBS = JobRegistry()
+
+
+def _sse_response_from_job(job, include_initial: bool = True):
+    def events():
+        for state in job.iter_events(include_initial=include_initial):
+            yield f"data: {json.dumps(state)}\n\n"
+
+    return Response(
+        events(),
+        mimetype="text/event-stream",
+        headers={"Cache-Control": "no-cache, no-transform"},
+    )
 
 
 def _parse_bool_flag(value) -> bool:
@@ -258,6 +289,10 @@ def update_storage():
 
 @image_gen_blueprint.route("/storage/move", methods=["POST"])
 def move_storage_route():
+    existing_job = _MOVE_JOBS.get_active_job("move")
+    if existing_job is not None:
+        return _sse_response_from_job(existing_job)
+
     data = request.get_json(silent=True)
     if not isinstance(data, dict) or not str(data.get("drive") or "").strip():
         return jsonify({"error": "Target drive is required"}), 400
@@ -289,64 +324,62 @@ def move_storage_route():
             )
         }), 400
 
-    def events():
-        try:
-            for state in stream_move_storage(target_drive):
-                yield f"data: {json.dumps(state)}\n\n"
-        except Exception as error:
-            state = {
-                "status": "error",
-                "stage": "error",
-                "percent": 100,
+    def run_move(emit):
+        move_storage(target_drive, emit)
+
+    def move_error(error: Exception):
+        return {
+            "status": "error",
+            "stage": "error",
+            "percent": 100,
+            "currentItem": "",
+            "copiedBytes": 0,
+            "totalBytes": 0,
+            "message": str(error),
+            "error": str(error),
+        }
+
+    try:
+        job, created = _MOVE_JOBS.start_or_attach(
+            "move",
+            run_move,
+            initial_event={
+                "status": "moving",
+                "stage": "preparing",
+                "percent": 0,
                 "currentItem": "",
                 "copiedBytes": 0,
-                "totalBytes": 0,
-                "message": str(error),
-                "error": str(error),
-            }
-            yield f"data: {json.dumps(state)}\n\n"
+                "totalBytes": total_to_move,
+                "message": f"Preparing to move files to {target_drive}...",
+                "error": None,
+            },
+            error_event_fn=move_error,
+            conflict_check=lambda: (
+                f"Cannot move files while {op} is in progress."
+                if (op := get_active_operation())
+                else None
+            ),
+        )
+    except ConflictError as error:
+        return jsonify({"error": str(error)}), 409
 
-    return Response(
-        events(),
-        mimetype="text/event-stream",
-        headers={"Cache-Control": "no-cache, no-transform"},
-    )
+    return _sse_response_from_job(job, include_initial=not created)
 
 
-def stream_move_storage(target_drive: str):
-    states = queue.Queue()
-    sentinel = object()
-
-    def callback(state):
-        states.put(state)
-
-    def run_move():
-        try:
-            move_storage(target_drive, callback)
-        except Exception as error:
-            states.put({
-                "status": "error",
-                "stage": "error",
-                "percent": 100,
-                "currentItem": "",
-                "copiedBytes": 0,
-                "totalBytes": 0,
-                "message": str(error),
-                "error": str(error),
-            })
-        finally:
-            states.put(sentinel)
-
-    threading.Thread(target=run_move, daemon=True).start()
-    while True:
-        state = states.get()
-        if state is sentinel:
-            break
-        yield state
+@image_gen_blueprint.route("/storage/move/stream", methods=["GET"])
+def move_storage_stream_route():
+    job = _MOVE_JOBS.get_active_job("move")
+    if job is None:
+        return "", 204
+    return _sse_response_from_job(job)
 
 
 @image_gen_blueprint.route("/install", methods=["POST"])
 def install():
+    existing_job = _INSTALL_JOBS.get_active_job("engine")
+    if existing_job is not None:
+        return _sse_response_from_job(existing_job)
+
     data = request.get_json(silent=True)
     if not isinstance(data, dict):
         data = {}
@@ -374,58 +407,52 @@ def install():
                 "error": "Uninstall or move the existing image generation installation before changing drives."
             }), 409
 
-    def events():
-        try:
-            for state in stream_install(backend, target_drive):
-                yield f"data: {json.dumps(state)}\n\n"
-        except Exception as error:
-            state = {
-                "status": "error",
-                "stage": "error",
-                "percent": 100,
-                "message": str(error),
+    def run_install(emit):
+        installer.install(backend, emit, target_drive=target_drive)
+
+    def install_error(error: Exception):
+        return {
+            "status": "error",
+            "stage": "error",
+            "percent": 100,
+            "message": str(error),
+            "downloadedBytes": 0,
+            "totalBytes": 0,
+            "error": str(error),
+        }
+
+    try:
+        job, created = _INSTALL_JOBS.start_or_attach(
+            "engine",
+            run_install,
+            initial_event={
+                "status": "installing",
+                "stage": "fetching_release",
+                "percent": 0,
+                "message": "Preparing stable-diffusion.cpp installation...",
                 "downloadedBytes": 0,
                 "totalBytes": 0,
-                "error": str(error),
-            }
-            yield f"data: {json.dumps(state)}\n\n"
+                "error": None,
+            },
+            error_event_fn=install_error,
+            conflict_check=lambda: (
+                f"Cannot install while {op} is in progress."
+                if (op := get_active_operation())
+                else None
+            ),
+        )
+    except ConflictError as error:
+        return jsonify({"error": str(error)}), 409
 
-    return Response(
-        events(),
-        mimetype="text/event-stream",
-        headers={"Cache-Control": "no-cache, no-transform"},
-    )
+    return _sse_response_from_job(job, include_initial=not created)
 
 
-def stream_install(backend, target_drive=None):
-    states = queue.Queue()
-    sentinel = object()
-
-    def callback(state):
-        states.put(state)
-
-    def run_install():
-        try:
-            installer.install(backend, callback, target_drive=target_drive)
-        except Exception as error:
-            states.put({
-                "status": "error",
-                "stage": "error",
-                "percent": 100,
-                "message": str(error),
-                "downloadedBytes": 0,
-                "totalBytes": 0,
-                "error": str(error),
-            })
-        finally:
-            states.put(sentinel)
-
-    threading.Thread(target=run_install, daemon=True).start()
-    while True:
-        state = states.get()
-        if state is sentinel:
-            break
-        yield state
+@image_gen_blueprint.route("/install/stream", methods=["GET"])
+def install_stream_route():
+    job = _INSTALL_JOBS.get_active_job("engine")
+    if job is None:
+        return "", 204
+    return _sse_response_from_job(job)
 
 
 @image_gen_blueprint.route("/install", methods=["DELETE"])
@@ -462,6 +489,7 @@ def models():
         "models": model_entries,
         "modelsDir": str(models_dir),
         "installedCount": sum(1 for model in model_entries if model["installed"]),
+        "activeDownloads": get_active_model_downloads(),
     })
 
 
@@ -488,30 +516,22 @@ def download_model_route(model_id):
     if not any(model["id"] == model_id for model in CATALOG_MODELS):
         return jsonify({"error": "Unknown image model"}), 404
 
-    def events():
-        try:
-            for progress in download_model(model_id):
-                yield f"data: {json.dumps(progress)}\n\n"
-        except Exception as error:
-            state = {
-                "modelId": model_id,
-                "stage": "error",
-                "fileIndex": 1,
-                "totalFiles": 0,
-                "fileName": "",
-                "percent": 100,
-                "downloadedBytes": 0,
-                "totalBytes": 0,
-                "message": str(error),
-                "error": str(error),
-            }
-            yield f"data: {json.dumps(state)}\n\n"
+    try:
+        job, created = start_or_attach_model_download(model_id)
+    except ConflictError as error:
+        return jsonify({"error": str(error)}), 409
+    except ValueError as error:
+        return jsonify({"error": str(error)}), 404
 
-    return Response(
-        events(),
-        mimetype="text/event-stream",
-        headers={"Cache-Control": "no-cache, no-transform"},
-    )
+    return _sse_response_from_job(job, include_initial=not created)
+
+
+@image_gen_blueprint.route("/models/<model_id>/download/stream", methods=["GET"])
+def download_model_stream_route(model_id):
+    job = get_active_model_download_job(model_id)
+    if job is None:
+        return "", 204
+    return _sse_response_from_job(job)
 
 
 @image_gen_blueprint.route("/models/<model_id>", methods=["DELETE"])

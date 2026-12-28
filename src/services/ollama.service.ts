@@ -1,5 +1,6 @@
 import {
   Message,
+  OllamaActivePull,
   OllamaCatalogResponse,
   OllamaCatalogTagsResponse,
   OllamaModel,
@@ -120,6 +121,30 @@ class OllamaService {
       throw new Error(await this.extractErrorMessage(response, 'Pull Model Error'));
     }
 
+    return response.body;
+  }
+
+  async getActivePulls(): Promise<Record<string, OllamaActivePull>> {
+    try {
+      const response = await fetch(`${this.proxyUrl}/models/pulls`);
+      if (!response.ok) return {};
+      const data = (await response.json()) as { activePulls?: Record<string, OllamaActivePull> };
+      return data?.activePulls && typeof data.activePulls === 'object' ? data.activePulls : {};
+    } catch {
+      return {};
+    }
+  }
+
+  async attachPullStream(model: string): Promise<ReadableStream | null> {
+    const response = await fetch(`${this.proxyUrl}/models/pull/stream?model=${encodeURIComponent(model)}`, {
+      method: 'GET',
+    });
+    if (response.status === 204 || response.status === 404) {
+      return null;
+    }
+    if (!response.ok) {
+      throw new Error(await this.extractErrorMessage(response, 'Attach Pull Stream Error'));
+    }
     return response.body;
   }
 

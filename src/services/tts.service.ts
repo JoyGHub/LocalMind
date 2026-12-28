@@ -127,7 +127,12 @@ export class TtsService {
     }
   }
 
-  static async getVoices(): Promise<{ voices: TtsVoice[]; builtInVoiceId: string; voicesDir: string }> {
+  static async getVoices(): Promise<{
+    voices: TtsVoice[];
+    builtInVoiceId: string;
+    voicesDir: string;
+    activeDownloads?: Record<string, TtsVoiceDownloadProgress>;
+  }> {
     const response = await fetch(`${this.apiUrl}/voices`);
     if (!response.ok) {
       const body = await response.text();
@@ -138,6 +143,7 @@ export class TtsService {
       voices: Array.isArray(data.voices) ? data.voices : [],
       builtInVoiceId: data.builtInVoiceId || 'en_US-hfc_female-medium',
       voicesDir: data.voicesDir || 'models/tts',
+      activeDownloads: data.activeDownloads && typeof data.activeDownloads === 'object' ? data.activeDownloads : {},
     };
   }
 
@@ -152,16 +158,11 @@ export class TtsService {
     }
   }
 
-  static async downloadVoice(voiceId: string, onProgress?: (progress: TtsVoiceDownloadProgress) => void): Promise<void> {
-    const response = await fetch(`${this.apiUrl}/voices/${encodeURIComponent(voiceId)}/download`, {
-      method: 'POST',
-    });
-
-    if (!response.ok) {
-      const body = await response.text();
-      throw new Error(body || `Voice download failed (${response.status}).`);
-    }
-
+  private static async consumeVoiceDownloadSse(
+    response: Response,
+    onProgress?: (progress: TtsVoiceDownloadProgress) => void,
+  ): Promise<TtsVoiceDownloadProgress | null> {
+    let lastProgress: TtsVoiceDownloadProgress | null = null;
     if (response.body) {
       const reader = response.body.getReader();
       const decoder = new TextDecoder();
@@ -176,6 +177,7 @@ export class TtsService {
         if (!dataLines.length) return;
         try {
           const progress = JSON.parse(dataLines.join('\n')) as TtsVoiceDownloadProgress;
+          lastProgress = progress;
           onProgress?.(progress);
         } catch {
           // Ignore malformed SSE frames and keep the stream alive.
@@ -195,6 +197,45 @@ export class TtsService {
       }
       if (buffer.trim()) processEvent(buffer);
     }
+    return lastProgress;
+  }
+
+  static async downloadVoice(voiceId: string, onProgress?: (progress: TtsVoiceDownloadProgress) => void): Promise<void> {
+    const response = await fetch(`${this.apiUrl}/voices/${encodeURIComponent(voiceId)}/download`, {
+      method: 'POST',
+    });
+
+    if (!response.ok) {
+      const body = await response.text();
+      throw new Error(body || `Voice download failed (${response.status}).`);
+    }
+
+    const lastProgress = await this.consumeVoiceDownloadSse(response, onProgress);
+    if (lastProgress?.stage === 'error') {
+      throw new Error(lastProgress.error || lastProgress.message || 'Voice download failed.');
+    }
+  }
+
+  static async attachVoiceDownloadStream(
+    voiceId: string,
+    onProgress?: (progress: TtsVoiceDownloadProgress) => void,
+  ): Promise<boolean> {
+    const response = await fetch(`${this.apiUrl}/voices/${encodeURIComponent(voiceId)}/download/stream`, {
+      method: 'GET',
+    });
+    if (response.status === 204 || response.status === 404) {
+      return false;
+    }
+    if (!response.ok) {
+      const body = await response.text();
+      throw new Error(body || `Voice download stream attach failed (${response.status}).`);
+    }
+
+    const lastProgress = await this.consumeVoiceDownloadSse(response, onProgress);
+    if (lastProgress?.stage === 'error') {
+      throw new Error(lastProgress.error || lastProgress.message || 'Voice download failed.');
+    }
+    return true;
   }
 
   static async deleteVoice(voiceId: string): Promise<void> {

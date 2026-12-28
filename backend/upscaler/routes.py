@@ -99,6 +99,18 @@ def _serve_safe_image(directory: Path, filename: str):
     return send_from_directory(str(base_dir), target.name, mimetype=mimetype)
 
 
+def _sse_response_from_job(job, include_initial: bool = True):
+    def events():
+        for state in job.iter_events(include_initial=include_initial):
+            yield f"data: {json.dumps(state)}\n\n"
+
+    return Response(
+        events(),
+        mimetype="text/event-stream",
+        headers={"Cache-Control": "no-cache, no-transform"},
+    )
+
+
 @upscaler_blueprint.route("/status", methods=["GET"])
 def status():
     return jsonify(installer.get_status()), 200
@@ -106,41 +118,16 @@ def status():
 
 @upscaler_blueprint.route("/install", methods=["POST"])
 def install_route():
-    def stream_events():
-        states = queue.Queue()
-        sentinel = object()
+    job, created = installer.start_or_attach_install()
+    return _sse_response_from_job(job, include_initial=not created)
 
-        def callback(state):
-            states.put(state)
 
-        def run_install():
-            try:
-                installer.install(callback)
-            except Exception as error:
-                states.put({
-                    "status": "error",
-                    "stage": "error",
-                    "percent": 100,
-                    "message": str(error),
-                    "downloadedBytes": 0,
-                    "totalBytes": 0,
-                    "error": str(error),
-                })
-            finally:
-                states.put(sentinel)
-
-        threading.Thread(target=run_install, daemon=True).start()
-        while True:
-            state = states.get()
-            if state is sentinel:
-                break
-            yield f"data: {json.dumps(state)}\n\n"
-
-    return Response(
-        stream_events(),
-        mimetype="text/event-stream",
-        headers={"Cache-Control": "no-cache, no-transform"},
-    )
+@upscaler_blueprint.route("/install/stream", methods=["GET"])
+def install_stream_route():
+    job = installer.get_active_install_job()
+    if job is None:
+        return "", 204
+    return _sse_response_from_job(job)
 
 
 @upscaler_blueprint.route("/install", methods=["DELETE"])
@@ -148,6 +135,8 @@ def uninstall_route():
     try:
         updated_status = installer.uninstall()
         return jsonify({"success": True, "status": updated_status}), 200
+    except RuntimeError as error:
+        return jsonify({"error": str(error)}), 409
     except Exception as error:
         return jsonify({"error": str(error) or "Failed to uninstall upscayl-ncnn"}), 500
 
@@ -160,6 +149,7 @@ def models_route():
         "models": entries,
         "modelsDir": str(models_dir),
         "installedCount": sum(1 for entry in entries if entry.get("installed")),
+        "activeDownloads": catalog.get_active_model_downloads(),
     }), 200
 
 
@@ -168,30 +158,16 @@ def download_model_route(model_id: str):
     if not catalog.find_catalog_model(model_id):
         return jsonify({"error": f"Unknown upscaler model: {model_id}"}), 404
 
-    def events():
-        try:
-            for progress in catalog.download_model(model_id):
-                yield f"data: {json.dumps(progress)}\n\n"
-        except Exception as error:
-            state = {
-                "modelId": model_id,
-                "stage": "error",
-                "fileIndex": 1,
-                "totalFiles": 0,
-                "fileName": "",
-                "percent": 100,
-                "downloadedBytes": 0,
-                "totalBytes": 0,
-                "message": str(error),
-                "error": str(error),
-            }
-            yield f"data: {json.dumps(state)}\n\n"
+    job, created = catalog.start_or_attach_model_download(model_id)
+    return _sse_response_from_job(job, include_initial=not created)
 
-    return Response(
-        events(),
-        mimetype="text/event-stream",
-        headers={"Cache-Control": "no-cache, no-transform"},
-    )
+
+@upscaler_blueprint.route("/models/<model_id>/download/stream", methods=["GET"])
+def download_model_stream_route(model_id: str):
+    job = catalog.get_active_model_download_job(model_id)
+    if job is None:
+        return "", 204
+    return _sse_response_from_job(job)
 
 
 @upscaler_blueprint.route("/models/<model_id>", methods=["DELETE"])
@@ -203,6 +179,8 @@ def delete_model_route(model_id: str):
         return jsonify({"deleted": True, "modelId": model_id}), 200
     except ValueError as error:
         return jsonify({"error": str(error)}), 400
+    except RuntimeError as error:
+        return jsonify({"error": str(error)}), 409
     except Exception as error:
         return jsonify({"error": str(error) or "Failed to delete upscaler model"}), 500
 

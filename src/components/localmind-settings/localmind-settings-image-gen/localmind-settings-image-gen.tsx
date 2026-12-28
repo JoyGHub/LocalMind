@@ -1,5 +1,6 @@
 import { Component, h, State } from '@stencil/core';
 import { Alert } from '../../../services/alert.service';
+import { backgroundTasksService, backgroundTasksState } from '../../../services/background-tasks.service';
 import { imageGenService } from '../../../services/image-gen.service';
 import { settingsService, settingsState } from '../../../services/settings.service';
 import {
@@ -52,16 +53,52 @@ export class LocalMindSettingsImageGen {
     installedCount: 0,
   };
   @State() modelsLoading = false;
-  @State() actionError = '';
-  @State() installing = false;
+  @State() localActionError = '';
   @State() uninstalling = false;
   @State() confirmUninstall = false;
   @State() changingDrive = false;
-  @State() movingStorage = false;
   @State() deletingAllModels = false;
   @State() selectedDrive = '';
-  @State() moveProgress: ImageGenMoveProgress | null = null;
-  @State() downloadingModels: Record<string, ImageGenModelDownloadProgress> = {};
+  @State() private taskTick = 0;
+
+  private isDisconnected = false;
+  private statusRequestId = 0;
+  private unsubscribeTaskUpdates?: () => void;
+  private unsubscribeTaskDone?: () => void;
+
+  private get installing(): boolean {
+    return backgroundTasksState.imageGenInstalling;
+  }
+
+  private get movingStorage(): boolean {
+    return backgroundTasksState.imageGenMovingStorage;
+  }
+
+  private get moveProgress(): ImageGenMoveProgress | null {
+    return backgroundTasksState.imageGenMoveProgress;
+  }
+
+  private get downloadingModels(): Record<string, ImageGenModelDownloadProgress> {
+    return backgroundTasksState.imageGenDownloads;
+  }
+
+  private get actionError(): string {
+    return this.localActionError || backgroundTasksState.imageGenActionError;
+  }
+
+  private set actionError(value: string) {
+    this.localActionError = value;
+    if (!value) {
+      backgroundTasksState.imageGenActionError = '';
+    }
+  }
+
+  private get effectiveInstallState(): ImageGenInstallProgress {
+    if (backgroundTasksState.imageGenInstallProgress) {
+      return backgroundTasksState.imageGenInstallProgress;
+    }
+    return this.status.installState;
+  }
 
   private imageGenSwitchEl?: HTMLElement & { checked?: boolean };
   private unloadSwitchEl?: HTMLElement & { checked?: boolean };
@@ -87,10 +124,27 @@ export class LocalMindSettingsImageGen {
   }
 
   componentWillLoad() {
-    this.loadStatus();
+    this.isDisconnected = false;
+    this.unsubscribeTaskUpdates = backgroundTasksService.subscribe('image-gen', () => {
+      if (!this.isDisconnected) {
+        this.taskTick = (this.taskTick + 1) % 1_000_000;
+      }
+    });
+    this.unsubscribeTaskDone = backgroundTasksService.onCompleted('image-gen', () => {
+      if (!this.isDisconnected) {
+        void this.loadStatus();
+      }
+    });
+    void this.loadStatus();
   }
 
   disconnectedCallback() {
+    this.isDisconnected = true;
+    this.statusRequestId++;
+    this.unsubscribeTaskUpdates?.();
+    this.unsubscribeTaskUpdates = undefined;
+    this.unsubscribeTaskDone?.();
+    this.unsubscribeTaskDone = undefined;
     this.bindElementEvents(this.imageGenSwitchEl, undefined, [['sl-change', this.boundHandleImageGenSwitch]]);
     this.bindElementEvents(this.unloadSwitchEl, undefined, [['sl-change', this.boundHandleUnloadSwitch]]);
     this.bindElementEvents(this.driveSelectEl, undefined, [['sl-change', this.boundHandleDriveChange]]);
@@ -98,31 +152,41 @@ export class LocalMindSettingsImageGen {
   }
 
   async loadStatus() {
-    this.status = await imageGenService.getStatus();
+    const requestId = ++this.statusRequestId;
+    const status = await imageGenService.getStatus();
+    if (this.isDisconnected || requestId !== this.statusRequestId) return;
+    this.status = status;
     this.selectedDrive = this.status.storage?.selectedDrive || '';
     if (this.status.installed || (this.status.storage?.installedModelCount || 0) > 0) {
-      await this.loadModels();
+      await this.loadModels(requestId);
     } else {
       this.modelsResponse = {
         models: [],
         modelsDir: this.status.storage?.modelsDir || 'models/image',
         installedCount: 0,
       };
+      backgroundTasksService.reconcileImageGen(this.status);
     }
   }
 
-  async loadModels() {
+  async loadModels(requestId?: number) {
     this.modelsLoading = true;
     try {
-      this.modelsResponse = await imageGenService.getModels();
+      const modelsResponse = await imageGenService.getModels();
+      if (this.isDisconnected || (requestId !== undefined && requestId !== this.statusRequestId)) return;
+      this.modelsResponse = modelsResponse;
+      backgroundTasksService.reconcileImageGen(this.status, this.modelsResponse);
     } finally {
-      this.modelsLoading = false;
+      if (!this.isDisconnected) {
+        this.modelsLoading = false;
+      }
     }
   }
 
   get isBusy(): boolean {
     return (
       this.installing ||
+      this.effectiveInstallState.status === 'installing' ||
       this.uninstalling ||
       this.changingDrive ||
       this.movingStorage ||
@@ -198,74 +262,38 @@ export class LocalMindSettingsImageGen {
 
     this.actionError = '';
     this.confirmUninstall = false;
-    this.movingStorage = true;
-    this.moveProgress = {
-      status: 'moving',
-      stage: 'preparing',
-      percent: 0,
-      currentItem: '',
-      copiedBytes: 0,
-      totalBytes: this.status.storage?.totalUsedBytes || 0,
-      message: `Preparing to move files to ${targetDrive}...`,
-      error: null,
-    };
 
     try {
-      this.status = await imageGenService.moveStorage(targetDrive, progress => {
-        this.moveProgress = progress;
-      });
+      const updatedStatus = await backgroundTasksService.moveImageGenStorage(
+        targetDrive,
+        this.status.storage?.totalUsedBytes || 0,
+      );
+      if (this.isDisconnected) return;
+      this.status = updatedStatus;
       this.selectedDrive = this.status.storage?.selectedDrive || targetDrive;
       if (this.status.installed || (this.status.storage?.installedModelCount || 0) > 0) {
         await this.loadModels();
       }
-      Alert.success(`Moved image generation files to ${this.selectedDrive}`);
-    } catch (error) {
-      const message = error instanceof Error ? error.message : 'Failed to move image generation files.';
-      this.actionError = message;
-      Alert.error(message);
-      this.selectedDrive = this.status.storage?.selectedDrive || activeDrive;
-    } finally {
-      this.movingStorage = false;
-      this.moveProgress = null;
+    } catch {
+      if (!this.isDisconnected) {
+        this.selectedDrive = this.status.storage?.selectedDrive || activeDrive;
+      }
     }
   }
 
   async install() {
     this.actionError = '';
     this.confirmUninstall = false;
-    this.installing = true;
-    this.status = {
-      ...this.status,
-      installState: {
-        status: 'installing',
-        stage: 'fetching_release',
-        percent: 0,
-        message: 'Preparing stable-diffusion.cpp installation...',
-        error: null,
-      },
-    };
 
     try {
       const targetDrive = (this.driveSelectEl?.value || this.selectedDrive || this.status.storage?.selectedDrive || '').trim() || undefined;
-      this.status = await imageGenService.installEngine(
-        settingsState.imageGenBackend,
-        progress => {
-          this.status = { ...this.status, installState: progress };
-        },
-        targetDrive,
-      );
+      const updatedStatus = await backgroundTasksService.installImageGenEngine(settingsState.imageGenBackend, targetDrive);
+      if (this.isDisconnected) return;
+      this.status = updatedStatus;
       this.selectedDrive = this.status.storage?.selectedDrive || this.selectedDrive;
       if (this.status.installed) await this.loadModels();
-      Alert.success('stable-diffusion.cpp installation completed.');
-    } catch (error) {
-      const message = error instanceof Error ? error.message : 'Engine installation failed.';
-      this.actionError = message;
-      this.status = {
-        ...this.status,
-        installState: { ...IDLE_INSTALL_STATE, status: 'error', stage: 'error', message, error: message },
-      };
-    } finally {
-      this.installing = false;
+    } catch {
+      // Error state and message are managed by backgroundTasksService.
     }
   }
 
@@ -340,34 +368,18 @@ export class LocalMindSettingsImageGen {
   }
 
   async downloadModel(model: ImageGenModel) {
-    if (this.downloadingModels[model.id] || this.isBusy) return;
-    this.actionError = '';
-    try {
-      await imageGenService.downloadModel(model.id, progress => {
-        this.downloadingModels = {
-          ...this.downloadingModels,
-          [model.id]: progress,
-        };
-      });
-      const progress = this.downloadingModels[model.id];
-      if (progress?.stage === 'error') {
-        Alert.error(progress.error || progress.message || `Failed to download ${model.name}.`);
-        return;
-      }
-      await this.loadStatus();
-      if (settingsState.defaultImageModel === '') {
-        settingsService.updateSetting('defaultImageModel', model.id);
-      }
-      Alert.success(`${model.name} downloaded successfully.`);
-    } catch (error) {
-      const message = error instanceof Error ? error.message : `Failed to download ${model.name}.`;
-      this.actionError = message;
-      Alert.error(message);
-    } finally {
-      const next = { ...this.downloadingModels };
-      delete next[model.id];
-      this.downloadingModels = next;
+    if (
+      this.downloadingModels[model.id] ||
+      this.installing ||
+      this.uninstalling ||
+      this.changingDrive ||
+      this.movingStorage ||
+      this.deletingAllModels
+    ) {
+      return;
     }
+    this.actionError = '';
+    await backgroundTasksService.downloadImageGenModel(model);
   }
 
   async deleteModel(model: ImageGenModel) {
@@ -478,6 +490,7 @@ export class LocalMindSettingsImageGen {
   }
 
   private renderStatusBadge() {
+    const installState = this.effectiveInstallState;
     if (this.movingStorage || this.moveProgress) {
       return (
         <span class="status-badge status-active">
@@ -486,7 +499,7 @@ export class LocalMindSettingsImageGen {
         </span>
       );
     }
-    if (this.installing || this.status.installState.status === 'installing') {
+    if (this.installing || installState.status === 'installing') {
       return (
         <span class="status-badge status-active">
           <span class="status-dot"></span>
@@ -494,7 +507,7 @@ export class LocalMindSettingsImageGen {
         </span>
       );
     }
-    if (this.status.installState.status === 'error' || this.actionError) {
+    if (installState.status === 'error' || this.actionError) {
       return (
         <span class="status-badge status-error">
           <span class="status-dot"></span>
@@ -654,7 +667,7 @@ export class LocalMindSettingsImageGen {
   }
 
   private renderEngineCard() {
-    const progress = this.status.installState;
+    const progress = this.effectiveInstallState;
     const isInstalling = this.installing || progress.status === 'installing';
     const storage = this.status.storage;
     const activeDrive = storage?.selectedDrive || '';
@@ -854,7 +867,7 @@ export class LocalMindSettingsImageGen {
                   class="model-action-btn download-model-btn"
                   name="download"
                   label={`Download ${model.name}`}
-                  disabled={isDownloading || this.movingStorage || this.uninstalling}
+                  disabled={isDownloading || this.installing || this.movingStorage || this.uninstalling || this.deletingAllModels}
                   onClick={() => this.downloadModel(model)}
                 ></sl-icon-button>
               </sl-tooltip>

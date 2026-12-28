@@ -3,6 +3,7 @@ import os
 import platform
 import shutil
 import subprocess
+import threading
 from datetime import datetime, timezone
 from fnmatch import fnmatch
 from pathlib import Path
@@ -18,6 +19,7 @@ if __package__ and "." in __package__:
         validate_asset_filename,
         validate_download_url,
     )
+    from .model_manager import get_active_model_downloads
     from .storage import (
         DEFAULT_INSTALL_DIR,
         PROJECT_ROOT,
@@ -27,6 +29,7 @@ if __package__ and "." in __package__:
         get_drive_disk_usage,
         get_install_dir,
         get_models_dir,
+        get_move_state,
         get_selected_drive,
         get_storage_status,
         get_temp_dir,
@@ -43,6 +46,7 @@ elif __package__:
         validate_asset_filename,
         validate_download_url,
     )
+    from .model_manager import get_active_model_downloads
     from .storage import (
         DEFAULT_INSTALL_DIR,
         PROJECT_ROOT,
@@ -52,6 +56,7 @@ elif __package__:
         get_drive_disk_usage,
         get_install_dir,
         get_models_dir,
+        get_move_state,
         get_selected_drive,
         get_storage_status,
         get_temp_dir,
@@ -68,6 +73,7 @@ else:
         validate_asset_filename,
         validate_download_url,
     )
+    from model_manager import get_active_model_downloads
     from storage import (
         DEFAULT_INSTALL_DIR,
         PROJECT_ROOT,
@@ -77,6 +83,7 @@ else:
         get_drive_disk_usage,
         get_install_dir,
         get_models_dir,
+        get_move_state,
         get_selected_drive,
         get_storage_status,
         get_temp_dir,
@@ -90,6 +97,28 @@ META_FILE = INSTALL_DIR / "install_meta.json"
 PINNED_RELEASE_TAG = str(load_checksums_manifest()["stable_diffusion_cpp"]["tag"])
 RELEASES_URL = f"https://api.github.com/repos/leejet/stable-diffusion.cpp/releases/tags/{PINNED_RELEASE_TAG}"
 REPO_URL = "https://github.com/leejet/stable-diffusion.cpp"
+
+_IDLE_INSTALL_STATE: Dict = {
+    "status": "idle",
+    "stage": "idle",
+    "percent": 0,
+    "message": "",
+    "error": None,
+}
+_INSTALL_STATE_LOCK = threading.Lock()
+_INSTALL_STATE: Dict = dict(_IDLE_INSTALL_STATE)
+
+
+def _set_install_state(state: Dict) -> Dict:
+    global _INSTALL_STATE
+    with _INSTALL_STATE_LOCK:
+        _INSTALL_STATE = dict(state)
+        return dict(_INSTALL_STATE)
+
+
+def get_install_state() -> Dict:
+    with _INSTALL_STATE_LOCK:
+        return dict(_INSTALL_STATE)
 
 
 def _active_install_dir() -> Path:
@@ -200,13 +229,9 @@ def get_status() -> Dict:
         "installPath": str(install_dir),
         "repoUrl": REPO_URL,
         "storage": storage,
-        "installState": {
-            "status": "idle",
-            "stage": "idle",
-            "percent": 0,
-            "message": "",
-            "error": None,
-        },
+        "installState": get_install_state(),
+        "moveState": get_move_state(),
+        "activeDownloads": get_active_model_downloads(),
     }
 
 
@@ -231,6 +256,7 @@ def uninstall(include_models: bool = False) -> Dict:
             _remove_empty_dirs(Path(storage_status["storageRoot"]), preserve_root=False)
         else:
             _remove_empty_dirs(PROJECT_ROOT / "modules" / "image-gen", preserve_root=False)
+        _set_install_state(_IDLE_INSTALL_STATE)
     return get_status()
 
 
@@ -375,81 +401,92 @@ def install(
     callback: Callable[[Dict], None],
     target_drive: Optional[str] = None,
 ) -> Dict:
-    with operation_guard("installing"):
-        if target_drive and str(target_drive).strip():
-            normalized_target = _normalize_drive_id(target_drive)
-            if normalized_target != get_selected_drive():
-                set_storage_drive(normalized_target)
-
-        hardware = detect_hardware()
-        callback(progress("installing", "fetching_release", 5, f"Fetching stable-diffusion.cpp {PINNED_RELEASE_TAG}"))
-
-        release = fetch_release_assets()
-        main_asset, runtime_asset = select_assets(release, requested_backend)
-        if requested_backend == "auto":
-            resolved_backend = hardware["detectedBackend"]
+    def emit(state: Dict) -> None:
+        if state.get("status") == "idle" and state.get("stage") == "completed":
+            _set_install_state(_IDLE_INSTALL_STATE)
         else:
-            resolved_backend = requested_backend
+            _set_install_state(state)
+        callback(state)
 
-        install_dir = _active_install_dir()
-        temp_dir = _active_temp_dir()
-        meta_file = _active_meta_file()
-
-        if temp_dir.exists():
-            shutil.rmtree(temp_dir, ignore_errors=True)
-
-        main_zip: Optional[Path] = None
-        runtime_zip: Optional[Path] = None
+    with operation_guard("installing"):
         try:
-            callback(progress("installing", "downloading", 10, f"Downloading {main_asset}", 0, 0))
-            main_zip = download_asset(main_asset, release, callback, 10, 55)
+            if target_drive and str(target_drive).strip():
+                normalized_target = _normalize_drive_id(target_drive)
+                if normalized_target != get_selected_drive():
+                    set_storage_drive(normalized_target)
 
-            if runtime_asset:
-                callback(progress("installing", "downloading", 65, f"Downloading {runtime_asset}", 0, 0))
-                runtime_zip = download_asset(runtime_asset, release, callback, 65, 15)
+            hardware = detect_hardware()
+            emit(progress("installing", "fetching_release", 5, f"Fetching stable-diffusion.cpp {PINNED_RELEASE_TAG}"))
 
-            callback(progress("installing", "extracting", 82, "Extracting stable-diffusion.cpp"))
-            if install_dir.exists():
-                shutil.rmtree(install_dir)
-            install_dir.mkdir(parents=True, exist_ok=True)
-            safe_extract(main_zip, install_dir)
-            if runtime_zip:
-                safe_extract(runtime_zip, install_dir)
-        finally:
-            for archive in (main_zip, runtime_zip):
-                if archive:
-                    try:
-                        archive.unlink(missing_ok=True)
-                    except OSError:
-                        pass
+            release = fetch_release_assets()
+            main_asset, runtime_asset = select_assets(release, requested_backend)
+            if requested_backend == "auto":
+                resolved_backend = hardware["detectedBackend"]
+            else:
+                resolved_backend = requested_backend
+
+            install_dir = _active_install_dir()
+            temp_dir = _active_temp_dir()
+            meta_file = _active_meta_file()
+
             if temp_dir.exists():
                 shutil.rmtree(temp_dir, ignore_errors=True)
 
-        cli_binary = find_cli_binary()
-        server_binary = find_binary()
-        if not cli_binary:
-            raise RuntimeError("Installation completed but sd-cli binary was not found.")
+            main_zip: Optional[Path] = None
+            runtime_zip: Optional[Path] = None
+            try:
+                emit(progress("installing", "downloading", 10, f"Downloading {main_asset}", 0, 0))
+                main_zip = download_asset(main_asset, release, emit, 10, 55)
 
-        if platform.system().lower() in {"darwin", "linux"}:
-            for bin_path in (cli_binary, server_binary):
-                if bin_path is not None and bin_path.is_file():
-                    os.chmod(bin_path, bin_path.stat().st_mode | 0o111)
+                if runtime_asset:
+                    emit(progress("installing", "downloading", 65, f"Downloading {runtime_asset}", 0, 0))
+                    runtime_zip = download_asset(runtime_asset, release, emit, 65, 15)
 
-        try:
-            binary_path_str = str(cli_binary.relative_to(PROJECT_ROOT).as_posix())
-        except ValueError:
-            binary_path_str = str(cli_binary.as_posix())
+                emit(progress("installing", "extracting", 82, "Extracting stable-diffusion.cpp"))
+                if install_dir.exists():
+                    shutil.rmtree(install_dir)
+                install_dir.mkdir(parents=True, exist_ok=True)
+                safe_extract(main_zip, install_dir)
+                if runtime_zip:
+                    safe_extract(runtime_zip, install_dir)
+            finally:
+                for archive in (main_zip, runtime_zip):
+                    if archive:
+                        try:
+                            archive.unlink(missing_ok=True)
+                        except OSError:
+                            pass
+                if temp_dir.exists():
+                    shutil.rmtree(temp_dir, ignore_errors=True)
 
-        version = str(release.get("tag_name") or release.get("name") or "unknown")
-        meta = {
-            "version": version,
-            "backend": resolved_backend,
-            "assetName": main_asset,
-            "installedAt": datetime.now(timezone.utc).isoformat(),
-            "binaryPath": binary_path_str,
-        }
-        with meta_file.open("w", encoding="utf-8") as handle:
-            json.dump(meta, handle, indent=2)
+            cli_binary = find_cli_binary()
+            server_binary = find_binary()
+            if not cli_binary:
+                raise RuntimeError("Installation completed but sd-cli binary was not found.")
 
-        callback(progress("idle", "completed", 100, "Installation completed"))
-        return get_status()
+            if platform.system().lower() in {"darwin", "linux"}:
+                for bin_path in (cli_binary, server_binary):
+                    if bin_path is not None and bin_path.is_file():
+                        os.chmod(bin_path, bin_path.stat().st_mode | 0o111)
+
+            try:
+                binary_path_str = str(cli_binary.relative_to(PROJECT_ROOT).as_posix())
+            except ValueError:
+                binary_path_str = str(cli_binary.as_posix())
+
+            version = str(release.get("tag_name") or release.get("name") or "unknown")
+            meta = {
+                "version": version,
+                "backend": resolved_backend,
+                "assetName": main_asset,
+                "installedAt": datetime.now(timezone.utc).isoformat(),
+                "binaryPath": binary_path_str,
+            }
+            with meta_file.open("w", encoding="utf-8") as handle:
+                json.dump(meta, handle, indent=2)
+
+            emit(progress("idle", "completed", 100, "Installation completed"))
+            return get_status()
+        except Exception as error:
+            _set_install_state(progress("error", "error", 100, str(error) or "Installation failed"))
+            raise

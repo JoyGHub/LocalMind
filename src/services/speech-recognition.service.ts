@@ -1,6 +1,7 @@
 import { Alert } from './alert.service';
 import { settingsState } from './settings.service';
-import { WhisperModelInfo, WhisperStatus } from '../types/interfaces';
+import { WhisperDownloadProgress, WhisperModelInfo, WhisperStatus } from '../types/interfaces';
+import { readSseStream } from '../utils/sse-client';
 
 const TRANSCRIBE_BASE_URL = 'http://localhost:8000/api/transcribe';
 
@@ -269,6 +270,35 @@ export class AudioRecorderService {
       throw new Error(errorData.detail || 'Download failed');
     }
     return await response.json();
+  }
+
+  async attachModelDownloadStream(
+    modelId: string,
+    onProgress?: (progress: WhisperDownloadProgress) => void,
+  ): Promise<boolean> {
+    const response = await fetch(`${TRANSCRIBE_BASE_URL}/models/${encodeURIComponent(modelId)}/download/stream`, {
+      method: 'GET',
+    });
+    if (response.status === 204 || response.status === 404) {
+      return false;
+    }
+    if (!response.ok) {
+      const errorData = await response.json().catch(() => ({ detail: 'Stream attach failed' }));
+      throw new Error(errorData.detail || 'Stream attach failed');
+    }
+
+    let lastProgress = null as WhisperDownloadProgress | null;
+    await readSseStream<WhisperDownloadProgress>(response, progress => {
+      if (progress && typeof progress === 'object') {
+        lastProgress = progress;
+        onProgress?.(progress);
+      }
+    });
+
+    if (lastProgress?.stage === 'error') {
+      throw new Error(lastProgress.error || lastProgress.message || `Failed to download "${modelId}".`);
+    }
+    return true;
   }
 
   async deleteModel(modelId: string): Promise<void> {

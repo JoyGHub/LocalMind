@@ -1,5 +1,6 @@
 import { Component, h, Method, State } from '@stencil/core';
 import { Alert } from '../../../services/alert.service';
+import { backgroundTasksService, backgroundTasksState } from '../../../services/background-tasks.service';
 import { settingsService, settingsState } from '../../../services/settings.service';
 import { upscalerService } from '../../../services/upscaler.service';
 import {
@@ -57,10 +58,40 @@ export class LocalMindSettingsUpscaler {
     installedCount: 0,
   };
   @State() modelsLoading = false;
-  @State() actionError = '';
-  @State() installing = false;
+  @State() localActionError = '';
   @State() uninstalling = false;
-  @State() downloadingModels: Record<string, UpscalerModelDownloadProgress> = {};
+  @State() private taskTick = 0;
+
+  private isDisconnected = false;
+  private statusRequestId = 0;
+  private unsubscribeTaskUpdates?: () => void;
+  private unsubscribeTaskDone?: () => void;
+
+  private get installing(): boolean {
+    return backgroundTasksState.upscalerInstalling;
+  }
+
+  private get downloadingModels(): Record<string, UpscalerModelDownloadProgress> {
+    return backgroundTasksState.upscalerDownloads;
+  }
+
+  private get actionError(): string {
+    return this.localActionError || backgroundTasksState.upscalerActionError;
+  }
+
+  private set actionError(value: string) {
+    this.localActionError = value;
+    if (!value) {
+      backgroundTasksState.upscalerActionError = '';
+    }
+  }
+
+  private get effectiveInstallState(): UpscalerInstallProgress {
+    if (backgroundTasksState.upscalerInstallProgress) {
+      return backgroundTasksState.upscalerInstallProgress;
+    }
+    return this.status.installState;
+  }
 
   @State() upscalerEnabled = settingsState.upscalerEnabled ?? DEFAULT_UPSCALER_ENABLED;
   @State() autoInstallUpscaler = settingsState.autoInstallUpscaler ?? DEFAULT_AUTO_INSTALL_UPSCALER;
@@ -133,11 +164,28 @@ export class LocalMindSettingsUpscaler {
   }
 
   componentWillLoad() {
+    this.isDisconnected = false;
+    this.unsubscribeTaskUpdates = backgroundTasksService.subscribe('upscaler', () => {
+      if (!this.isDisconnected) {
+        this.taskTick = (this.taskTick + 1) % 1_000_000;
+      }
+    });
+    this.unsubscribeTaskDone = backgroundTasksService.onCompleted('upscaler', () => {
+      if (!this.isDisconnected) {
+        void this.loadStatus();
+      }
+    });
     this.syncFromSettings();
-    this.loadStatus();
+    void this.loadStatus();
   }
 
   disconnectedCallback() {
+    this.isDisconnected = true;
+    this.statusRequestId++;
+    this.unsubscribeTaskUpdates?.();
+    this.unsubscribeTaskUpdates = undefined;
+    this.unsubscribeTaskDone?.();
+    this.unsubscribeTaskDone = undefined;
     this.bindElementEvents(this.enabledSwitchEl, undefined, [['sl-change', this.boundHandleEnabledChange]]);
     this.bindElementEvents(this.autoInstallSwitchEl, undefined, [['sl-change', this.boundHandleAutoInstallChange]]);
     this.bindElementEvents(this.scaleSelectEl, undefined, [['sl-change', this.boundHandleScaleChange]]);
@@ -168,29 +216,43 @@ export class LocalMindSettingsUpscaler {
   }
 
   async loadStatus() {
-    this.status = await upscalerService.getStatus();
+    const requestId = ++this.statusRequestId;
+    const status = await upscalerService.getStatus();
+    if (this.isDisconnected || requestId !== this.statusRequestId) return;
+    this.status = status;
     if (this.status.installed) {
-      await this.loadModels();
+      await this.loadModels(requestId);
     } else {
       this.modelsResponse = {
         models: [],
         modelsDir: this.status.modelsDir || 'models/upscale',
         installedCount: 0,
       };
+      backgroundTasksService.reconcileUpscaler(this.status);
     }
   }
 
-  async loadModels() {
+  async loadModels(requestId?: number) {
     this.modelsLoading = true;
     try {
-      this.modelsResponse = await upscalerService.getModels();
+      const modelsResponse = await upscalerService.getModels();
+      if (this.isDisconnected || (requestId !== undefined && requestId !== this.statusRequestId)) return;
+      this.modelsResponse = modelsResponse;
+      backgroundTasksService.reconcileUpscaler(this.status, this.modelsResponse);
     } finally {
-      this.modelsLoading = false;
+      if (!this.isDisconnected) {
+        this.modelsLoading = false;
+      }
     }
   }
 
   get isBusy(): boolean {
-    return this.installing || this.uninstalling || Object.keys(this.downloadingModels).length > 0;
+    return (
+      this.installing ||
+      this.effectiveInstallState.status === 'installing' ||
+      this.uninstalling ||
+      Object.keys(this.downloadingModels).length > 0
+    );
   }
 
   private handleResetSetting(key: ResettableUpscalerSetting) {
@@ -229,37 +291,18 @@ export class LocalMindSettingsUpscaler {
   }
 
   async install() {
+    if (this.installing || this.effectiveInstallState.status === 'installing' || this.uninstalling) return;
     this.actionError = '';
-    this.installing = true;
-    this.status = {
-      ...this.status,
-      installState: {
-        status: 'installing',
-        stage: 'fetching_release',
-        percent: 0,
-        message: 'Preparing upscayl-ncnn installation...',
-        error: null,
-      },
-    };
 
     try {
-      this.status = await upscalerService.installEngine(progress => {
-        this.status = { ...this.status, installState: progress };
-      });
+      const updatedStatus = await backgroundTasksService.installUpscalerEngine();
+      if (this.isDisconnected) return;
+      this.status = updatedStatus;
       if (this.status.installed) {
         await this.loadModels();
       }
-      Alert.success('upscayl-ncnn installation completed.');
-    } catch (error) {
-      const message = error instanceof Error ? error.message : 'upscayl-ncnn installation failed.';
-      this.actionError = message;
-      this.status = {
-        ...this.status,
-        installState: { ...IDLE_INSTALL_STATE, status: 'error', stage: 'error', message, error: message },
-      };
-      Alert.error(message);
-    } finally {
-      this.installing = false;
+    } catch {
+      // Error state and alert are handled by backgroundTasksService.
     }
   }
 
@@ -290,26 +333,9 @@ export class LocalMindSettingsUpscaler {
   }
 
   async downloadModel(model: UpscalerModel) {
-    if (this.downloadingModels[model.id] || this.installing || this.uninstalling) return;
+    if (this.downloadingModels[model.id] || this.installing || this.effectiveInstallState.status === 'installing' || this.uninstalling) return;
     this.actionError = '';
-    try {
-      await upscalerService.downloadModel(model.id, progress => {
-        this.downloadingModels = {
-          ...this.downloadingModels,
-          [model.id]: progress,
-        };
-      });
-      await this.loadModels();
-      Alert.success(`${model.name} downloaded successfully.`);
-    } catch (error) {
-      const message = error instanceof Error ? error.message : `Failed to download ${model.name}.`;
-      this.actionError = message;
-      Alert.error(message);
-    } finally {
-      const next = { ...this.downloadingModels };
-      delete next[model.id];
-      this.downloadingModels = next;
-    }
+    await backgroundTasksService.downloadUpscalerModel(model);
   }
 
   async deleteModel(model: UpscalerModel) {
@@ -361,7 +387,8 @@ export class LocalMindSettingsUpscaler {
   }
 
   private renderStatusBadge() {
-    if (this.installing || this.status.installState.status === 'installing') {
+    const installState = this.effectiveInstallState;
+    if (this.installing || installState.status === 'installing') {
       return (
         <span class="status-badge status-active">
           <span class="status-dot"></span>
@@ -369,7 +396,7 @@ export class LocalMindSettingsUpscaler {
         </span>
       );
     }
-    if (this.status.installState.status === 'error' || this.actionError) {
+    if (installState.status === 'error' || this.actionError) {
       return (
         <span class="status-badge status-error">
           <span class="status-dot"></span>
@@ -442,7 +469,7 @@ export class LocalMindSettingsUpscaler {
   }
 
   private renderEngineCard() {
-    const progress = this.status.installState;
+    const progress = this.effectiveInstallState;
     const isInstalling = this.installing || progress.status === 'installing';
 
     return (

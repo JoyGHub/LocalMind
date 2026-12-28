@@ -93,6 +93,32 @@ class UpscalerService {
     return this.getStatus();
   }
 
+  async attachInstallStream(
+    onProgress?: (progress: UpscalerInstallProgress) => void,
+  ): Promise<{ attached: boolean; status?: UpscalerStatus }> {
+    const response = await fetch(`${this.proxyUrl}/install/stream`, { method: 'GET' });
+    if (response.status === 204 || response.status === 404) {
+      return { attached: false };
+    }
+    if (!response.ok) {
+      throw await parseApiErrorResponse(response, `upscayl-ncnn install stream attach failed (${response.status}).`);
+    }
+
+    let lastProgress = null as UpscalerInstallProgress | null;
+    await readSseStream<UpscalerInstallProgress>(response, payload => {
+      if (payload && typeof payload === 'object') {
+        lastProgress = payload;
+        onProgress?.(payload);
+      }
+    });
+
+    if (lastProgress?.status === 'error' || lastProgress?.stage === 'error') {
+      throw new Error(lastProgress.error || lastProgress.message || 'upscayl-ncnn installation failed.');
+    }
+
+    return { attached: true, status: await this.getStatus() };
+  }
+
   async uninstallEngine(): Promise<UpscalerStatus> {
     const response = await fetch(`${this.proxyUrl}/install`, {
       method: 'DELETE',
@@ -137,6 +163,33 @@ class UpscalerService {
     if (lastProgress?.stage === 'error') {
       throw new Error(lastProgress.error || lastProgress.message || 'Upscaler model download failed.');
     }
+  }
+
+  async attachModelDownloadStream(
+    modelId: string,
+    onProgress?: (progress: UpscalerModelDownloadProgress) => void,
+  ): Promise<boolean> {
+    const response = await fetch(`${this.proxyUrl}/models/${encodeURIComponent(modelId)}/download/stream`, {
+      method: 'GET',
+    });
+    if (response.status === 204 || response.status === 404) {
+      return false;
+    }
+    if (!response.ok) {
+      throw await parseApiErrorResponse(response, `Upscaler model stream attach failed (${response.status}).`);
+    }
+
+    let lastProgress = null as UpscalerModelDownloadProgress | null;
+    await readSseStream<UpscalerModelDownloadProgress>(response, progress => {
+      lastProgress = progress;
+      onProgress?.(progress);
+    });
+
+    if (lastProgress?.stage === 'error') {
+      throw new Error(lastProgress.error || lastProgress.message || 'Upscaler model download failed.');
+    }
+
+    return true;
   }
 
   async deleteModel(modelId: string): Promise<void> {

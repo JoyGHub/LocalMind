@@ -33,6 +33,28 @@ class SearxngService {
     return this.getStatus();
   }
 
+  async attachInstallStream(
+    onProgress?: (progress: SearxngInstallProgress) => void,
+  ): Promise<{ attached: boolean; status?: SearxngStatus }> {
+    const response = await fetch(`${this.proxyUrl}/install/stream`, { method: 'GET' });
+    if (response.status === 204 || response.status === 404) {
+      return { attached: false };
+    }
+    if (!response.ok) {
+      throw await parseApiErrorResponse(response, `SearXNG install stream attach failed (${response.status}).`);
+    }
+
+    let lastProgress: SearxngInstallProgress | null = null;
+    await readSseStream<SearxngInstallProgress>(response, progress => {
+      lastProgress = progress;
+      onProgress?.(progress);
+    });
+    if (lastProgress?.status === 'error' || lastProgress?.stage === 'error') {
+      throw new Error(lastProgress.error || lastProgress.message || 'SearXNG installation failed.');
+    }
+    return { attached: true, status: await this.getStatus() };
+  }
+
   async uninstall(): Promise<void> {
     const response = await fetch(`${this.proxyUrl}/install`, { method: 'DELETE' });
     if (!response.ok) {

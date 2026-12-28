@@ -1,9 +1,10 @@
 import { Component, h, Method, Prop, State, Event, EventEmitter } from '@stencil/core';
 import { OllamaModel } from '../../components';
 import { Alert } from '../../services/alert.service';
+import { backgroundTasksService, backgroundTasksState } from '../../services/background-tasks.service';
 import { settingsService, settingsState } from '../../services/settings.service';
 import { isCloudModelName } from '../../utils/cloud-cost';
-import { deleteOllamaModel, installOllamaModel } from './ollama-models.api';
+import { deleteOllamaModel } from './ollama-models.api';
 
 @Component({
   tag: 'localmind-models',
@@ -18,15 +19,42 @@ export class LocalMindModels {
   @State() modelDownloadVisible!: boolean;
   @State() activePage: 'installed' | 'add' = 'installed';
   @State() modelToDelete: string | null = null;
-  @State() progress: number = 0;
-  @State() statusMessage: string = '';
-  @State() isInstalling: boolean = false;
   @State() isDeleting: boolean = false;
   @State() modelName = '';
   @State() selectedCatalogSlug: string | null = null;
+  @State() private taskTick = 0;
   private isMouseDownOnBackdrop: boolean = false;
+  private isDisconnected = false;
+  private unsubscribeTasks?: () => void;
 
   @Event() modelsUpdatedEvent!: EventEmitter<any>;
+
+  componentWillLoad() {
+    this.isDisconnected = false;
+    this.unsubscribeTasks = backgroundTasksService.subscribe('ollama', () => {
+      if (!this.isDisconnected) {
+        this.taskTick = (this.taskTick + 1) % 1_000_000;
+      }
+    });
+  }
+
+  disconnectedCallback() {
+    this.isDisconnected = true;
+    this.unsubscribeTasks?.();
+    this.unsubscribeTasks = undefined;
+  }
+
+  private get isInstalling(): boolean {
+    return backgroundTasksState.ollamaManualPullModel !== null;
+  }
+
+  private get progress(): number {
+    return backgroundTasksState.ollamaManualProgress;
+  }
+
+  private get statusMessage(): string {
+    return backgroundTasksState.ollamaManualStatusMessage;
+  }
 
   async installOllamaModel() {
     const modelName = this.modelName.trim();
@@ -35,23 +63,10 @@ export class LocalMindModels {
       return;
     }
 
-    this.progress = 0;
-    this.statusMessage = 'Starting download...';
-    this.isInstalling = true;
-
-    try {
-      await installOllamaModel(modelName, update => {
-        this.statusMessage = update.status;
-        this.progress = update.progress;
-      });
-      Alert.success(`Model ${modelName} has been successfully installed.`);
-      this.modelsUpdatedEvent.emit();
+    const beforeRevision = backgroundTasksState.ollamaRevision;
+    await backgroundTasksService.pullOllamaModel(modelName, 'manual');
+    if (backgroundTasksState.ollamaRevision > beforeRevision) {
       this.modelName = '';
-    } catch (error: unknown) {
-      Alert.error(`Failed to install model: ${this.getErrorMessage(error)}`);
-      this.statusMessage = 'Installation failed.';
-    } finally {
-      this.isInstalling = false;
     }
   }
 
@@ -96,6 +111,7 @@ export class LocalMindModels {
   @Method()
   async show() {
     this.open = true;
+    void backgroundTasksService.reconcileOllamaPulls();
   }
 
   @Method()
@@ -210,7 +226,6 @@ export class LocalMindModels {
                   onSelectModelEvent={event => (this.selectedCatalogSlug = event.detail)}
                   onModelsUpdatedEvent={event => {
                     event.stopPropagation();
-                    this.modelsUpdatedEvent.emit();
                   }}
                 ></localmind-model-catalog>
                 <sl-details class="manual-install-details" summary="Install by exact model name / URL">

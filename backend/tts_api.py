@@ -1,5 +1,6 @@
 import asyncio
 import hashlib
+import json
 import os
 import logging
 import wave
@@ -7,8 +8,8 @@ import time
 import uuid
 from pathlib import Path
 from typing import Optional
-from fastapi import Body, FastAPI, File, Form, HTTPException, Query, Request, UploadFile
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi import Body, FastAPI, File, Form, HTTPException, Query, Request, Response, UploadFile
+from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from contextlib import asynccontextmanager
@@ -248,7 +249,12 @@ def transcribe_status():
 @app.get("/api/transcribe/models")
 def list_transcribe_models():
     """Return curated Whisper models with local installation status."""
-    return {"models": whisper_manager.get_models()}
+    raw_active = whisper_manager.get_active_downloads() if hasattr(whisper_manager, "get_active_downloads") else {}
+    active_downloads = raw_active if isinstance(raw_active, dict) else {}
+    return {
+        "models": whisper_manager.get_models(),
+        "activeDownloads": active_downloads,
+    }
 
 
 @app.post("/api/transcribe/models/download")
@@ -267,6 +273,24 @@ async def download_transcribe_model(payload: DownloadWhisperModelRequest):
         raise HTTPException(status_code=500, detail=str(e))
 
 
+@app.get("/api/transcribe/models/{model_id}/download/stream")
+async def stream_transcribe_model_download(model_id: str):
+    """Re-attach to an in-flight Whisper model download via SSE."""
+    job = whisper_manager.get_active_download_job(model_id)
+    if job is None:
+        return Response(status_code=204)
+
+    async def events():
+        async for item in job.aiter_events():
+            yield f"data: {json.dumps(item)}\n\n"
+
+    return StreamingResponse(
+        events(),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache, no-transform"},
+    )
+
+
 @app.delete("/api/transcribe/models/{model_id}")
 def delete_transcribe_model(model_id: str):
     """Delete a cached Whisper model from the Hugging Face cache."""
@@ -274,6 +298,8 @@ def delete_transcribe_model(model_id: str):
         return whisper_manager.delete_model_by_id(model_id)
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
+    except RuntimeError as e:
+        raise HTTPException(status_code=409, detail=str(e))
     except Exception as e:
         logger.exception("Failed to delete Whisper model %s", model_id)
         raise HTTPException(status_code=500, detail=str(e))

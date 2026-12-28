@@ -6,8 +6,8 @@ import {
   OllamaModel,
 } from '../../types/interfaces';
 import { Alert } from '../../services/alert.service';
+import { backgroundTasksService, backgroundTasksState } from '../../services/background-tasks.service';
 import { ollamaService } from '../../services/ollama.service';
-import { installOllamaModel } from '../localmind-models/ollama-models.api';
 
 export type CatalogScopeFilter = 'all' | 'local' | 'cloud';
 
@@ -41,7 +41,7 @@ export class LocalmindModelCatalog {
   @State() isLoadingTags: boolean = false;
   @State() tagError: string | null = null;
   @State() tagResponse: OllamaCatalogTagsResponse | null = null;
-  @State() activePulls: Record<string, ActiveTagPull> = {};
+  @State() private taskTick = 0;
 
   @Event({ bubbles: true, composed: true }) selectModelEvent!: EventEmitter<string | null>;
   @Event({ bubbles: true, composed: true }) modelsUpdatedEvent!: EventEmitter<void>;
@@ -49,9 +49,41 @@ export class LocalmindModelCatalog {
   private loadRequestId = 0;
   private tagRequestId = 0;
   private liveTagCache = new Map<string, { response: OllamaCatalogTagsResponse; cachedAt: number }>();
+  private isDisconnected = false;
+  private unsubscribeTaskUpdates?: () => void;
+  private unsubscribeOllamaUpdates?: () => void;
+
+  get activePulls(): Record<string, ActiveTagPull> {
+    const pulls = backgroundTasksState.ollamaPulls;
+    const projected: Record<string, ActiveTagPull> = {};
+    for (const [key, value] of Object.entries(pulls)) {
+      projected[key] = { status: value.status, progress: value.progress };
+    }
+    return projected;
+  }
 
   componentWillLoad() {
+    this.isDisconnected = false;
+    this.unsubscribeTaskUpdates = backgroundTasksService.subscribe('ollama', () => {
+      if (!this.isDisconnected) {
+        this.taskTick = (this.taskTick + 1) % 1_000_000;
+      }
+    });
+    this.unsubscribeOllamaUpdates = backgroundTasksService.onOllamaModelsUpdated(() => {
+      if (!this.isDisconnected) {
+        this.modelsUpdatedEvent.emit();
+      }
+    });
     void this.loadCatalog();
+    void backgroundTasksService.reconcileOllamaPulls();
+  }
+
+  disconnectedCallback() {
+    this.isDisconnected = true;
+    this.unsubscribeTaskUpdates?.();
+    this.unsubscribeTaskUpdates = undefined;
+    this.unsubscribeOllamaUpdates?.();
+    this.unsubscribeOllamaUpdates = undefined;
   }
 
   private getErrorMessage(error: unknown): string {
@@ -145,35 +177,8 @@ export class LocalmindModelCatalog {
 
   async handleInstallTag(tagName: string) {
     const cleanedName = tagName.trim();
-    if (!cleanedName || this.activePulls[cleanedName]) return;
-
-    this.activePulls = {
-      ...this.activePulls,
-      [cleanedName]: {
-        progress: 0,
-        status: 'Starting download...',
-      },
-    };
-
-    try {
-      await installOllamaModel(cleanedName, update => {
-        this.activePulls = {
-          ...this.activePulls,
-          [cleanedName]: {
-            progress: update.progress,
-            status: update.status,
-          },
-        };
-      });
-      Alert.success(`Model ${cleanedName} has been successfully installed.`);
-      this.modelsUpdatedEvent.emit();
-    } catch (error: unknown) {
-      Alert.error(`Failed to install model: ${this.getErrorMessage(error)}`);
-    } finally {
-      const nextPulls = { ...this.activePulls };
-      delete nextPulls[cleanedName];
-      this.activePulls = nextPulls;
-    }
+    if (!cleanedName || backgroundTasksState.ollamaPulls[cleanedName]) return;
+    await backgroundTasksService.pullOllamaModel(cleanedName, 'catalog');
   }
 
   private getAvailableCapabilities(): string[] {
@@ -241,6 +246,25 @@ export class LocalmindModelCatalog {
     return this.installedModels.some(installed => {
       const installedNormalized = this.normalizeModelTag(installed.model || '');
       return installedNormalized === targetNormalized;
+    });
+  }
+
+  private isModelPulling(model: OllamaCatalogModel): boolean {
+    const pullNames = Object.keys(backgroundTasksState.ollamaPulls);
+    if (pullNames.length === 0) return false;
+
+    const slugLower = model.slug.trim().toLowerCase();
+    const cloudTagSet = new Set(
+      (model.cloudTags || []).map(tag => this.normalizeModelTag(tag)).filter(Boolean),
+    );
+
+    return pullNames.some(pullName => {
+      const normalized = pullName.trim().toLowerCase();
+      if (!normalized) return false;
+      if (normalized === slugLower) return true;
+      if (normalized.startsWith(`${slugLower}:`)) return true;
+      if (cloudTagSet.has(this.normalizeModelTag(normalized))) return true;
+      return false;
     });
   }
 
@@ -634,6 +658,7 @@ export class LocalmindModelCatalog {
           <div class="catalog-grid">
             {filteredModels.map(model => {
               const installed = this.isModelInstalled(model);
+              const pulling = this.isModelPulling(model);
               const isSelected = this.selectedSlug === model.slug;
 
               return (
@@ -648,6 +673,12 @@ export class LocalmindModelCatalog {
                     <div class="card-heading">
                       <div class="card-title-row">
                         <span class="model-name">{model.name}</span>
+                        {pulling && (
+                          <span class="avail-badge badge-pulling">
+                            <sl-icon name="download"></sl-icon>
+                            Downloading…
+                          </span>
+                        )}
                         {installed && (
                           <span class="avail-badge badge-installed">
                             <sl-icon name="check-circle-fill"></sl-icon>

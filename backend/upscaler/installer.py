@@ -8,7 +8,7 @@ import threading
 from datetime import datetime, timezone
 from fnmatch import fnmatch
 from pathlib import Path
-from typing import Callable, Dict, List, Optional
+from typing import Callable, Dict, List, Optional, Tuple
 
 if __package__ and "." in __package__:
     from ..archive_utils import (
@@ -20,6 +20,7 @@ if __package__ and "." in __package__:
         validate_asset_filename,
         validate_download_url,
     )
+    from ..background_jobs import BackgroundJob, JobRegistry
     from . import catalog
     from .catalog import (
         CATALOG_MODELS,
@@ -40,6 +41,7 @@ elif __package__:
         validate_asset_filename,
         validate_download_url,
     )
+    from background_jobs import BackgroundJob, JobRegistry
     from . import catalog
     from .catalog import (
         CATALOG_MODELS,
@@ -60,6 +62,7 @@ else:
         validate_asset_filename,
         validate_download_url,
     )
+    from background_jobs import BackgroundJob, JobRegistry
     import catalog
     from catalog import (
         CATALOG_MODELS,
@@ -77,6 +80,7 @@ RELEASES_URL = f"https://api.github.com/repos/upscayl/upscayl-ncnn/releases/tags
 REPO_URL = "https://github.com/upscayl/upscayl-ncnn"
 
 _INSTALL_LOCK = threading.Lock()
+_INSTALL_JOBS = JobRegistry()
 _INSTALL_STATE: Dict = {
     "status": "idle",
     "stage": "idle",
@@ -236,6 +240,7 @@ def get_status() -> Dict:
         "modelsDir": str(catalog._active_models_dir()),
         "gpus": detect_vulkan_gpus(),
         "installState": dict(_INSTALL_STATE),
+        "activeDownloads": catalog.get_active_model_downloads(),
     }
 
 
@@ -432,6 +437,42 @@ def install(callback: Optional[Callable[[Dict], None]] = None) -> Dict:
         return _install_unlocked(callback)
 
 
+def start_or_attach_install() -> Tuple[BackgroundJob, bool]:
+    def worker(emit):
+        install(emit)
+
+    def error_event(exc: Exception) -> Dict:
+        msg = str(exc) or "upscayl-ncnn installation failed."
+        return {
+            "status": "error",
+            "stage": "error",
+            "percent": 100,
+            "message": msg,
+            "downloadedBytes": 0,
+            "totalBytes": 0,
+            "error": msg,
+        }
+
+    return _INSTALL_JOBS.start_or_attach(
+        "engine",
+        worker,
+        initial_event={
+            "status": "installing",
+            "stage": "fetching_release",
+            "percent": 0,
+            "message": "Preparing upscayl-ncnn installation...",
+            "downloadedBytes": 0,
+            "totalBytes": 0,
+            "error": None,
+        },
+        error_event_fn=error_event,
+    )
+
+
+def get_active_install_job() -> Optional[BackgroundJob]:
+    return _INSTALL_JOBS.get_active_job("engine")
+
+
 def ensure_installed() -> Dict:
     """Thread-safe auto-bootstrap of upscayl-ncnn binary and default bundled models."""
     with _INSTALL_LOCK:
@@ -444,7 +485,11 @@ def ensure_installed() -> Dict:
 
 
 def uninstall() -> Dict:
-    with _INSTALL_LOCK:
+    if catalog.has_active_model_downloads():
+        raise RuntimeError("Cannot uninstall upscayl-ncnn while model downloads are in progress.")
+    if not _INSTALL_LOCK.acquire(blocking=False):
+        raise RuntimeError("Cannot uninstall while upscayl-ncnn installation is in progress.")
+    try:
         install_dir = _active_install_dir()
         temp_dir = _active_temp_dir()
         if install_dir.exists():
@@ -464,3 +509,5 @@ def uninstall() -> Dict:
             "error": None,
         })
         return get_status()
+    finally:
+        _INSTALL_LOCK.release()

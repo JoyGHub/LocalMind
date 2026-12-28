@@ -10,6 +10,7 @@
 | Property                | Attribute   | Description | Type      | Default     |
 | ----------------------- | ----------- | ----------- | --------- | ----------- |
 | `active`                | `active`    |             | `boolean` | `false`     |
+| `busy`                  | `busy`      |             | `boolean` | `false`     |
 | `icon` _(required)_     | `icon`      |             | `string`  | `undefined` |
 | `subtitle` _(required)_ | `subtitle`  |             | `string`  | `undefined` |
 | `tabId` _(required)_    | `tab-id`    |             | `string`  | `undefined` |

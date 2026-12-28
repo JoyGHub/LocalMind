@@ -214,6 +214,33 @@ class ImageGenService {
     return this.getStatus();
   }
 
+  async attachInstallStream(
+    onProgress?: (progress: ImageGenInstallProgress) => void,
+  ): Promise<{ attached: boolean; status?: ImageGenEngineStatus }> {
+    const response = await fetch(`${this.proxyUrl}/install/stream`, { method: 'GET' });
+    if (response.status === 204 || response.status === 404) {
+      return { attached: false };
+    }
+    if (!response.ok) {
+      throw await this.parseErrorResponse(response, `Image engine stream attach failed (${response.status}).`);
+    }
+
+    let lastProgress = null as ImageGenInstallProgress | null;
+    await this.readSseStream<Partial<ImageGenInstallProgress> & { installState?: ImageGenInstallProgress }>(response, payload => {
+      const progress = payload.installState || (payload as ImageGenInstallProgress);
+      if (progress && typeof progress === 'object') {
+        lastProgress = progress;
+        onProgress?.(progress);
+      }
+    });
+
+    if (lastProgress?.status === 'error' || lastProgress?.stage === 'error') {
+      throw new Error(lastProgress.error || lastProgress.message || 'Image engine installation failed.');
+    }
+
+    return { attached: true, status: await this.getStatus() };
+  }
+
   async uninstallEngine(includeModels = false): Promise<ImageGenEngineStatus> {
     const response = await fetch(`${this.proxyUrl}/install?includeModels=${includeModels ? 'true' : 'false'}`, {
       method: 'DELETE',
@@ -264,6 +291,32 @@ class ImageGenService {
     return this.getStatus();
   }
 
+  async attachMoveStorageStream(
+    onProgress?: (progress: ImageGenMoveProgress) => void,
+  ): Promise<{ attached: boolean; status?: ImageGenEngineStatus }> {
+    const response = await fetch(`${this.proxyUrl}/storage/move/stream`, { method: 'GET' });
+    if (response.status === 204 || response.status === 404) {
+      return { attached: false };
+    }
+    if (!response.ok) {
+      throw await this.parseErrorResponse(response, `Failed to attach storage move stream (${response.status}).`);
+    }
+
+    let lastProgress = null as ImageGenMoveProgress | null;
+    await this.readSseStream<ImageGenMoveProgress>(response, progress => {
+      if (progress && typeof progress === 'object') {
+        lastProgress = progress;
+        onProgress?.(progress);
+      }
+    });
+
+    if (lastProgress?.status === 'error' || lastProgress?.stage === 'error') {
+      throw new Error(lastProgress.error || lastProgress.message || 'Failed to move image generation files.');
+    }
+
+    return { attached: true, status: await this.getStatus() };
+  }
+
   async getModels(): Promise<ImageGenModelsResponse> {
     try {
       const response = await fetch(`${this.proxyUrl}/models`);
@@ -289,9 +342,43 @@ class ImageGenService {
       throw await this.parseErrorResponse(response, `Image model download failed (${response.status}).`);
     }
 
+    let lastProgress = null as ImageGenModelDownloadProgress | null;
     await this.readSseStream<ImageGenModelDownloadProgress>(response, progress => {
+      lastProgress = progress;
       onProgress?.(progress);
     });
+
+    if (lastProgress?.stage === 'error') {
+      throw new Error(lastProgress.error || lastProgress.message || 'Image model download failed.');
+    }
+  }
+
+  async attachModelDownloadStream(
+    modelId: string,
+    onProgress?: (progress: ImageGenModelDownloadProgress) => void,
+  ): Promise<boolean> {
+    const response = await fetch(
+      `${this.proxyUrl}/models/${encodeURIComponent(modelId)}/download/stream`,
+      { method: 'GET' },
+    );
+    if (response.status === 204 || response.status === 404) {
+      return false;
+    }
+    if (!response.ok) {
+      throw await this.parseErrorResponse(response, `Image model stream attach failed (${response.status}).`);
+    }
+
+    let lastProgress = null as ImageGenModelDownloadProgress | null;
+    await this.readSseStream<ImageGenModelDownloadProgress>(response, progress => {
+      lastProgress = progress;
+      onProgress?.(progress);
+    });
+
+    if (lastProgress?.stage === 'error') {
+      throw new Error(lastProgress.error || lastProgress.message || 'Image model download failed.');
+    }
+
+    return true;
   }
 
   async deleteModel(modelId: string): Promise<void> {

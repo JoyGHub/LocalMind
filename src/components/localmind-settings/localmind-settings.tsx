@@ -1,4 +1,5 @@
 import { Component, h, Method, Prop, State, Element } from '@stencil/core';
+import { backgroundTasksService } from '../../services/background-tasks.service';
 import { settingsService } from '../../services/settings.service';
 import { t } from '../../services/i18n.service';
 import { settingsState } from '../../services/settings.service';
@@ -17,9 +18,25 @@ export class LocalMindSettings {
   @Element() el!: HTMLElement;
 
   @State() activeTab!: string;
+  @State() private taskTick = 0;
+
+  private isDisconnected = false;
+  private unsubscribeTasks?: () => void;
 
   componentWillLoad() {
+    this.isDisconnected = false;
     this.activeTab = 'general';
+    this.unsubscribeTasks = backgroundTasksService.subscribe('any', () => {
+      if (!this.isDisconnected) {
+        this.taskTick = (this.taskTick + 1) % 1_000_000;
+      }
+    });
+  }
+
+  disconnectedCallback() {
+    this.isDisconnected = true;
+    this.unsubscribeTasks?.();
+    this.unsubscribeTasks = undefined;
   }
 
   @Method()
@@ -148,6 +165,7 @@ export class LocalMindSettings {
               subtitle={tab.subtitle}
               icon={tab.icon}
               active={this.activeTab === tab.id}
+              busy={backgroundTasksService.hasActiveTasksForTab(tab.id)}
               onClick={() => this.handleTabChange(tab.id)}
             ></localmind-setting-tab>
           ))}

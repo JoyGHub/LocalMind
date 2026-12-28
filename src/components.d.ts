@@ -286,6 +286,7 @@ export namespace Components {
     }
     interface LocalmindSettingTab {
         "active": boolean;
+        "busy": boolean;
         "icon": string;
         "subtitle": string;
         "tabId": string;
@@ -1974,6 +1975,7 @@ declare namespace LocalJSX {
     }
     interface LocalmindSettingTab {
         "active"?: boolean;
+        "busy"?: boolean;
         "icon": string;
         "subtitle": string;
         "tabId": string;

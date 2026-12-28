@@ -1,6 +1,7 @@
 import { Component, State, Element, Listen, h } from '@stencil/core';
 import { bytesToGbMb } from '../../utils/utils';
 import { ollamaService } from '../../services/ollama.service';
+import { backgroundTasksService } from '../../services/background-tasks.service';
 import { Alert } from '../../services/alert.service';
 import { ChartAttachment, DiffAttachment, MathPlotAttachment, Message, OllamaModel, PdfAttachment, StagedFileInfo, StagedImageInfo, ThinkingLevel } from '../../types/interfaces';
 import { appendMessagePart, getMessageAttachments, getMessageParts } from '../../utils/message-parts';
@@ -101,6 +102,7 @@ export class LocalMindApp {
   private pendingMessageScroll: { conversationId: string; targetMessageId: string; token: number; attempts: number } | null = null;
   private isSyncingAfterRender = false;
   private isDisconnected = false;
+  private unsubscribeOllamaPulls?: () => void;
   private autoScroll = new ChatAutoScrollController({
     onAtBottomChange: isAtBottom => {
       if (this.isSyncingAfterRender) {
@@ -1145,6 +1147,11 @@ export class LocalMindApp {
 
   componentWillLoad() {
     this.isDisconnected = false;
+    this.unsubscribeOllamaPulls = backgroundTasksService.onOllamaModelsUpdated(() => {
+      if (!this.isDisconnected) {
+        void this.handleModelsUpdatedEvent();
+      }
+    });
     chatService.setScrollController(this.autoScroll);
     this.isCurrentlyHolidaySeason = isHolidaySeason();
     this.seasonCheckInterval = setInterval(this.boundSeasonCheck, 60 * 60 * 1000);
@@ -1152,6 +1159,7 @@ export class LocalMindApp {
       document.addEventListener('visibilitychange', this.boundSeasonCheck);
     }
     this.initializeLocalMind();
+    void backgroundTasksService.reconcileOllamaPulls();
   }
 
   async editUserMessage(messageId: string, content: string) {
@@ -1301,6 +1309,8 @@ export class LocalMindApp {
 
   disconnectedCallback() {
     this.isDisconnected = true;
+    this.unsubscribeOllamaPulls?.();
+    this.unsubscribeOllamaPulls = undefined;
     if (this.pollInterval) {
       clearInterval(this.pollInterval);
     }
