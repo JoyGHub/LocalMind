@@ -32,6 +32,8 @@ export const TOOL_RISK_TIERS: Record<string, ToolRiskTier> = {
   render_diff: 'read_only',
   render_map: 'read_only',
   compress_image: 'read_only',
+  inspect_3d_model: 'read_only',
+  image_to_stl: 'read_only',
   ask_user: 'read_only',
   get_country_info: 'read_only',
   get_crypto_price: 'read_only',
@@ -47,6 +49,7 @@ export const TOOL_RISK_TIERS: Record<string, ToolRiskTier> = {
   search_memories: 'external_or_privacy',
   get_system_info: 'external_or_privacy',
   reverse_image_search: 'external_or_privacy',
+  search_3d_models: 'external_or_privacy',
   execute_code: 'high_risk',
   install_code_module: 'high_risk',
   add_memory: 'high_risk',
@@ -76,6 +79,8 @@ const UNTRUSTED_TOOL_NAMES = new Set([
   'query_tabular_data',
   'extract_image_text',
   'reverse_image_search',
+  'inspect_3d_model',
+  'search_3d_models',
 ]);
 
 const URL_IN_TEXT_RE = /https?:\/\/[^\s<>"{}|\\^`[\]]+/gi;
@@ -303,7 +308,13 @@ export function hasUntrustedContext(messages: Message[], projectSourcesCount = 0
 
   for (const msg of messages) {
     if (msg.role === 'tool' && msg.name && UNTRUSTED_TOOL_NAMES.has(msg.name)) {
-      if (msg.name === 'fetch_web_page' || msg.name === 'search_web' || msg.name === 'get_wikipedia_summary' || msg.name === 'reverse_image_search') {
+      if (
+        msg.name === 'fetch_web_page' ||
+        msg.name === 'search_web' ||
+        msg.name === 'get_wikipedia_summary' ||
+        msg.name === 'reverse_image_search' ||
+        msg.name === 'search_3d_models'
+      ) {
         hasWebContent = true;
       } else {
         hasUploadedFiles = true;

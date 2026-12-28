@@ -1042,11 +1042,13 @@ numpy==2.5.5 \
     --hash=sha256:fd47c92e0d1e53f9498b1a30305072434fbae6b5a305cbcab514f959e9ce0fab \
     --hash=sha256:ff5c1ab54a637c0adcdbb69ad10e5c4f1c4dedba69c0d1de383249b70c36908f
     # via
+    #   -r backend/requirements.txt
     #   ctranslate2
     #   onnxruntime
     #   opencv-python-headless
     #   rapidocr
     #   shapely
+    #   trimesh
 nvidia-cublas-cu12==12.9.3.13 ; sys_platform == 'linux' or sys_platform == 'win32' \
     --hash=sha256:918a8781956115d34b1db49e0e7b7befba8d101661c4b560ed4d42e0e17bebc3 \
     --hash=sha256:d7d51055f161b317c7105ddaae90e71eda059026074ffef93cf7cde2886bfe72
@@ -1805,6 +1807,10 @@ tqdm==4.70.2 \
     #   faster-whisper
     #   huggingface-hub
     #   rapidocr
+trimesh==5.2.6 \
+    --hash=sha256:157a7a72b69928e3664e308635e9ab70cd494fa49d6dbaab8882b6d1e65a7ae4 \
+    --hash=sha256:f2ddfe848cc820a70f33a97223cc927b680a71c12037322dd8b8093f8b699e3f
+    # via -r backend/requirements.txt
 truststore==0.10.5 ; sys_platform != 'emscripten' \
     --hash=sha256:30d36967ccaded5cbb38d602c433f53600036c79d502f4533a49b60a03bbefcd \
     --hash=sha256:9aaaedaefaf06d8b206278cf8b5012bc897f485a874503501e12d776df78951c

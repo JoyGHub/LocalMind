@@ -269,6 +269,14 @@ export function formatConversationAsMarkdown(
           const titlePart = att.mapData?.title ? `: **${att.mapData.title}**` : ' Results';
           return `- Map${titlePart} (${places.length})${summary ? `\n${summary}` : ''}`;
         }
+        if (att.type === 'model-3d') {
+          const dims = att.dimensionsMm ? ` (${att.dimensionsMm.x} × ${att.dimensionsMm.y} × ${att.dimensionsMm.z} mm)` : '';
+          return `- 3D model: \`${att.name}\`${dims}`;
+        }
+        if (att.type === 'model-3d-search') {
+          const items = att.results.map(r => `  - [${r.title}](${r.pageUrl}) by ${r.author} (${r.source})`).join('\n');
+          return `- 3D model search: **${att.query}** (${att.results.length})${items ? `\n${items}` : ''}`;
+        }
         return `- PDF attachment: \`${att.name}\``;
       });
       sections.push(`#### Attachments\n\n${attLines.join('\n')}`);

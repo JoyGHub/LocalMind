@@ -42,6 +42,9 @@ import { readDocumentTool } from './read-document.tool';
 import { reverseImageSearchTool } from './reverse-image-search.tool';
 import { searchDocumentTool } from './search-document.tool';
 import { transcribeMediaTool } from './transcribe-media.tool';
+import { inspect3dModelTool } from './inspect-3d-model.tool';
+import { imageToStlTool } from './image-to-stl.tool';
+import { search3dModelsTool } from './search-3d-models.tool';
 
 export const AVAILABLE_TOOLS: ToolDefinition[] = [
   expandToolsTool,
@@ -85,6 +88,9 @@ export const AVAILABLE_TOOLS: ToolDefinition[] = [
   transcribeMediaTool,
   extractVideoFramesTool,
   reverseImageSearchTool,
+  inspect3dModelTool,
+  imageToStlTool,
+  search3dModelsTool,
   // Planned / suggested tools:
   // searchConversationsTool, // Search past conversations & messages in IndexedDB
   // readLocalFileTool,       // Read files from a user-allowed local directory via backend
@@ -142,6 +148,9 @@ export const isToolEnabled = (tool: ToolDefinition, options?: { isCloudModel?: b
   if (tool.name === 'search_memories' || tool.name === 'get_all_memories') return settingsState.readMemories;
   if (tool.name === 'generate_image') return settingsState.imageGenEnabled;
   if (tool.name === 'upscale_image') return settingsState.upscalerEnabled;
+  if (tool.name === 'inspect_3d_model' || tool.name === 'image_to_stl' || tool.name === 'search_3d_models') {
+    return settingsState.printingEnabled;
+  }
   if (tool.name === 'reverse_image_search') {
     return settingsState.serpapiEnabled && (Boolean(settingsState.serpapiApiKey?.trim()) || secretsService.isConfigured('serpapi_api_key'));
   }

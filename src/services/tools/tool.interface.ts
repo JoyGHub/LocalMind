@@ -27,6 +27,7 @@ export type ToolCategory =
   | 'code'
   | 'visuals'
   | 'images'
+  | 'printing'
   | 'memory'
   | 'places'
   | 'utilities'

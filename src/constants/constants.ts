@@ -93,6 +93,7 @@ export const PRESENTATION_FILE_EXTENSIONS = ['pptx', 'odp'] as const;
 export const EBOOK_FILE_EXTENSIONS = ['epub'] as const;
 export const AUDIO_FILE_EXTENSIONS = ['mp3', 'wav', 'ogg', 'm4a', 'flac', 'aac', 'opus', 'wma'] as const;
 export const VIDEO_FILE_EXTENSIONS = ['mp4', 'webm', 'mov', 'mkv', 'avi'] as const;
+export const MODEL_3D_FILE_EXTENSIONS = ['stl', '3mf', 'obj', 'glb'] as const;
 
 export const IMAGE_FILE_EXTENSIONS = ['png', 'jpg', 'jpeg', 'webp', 'bmp', 'gif'] as const;
 
@@ -130,13 +131,15 @@ export const ACCEPTED_FILE_EXTENSIONS: string[] = [
 const DATA_EXT_SET = new Set<string>([...SPREADSHEET_FILE_EXTENSIONS]);
 const AUDIO_EXT_SET = new Set<string>(AUDIO_FILE_EXTENSIONS);
 const VIDEO_EXT_SET = new Set<string>(VIDEO_FILE_EXTENSIONS);
+const MODEL_3D_EXT_SET = new Set<string>(MODEL_3D_FILE_EXTENSIONS);
 
 export function getMaxFileSizeBytes(fileName: string): number {
   const lastDot = String(fileName || '').lastIndexOf('.');
   const ext = lastDot >= 0 && lastDot < fileName.length - 1 ? fileName.slice(lastDot + 1).toLowerCase() : '';
   if (VIDEO_EXT_SET.has(ext)) return MAX_VIDEO_FILE_SIZE_BYTES;
   if (AUDIO_EXT_SET.has(ext)) return MAX_AUDIO_FILE_SIZE_BYTES;
-  return DATA_EXT_SET.has(ext) ? MAX_DATA_FILE_SIZE_BYTES : MAX_FILE_SIZE_BYTES;
+  if (DATA_EXT_SET.has(ext) || MODEL_3D_EXT_SET.has(ext)) return MAX_DATA_FILE_SIZE_BYTES;
+  return MAX_FILE_SIZE_BYTES;
 }
 export const FILE_EXTENSIONS_MAP: Record<string, string> = {
   python: 'py',

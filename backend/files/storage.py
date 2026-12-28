@@ -40,6 +40,7 @@ PRESENTATION_EXTENSIONS = frozenset({"pptx", "odp"})
 EBOOK_EXTENSIONS = frozenset({"epub"})
 AUDIO_EXTENSIONS = frozenset({"mp3", "wav", "ogg", "m4a", "flac", "aac", "opus", "wma"})
 VIDEO_EXTENSIONS = frozenset({"mp4", "webm", "mov", "mkv", "avi"})
+MODEL_3D_EXTENSIONS = frozenset({"stl", "3mf", "obj", "glb"})
 
 ALLOWED_EXTENSIONS = (
     TEXT_EXTENSIONS
@@ -50,6 +51,7 @@ ALLOWED_EXTENSIONS = (
     | EBOOK_EXTENSIONS
     | AUDIO_EXTENSIONS
     | VIDEO_EXTENSIONS
+    | MODEL_3D_EXTENSIONS
 )
 
 EXTENSION_MIME_FALLBACKS: Dict[str, str] = {
@@ -111,6 +113,10 @@ EXTENSION_MIME_FALLBACKS: Dict[str, str] = {
     "js": "text/javascript",
     "ts": "text/typescript",
     "py": "text/x-python",
+    "stl": "model/stl",
+    "3mf": "model/3mf",
+    "obj": "model/obj",
+    "glb": "model/gltf-binary",
 }
 
 
@@ -154,6 +160,8 @@ def get_file_category(extension: str) -> str:
         return "audio"
     if ext in VIDEO_EXTENSIONS:
         return "video"
+    if ext in MODEL_3D_EXTENSIONS:
+        return "model_3d"
     if ext in CODE_EXTENSIONS:
         return "code"
     return "text"
@@ -165,7 +173,7 @@ def get_max_bytes_for_extension(extension: str) -> int:
         return MAX_VIDEO_BYTES
     if ext in AUDIO_EXTENSIONS:
         return MAX_AUDIO_BYTES
-    if ext in SPREADSHEET_EXTENSIONS:
+    if ext in SPREADSHEET_EXTENSIONS or ext in MODEL_3D_EXTENSIONS:
         return MAX_DATA_BYTES
     return MAX_DOCUMENT_BYTES
 

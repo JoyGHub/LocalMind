@@ -303,6 +303,32 @@ export function getToolStatus(
         'the image',
         tense,
       );
+    case 'inspect_3d_model':
+      return withDetail(
+        'box',
+        isPresent ? 'Inspecting 3D model ' : 'Inspected 3D model ',
+        resolveFileDisplayLabel(getText(args, 'file_id'), context),
+        'the 3D model',
+        tense,
+      );
+    case 'image_to_stl': {
+      const mode = getText(args, 'mode');
+      return withDetail(
+        'box',
+        isPresent ? 'Converting image to ' : 'Converted image to ',
+        mode ? `${mode} STL` : 'STL',
+        'STL',
+        tense,
+      );
+    }
+    case 'search_3d_models':
+      return withDetail(
+        'search',
+        isPresent ? 'Searching 3D models for ' : 'Searched 3D models for ',
+        getText(args, 'query'),
+        'designs',
+        tense,
+      );
     case 'search_place_by_query':
       return withDetail('geo-alt', isPresent ? 'Finding places matching ' : 'Found places matching ', getText(args, 'query'), 'your search', tense);
     case 'search_nearby_places':

@@ -740,6 +740,7 @@ export class ChatService {
     const isCloudModel = isCloudModelName(model.model, model);
     const imageGenActive = Boolean(hasTools && settingsState.imageGenEnabled);
     const upscalerActive = Boolean(hasTools && settingsState.upscalerEnabled);
+    const printingActive = Boolean(hasTools && settingsState.printingEnabled);
     const hasSerpApiKey = Boolean(settingsState.serpapiApiKey?.trim() || secretsService.isConfigured('serpapi_api_key'));
     const reverseImageSearchActive = Boolean(hasTools && settingsState.serpapiEnabled && hasSerpApiKey);
 
@@ -929,6 +930,7 @@ export class ChatService {
                 content: formatConversationFilesContext(conversationFiles, {
                   hasFileTools: fileToolsActive,
                   hasInspectTool,
+                  hasPrintingTools: printingActive,
                 }),
                 timestamp: Date.now(),
               }
@@ -941,12 +943,13 @@ export class ChatService {
         if (compressImageActive) visionHintActions.push('call `compress_image` when asked to compress, shrink, resize, or convert an image');
         if (ocrActive) visionHintActions.push('call `extract_image_text` when asked to read or extract text from an image');
         if (reverseImageSearchActive) visionHintActions.push('call `reverse_image_search` when asked to identify what, who, where, or what source an image is from');
+        if (printingActive) visionHintActions.push('call `image_to_stl` when asked to convert an image into a printable 3D STL relief, lithophane, coaster, or keychain');
         const visionNote =
           hasVision || visionHintActions.length === 0
             ? ''
             : `\nNote: This chat model cannot inspect image pixels directly; rely on the user request and ${visionHintActions.join(', or ')}.`;
         const imageContextMessage: Message | undefined =
-          (imageGenActive || upscalerActive || compressImageActive || ocrActive || reverseImageSearchActive) && conversationImages.length > 0
+          (imageGenActive || upscalerActive || compressImageActive || ocrActive || reverseImageSearchActive || printingActive) && conversationImages.length > 0
             ? {
                 id: nanoid(),
                 role: 'system',
@@ -956,6 +959,7 @@ export class ChatService {
                   includeCompress: compressImageActive,
                   includeOcr: ocrActive,
                   includeReverseImageSearch: reverseImageSearchActive,
+                  includeImageToStl: printingActive,
                 })}${visionNote}`,
                 timestamp: Date.now(),
               }

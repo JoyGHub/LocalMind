@@ -12,6 +12,7 @@ from backend.files.routes import register_files_routes
 from backend.image_gen.routes import register_image_gen_routes
 from backend.ollama.routes import register_ollama_routes
 from backend.pdf_gen.routes import register_pdf_routes
+from backend.printing.routes import register_printing_routes
 from backend.searxng.routes import register_searxng_routes
 from backend.tools.routes import register_tools_routes
 from backend.upscaler.routes import register_upscaler_routes
@@ -33,6 +34,7 @@ register_tools_routes(app)
 register_files_routes(app)
 register_image_gen_routes(app)
 register_pdf_routes(app)
+register_printing_routes(app)
 register_searxng_routes(app)
 register_upscaler_routes(app)
 

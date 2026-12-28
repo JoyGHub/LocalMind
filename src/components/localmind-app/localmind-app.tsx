@@ -199,7 +199,9 @@ export class LocalMindApp {
             : [
                 ...imageFiles,
                 ...nonImageFiles.filter(
-                  file => !fileToolsActive || attachmentService.isSmallInlineTextFile(file) || fallbackNonImageFiles.includes(file),
+                  file =>
+                    !attachmentService.isModel3dFile(file) &&
+                    (!fileToolsActive || attachmentService.isSmallInlineTextFile(file) || fallbackNonImageFiles.includes(file)),
                 ),
               ];
 

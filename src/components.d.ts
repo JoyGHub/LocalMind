@@ -6,7 +6,7 @@
  */
 import { HTMLStencilElement, JSXBase } from "@stencil/core/internal";
 import { StatusPart } from "./utils/tool-status";
-import { ChartAttachment, CodeExecutionSandboxMode, DiffAttachment, LocalMindSettings, MathPlotAttachment, Message, OllamaModel, PdfAttachment, ProjectSource, SendMessageShortcut, SnowfallMode, ThinkingLevel, ToolCall, TranscriptionComputeType, TranscriptionDeviceType, UnitSystem, WidgetAttachment } from "./types/interfaces";
+import { ChartAttachment, CodeExecutionSandboxMode, DiffAttachment, LocalMindSettings, MathPlotAttachment, Message, Model3DAttachment, Model3DSearchAttachment, OllamaModel, PdfAttachment, ProjectSource, SendMessageShortcut, SnowfallMode, ThinkingLevel, ToolCall, TranscriptionComputeType, TranscriptionDeviceType, UnitSystem, WidgetAttachment } from "./types/interfaces";
 import { ChatTurn } from "./utils/chat-turns";
 import { TurnSelectDetail } from "./components/localmind-chat-navigator/localmind-chat-navigator";
 import { MapWidgetData } from "./utils/utility";
@@ -14,7 +14,7 @@ import { OllamaModel as OllamaModel1 } from "./components";
 import { SearchConversationSelection } from "./services/conversation-search.service";
 import { WorkStep } from "./utils/workflow-view";
 export { StatusPart } from "./utils/tool-status";
-export { ChartAttachment, CodeExecutionSandboxMode, DiffAttachment, LocalMindSettings, MathPlotAttachment, Message, OllamaModel, PdfAttachment, ProjectSource, SendMessageShortcut, SnowfallMode, ThinkingLevel, ToolCall, TranscriptionComputeType, TranscriptionDeviceType, UnitSystem, WidgetAttachment } from "./types/interfaces";
+export { ChartAttachment, CodeExecutionSandboxMode, DiffAttachment, LocalMindSettings, MathPlotAttachment, Message, Model3DAttachment, Model3DSearchAttachment, OllamaModel, PdfAttachment, ProjectSource, SendMessageShortcut, SnowfallMode, ThinkingLevel, ToolCall, TranscriptionComputeType, TranscriptionDeviceType, UnitSystem, WidgetAttachment } from "./types/interfaces";
 export { ChatTurn } from "./utils/chat-turns";
 export { TurnSelectDetail } from "./components/localmind-chat-navigator/localmind-chat-navigator";
 export { MapWidgetData } from "./utils/utility";
@@ -199,6 +199,9 @@ export namespace Components {
     interface LocalmindMessageStats {
         "message": Message;
     }
+    interface LocalmindModel3dCard {
+        "model": Model3DAttachment;
+    }
     interface LocalmindModelCatalog {
         "installedModels": OllamaModel[];
         "selectedSlug": string | null;
@@ -214,6 +217,9 @@ export namespace Components {
         "statusMessage": string;
     }
     interface LocalmindModelOverview {
+    }
+    interface LocalmindModelSearchCard {
+        "searchResult": Model3DSearchAttachment;
     }
     interface LocalmindModelTable {
         "defaultModel": string;
@@ -323,6 +329,9 @@ export namespace Components {
         "commitCurrentValues": () => Promise<Partial<LocalMindSettings>>;
         "models": any[];
         "ollamaRunning": boolean;
+    }
+    interface LocalmindSettingsPrinting {
+        "commitCurrentValues": () => Promise<void>;
     }
     interface LocalmindSettingsSerpapi {
         "commitCurrentValues": () => Promise<void>;
@@ -1071,6 +1080,12 @@ declare global {
         prototype: HTMLLocalmindMessageStatsElement;
         new (): HTMLLocalmindMessageStatsElement;
     };
+    interface HTMLLocalmindModel3dCardElement extends Components.LocalmindModel3dCard, HTMLStencilElement {
+    }
+    var HTMLLocalmindModel3dCardElement: {
+        prototype: HTMLLocalmindModel3dCardElement;
+        new (): HTMLLocalmindModel3dCardElement;
+    };
     interface HTMLLocalmindModelCatalogElementEventMap {
         "selectModelEvent": string | null;
         "modelsUpdatedEvent": void;
@@ -1142,6 +1157,12 @@ declare global {
     var HTMLLocalmindModelOverviewElement: {
         prototype: HTMLLocalmindModelOverviewElement;
         new (): HTMLLocalmindModelOverviewElement;
+    };
+    interface HTMLLocalmindModelSearchCardElement extends Components.LocalmindModelSearchCard, HTMLStencilElement {
+    }
+    var HTMLLocalmindModelSearchCardElement: {
+        prototype: HTMLLocalmindModelSearchCardElement;
+        new (): HTMLLocalmindModelSearchCardElement;
     };
     interface HTMLLocalmindModelTableElementEventMap {
         "copyModelEvent": string;
@@ -1395,6 +1416,12 @@ declare global {
         prototype: HTMLLocalmindSettingsModelElement;
         new (): HTMLLocalmindSettingsModelElement;
     };
+    interface HTMLLocalmindSettingsPrintingElement extends Components.LocalmindSettingsPrinting, HTMLStencilElement {
+    }
+    var HTMLLocalmindSettingsPrintingElement: {
+        prototype: HTMLLocalmindSettingsPrintingElement;
+        new (): HTMLLocalmindSettingsPrintingElement;
+    };
     interface HTMLLocalmindSettingsSerpapiElement extends Components.LocalmindSettingsSerpapi, HTMLStencilElement {
     }
     var HTMLLocalmindSettingsSerpapiElement: {
@@ -1601,10 +1628,12 @@ declare global {
         "localmind-message": HTMLLocalmindMessageElement;
         "localmind-message-actions": HTMLLocalmindMessageActionsElement;
         "localmind-message-stats": HTMLLocalmindMessageStatsElement;
+        "localmind-model-3d-card": HTMLLocalmindModel3dCardElement;
         "localmind-model-catalog": HTMLLocalmindModelCatalogElement;
         "localmind-model-delete-dialog": HTMLLocalmindModelDeleteDialogElement;
         "localmind-model-download-section": HTMLLocalmindModelDownloadSectionElement;
         "localmind-model-overview": HTMLLocalmindModelOverviewElement;
+        "localmind-model-search-card": HTMLLocalmindModelSearchCardElement;
         "localmind-model-table": HTMLLocalmindModelTableElement;
         "localmind-models": HTMLLocalmindModelsElement;
         "localmind-ollama-status": HTMLLocalmindOllamaStatusElement;
@@ -1627,6 +1656,7 @@ declare global {
         "localmind-settings-instructions": HTMLLocalmindSettingsInstructionsElement;
         "localmind-settings-memories": HTMLLocalmindSettingsMemoriesElement;
         "localmind-settings-model": HTMLLocalmindSettingsModelElement;
+        "localmind-settings-printing": HTMLLocalmindSettingsPrintingElement;
         "localmind-settings-serpapi": HTMLLocalmindSettingsSerpapiElement;
         "localmind-settings-tts": HTMLLocalmindSettingsTtsElement;
         "localmind-settings-upscaler": HTMLLocalmindSettingsUpscalerElement;
@@ -1873,6 +1903,9 @@ declare namespace LocalJSX {
     interface LocalmindMessageStats {
         "message": Message;
     }
+    interface LocalmindModel3dCard {
+        "model": Model3DAttachment;
+    }
     interface LocalmindModelCatalog {
         "installedModels"?: OllamaModel[];
         "onModelsUpdatedEvent"?: (event: LocalmindModelCatalogCustomEvent<void>) => void;
@@ -1896,6 +1929,9 @@ declare namespace LocalJSX {
     interface LocalmindModelOverview {
         "onAddModelEvent"?: (event: LocalmindModelOverviewCustomEvent<void>) => void;
         "onCloseEvent"?: (event: LocalmindModelOverviewCustomEvent<void>) => void;
+    }
+    interface LocalmindModelSearchCard {
+        "searchResult": Model3DSearchAttachment;
     }
     interface LocalmindModelTable {
         "defaultModel"?: string;
@@ -2005,6 +2041,8 @@ declare namespace LocalJSX {
     interface LocalmindSettingsModel {
         "models": any[];
         "ollamaRunning": boolean;
+    }
+    interface LocalmindSettingsPrinting {
     }
     interface LocalmindSettingsSerpapi {
     }
@@ -2127,10 +2165,12 @@ declare namespace LocalJSX {
         "localmind-message": LocalmindMessage;
         "localmind-message-actions": LocalmindMessageActions;
         "localmind-message-stats": LocalmindMessageStats;
+        "localmind-model-3d-card": LocalmindModel3dCard;
         "localmind-model-catalog": LocalmindModelCatalog;
         "localmind-model-delete-dialog": LocalmindModelDeleteDialog;
         "localmind-model-download-section": LocalmindModelDownloadSection;
         "localmind-model-overview": LocalmindModelOverview;
+        "localmind-model-search-card": LocalmindModelSearchCard;
         "localmind-model-table": LocalmindModelTable;
         "localmind-models": LocalmindModels;
         "localmind-ollama-status": LocalmindOllamaStatus;
@@ -2153,6 +2193,7 @@ declare namespace LocalJSX {
         "localmind-settings-instructions": LocalmindSettingsInstructions;
         "localmind-settings-memories": LocalmindSettingsMemories;
         "localmind-settings-model": LocalmindSettingsModel;
+        "localmind-settings-printing": LocalmindSettingsPrinting;
         "localmind-settings-serpapi": LocalmindSettingsSerpapi;
         "localmind-settings-tts": LocalmindSettingsTts;
         "localmind-settings-upscaler": LocalmindSettingsUpscaler;
@@ -2210,10 +2251,12 @@ declare module "@stencil/core" {
             "localmind-message": LocalJSX.LocalmindMessage & JSXBase.HTMLAttributes<HTMLLocalmindMessageElement>;
             "localmind-message-actions": LocalJSX.LocalmindMessageActions & JSXBase.HTMLAttributes<HTMLLocalmindMessageActionsElement>;
             "localmind-message-stats": LocalJSX.LocalmindMessageStats & JSXBase.HTMLAttributes<HTMLLocalmindMessageStatsElement>;
+            "localmind-model-3d-card": LocalJSX.LocalmindModel3dCard & JSXBase.HTMLAttributes<HTMLLocalmindModel3dCardElement>;
             "localmind-model-catalog": LocalJSX.LocalmindModelCatalog & JSXBase.HTMLAttributes<HTMLLocalmindModelCatalogElement>;
             "localmind-model-delete-dialog": LocalJSX.LocalmindModelDeleteDialog & JSXBase.HTMLAttributes<HTMLLocalmindModelDeleteDialogElement>;
             "localmind-model-download-section": LocalJSX.LocalmindModelDownloadSection & JSXBase.HTMLAttributes<HTMLLocalmindModelDownloadSectionElement>;
             "localmind-model-overview": LocalJSX.LocalmindModelOverview & JSXBase.HTMLAttributes<HTMLLocalmindModelOverviewElement>;
+            "localmind-model-search-card": LocalJSX.LocalmindModelSearchCard & JSXBase.HTMLAttributes<HTMLLocalmindModelSearchCardElement>;
             "localmind-model-table": LocalJSX.LocalmindModelTable & JSXBase.HTMLAttributes<HTMLLocalmindModelTableElement>;
             "localmind-models": LocalJSX.LocalmindModels & JSXBase.HTMLAttributes<HTMLLocalmindModelsElement>;
             "localmind-ollama-status": LocalJSX.LocalmindOllamaStatus & JSXBase.HTMLAttributes<HTMLLocalmindOllamaStatusElement>;
@@ -2236,6 +2279,7 @@ declare module "@stencil/core" {
             "localmind-settings-instructions": LocalJSX.LocalmindSettingsInstructions & JSXBase.HTMLAttributes<HTMLLocalmindSettingsInstructionsElement>;
             "localmind-settings-memories": LocalJSX.LocalmindSettingsMemories & JSXBase.HTMLAttributes<HTMLLocalmindSettingsMemoriesElement>;
             "localmind-settings-model": LocalJSX.LocalmindSettingsModel & JSXBase.HTMLAttributes<HTMLLocalmindSettingsModelElement>;
+            "localmind-settings-printing": LocalJSX.LocalmindSettingsPrinting & JSXBase.HTMLAttributes<HTMLLocalmindSettingsPrintingElement>;
             "localmind-settings-serpapi": LocalJSX.LocalmindSettingsSerpapi & JSXBase.HTMLAttributes<HTMLLocalmindSettingsSerpapiElement>;
             "localmind-settings-tts": LocalJSX.LocalmindSettingsTts & JSXBase.HTMLAttributes<HTMLLocalmindSettingsTtsElement>;
             "localmind-settings-upscaler": LocalJSX.LocalmindSettingsUpscaler & JSXBase.HTMLAttributes<HTMLLocalmindSettingsUpscalerElement>;

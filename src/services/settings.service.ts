@@ -103,6 +103,14 @@ const defaultSettings: LocalMindSettings = {
   serpapiSafeSearch: 'active',
   serpapiMaxResults: 8,
   serpapiNoCache: false,
+  printingEnabled: false,
+  printingBuildVolumeX: 220,
+  printingBuildVolumeY: 220,
+  printingBuildVolumeZ: 250,
+  printingNozzleDiameterMm: 0.4,
+  printingDefaultFilament: 'PLA',
+  printingFilamentDensity: 1.24,
+  printingThingiverseApiKey: '',
   ollamaCloudApiKey: '',
   blockLocalToolsOnCloud: false,
   showInlineMessageCost: true,
@@ -353,6 +361,35 @@ class SettingsService {
       : defaultSettings.serpapiMaxResults;
     settingsState.serpapiNoCache =
       typeof settingsState.serpapiNoCache === 'boolean' ? settingsState.serpapiNoCache : defaultSettings.serpapiNoCache;
+    settingsState.printingEnabled =
+      typeof settingsState.printingEnabled === 'boolean' ? settingsState.printingEnabled : defaultSettings.printingEnabled;
+    const clampDim = (val: unknown, fallback: number) =>
+      typeof val === 'number' && Number.isFinite(val) && val >= 10 && val <= 2000 ? Math.round(val * 10) / 10 : fallback;
+    settingsState.printingBuildVolumeX = clampDim(settingsState.printingBuildVolumeX, defaultSettings.printingBuildVolumeX);
+    settingsState.printingBuildVolumeY = clampDim(settingsState.printingBuildVolumeY, defaultSettings.printingBuildVolumeY);
+    settingsState.printingBuildVolumeZ = clampDim(settingsState.printingBuildVolumeZ, defaultSettings.printingBuildVolumeZ);
+    settingsState.printingNozzleDiameterMm =
+      typeof settingsState.printingNozzleDiameterMm === 'number' &&
+      Number.isFinite(settingsState.printingNozzleDiameterMm) &&
+      settingsState.printingNozzleDiameterMm >= 0.1 &&
+      settingsState.printingNozzleDiameterMm <= 2.0
+        ? Math.round(settingsState.printingNozzleDiameterMm * 100) / 100
+        : defaultSettings.printingNozzleDiameterMm;
+    settingsState.printingDefaultFilament =
+      typeof settingsState.printingDefaultFilament === 'string' && settingsState.printingDefaultFilament.trim()
+        ? settingsState.printingDefaultFilament.trim().slice(0, 40)
+        : defaultSettings.printingDefaultFilament;
+    settingsState.printingFilamentDensity =
+      typeof settingsState.printingFilamentDensity === 'number' &&
+      Number.isFinite(settingsState.printingFilamentDensity) &&
+      settingsState.printingFilamentDensity >= 0.1 &&
+      settingsState.printingFilamentDensity <= 25
+        ? Math.round(settingsState.printingFilamentDensity * 1000) / 1000
+        : defaultSettings.printingFilamentDensity;
+    settingsState.printingThingiverseApiKey =
+      typeof settingsState.printingThingiverseApiKey === 'string'
+        ? settingsState.printingThingiverseApiKey
+        : defaultSettings.printingThingiverseApiKey;
     settingsState.ollamaCloudApiKey =
       typeof settingsState.ollamaCloudApiKey === 'string' ? settingsState.ollamaCloudApiKey : defaultSettings.ollamaCloudApiKey;
     settingsState.blockLocalToolsOnCloud =
@@ -403,6 +440,9 @@ class SettingsService {
         if (typeof storedSettings.serpapiApiKey === 'string' && storedSettings.serpapiApiKey.trim()) {
           legacySecretsToMigrate.serpapi_api_key = storedSettings.serpapiApiKey.trim();
         }
+        if (typeof storedSettings.printingThingiverseApiKey === 'string' && storedSettings.printingThingiverseApiKey.trim()) {
+          legacySecretsToMigrate.printing_thingiverse_api_key = storedSettings.printingThingiverseApiKey.trim();
+        }
         if (storedSettings.webSearchApiKeys && typeof storedSettings.webSearchApiKeys === 'object' && !Array.isArray(storedSettings.webSearchApiKeys)) {
           const rawMap = storedSettings.webSearchApiKeys as Record<string, unknown>;
           for (const provider of webSearchProviders) {
@@ -426,10 +466,12 @@ class SettingsService {
         const hadLegacySecretFields =
           'ollamaCloudApiKey' in storedSettings ||
           'serpapiApiKey' in storedSettings ||
+          'printingThingiverseApiKey' in storedSettings ||
           'webSearchApiKeys' in storedSettings ||
           'imageGenApiKeys' in storedSettings;
         delete storedSettings.ollamaCloudApiKey;
         delete storedSettings.serpapiApiKey;
+        delete storedSettings.printingThingiverseApiKey;
         delete storedSettings.webSearchApiKeys;
         delete storedSettings.imageGenApiKeys;
 
@@ -473,6 +515,7 @@ class SettingsService {
     // Never write raw API keys into browser localStorage (stored server-side in OS keyring / 0o600 file).
     delete sanitized.ollamaCloudApiKey;
     delete sanitized.serpapiApiKey;
+    delete sanitized.printingThingiverseApiKey;
     delete sanitized.webSearchApiKeys;
     delete sanitized.imageGenApiKeys;
     const dataToSave = JSON.stringify(sanitized);
@@ -499,6 +542,9 @@ class SettingsService {
     if (settingsState.serpapiApiKey?.trim()) {
       secretUpdates.serpapi_api_key = settingsState.serpapiApiKey.trim();
     }
+    if (settingsState.printingThingiverseApiKey?.trim()) {
+      secretUpdates.printing_thingiverse_api_key = settingsState.printingThingiverseApiKey.trim();
+    }
     for (const provider of webSearchProviders) {
       const secretKey = getWebSearchSecretKey(provider);
       const draft = settingsState.webSearchApiKeys?.[provider];
@@ -518,6 +564,7 @@ class SettingsService {
         if (!ok) return;
         if (secretUpdates.ollama_cloud_api_key) settingsState.ollamaCloudApiKey = '';
         if (secretUpdates.serpapi_api_key) settingsState.serpapiApiKey = '';
+        if (secretUpdates.printing_thingiverse_api_key) settingsState.printingThingiverseApiKey = '';
         const nextDrafts = { ...settingsState.webSearchApiKeys };
         let changed = false;
         for (const provider of webSearchProviders) {

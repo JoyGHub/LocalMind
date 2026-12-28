@@ -131,6 +131,11 @@ export function getIconForFile(file: Pick<File, 'name'>): string {
     case 'mkv':
     case 'avi':
       return 'file-earmark-play';
+    case 'stl':
+    case '3mf':
+    case 'obj':
+    case 'glb':
+      return 'box';
     case 'js':
     case 'jsx':
     case 'ts':

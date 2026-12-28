@@ -10,7 +10,8 @@ export type SecretKey =
   | 'web_search_searxng'
   | 'image_gen_openrouter_api_key'
   | 'image_gen_openai_api_key'
-  | 'image_gen_gemini_api_key';
+  | 'image_gen_gemini_api_key'
+  | 'printing_thingiverse_api_key';
 
 export interface SecretStatusEntry {
   configured: boolean;
@@ -33,6 +34,7 @@ const EMPTY_STATUS: Record<SecretKey, SecretStatusEntry> = {
   image_gen_openrouter_api_key: { configured: false, last4: '' },
   image_gen_openai_api_key: { configured: false, last4: '' },
   image_gen_gemini_api_key: { configured: false, last4: '' },
+  printing_thingiverse_api_key: { configured: false, last4: '' },
 };
 
 const { state: secretsState } = createStore<SecretsStoreState>({

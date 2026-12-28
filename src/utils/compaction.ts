@@ -372,6 +372,12 @@ export function serializeMessageForCompaction(
           const count = Array.isArray(att.mapData?.places) ? att.mapData.places.length : 0;
           return `map (${count} place${count === 1 ? '' : 's'})`;
         }
+        if (att.type === 'model-3d') {
+          return `3D model "${att.name}"`;
+        }
+        if (att.type === 'model-3d-search') {
+          return `3D model search "${att.query}" (${att.results.length} result${att.results.length === 1 ? '' : 's'})`;
+        }
         return `pdf "${att.name}"`;
       });
       body = `${body ? `${body}\n` : ''}[Attachments: ${labels.join(', ')}]`;

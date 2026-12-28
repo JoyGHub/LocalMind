@@ -336,12 +336,14 @@ export function formatConversationImagesContext(
     includeCompress?: boolean;
     includeOcr?: boolean;
     includeReverseImageSearch?: boolean;
+    includeImageToStl?: boolean;
   } = {
     includeImageGen: true,
     includeUpscaler: false,
     includeCompress: false,
     includeOcr: false,
     includeReverseImageSearch: false,
+    includeImageToStl: false,
   },
 ): string {
   if (entries.length === 0) return '';
@@ -351,6 +353,7 @@ export function formatConversationImagesContext(
   const includeCompress = options.includeCompress ?? false;
   const includeOcr = options.includeOcr ?? false;
   const includeReverseImageSearch = options.includeReverseImageSearch ?? false;
+  const includeImageToStl = options.includeImageToStl ?? false;
 
   const lines = entries.map((entry, idx) => {
     const isLatest = idx === entries.length - 1;
@@ -385,6 +388,9 @@ export function formatConversationImagesContext(
   }
   if (includeReverseImageSearch) {
     capabilities.push('visual identification / reverse image search via `reverse_image_search` (`image_id`)');
+  }
+  if (includeImageToStl) {
+    capabilities.push('3D printable STL conversion (relief, lithophane, coaster, keychain) via `image_to_stl` (`image_id`)');
   }
 
   const header =

@@ -9,6 +9,7 @@ Flask
 flask-cors
 httpx
 keyring
+numpy
 ollama
 openpyxl
 pdfplumber
@@ -21,4 +22,5 @@ python-multipart
 python-pptx
 rapidocr
 striprtf
+trimesh
 uvicorn

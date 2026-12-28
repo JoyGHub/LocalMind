@@ -16,6 +16,7 @@ export const TOOL_CATEGORY_ORDER: readonly ToolCategory[] = [
   'code',
   'visuals',
   'images',
+  'printing',
   'memory',
   'places',
   'utilities',
@@ -148,6 +149,21 @@ export const TOOL_CATALOG_METADATA: Record<string, ToolCatalogMetadata> = {
   reverse_image_search: {
     category: 'images',
     shortDescription: 'Identify an image via Google Lens reverse search (requires approval)',
+  },
+
+  // 3D Printing
+  inspect_3d_model: {
+    category: 'printing',
+    shortDescription: 'Inspect an attached .stl, .3mf, .obj, or .glb file for printability and preview it',
+  },
+  image_to_stl: {
+    category: 'printing',
+    shortDescription: 'Convert a conversation image into a printable STL relief, lithophane, coaster, or keychain',
+  },
+  search_3d_models: {
+    category: 'printing',
+    shortDescription: 'Search Printables, Thingiverse, and 3D model sites for printable designs',
+    alwaysLoaded: true,
   },
 
   // Memory

@@ -502,7 +502,10 @@ export class LocalMindMessage {
     switch (attachment.type) {
       case 'generated-image':
       case 'pdf':
+      case 'model-3d':
         return `${attachment.type}:${attachment.url}:${index}`;
+      case 'model-3d-search':
+        return `model-3d-search:${attachment.query}:${index}`;
       case 'diagram':
         return `diagram:${attachment.title}:${index}`;
       case 'chart':
@@ -542,6 +545,10 @@ export class LocalMindMessage {
         return <localmind-diff-card diff={attachment}></localmind-diff-card>;
       case 'pdf':
         return <localmind-pdf-card pdf={attachment}></localmind-pdf-card>;
+      case 'model-3d':
+        return <localmind-model-3d-card model={attachment}></localmind-model-3d-card>;
+      case 'model-3d-search':
+        return <localmind-model-search-card searchResult={attachment}></localmind-model-search-card>;
       case 'map':
         return <localmind-map mapData={attachment.mapData}></localmind-map>;
     }

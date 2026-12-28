@@ -3,6 +3,7 @@ import {
   CODE_FILE_EXTENSIONS,
   IMAGE_FILE_EXTENSIONS,
   INLINE_TEXT_MAX_BYTES,
+  MODEL_3D_FILE_EXTENSIONS,
   PDF_FILE_EXTENSIONS,
   TEXT_FILE_EXTENSIONS,
 } from '../constants/constants';
@@ -11,6 +12,7 @@ const TEXT_EXT_SET = new Set<string>(TEXT_FILE_EXTENSIONS);
 const CODE_EXT_SET = new Set<string>(CODE_FILE_EXTENSIONS);
 const PDF_EXT_SET = new Set<string>(PDF_FILE_EXTENSIONS);
 const IMAGE_EXT_SET = new Set<string>(IMAGE_FILE_EXTENSIONS);
+const MODEL_3D_EXT_SET = new Set<string>(MODEL_3D_FILE_EXTENSIONS);
 const ACCEPTED_EXT_SET = new Set<string>(ACCEPTED_FILE_EXTENSIONS);
 
 export class AttachmentService {
@@ -26,11 +28,18 @@ export class AttachmentService {
     return IMAGE_EXT_SET.has(this.getFileExtension(file.name));
   }
 
-  isAcceptedFile(file: Pick<File, 'name' | 'type'>, options: { allowImages?: boolean } = {}): boolean {
+  isModel3dFile(file: Pick<File, 'name'>): boolean {
+    return MODEL_3D_EXT_SET.has(this.getFileExtension(file.name));
+  }
+
+  isAcceptedFile(file: Pick<File, 'name' | 'type'>, options: { allowImages?: boolean; allow3dModels?: boolean } = {}): boolean {
     if (this.isImageFile(file)) {
       return Boolean(options.allowImages);
     }
     const ext = this.getFileExtension(file.name);
+    if (ext && MODEL_3D_EXT_SET.has(ext)) {
+      return Boolean(options.allow3dModels);
+    }
     return Boolean(ext && ACCEPTED_EXT_SET.has(ext));
   }
 

@@ -5,6 +5,7 @@ import type { ToolDefinition } from './tools/tool.interface';
 import state, { storeService } from '../store/store';
 import { llmAttachmentService } from './llm-attachment.service';
 import { imageCleanupService } from './image-cleanup.service';
+import { fileCleanupService } from './file-cleanup.service';
 import { collectConversationFiles } from '../utils/conversation-files';
 import { collectConversationImages } from '../utils/conversation-images';
 
@@ -188,6 +189,9 @@ export class ToolService {
         if (toolResult?.attachment?.type === 'generated-image' && toolResult.attachment.url) {
           void imageCleanupService.deleteImageRefs([toolResult.attachment.url]);
         }
+        if (toolResult?.attachment?.type === 'model-3d' && toolResult.attachment.url && call.function.name === 'image_to_stl') {
+          void fileCleanupService.deleteFileRefs([toolResult.attachment.url]);
+        }
         if (call.function.name === 'extract_video_frames' && Array.isArray(toolResult?.frames)) {
           const frameUrls = toolResult.frames
             .map((frame: any) => (typeof frame?.imageUrl === 'string' ? frame.imageUrl : ''))
@@ -205,6 +209,9 @@ export class ToolService {
           if (processedAttachment?.type === 'generated-image' && processedAttachment.url) {
             void imageCleanupService.deleteImageRefs([processedAttachment.url]);
           }
+          if (processedAttachment?.type === 'model-3d' && processedAttachment.url && call.function.name === 'image_to_stl') {
+            void fileCleanupService.deleteFileRefs([processedAttachment.url]);
+          }
           return detectedAttachments;
         }
         if (processedAttachment) {
@@ -220,7 +227,8 @@ export class ToolService {
           toolResult.attachment?.type === 'diff' ||
           toolResult.attachment?.type === 'chart' ||
           toolResult.attachment?.type === 'math-plot' ||
-          toolResult.attachment?.type === 'map');
+          toolResult.attachment?.type === 'map' ||
+          toolResult.attachment?.type === 'model-3d-search');
       const serializedToolResult = omitAttachmentFromToolLog
         ? (() => {
             const { attachment: _omittedAttachment, ...rest } = toolResult;

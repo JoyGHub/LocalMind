@@ -348,6 +348,56 @@ export interface PdfAttachment {
   storedFileName?: string;
 }
 
+export interface Model3DDimensionsMm {
+  x: number;
+  y: number;
+  z: number;
+}
+
+export interface Model3DAttachment {
+  type: 'model-3d';
+  name: string;
+  storedFileName?: string;
+  url: string;
+  extension: 'stl' | '3mf' | 'obj' | 'glb' | string;
+  sizeBytes?: number;
+  size?: string;
+  dimensionsMm?: Model3DDimensionsMm;
+  buildVolumeMm?: Model3DDimensionsMm;
+  fitsBuildVolume?: boolean;
+  fitsRotatedZ90?: boolean;
+  triangleCount?: number;
+  isWatertight?: boolean;
+  volumeCm3?: number;
+  estimatedWeightGrams?: {
+    solid: number;
+    typicalPrint: number;
+  };
+  filamentName?: string;
+  mode?: 'relief' | 'lithophane' | 'coaster' | 'keychain';
+}
+
+export interface Model3DSearchResultItem {
+  title: string;
+  author: string;
+  source: 'printables' | 'thingiverse' | 'web';
+  sourceDomain?: string;
+  thumbnailUrl?: string;
+  pageUrl: string;
+  license?: string;
+  tags?: string[];
+  downloads?: number;
+  likes?: number;
+}
+
+export interface Model3DSearchAttachment {
+  type: 'model-3d-search';
+  query: string;
+  sourcesUsed: string[];
+  results: Model3DSearchResultItem[];
+  warnings?: string[];
+}
+
 export interface MapAttachment {
   type: 'map';
   mapData: MapWidgetData;
@@ -381,6 +431,8 @@ export type MessageAttachment =
       compression?: CompressedImageMetadata;
     }
   | PdfAttachment
+  | Model3DAttachment
+  | Model3DSearchAttachment
   | MapAttachment;
 
 export interface CloudModelPricing {
@@ -710,6 +762,14 @@ export interface LocalMindSettings {
   serpapiSafeSearch: SerpApiSafeSearch;
   serpapiMaxResults: number;
   serpapiNoCache: boolean;
+  printingEnabled: boolean;
+  printingBuildVolumeX: number;
+  printingBuildVolumeY: number;
+  printingBuildVolumeZ: number;
+  printingNozzleDiameterMm: number;
+  printingDefaultFilament: string;
+  printingFilamentDensity: number;
+  printingThingiverseApiKey: string;
   ollamaCloudApiKey: string;
   blockLocalToolsOnCloud: boolean;
   showInlineMessageCost: boolean;
@@ -1077,7 +1137,7 @@ export interface StagedImageInfo {
   height: number;
 }
 
-export type StagedFileCategory = 'text' | 'code' | 'document' | 'spreadsheet' | 'presentation' | 'ebook' | 'audio' | 'video';
+export type StagedFileCategory = 'text' | 'code' | 'document' | 'spreadsheet' | 'presentation' | 'ebook' | 'audio' | 'video' | 'model_3d';
 
 export interface StagedFileInfo {
   fileId: string;

@@ -3,7 +3,7 @@ import { Message, OllamaModel, ProjectSource, ThinkingLevel } from '../../types/
 import { Alert } from '../../services/alert.service';
 import { attachmentService } from '../../services/attachment.service';
 import { audioRecorderService } from '../../services/speech-recognition.service';
-import { ACCEPTED_FILE_EXTENSIONS, getMaxFileSizeBytes, MAX_FILE_SIZE_MB, MAX_FILES_LIMIT } from '../../constants/constants';
+import { ACCEPTED_FILE_EXTENSIONS, getMaxFileSizeBytes, MAX_FILE_SIZE_MB, MAX_FILES_LIMIT, MODEL_3D_FILE_EXTENSIONS } from '../../constants/constants';
 import { formatBytes } from '../../utils/utils';
 import { settingsState } from '../../services/settings.service';
 import { cloudPricingService, cloudPricingState } from '../../services/cloud-pricing.service';
@@ -367,6 +367,7 @@ export class LocalMindComposer {
     }
 
     const allowImages = this.canAttachImages();
+    const allow3dModels = Boolean(settingsState.printingEnabled);
     const validFiles: File[] = [];
     const existingFiles = this.attachedFiles || [];
 
@@ -376,13 +377,15 @@ export class LocalMindComposer {
         continue;
       }
 
-      if (!attachmentService.isAcceptedFile(file, { allowImages })) {
+      if (!attachmentService.isAcceptedFile(file, { allowImages, allow3dModels })) {
         if (attachmentService.isImageFile(file)) {
           Alert.error(`"${file.name}" cannot be attached because the selected model does not support vision and image tools are disabled.`);
+        } else if (attachmentService.isModel3dFile(file)) {
+          Alert.error(`"${file.name}" cannot be attached because 3D Printing is disabled. Enable it in Settings → 3D Printing.`);
         } else {
           const ext = attachmentService.getFileExtension(file.name);
           const label = ext ? `".${ext}"` : 'This';
-          Alert.error(`${label} file format is not supported yet. Supported: PDF, DOCX/ODT/RTF, CSV/TSV/Excel/ODS/Parquet/SQLite, PPTX/ODP, EPUB, EML/MBOX, ZIP/TAR/GZ, audio/video, notebooks, plain text, JSON/YAML/XML/TOML, and source code.`);
+          Alert.error(`${label} file format is not supported yet. Supported: PDF, DOCX/ODT/RTF, CSV/TSV/Excel/ODS/Parquet/SQLite, PPTX/ODP, EPUB, EML/MBOX, ZIP/TAR/GZ, audio/video, notebooks, plain text, JSON/YAML/XML/TOML, and source code${allow3dModels ? ', plus 3D models (STL/3MF/OBJ/GLB)' : ''}.`);
         }
         continue;
       }
@@ -461,7 +464,10 @@ export class LocalMindComposer {
   render() {
     const hasHistory = this.isLoadingConversation || (this.chatHistory && this.chatHistory.length > 0);
     const canAttachImages = this.canAttachImages();
-    const baseString = ACCEPTED_FILE_EXTENSIONS.map(ext => `.${ext}`).join(',');
+    const allowedExtensions = settingsState.printingEnabled
+      ? [...ACCEPTED_FILE_EXTENSIONS, ...MODEL_3D_FILE_EXTENSIONS]
+      : ACCEPTED_FILE_EXTENSIONS;
+    const baseString = allowedExtensions.map(ext => `.${ext}`).join(',');
     const acceptedFileTypes = canAttachImages ? `image/*,${baseString}` : baseString;
     const isRecordingOrTranscribing = this.isListening || this.isTranscribing;
     const hasModels = Boolean(this.models?.length);
