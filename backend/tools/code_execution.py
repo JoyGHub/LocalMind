@@ -30,7 +30,7 @@ MAX_ACTIVE_PROCESSES = 16
 MAX_FILE_SIZE_BYTES = 64 * 1024 * 1024  # 64 MB per file on POSIX
 TIMEOUT_DRAIN_GRACE_SECONDS = 0.5
 TRUNCATION_NOTICE = "\n... [output truncated: exceeded 1 MB limit]\n"
-CODE_PACKAGES_DIR = Path(__file__).resolve().parent / "data" / "code_packages"
+CODE_PACKAGES_DIR = Path(__file__).resolve().parents[1] / "data" / "code_packages"
 
 DEFAULT_PYTHON_SANDBOX_IMAGE = os.environ.get("LOCALMIND_PYTHON_SANDBOX_IMAGE", "python:3.12-alpine")
 DEFAULT_NODE_SANDBOX_IMAGE = os.environ.get("LOCALMIND_NODE_SANDBOX_IMAGE", "node:22-alpine")

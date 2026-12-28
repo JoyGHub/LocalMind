@@ -8,7 +8,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from backend import ollama_catalog
+from backend.ollama import catalog as ollama_catalog
 
 
 SAMPLE_LOCAL_SEARCH_PAGE_1 = """

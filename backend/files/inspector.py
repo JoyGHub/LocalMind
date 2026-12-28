@@ -20,7 +20,7 @@ import yaml
 
 from backend.files import media, readers, storage
 from backend.upscaler import runner as upscaler_runner
-from backend.web_fetch import extract_html_content
+from backend.tools.web_fetch import extract_html_content
 
 
 MAX_KEYS_LIST = 40

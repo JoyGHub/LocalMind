@@ -41,8 +41,8 @@ PAGE_DELAY_SECONDS = 0.05
 REFRESH_COOLDOWN_SECONDS = 30.0
 TAGS_CACHE_TTL_SECONDS = 300.0  # 5 minutes
 
-REPO_ROOT = Path(__file__).resolve().parent.parent
-DEFAULT_BUNDLED_PATH = Path(__file__).resolve().parent / "ollama_catalog.json"
+REPO_ROOT = Path(__file__).resolve().parents[2]
+DEFAULT_BUNDLED_PATH = Path(__file__).resolve().parent / "catalog.json"
 DEFAULT_CACHE_PATH = REPO_ROOT / "data" / "ollama_catalog_cache.json"
 
 _SLUG_RE = re.compile(r"^[a-zA-Z0-9._-]+(?:/[a-zA-Z0-9._-]+)?$")

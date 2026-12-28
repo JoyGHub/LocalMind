@@ -5,7 +5,8 @@ from unittest.mock import MagicMock, patch
 
 import httpx
 
-from backend import llm_api, web_fetch
+from backend import llm_api
+from backend.tools import web_fetch
 
 
 def _public_addrinfo(*_args, **_kwargs):
@@ -95,7 +96,7 @@ class WebFetchSecurityAndFetchingTests(unittest.TestCase):
 
   def test_rejects_hostname_resolving_to_private_ip(self):
     private_addr = [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("10.0.0.5", 80))]
-    with patch("backend.web_fetch.socket.getaddrinfo", return_value=private_addr):
+    with patch("backend.tools.web_fetch.socket.getaddrinfo", return_value=private_addr):
       result = web_fetch.fetch_web_page("https://internal.example.com/secret")
 
     self.assertFalse(result["success"])
@@ -112,8 +113,8 @@ class WebFetchSecurityAndFetchingTests(unittest.TestCase):
     mock_client.__exit__ = MagicMock(return_value=False)
     mock_client.stream.return_value = redirect_resp
 
-    with patch("backend.web_fetch.socket.getaddrinfo", side_effect=_public_addrinfo), \
-         patch("backend.web_fetch.httpx.Client", return_value=mock_client):
+    with patch("backend.tools.web_fetch.socket.getaddrinfo", side_effect=_public_addrinfo), \
+         patch("backend.tools.web_fetch.httpx.Client", return_value=mock_client):
       result = web_fetch.fetch_web_page("https://example.com/start")
 
     self.assertFalse(result["success"])
@@ -128,8 +129,8 @@ class WebFetchSecurityAndFetchingTests(unittest.TestCase):
     mock_client.__exit__ = MagicMock(return_value=False)
     mock_client.stream.return_value = ok_resp
 
-    with patch("backend.web_fetch.socket.getaddrinfo", side_effect=_public_addrinfo), \
-         patch("backend.web_fetch.httpx.Client", return_value=mock_client):
+    with patch("backend.tools.web_fetch.socket.getaddrinfo", side_effect=_public_addrinfo), \
+         patch("backend.tools.web_fetch.httpx.Client", return_value=mock_client):
       page1 = web_fetch.fetch_web_page("https://example.com/long", max_length=500, start_index=0)
 
     self.assertTrue(page1["success"])
@@ -141,8 +142,8 @@ class WebFetchSecurityAndFetchingTests(unittest.TestCase):
 
     ok_resp_2 = _make_stream_response("https://example.com/long", status_code=200, chunks=[body])
     mock_client.stream.return_value = ok_resp_2
-    with patch("backend.web_fetch.socket.getaddrinfo", side_effect=_public_addrinfo), \
-         patch("backend.web_fetch.httpx.Client", return_value=mock_client):
+    with patch("backend.tools.web_fetch.socket.getaddrinfo", side_effect=_public_addrinfo), \
+         patch("backend.tools.web_fetch.httpx.Client", return_value=mock_client):
       page2 = web_fetch.fetch_web_page("https://example.com/long", max_length=1000, start_index=500)
 
     self.assertTrue(page2["success"])
@@ -162,8 +163,8 @@ class WebFetchSecurityAndFetchingTests(unittest.TestCase):
     mock_client.__exit__ = MagicMock(return_value=False)
     mock_client.stream.return_value = json_resp
 
-    with patch("backend.web_fetch.socket.getaddrinfo", side_effect=_public_addrinfo), \
-         patch("backend.web_fetch.httpx.Client", return_value=mock_client):
+    with patch("backend.tools.web_fetch.socket.getaddrinfo", side_effect=_public_addrinfo), \
+         patch("backend.tools.web_fetch.httpx.Client", return_value=mock_client):
       json_result = web_fetch.fetch_web_page("https://api.example.com/data.json")
 
     self.assertTrue(json_result["success"])
@@ -177,8 +178,8 @@ class WebFetchSecurityAndFetchingTests(unittest.TestCase):
     )
     mock_client.stream.return_value = pdf_resp
 
-    with patch("backend.web_fetch.socket.getaddrinfo", side_effect=_public_addrinfo), \
-         patch("backend.web_fetch.httpx.Client", return_value=mock_client):
+    with patch("backend.tools.web_fetch.socket.getaddrinfo", side_effect=_public_addrinfo), \
+         patch("backend.tools.web_fetch.httpx.Client", return_value=mock_client):
       pdf_result = web_fetch.fetch_web_page("https://example.com/doc.pdf")
 
     self.assertFalse(pdf_result["success"])
@@ -203,8 +204,8 @@ class WebFetchSecurityAndFetchingTests(unittest.TestCase):
     mock_client.__exit__ = MagicMock(return_value=False)
     mock_client.stream.return_value = resp
 
-    with patch("backend.web_fetch.socket.getaddrinfo", side_effect=_public_addrinfo), \
-         patch("backend.web_fetch.httpx.Client", return_value=mock_client):
+    with patch("backend.tools.web_fetch.socket.getaddrinfo", side_effect=_public_addrinfo), \
+         patch("backend.tools.web_fetch.httpx.Client", return_value=mock_client):
       result = web_fetch.fetch_web_page("https://example.com/weird-charset")
 
     self.assertTrue(result["success"])
@@ -230,9 +231,9 @@ class WebFetchSecurityAndFetchingTests(unittest.TestCase):
 
     # Monotonic returns: 100.0 (deadline=101.0), 100.1 (before stream), 100.2 (chunk 1), 102.0 (chunk 2 -> past deadline)
     clock_values = iter([100.0, 100.1, 100.2, 102.0])
-    with patch("backend.web_fetch.socket.getaddrinfo", side_effect=_public_addrinfo), \
-         patch("backend.web_fetch.httpx.Client", return_value=mock_client), \
-         patch("backend.web_fetch.time.monotonic", side_effect=lambda: next(clock_values)):
+    with patch("backend.tools.web_fetch.socket.getaddrinfo", side_effect=_public_addrinfo), \
+         patch("backend.tools.web_fetch.httpx.Client", return_value=mock_client), \
+         patch("backend.tools.web_fetch.time.monotonic", side_effect=lambda: next(clock_values)):
       result = web_fetch.fetch_web_page("https://example.com/slow", timeout_seconds=1.0)
 
     self.assertFalse(result["success"])
@@ -249,7 +250,7 @@ class WebFetchSecurityAndFetchingTests(unittest.TestCase):
     ]:
       with self.subTest(bad_ip=bad_ip):
         fake_addr = [(socket.AF_INET6 if ":" in bad_ip else socket.AF_INET, socket.SOCK_STREAM, 6, "", (bad_ip, 443))]
-        with patch("backend.web_fetch.socket.getaddrinfo", return_value=fake_addr):
+        with patch("backend.tools.web_fetch.socket.getaddrinfo", return_value=fake_addr):
           result = web_fetch.fetch_web_page("https://rebind.example.com/")
         self.assertFalse(result["success"])
 
@@ -258,13 +259,13 @@ class WebFetchSecurityAndFetchingTests(unittest.TestCase):
       [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("not-an-ip", 443))],
       [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ())],
     ]:
-      with patch("backend.web_fetch.socket.getaddrinfo", return_value=bad_addrinfo):
+      with patch("backend.tools.web_fetch.socket.getaddrinfo", return_value=bad_addrinfo):
         result = web_fetch.fetch_web_page("https://broken-dns.example.com/")
       self.assertFalse(result["success"])
       self.assertIn("could not be validated", result["error"].lower())
 
   def test_pins_validated_ip_and_disables_env_proxies(self):
-    from backend.network_security import PinnedDNSBackend, PinnedIPTransport
+    from backend.core.network_security import PinnedDNSBackend, PinnedIPTransport
 
     body = b"<html><body><p>Pinned OK</p></body></html>"
     ok_resp = _make_stream_response("https://example.com/pinned", status_code=200, chunks=[body])
@@ -279,8 +280,8 @@ class WebFetchSecurityAndFetchingTests(unittest.TestCase):
       [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("127.0.0.1", 443))],
     ])
 
-    with patch("backend.web_fetch.socket.getaddrinfo", side_effect=lambda *a, **kw: next(dns_calls)), \
-         patch("backend.web_fetch.httpx.Client", return_value=mock_client) as mock_client_cls:
+    with patch("backend.tools.web_fetch.socket.getaddrinfo", side_effect=lambda *a, **kw: next(dns_calls)), \
+         patch("backend.tools.web_fetch.httpx.Client", return_value=mock_client) as mock_client_cls:
       result = web_fetch.fetch_web_page("https://example.com/pinned")
 
     self.assertTrue(result["success"])
@@ -307,8 +308,8 @@ class WebFetchSecurityAndFetchingTests(unittest.TestCase):
     mock_client.__exit__ = MagicMock(return_value=False)
     mock_client.stream.return_value = resp_403
 
-    with patch("backend.web_fetch.socket.getaddrinfo", side_effect=_public_addrinfo), \
-         patch("backend.web_fetch.httpx.Client", return_value=mock_client):
+    with patch("backend.tools.web_fetch.socket.getaddrinfo", side_effect=_public_addrinfo), \
+         patch("backend.tools.web_fetch.httpx.Client", return_value=mock_client):
       result_403 = web_fetch.fetch_web_page("https://blocked.example.com/page")
 
     self.assertFalse(result_403["success"])
@@ -325,9 +326,9 @@ class WebFetchSecurityAndFetchingTests(unittest.TestCase):
       headers={"content-type": "text/html", "retry-after": "60"},
     )
     mock_client.stream.return_value = resp_429
-    with patch("backend.web_fetch.socket.getaddrinfo", side_effect=_public_addrinfo), \
-         patch("backend.web_fetch.httpx.Client", return_value=mock_client), \
-         patch("backend.web_fetch.time.sleep") as sleep_mock:
+    with patch("backend.tools.web_fetch.socket.getaddrinfo", side_effect=_public_addrinfo), \
+         patch("backend.tools.web_fetch.httpx.Client", return_value=mock_client), \
+         patch("backend.tools.web_fetch.time.sleep") as sleep_mock:
       result_429 = web_fetch.fetch_web_page("https://ratelimited.example.com/page")
 
     self.assertFalse(result_429["success"])
@@ -352,9 +353,9 @@ class WebFetchSecurityAndFetchingTests(unittest.TestCase):
     mock_client.__exit__ = MagicMock(return_value=False)
     mock_client.stream.side_effect = [resp_429, resp_ok]
 
-    with patch("backend.web_fetch.socket.getaddrinfo", side_effect=_public_addrinfo), \
-         patch("backend.web_fetch.httpx.Client", return_value=mock_client), \
-         patch("backend.web_fetch.time.sleep") as sleep_mock:
+    with patch("backend.tools.web_fetch.socket.getaddrinfo", side_effect=_public_addrinfo), \
+         patch("backend.tools.web_fetch.httpx.Client", return_value=mock_client), \
+         patch("backend.tools.web_fetch.time.sleep") as sleep_mock:
       result = web_fetch.fetch_web_page("https://example.com/busy")
 
     self.assertTrue(result["success"])

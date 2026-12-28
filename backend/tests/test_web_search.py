@@ -6,8 +6,9 @@ from unittest.mock import MagicMock, patch
 
 import httpx
 
-from backend import llm_api, web_search
-from backend.network_security import PinnedIPTransport
+from backend import llm_api
+from backend.tools import web_search
+from backend.core.network_security import PinnedIPTransport
 
 
 def _stream_client(payload=None, text=None, status_code=200, headers=None, chunks=None):
@@ -47,7 +48,7 @@ class WebSearchProviderTests(unittest.TestCase):
       "answer": "A concise answer",
       "results": [{"title": "Docs", "url": "https://docs.example.com/page", "content": "Useful details", "score": 0.9}],
     })
-    with patch("backend.web_search.httpx.Client", return_value=mock_client) as client_cls:
+    with patch("backend.tools.web_search.httpx.Client", return_value=mock_client) as client_cls:
       result = web_search.search_web({
         "provider": "tavily",
         "api_key": "test-key",
@@ -69,7 +70,7 @@ class WebSearchProviderTests(unittest.TestCase):
         {"title": "Excluded", "url": "https://blocked.test/a", "description": "Second"},
       ]},
     })
-    with patch("backend.web_search.httpx.Client", return_value=mock_client):
+    with patch("backend.tools.web_search.httpx.Client", return_value=mock_client):
       result = web_search.search_web({
         "provider": "brave",
         "api_key": "brave-key",
@@ -87,7 +88,7 @@ class WebSearchProviderTests(unittest.TestCase):
       "answerBox": {"answer": "Answer"},
       "organic": [{"title": "Result", "link": "https://example.com", "snippet": "Snippet"}],
     })
-    with patch("backend.web_search.httpx.Client", return_value=mock_client):
+    with patch("backend.tools.web_search.httpx.Client", return_value=mock_client):
       result = web_search.search_web({"provider": "serper", "api_key": "serper-key", "query": "facts"})
 
     self.assertEqual(result["aiAnswer"], "Answer")
@@ -100,8 +101,8 @@ class WebSearchProviderTests(unittest.TestCase):
       "results": [{"title": "Result", "url": "https://example.com", "content": "Snippet"}],
     })
     loopback_addr = [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("127.0.0.1", 8080))]
-    with patch("backend.web_search.socket.getaddrinfo", return_value=loopback_addr), \
-         patch("backend.web_search.httpx.Client", return_value=mock_client) as client_cls:
+    with patch("backend.tools.web_search.socket.getaddrinfo", return_value=loopback_addr), \
+         patch("backend.tools.web_search.httpx.Client", return_value=mock_client) as client_cls:
       result = web_search.search_web({
         "provider": "searxng",
         "endpoint": "http://localhost:8080/",
@@ -140,7 +141,7 @@ class WebSearchProviderTests(unittest.TestCase):
 
     # Plaintext http:// remote endpoint with Bearer token must be rejected
     public_addr = [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("93.184.216.34", 80))]
-    with patch("backend.web_search.socket.getaddrinfo", return_value=public_addr):
+    with patch("backend.tools.web_search.socket.getaddrinfo", return_value=public_addr):
       with self.assertRaisesRegex(ValueError, "https://"):
         web_search.search_web({
           "provider": "searxng",
@@ -153,14 +154,14 @@ class WebSearchProviderTests(unittest.TestCase):
     loopback_addr = [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("127.0.0.1", 8888))]
 
     redirect_client = _stream_client(status_code=302, headers={"location": "https://evil.example/steal"})
-    with patch("backend.web_search.socket.getaddrinfo", return_value=loopback_addr), \
-         patch("backend.web_search.httpx.Client", return_value=redirect_client):
+    with patch("backend.tools.web_search.socket.getaddrinfo", return_value=loopback_addr), \
+         patch("backend.tools.web_search.httpx.Client", return_value=redirect_client):
       with self.assertRaisesRegex(web_search.SearchProviderError, "redirect"):
         web_search.search_web({"provider": "searxng", "endpoint": "http://127.0.0.1:8888", "query": "facts"})
 
     oversized_client = _stream_client(chunks=[b"x" * (web_search.MAX_RESPONSE_BYTES + 1)])
-    with patch("backend.web_search.socket.getaddrinfo", return_value=loopback_addr), \
-         patch("backend.web_search.httpx.Client", return_value=oversized_client):
+    with patch("backend.tools.web_search.socket.getaddrinfo", return_value=loopback_addr), \
+         patch("backend.tools.web_search.httpx.Client", return_value=oversized_client):
       with self.assertRaisesRegex(web_search.SearchProviderError, "size limit"):
         web_search.search_web({"provider": "searxng", "endpoint": "http://127.0.0.1:8888", "query": "facts"})
 
@@ -170,7 +171,7 @@ class WebSearchProviderTests(unittest.TestCase):
       <a class="result__snippet">Useful snippet</a>
     """
     mock_client = _stream_client(text=html)
-    with patch("backend.web_search.httpx.Client", return_value=mock_client):
+    with patch("backend.tools.web_search.httpx.Client", return_value=mock_client):
       result = web_search.search_web({"provider": "duckduckgo", "query": "facts"})
 
     self.assertEqual(result["results"][0]["url"], "https://example.com/page")
@@ -178,7 +179,7 @@ class WebSearchProviderTests(unittest.TestCase):
     self.assertIsNone(result["aiAnswer"])
 
   def test_requires_credentials_and_validates_searxng_endpoint(self):
-    with patch("backend.secrets_store.get_secret", return_value=None):
+    with patch("backend.core.secrets_store.get_secret", return_value=None):
       with self.assertRaisesRegex(ValueError, "API key is required"):
         web_search.search_web({"provider": "tavily", "query": "facts"})
     with self.assertRaisesRegex(ValueError, "HTTP\\(S\\) URL"):

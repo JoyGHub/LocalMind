@@ -14,10 +14,10 @@ import time
 from urllib.parse import urlsplit
 from urllib.request import urlopen
 
-from backend.background_jobs import JobRegistry
-from backend.cloud_account import CloudAccountError, get_cloud_balance, get_cloud_usage, resolve_ollama_api_key
-from backend.cloud_pricing import get_cloud_pricing
-from backend.code_execution import (
+from backend.core.background_jobs import JobRegistry
+from backend.ollama.cloud_account import CloudAccountError, get_cloud_balance, get_cloud_usage, resolve_ollama_api_key
+from backend.ollama.cloud_pricing import get_cloud_pricing
+from backend.tools.code_execution import (
   clear_installed_code_packages,
   get_code_execution_status,
   install_code_module,
@@ -33,17 +33,17 @@ from backend.files.readers import read_document
 from backend.files.routes import register_files_routes
 from backend.files.search import search_documents
 from backend.files.tabular import query_tabular_data
-from backend.geo_tools import DEFAULT_SEARCH_RADIUS_METERS, search_nearby_places, search_place_by_query, stream_tool_result
-from backend.http_security import (
+from backend.tools.geo import DEFAULT_SEARCH_RADIUS_METERS, search_nearby_places, search_place_by_query, stream_tool_result
+from backend.core.http_security import (
   CORS_ALLOWED_HEADERS,
   CORS_ALLOWED_METHODS,
   LOCAL_ORIGIN_PATTERN,
   enforce_flask_local_request,
 )
-from backend.image_compression import compress_image
+from backend.tools.image_compression import compress_image
 from backend.image_gen.routes import register_image_gen_routes
-from backend.ocr import extract_image_text
-from backend.ollama_catalog import (
+from backend.tools.ocr import extract_image_text
+from backend.ollama.catalog import (
   CatalogCooldownError,
   CatalogError,
   CatalogValidationError,
@@ -53,13 +53,13 @@ from backend.ollama_catalog import (
   refresh_catalog,
 )
 from backend.pdf_gen.routes import register_pdf_routes
-from backend.reverse_image_search import SerpApiError, get_serpapi_account, search_image_with_serpapi
+from backend.tools.reverse_image_search import SerpApiError, get_serpapi_account, search_image_with_serpapi
 from backend.searxng.routes import register_searxng_routes
-from backend.secrets_store import delete_secret, get_secrets_status, get_storage_backend_name, set_secret
-from backend.system_info import normalize_system_info_request, stream_system_info
+from backend.core.secrets_store import delete_secret, get_secrets_status, get_storage_backend_name, set_secret
+from backend.tools.system_info import normalize_system_info_request, stream_system_info
 from backend.upscaler.routes import register_upscaler_routes
-from backend.web_fetch import fetch_web_page
-from backend.web_search import SearchProviderError, search_web
+from backend.tools.web_fetch import fetch_web_page
+from backend.tools.web_search import SearchProviderError, search_web
 
 # TODO: Decide between Fask and FastAPI, or maybe another one.
 

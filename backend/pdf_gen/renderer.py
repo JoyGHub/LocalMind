@@ -16,7 +16,7 @@ from pypdf import PdfReader
 
 from backend.files import storage as files_storage
 from backend.image_gen import storage as image_gen_storage
-from backend.network_security import PinnedIPTransport, resolve_and_validate_url
+from backend.core.network_security import PinnedIPTransport, resolve_and_validate_url
 from backend.pdf_gen.browser import detect_chromium_browser
 from backend.pdf_gen.cdp import CdpError, render_html_to_pdf_bytes
 from backend.upscaler import catalog as upscaler_catalog

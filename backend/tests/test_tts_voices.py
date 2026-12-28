@@ -5,7 +5,7 @@ from unittest.mock import MagicMock, patch
 
 from fastapi import HTTPException
 
-from backend.tts import catalog, routes, voice_manager
+from backend.speech.tts import catalog, routes, voice_manager
 
 
 def _run_coro_sync(coro):

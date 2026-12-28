@@ -13,7 +13,8 @@ import openpyxl
 from pptx import Presentation
 from pypdf import PdfWriter
 
-from backend import code_execution, llm_api
+from backend import llm_api
+from backend.tools import code_execution
 from backend.files import inspector, readers, search, storage, tabular
 
 

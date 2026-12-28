@@ -753,7 +753,7 @@ class ImageGenStorageTests(unittest.TestCase):
           return FakeResp(json.dumps(release_json).encode("utf-8"))
         return FakeResp(zip_bytes)
 
-      import backend.archive_utils as archive_utils
+      import backend.core.archive_utils as archive_utils
       with (
         patch.object(storage, "PROJECT_ROOT", env["project_root"]),
         patch.object(storage, "CONFIG_FILE", env["config_file"]),

@@ -3,11 +3,11 @@ import json
 from fastapi import APIRouter, HTTPException, Response
 from fastapi.responses import StreamingResponse
 
-from backend.tts.catalog import (
+from backend.speech.tts.catalog import (
     catalog_with_disk_status,
     ensure_models_dir,
 )
-from backend.tts.voice_manager import (
+from backend.speech.tts.voice_manager import (
     delete_voice,
     find_catalog_voice,
     get_active_voice_download_job,

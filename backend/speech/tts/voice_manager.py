@@ -7,9 +7,9 @@ from typing import Dict, Iterable, Optional, Tuple
 
 from piper import PiperVoice
 
-from backend.archive_utils import get_catalog_file_sha256, normalize_sha256, open_safe_url, validate_download_url
-from backend.background_jobs import BackgroundJob, FileLockPool, JobRegistry
-from backend.tts.catalog import CATALOG_VOICES, MODELS_DIR, ensure_models_dir, is_safe_voice_id
+from backend.core.archive_utils import get_catalog_file_sha256, normalize_sha256, open_safe_url, validate_download_url
+from backend.core.background_jobs import BackgroundJob, FileLockPool, JobRegistry
+from backend.speech.tts.catalog import CATALOG_VOICES, MODELS_DIR, ensure_models_dir, is_safe_voice_id
 
 
 _voice_cache: Dict[str, PiperVoice] = {}

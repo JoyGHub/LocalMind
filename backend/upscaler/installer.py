@@ -10,7 +10,7 @@ from fnmatch import fnmatch
 from pathlib import Path
 from typing import Callable, Dict, List, Optional, Tuple
 
-from backend.archive_utils import (
+from backend.core.archive_utils import (
     download_verified_file,
     get_expected_asset_sha256,
     load_checksums_manifest,
@@ -19,7 +19,7 @@ from backend.archive_utils import (
     validate_asset_filename,
     validate_download_url,
 )
-from backend.background_jobs import BackgroundJob, JobRegistry
+from backend.core.background_jobs import BackgroundJob, JobRegistry
 from backend.upscaler import catalog
 from backend.upscaler.catalog import (
     CATALOG_MODELS,

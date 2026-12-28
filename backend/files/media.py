@@ -323,8 +323,8 @@ def _call_whisper_service(
     device: Optional[str] = None,
     compute_type: Optional[str] = None,
 ) -> Dict[str, Any]:
-    from backend.http_security import TOKEN_HEADER_NAME, get_configured_api_token
-    from backend.whisper_stt import validate_model_id, validate_runtime_options
+    from backend.core.http_security import TOKEN_HEADER_NAME, get_configured_api_token
+    from backend.speech.stt.whisper import validate_model_id, validate_runtime_options
 
     form_data: Dict[str, str] = {"include_timestamps": "true"}
     if model:
@@ -390,7 +390,7 @@ def transcribe_media(payload: Dict[str, Any]) -> Dict[str, Any]:
     search_query = str(payload.get("search") or "").strip() or None
 
     if model or device or compute_type:
-        from backend.whisper_stt import validate_model_id, validate_runtime_options
+        from backend.speech.stt.whisper import validate_model_id, validate_runtime_options
         if model:
             model = validate_model_id(model)
         if device or compute_type:

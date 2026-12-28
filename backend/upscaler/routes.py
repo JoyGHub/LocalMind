@@ -7,7 +7,7 @@ from typing import List
 from urllib.parse import urlsplit
 from flask import Blueprint, Response, jsonify, request, send_from_directory
 
-from backend.http_security import enforce_flask_local_request
+from backend.core.http_security import enforce_flask_local_request
 from backend.upscaler import catalog, installer, runner
 
 

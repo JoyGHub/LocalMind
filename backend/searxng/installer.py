@@ -8,7 +8,7 @@ import subprocess
 import sys
 from datetime import datetime, timezone
 
-from backend.archive_utils import load_checksums_manifest
+from backend.core.archive_utils import load_checksums_manifest
 from backend.searxng import process_manager
 
 

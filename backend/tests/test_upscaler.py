@@ -127,7 +127,7 @@ class UpscalerTests(unittest.TestCase):
                     return False
 
             import hashlib
-            import backend.archive_utils as archive_utils
+            import backend.core.archive_utils as archive_utils
             zip_sha256 = hashlib.sha256(zip_bytes).hexdigest()
 
             def fake_urlopen(req, headers=None, timeout=60):

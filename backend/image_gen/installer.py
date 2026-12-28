@@ -9,7 +9,7 @@ from fnmatch import fnmatch
 from pathlib import Path
 from typing import Callable, Dict, Optional
 
-from backend.archive_utils import (
+from backend.core.archive_utils import (
     download_verified_file,
     get_expected_asset_sha256,
     load_checksums_manifest,

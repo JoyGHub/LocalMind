@@ -4,7 +4,7 @@ from urllib.parse import urlsplit
 from flask import Blueprint, Flask, jsonify, request, send_from_directory
 
 from backend.files import storage
-from backend.http_security import enforce_flask_local_request
+from backend.core.http_security import enforce_flask_local_request
 
 
 files_blueprint = Blueprint("files", __name__, url_prefix="/api/files")

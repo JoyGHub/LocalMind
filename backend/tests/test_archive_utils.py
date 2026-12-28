@@ -7,7 +7,7 @@ import zipfile
 from pathlib import Path
 from unittest.mock import patch
 
-import backend.archive_utils as archive_utils
+import backend.core.archive_utils as archive_utils
 import backend.image_gen.installer as image_gen_installer
 import backend.upscaler.installer as upscaler_installer
 import backend.upscaler.runner as upscaler_runner

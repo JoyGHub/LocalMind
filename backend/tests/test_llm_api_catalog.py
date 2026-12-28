@@ -6,7 +6,7 @@ import unittest
 from unittest.mock import patch
 
 from backend import llm_api
-from backend.ollama_catalog import CatalogCooldownError, CatalogError
+from backend.ollama.catalog import CatalogCooldownError, CatalogError
 
 
 class LlmApiCatalogRoutesTests(unittest.TestCase):

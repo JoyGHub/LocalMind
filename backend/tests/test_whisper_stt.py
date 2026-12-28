@@ -9,14 +9,14 @@ from backend.tts_api import (
     transcribe_status,
     unload_transcribe_model,
 )
-from backend.whisper_stt import WHISPER_MODELS, WhisperSTTManager, resolve_repo_id
+from backend.speech.stt.whisper import WHISPER_MODELS, WhisperSTTManager, resolve_repo_id
 
 
 class TestWhisperSTTManager(unittest.TestCase):
     def setUp(self) -> None:
         self.manager = WhisperSTTManager()
 
-    @patch("backend.whisper_stt.ctranslate2")
+    @patch("backend.speech.stt.whisper.ctranslate2")
     def test_resolve_runtime_prefers_cuda_int8_float16(self, mock_ct2: MagicMock) -> None:
         mock_ct2.get_cuda_device_count.return_value = 1
         mock_ct2.get_supported_compute_types.return_value = {"int8_float16", "float16", "int8"}
@@ -26,7 +26,7 @@ class TestWhisperSTTManager(unittest.TestCase):
         self.assertEqual(compute, "int8_float16")
         self.assertIsNone(reason)
 
-    @patch("backend.whisper_stt.ctranslate2")
+    @patch("backend.speech.stt.whisper.ctranslate2")
     def test_resolve_runtime_falls_back_to_cpu_int8_with_reason(self, mock_ct2: MagicMock) -> None:
         mock_ct2.get_cuda_device_count.return_value = 0
 
@@ -36,8 +36,8 @@ class TestWhisperSTTManager(unittest.TestCase):
         self.assertIsNotNone(reason)
         self.assertIn("No CUDA", reason)
 
-    @patch("backend.whisper_stt.WhisperModel")
-    @patch("backend.whisper_stt.ctranslate2")
+    @patch("backend.speech.stt.whisper.WhisperModel")
+    @patch("backend.speech.stt.whisper.ctranslate2")
     def test_cuda_init_failure_falls_back_to_cpu(
         self, mock_ct2: MagicMock, mock_whisper_cls: MagicMock
     ) -> None:
@@ -55,8 +55,8 @@ class TestWhisperSTTManager(unittest.TestCase):
         self.assertIn("cublas64_12.dll", status["fallbackReason"])
         self.assertTrue(status["isLoaded"])
 
-    @patch("backend.whisper_stt.WhisperModel")
-    @patch("backend.whisper_stt.ctranslate2")
+    @patch("backend.speech.stt.whisper.WhisperModel")
+    @patch("backend.speech.stt.whisper.ctranslate2")
     def test_transcribe_passes_low_latency_kwargs_and_language(
         self, mock_ct2: MagicMock, mock_whisper_cls: MagicMock
     ) -> None:
@@ -86,8 +86,8 @@ class TestWhisperSTTManager(unittest.TestCase):
         self.assertEqual(kwargs["vad_parameters"], {"min_silence_duration_ms": 300})
         self.assertEqual(kwargs["language"], "en")
 
-    @patch("backend.whisper_stt.WhisperModel")
-    @patch("backend.whisper_stt.ctranslate2")
+    @patch("backend.speech.stt.whisper.WhisperModel")
+    @patch("backend.speech.stt.whisper.ctranslate2")
     def test_transcribe_omits_language_for_auto(
         self, mock_ct2: MagicMock, mock_whisper_cls: MagicMock
     ) -> None:
@@ -110,7 +110,7 @@ class TestWhisperSTTManager(unittest.TestCase):
     def test_large_v3_turbo_resolves_to_available_huggingface_repo(self) -> None:
         self.assertEqual(resolve_repo_id("large-v3-turbo"), "dropbox-dash/faster-whisper-large-v3-turbo")
 
-    @patch("backend.whisper_stt.WhisperModel")
+    @patch("backend.speech.stt.whisper.WhisperModel")
     def test_rejects_arbitrary_hf_repos_local_paths_and_unc_paths(self, mock_whisper_cls: MagicMock) -> None:
         for bad_model in [
             "some-org/untrusted-model",
@@ -131,7 +131,7 @@ class TestWhisperSTTManager(unittest.TestCase):
                     self.manager.transcribe_file("dummy.wav", model_id=bad_model)
         mock_whisper_cls.assert_not_called()
 
-    @patch("backend.whisper_stt.WhisperModel")
+    @patch("backend.speech.stt.whisper.WhisperModel")
     def test_rejects_invalid_device_and_compute_type(self, mock_whisper_cls: MagicMock) -> None:
         with self.assertRaises(ValueError):
             self.manager.load_model(model_id="small", device="tpu")

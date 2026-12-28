@@ -5,7 +5,8 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from backend import llm_api, secrets_store
+from backend import llm_api
+from backend.core import secrets_store
 from backend.files import readers, search, storage
 from backend.searxng import installer as searxng_installer
 

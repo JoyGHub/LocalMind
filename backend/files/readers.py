@@ -15,7 +15,7 @@ from typing import Any, Dict, List, Optional, Tuple
 from charset_normalizer import from_bytes
 
 from backend.files import storage
-from backend.web_fetch import extract_html_content
+from backend.tools.web_fetch import extract_html_content
 
 
 DEFAULT_MAX_LENGTH = 12_000
@@ -197,7 +197,7 @@ def _ocr_pdf_page(path: Path, page_index: int) -> str:
     import numpy as np
     import pypdfium2 as pdfium
 
-    from backend.ocr import _get_engine
+    from backend.tools.ocr import _get_engine
 
     pdf = pdfium.PdfDocument(str(path))
     try:

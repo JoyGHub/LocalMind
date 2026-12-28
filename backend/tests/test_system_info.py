@@ -4,13 +4,13 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
-from backend import system_info
+from backend.tools import system_info
 
 
 class SystemInfoTests(unittest.TestCase):
   def test_run_cmd_uses_utf8_replace_encoding(self):
     fake_proc = SimpleNamespace(stdout="ok\n", stderr="")
-    with patch("backend.system_info.subprocess.run", return_value=fake_proc) as mock_run:
+    with patch("backend.tools.system_info.subprocess.run", return_value=fake_proc) as mock_run:
       result = system_info._run_cmd(["echo", "ok"])
 
     self.assertEqual(result, "ok")

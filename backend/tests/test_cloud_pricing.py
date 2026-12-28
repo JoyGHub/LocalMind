@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from backend import cloud_pricing
+from backend.ollama import cloud_pricing
 
 
 class CloudPricingTests(unittest.TestCase):

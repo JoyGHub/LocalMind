@@ -7,7 +7,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from backend.background_jobs import FileLockPool, JobRegistry
+from backend.core.background_jobs import FileLockPool, JobRegistry
 
 
 class _FakeHttpResponse:
@@ -337,7 +337,7 @@ class UpscalerDownloadConcurrencyTests(unittest.TestCase):
 class TtsWhisperSearxngOllamaConcurrencyTests(unittest.TestCase):
     def test_tts_voice_download_deduplicates_and_blocks_delete(self):
         from fastapi.testclient import TestClient
-        from backend.tts import voice_manager
+        from backend.speech.tts import voice_manager
         from backend.tts_api import app as tts_app
 
         gate = threading.Event()
@@ -392,7 +392,7 @@ class TtsWhisperSearxngOllamaConcurrencyTests(unittest.TestCase):
 
     def test_whisper_download_deduplicates_reports_active_and_blocks_delete(self):
         from fastapi.testclient import TestClient
-        from backend import whisper_stt
+        from backend.speech.stt import whisper as whisper_stt
         from backend.tts_api import app as tts_app
 
         gate = threading.Event()

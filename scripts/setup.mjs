@@ -12,7 +12,7 @@ const rootDir = path.resolve(scriptDir, '..');
 const venvDir = path.join(rootDir, '.venv');
 const requirementsPath = path.join(rootDir, 'backend', 'requirements.txt');
 const requirementsLockPath = path.join(rootDir, 'backend', 'requirements-lock.txt');
-const checksumsPath = path.join(rootDir, 'backend', 'checksums.json');
+const checksumsPath = path.join(rootDir, 'backend', 'core', 'checksums.json');
 const localUvDir = path.join(rootDir, 'modules', 'uv');
 const venvPython = isWindows
   ? path.join(venvDir, 'Scripts', 'python.exe')
@@ -161,7 +161,7 @@ async function installUv() {
   const assetName = getUvAssetName();
   const expectedSha256 = uvConfig?.assets?.[assetName];
   if (!uvConfig?.baseUrl || !expectedSha256) {
-    throw new Error(`Missing pinned checksum entry for ${assetName} in backend/checksums.json.`);
+    throw new Error(`Missing pinned checksum entry for ${assetName} in backend/core/checksums.json.`);
   }
 
   const downloadUrl = `${uvConfig.baseUrl}/${assetName}`;

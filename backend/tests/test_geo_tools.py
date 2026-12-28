@@ -3,11 +3,11 @@ import unittest
 from unittest.mock import patch
 from urllib.parse import unquote_plus
 
-from backend.geo_tools import search_nearby_places, search_place_by_query, stream_tool_result
+from backend.tools.geo import search_nearby_places, search_place_by_query, stream_tool_result
 
 
 class GeoToolsTests(unittest.TestCase):
-  @patch("backend.geo_tools._request_json")
+  @patch("backend.tools.geo._request_json")
   def test_nearby_places_returns_structured_results_without_map_event(self, request_json):
     request_json.return_value = {
       "elements": [{
@@ -43,7 +43,7 @@ class GeoToolsTests(unittest.TestCase):
     self.assertIn("around:20000", unquote_plus(request_json.call_args.args[1].decode("utf-8")))
     request_json.assert_called_once()
 
-  @patch("backend.geo_tools._request_json")
+  @patch("backend.tools.geo._request_json")
   def test_place_query_uses_photon_results_without_map_event(self, request_json):
     request_json.return_value = {
       "features": [{
@@ -81,7 +81,7 @@ class GeoToolsTests(unittest.TestCase):
     self.assertEqual(result["status"], "invalid_input")
     self.assertIn("category", result["message"])
 
-  @patch("backend.geo_tools._request_json")
+  @patch("backend.tools.geo._request_json")
   def test_nearby_search_falls_back_to_photon_and_respects_radius(self, request_json):
     request_json.side_effect = [
       TimeoutError("Overpass timed out"),
@@ -107,7 +107,7 @@ class GeoToolsTests(unittest.TestCase):
     self.assertEqual(request_json.call_count, 2)
     self.assertIn("bbox=", request_json.call_args.args[0])
 
-  @patch("backend.geo_tools._request_json")
+  @patch("backend.tools.geo._request_json")
   def test_place_query_limits_results_to_default_radius_and_removes_duplicates(self, request_json):
     request_json.return_value = {
       "features": [
@@ -135,7 +135,7 @@ class GeoToolsTests(unittest.TestCase):
     self.assertEqual(result["total_count"], 1)
     self.assertEqual(result["parameters"]["radius"], 20000)
 
-  @patch("backend.geo_tools._request_json")
+  @patch("backend.tools.geo._request_json")
   def test_place_query_uses_requested_location_as_radius_center(self, request_json):
     request_json.return_value = {
       "features": [
@@ -170,7 +170,7 @@ class GeoToolsTests(unittest.TestCase):
     self.assertEqual(result["status"], "out_of_range")
     self.assertIn("latitude", result["message"])
 
-  @patch("backend.geo_tools._request_json")
+  @patch("backend.tools.geo._request_json")
   def test_query_pagination_and_distance_sorting(self, request_json):
     request_json.return_value = {
       "features": [
@@ -197,7 +197,7 @@ class GeoToolsTests(unittest.TestCase):
     self.assertTrue(result["has_more"])
     self.assertEqual(result["places"][0]["name"], "Middle")
 
-  @patch("backend.geo_tools._request_json")
+  @patch("backend.tools.geo._request_json")
   def test_empty_results_and_provider_failure_have_distinct_status_and_coverage(self, request_json):
     request_json.return_value = {"features": []}
     empty_result = list(stream_tool_result(search_place_by_query("Unknown Place")))[-1]

@@ -27,9 +27,9 @@ MODELS_DEV_URL = "https://models.dev/api.json"
 CACHE_TTL_SECONDS = 24 * 60 * 60  # 24 hours
 HTTP_TIMEOUT_SECONDS = 10.0
 
-REPO_ROOT = Path(__file__).resolve().parent.parent
+REPO_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_CACHE_PATH = REPO_ROOT / "data" / "cloud_pricing_cache.json"
-DEFAULT_FALLBACK_PATH = Path(__file__).resolve().parent / "data" / "cloud_pricing_fallback.json"
+DEFAULT_FALLBACK_PATH = Path(__file__).resolve().parents[1] / "data" / "cloud_pricing_fallback.json"
 
 _PRICE_VALUE_RE = re.compile(r"\$\s*(\d+(?:\.\d+)?)")
 _TAG_STRIP_RE = re.compile(r"<[^>]+>")

@@ -9,7 +9,7 @@ import time
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
-from backend.background_jobs import BackgroundJob, JobRegistry
+from backend.core.background_jobs import BackgroundJob, JobRegistry
 
 logger = logging.getLogger(__name__)
 

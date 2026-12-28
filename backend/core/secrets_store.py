@@ -16,7 +16,7 @@ from typing import Any, Dict, Optional
 logger = logging.getLogger(__name__)
 
 SERVICE_NAME = "LocalMind"
-PROJECT_ROOT = Path(__file__).resolve().parents[1]
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
 SECRETS_FILE = PROJECT_ROOT / "data" / "secrets.json"
 
 ALLOWED_SECRET_KEYS = frozenset({

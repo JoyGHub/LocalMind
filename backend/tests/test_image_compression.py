@@ -8,7 +8,8 @@ from unittest.mock import patch
 
 from PIL import Image
 
-from backend import image_compression, llm_api
+from backend import llm_api
+from backend.tools import image_compression
 from backend.upscaler import catalog as upscaler_catalog
 
 

@@ -14,16 +14,16 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from contextlib import asynccontextmanager
 
-from backend.http_security import (
+from backend.core.http_security import (
     CORS_ALLOWED_HEADERS,
     CORS_ALLOWED_METHODS,
     LOCAL_ORIGIN_REGEX,
     validate_local_request,
 )
-from backend.tts import tts_router
-from backend.tts.catalog import resolve_voice_model_path
-from backend.tts.voice_manager import get_piper_voice
-from backend.whisper_stt import whisper_manager
+from backend.speech.tts import tts_router
+from backend.speech.tts.catalog import resolve_voice_model_path
+from backend.speech.tts.voice_manager import get_piper_voice
+from backend.speech.stt.whisper import whisper_manager
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):

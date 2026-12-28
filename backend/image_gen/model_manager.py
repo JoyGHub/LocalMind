@@ -6,8 +6,8 @@ import shutil
 from pathlib import Path
 from typing import Dict, Iterable, Optional, Tuple
 
-from backend.archive_utils import get_catalog_file_sha256, normalize_sha256, open_safe_url, validate_download_url
-from backend.background_jobs import BackgroundJob, ConflictError, FileLockPool, JobRegistry
+from backend.core.archive_utils import get_catalog_file_sha256, normalize_sha256, open_safe_url, validate_download_url
+from backend.core.background_jobs import BackgroundJob, ConflictError, FileLockPool, JobRegistry
 from backend.image_gen.catalog import CATALOG_MODELS, MODEL_EXTENSIONS, _active_models_dir
 from backend.image_gen.storage import (
     _format_gb_label,

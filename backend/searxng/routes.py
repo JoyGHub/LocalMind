@@ -2,8 +2,8 @@ import json
 import threading
 from flask import Blueprint, Response, jsonify
 
-from backend.background_jobs import ConflictError, JobRegistry
-from backend.http_security import enforce_flask_local_request
+from backend.core.background_jobs import ConflictError, JobRegistry
+from backend.core.http_security import enforce_flask_local_request
 from backend.searxng import installer, process_manager
 
 

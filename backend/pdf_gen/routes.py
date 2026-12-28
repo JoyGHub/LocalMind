@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from flask import Blueprint, Flask, jsonify, request
 
-from backend.http_security import enforce_flask_local_request
+from backend.core.http_security import enforce_flask_local_request
 from backend.pdf_gen.browser import get_pdf_browser_status
 from backend.pdf_gen.renderer import PdfGenerationError, generate_pdf
 

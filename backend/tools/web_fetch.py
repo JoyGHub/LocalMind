@@ -13,7 +13,7 @@ from urllib.parse import urljoin, urlsplit
 
 import httpx
 
-from backend.network_security import (
+from backend.core.network_security import (
   PinnedIPTransport,
   ResolvedTarget,
   is_disallowed_public_ip,

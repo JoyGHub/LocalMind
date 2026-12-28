@@ -45,7 +45,7 @@ def resolve_ollama_api_key(header_key: str | None = None) -> str | None:
   if isinstance(header_key, str) and header_key.strip():
     return header_key.strip()
   try:
-    from backend.secrets_store import get_secret
+    from backend.core.secrets_store import get_secret
     return get_secret("ollama_cloud_api_key")
   except Exception:
     return None

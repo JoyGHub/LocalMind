@@ -6,8 +6,8 @@ import shutil
 from pathlib import Path
 from typing import Dict, Iterable, List, Optional, Tuple
 
-from backend.archive_utils import get_catalog_file_sha256, normalize_sha256, open_safe_url, validate_download_url
-from backend.background_jobs import BackgroundJob, FileLockPool, JobRegistry
+from backend.core.archive_utils import get_catalog_file_sha256, normalize_sha256, open_safe_url, validate_download_url
+from backend.core.background_jobs import BackgroundJob, FileLockPool, JobRegistry
 
 _FILE_LOCKS = FileLockPool()
 _MODEL_DOWNLOAD_JOBS = JobRegistry()

@@ -6,7 +6,8 @@ from unittest.mock import patch
 
 from PIL import Image, ImageDraw
 
-from backend import llm_api, ocr
+from backend import llm_api
+from backend.tools import ocr
 
 
 def _make_image_data_uri(bg_color=(255, 165, 0), text_color=(255, 255, 255), text="") -> str:

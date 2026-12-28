@@ -7,7 +7,8 @@ from unittest.mock import MagicMock, patch
 import httpx
 from PIL import Image
 
-from backend import llm_api, reverse_image_search
+from backend import llm_api
+from backend.tools import reverse_image_search
 
 
 def _make_png_data_uri(width=240, height=160, mode="RGB", color=(120, 180, 240)) -> str:
@@ -136,7 +137,7 @@ class ReverseImageSearchTests(unittest.TestCase):
         mock_client.post.return_value = upload_resp
         mock_client.get.return_value = search_resp
 
-        with patch("backend.reverse_image_search.httpx.Client", return_value=mock_client) as client_cls:
+        with patch("backend.tools.reverse_image_search.httpx.Client", return_value=mock_client) as client_cls:
             result = reverse_image_search.search_image_with_serpapi(
                 {
                     "api_key": "secret-serpapi-key",
@@ -192,7 +193,7 @@ class ReverseImageSearchTests(unittest.TestCase):
         mock_client.__enter__ = MagicMock(return_value=mock_client)
         mock_client.__exit__ = MagicMock(return_value=False)
         mock_client.post.return_value = err_resp
-        with patch("backend.reverse_image_search.httpx.Client", return_value=mock_client):
+        with patch("backend.tools.reverse_image_search.httpx.Client", return_value=mock_client):
             with self.assertRaises(reverse_image_search.SerpApiError) as ctx:
                 reverse_image_search.search_image_with_serpapi(
                     {"api_key": "secret-123", "image_base64": _make_png_data_uri()}
@@ -219,7 +220,7 @@ class ReverseImageSearchTests(unittest.TestCase):
         mock_client.__enter__ = MagicMock(return_value=mock_client)
         mock_client.__exit__ = MagicMock(return_value=False)
         mock_client.get.return_value = acct_resp
-        with patch("backend.reverse_image_search.httpx.Client", return_value=mock_client):
+        with patch("backend.tools.reverse_image_search.httpx.Client", return_value=mock_client):
             info = reverse_image_search.get_serpapi_account("acct-key")
 
         self.assertEqual(mock_client.get.call_args.args[0], "https://serpapi.com/account.json")

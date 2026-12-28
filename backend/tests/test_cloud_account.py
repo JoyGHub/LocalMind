@@ -1,7 +1,7 @@
 import unittest
 from unittest.mock import MagicMock, patch
 
-from backend import cloud_account
+from backend.ollama import cloud_account
 
 
 def _mock_response(status_code=200, json_data=None):
@@ -37,7 +37,7 @@ class CloudAccountTests(unittest.TestCase):
     mock_client = MagicMock()
     mock_client.__enter__.return_value.get.return_value = _mock_response(200, payload)
 
-    with patch("backend.cloud_account.httpx.Client", return_value=mock_client):
+    with patch("backend.ollama.cloud_account.httpx.Client", return_value=mock_client):
       first = cloud_account.get_cloud_balance("sk-test-123")
       second = cloud_account.get_cloud_balance("sk-test-123")
 
@@ -51,7 +51,7 @@ class CloudAccountTests(unittest.TestCase):
     mock_client = MagicMock()
     mock_client.__enter__.return_value.get.return_value = _mock_response(401, {"error": "unauthorized"})
 
-    with patch("backend.cloud_account.httpx.Client", return_value=mock_client):
+    with patch("backend.ollama.cloud_account.httpx.Client", return_value=mock_client):
       with self.assertRaises(cloud_account.CloudAccountError) as ctx:
         cloud_account.get_cloud_usage("bad-key", range_value="invalid")
     self.assertEqual(ctx.exception.status_code, 401)
@@ -60,7 +60,7 @@ class CloudAccountTests(unittest.TestCase):
     mock_client = MagicMock()
     mock_client.__enter__.return_value.get.return_value = _mock_response(429, {"error": "rate limited"})
 
-    with patch("backend.cloud_account.httpx.Client", return_value=mock_client):
+    with patch("backend.ollama.cloud_account.httpx.Client", return_value=mock_client):
       with self.assertRaises(cloud_account.CloudAccountError) as ctx:
         cloud_account.get_cloud_balance("sk-test-429", force_refresh=True)
     self.assertEqual(ctx.exception.status_code, 429)

@@ -7,8 +7,8 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-import backend.code_execution as code_execution
-from backend.code_execution import (
+import backend.tools.code_execution as code_execution
+from backend.tools.code_execution import (
   MAX_CODE_LENGTH,
   MAX_OUTPUT_BYTES_PER_STREAM,
   MAX_TIMEOUT_SECONDS,
@@ -220,7 +220,7 @@ class CodeExecutionTests(unittest.TestCase):
       normalize_module_install_request("python", "--index-url=https://example.com")
 
   def test_python_module_install_uses_wheels_and_persistent_target(self):
-    with patch("backend.code_execution.subprocess.run") as run:
+    with patch("backend.tools.code_execution.subprocess.run") as run:
       run.return_value = SimpleNamespace(stdout="installed", stderr="", returncode=0)
 
       result = install_code_module("python", "pytest")
@@ -234,10 +234,10 @@ class CodeExecutionTests(unittest.TestCase):
   def test_javascript_module_install_disables_lifecycle_scripts(self):
     fake_npm_cli = Path(self.package_root.name) / "npm-cli.js"
     fake_npm_cli.write_text("// fake", encoding="utf-8")
-    with patch("backend.code_execution.shutil.which", side_effect=lambda name: f"/usr/bin/{name}"), patch(
-      "backend.code_execution._resolve_npm_cli_js", return_value=fake_npm_cli
+    with patch("backend.tools.code_execution.shutil.which", side_effect=lambda name: f"/usr/bin/{name}"), patch(
+      "backend.tools.code_execution._resolve_npm_cli_js", return_value=fake_npm_cli
     ), patch(
-      "backend.code_execution.subprocess.run"
+      "backend.tools.code_execution.subprocess.run"
     ) as run:
       run.return_value = SimpleNamespace(stdout="installed", stderr="", returncode=0)
 
@@ -253,11 +253,11 @@ class CodeExecutionTests(unittest.TestCase):
 
   def test_javascript_module_install_never_falls_back_to_cmd_exe_on_windows(self):
     with patch.object(code_execution.os, "name", "nt"), patch(
-      "backend.code_execution.shutil.which", side_effect=lambda name: r"C:\nodejs\npm.cmd" if name == "npm" else r"C:\nodejs\node.exe"
+      "backend.tools.code_execution.shutil.which", side_effect=lambda name: r"C:\nodejs\npm.cmd" if name == "npm" else r"C:\nodejs\node.exe"
     ), patch(
-      "backend.code_execution._resolve_npm_cli_js", return_value=None
+      "backend.tools.code_execution._resolve_npm_cli_js", return_value=None
     ), patch(
-      "backend.code_execution.subprocess.run"
+      "backend.tools.code_execution.subprocess.run"
     ) as run:
       result = install_code_module("javascript", "lodash")
 
@@ -332,7 +332,7 @@ class CodeExecutionTests(unittest.TestCase):
         install_code_module("python", "pytest", approved=True)
 
     with patch.dict(os.environ, {"OLLAMA_API_KEY": "secret-123"}), patch(
-      "backend.code_execution.subprocess.run"
+      "backend.tools.code_execution.subprocess.run"
     ) as run:
       run.return_value = SimpleNamespace(stdout="ok", stderr="", returncode=0)
       install_code_module("python", "pytest", approved=True)

@@ -6,8 +6,8 @@ from pathlib import Path
 from urllib.parse import urlsplit
 from flask import Blueprint, Response, jsonify, request, send_from_directory
 
-from backend.background_jobs import ConflictError, JobRegistry
-from backend.http_security import enforce_flask_local_request
+from backend.core.background_jobs import ConflictError, JobRegistry
+from backend.core.http_security import enforce_flask_local_request
 from backend.image_gen import generator as image_generator
 from backend.image_gen import installer
 from backend.image_gen.catalog import CATALOG_MODELS, catalog_with_disk_status, ensure_model_dirs
