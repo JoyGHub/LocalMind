@@ -19,6 +19,25 @@ function parseToolProgress(message?: Message): unknown {
   }
 }
 
+function parseSearch3dModelsCount(message?: Message): number | undefined {
+  if (!message || message.role !== 'tool' || message.name !== 'search_3d_models') return undefined;
+  try {
+    const parsed: unknown = JSON.parse(message.content);
+    if (parsed && typeof parsed === 'object') {
+      const record = parsed as Record<string, unknown>;
+      if (typeof record.totalResults === 'number' && Number.isFinite(record.totalResults) && record.totalResults > 0) {
+        return record.totalResults;
+      }
+      if (Array.isArray(record.results) && record.results.length > 0) {
+        return record.results.length;
+      }
+    }
+  } catch {
+    return undefined;
+  }
+  return undefined;
+}
+
 function parseAskUserAnswer(message?: Message): string | undefined {
   if (!message || message.role !== 'tool' || message.name !== 'ask_user') return undefined;
   try {
@@ -191,6 +210,7 @@ export class LocalMindWorkSummary {
       : getToolStatus(step.call, 'past', statusContext).parts;
 
     const askUserAnswer = toolName === 'ask_user' ? parseAskUserAnswer(step.resultMessage) : undefined;
+    const search3dCount = toolName === 'search_3d_models' ? parseSearch3dModelsCount(step.resultMessage) : undefined;
     const suffix =
       !isRunning && step.state === 'failed'
         ? { text: step.timedOut ? ' · timed out' : ' · failed', className: 'failed' }
@@ -198,7 +218,12 @@ export class LocalMindWorkSummary {
           ? { text: ' · denied', className: 'denied' }
           : !isRunning && askUserAnswer
             ? { text: ` · ${askUserAnswer}`, className: 'answered' }
-            : null;
+            : !isRunning && search3dCount !== undefined
+              ? {
+                  text: ` · showing ${search3dCount} ${search3dCount === 1 ? 'model' : 'models'}`,
+                  className: 'muted',
+                }
+              : null;
 
     let detailContent: unknown = null;
     if (toolName === 'inspect_file') {

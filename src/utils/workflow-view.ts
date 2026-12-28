@@ -308,12 +308,67 @@ export function getWorkflowGeneratedCards(
   const cards: MessageAttachment[] = [];
   const seenAttachments = new Set<MessageAttachment>();
   const seenMapData = new Set<MapAttachment['mapData']>();
+  let mergedSearchCardIndex = -1;
 
   const pushAttachment = (attachment: MessageAttachment) => {
     if (seenAttachments.has(attachment)) return;
     if (attachment.type === 'map') {
       if (seenMapData.has(attachment.mapData)) return;
       seenMapData.add(attachment.mapData);
+    }
+    if (attachment.type === 'model-3d-search') {
+      seenAttachments.add(attachment);
+      if (mergedSearchCardIndex === -1) {
+        mergedSearchCardIndex = cards.length;
+        cards.push(attachment);
+        return;
+      }
+      const existing = cards[mergedSearchCardIndex];
+      if (existing.type === 'model-3d-search') {
+        const seenUrls = new Set<string>();
+        const combinedResults = [];
+        for (const item of [...existing.results, ...attachment.results]) {
+          const norm = typeof item.pageUrl === 'string' ? item.pageUrl.replace(/\/+$/, '').toLowerCase() : '';
+          if (norm && seenUrls.has(norm)) continue;
+          if (norm) seenUrls.add(norm);
+          combinedResults.push(item);
+        }
+        combinedResults.sort((a, b) => {
+          const da = typeof a.downloads === 'number' ? a.downloads : -1;
+          const db = typeof b.downloads === 'number' ? b.downloads : -1;
+          return db - da;
+        });
+
+        const sourcesUsed: string[] = [];
+        for (const item of combinedResults) {
+          if (item.source && !sourcesUsed.includes(item.source)) {
+            sourcesUsed.push(item.source);
+          }
+        }
+
+        const queries = existing.query
+          .split(' · ')
+          .map(q => q.trim())
+          .filter(Boolean);
+        const nextQuery = attachment.query.trim();
+        if (nextQuery && !queries.some(q => q.toLowerCase() === nextQuery.toLowerCase())) {
+          queries.push(nextQuery);
+        }
+
+        const warnings: string[] = [];
+        for (const w of [...(existing.warnings || []), ...(attachment.warnings || [])]) {
+          if (w && !warnings.includes(w)) warnings.push(w);
+        }
+
+        cards[mergedSearchCardIndex] = {
+          type: 'model-3d-search',
+          query: queries.join(' · '),
+          sourcesUsed,
+          results: combinedResults,
+          ...(warnings.length > 0 ? { warnings } : {}),
+        };
+      }
+      return;
     }
     seenAttachments.add(attachment);
     cards.push(attachment);

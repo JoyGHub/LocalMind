@@ -505,7 +505,7 @@ export class LocalMindMessage {
       case 'model-3d':
         return `${attachment.type}:${attachment.url}:${index}`;
       case 'model-3d-search':
-        return `model-3d-search:${attachment.query}:${index}`;
+        return `model-3d-search:${index}`;
       case 'diagram':
         return `diagram:${attachment.title}:${index}`;
       case 'chart':

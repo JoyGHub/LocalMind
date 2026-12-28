@@ -20,6 +20,11 @@ function formatSourceLabel(item: Model3DSearchResultItem): string {
   return item.sourceDomain || 'Web';
 }
 
+function getSearchResultSignature(result?: Model3DSearchAttachment): string {
+  if (!result || !Array.isArray(result.results)) return '';
+  return `${result.query || ''}::${result.results.map(item => item.pageUrl).join('|')}`;
+}
+
 @Component({
   tag: 'localmind-model-search-card',
   styleUrl: 'localmind-model-search-card.css',
@@ -30,9 +35,23 @@ export class LocalMindModelSearchCard {
   @State() failedThumbs: Set<string> = new Set();
   @State() currentPage = 1;
 
+  private lastResultSignature = '';
+
+  componentWillLoad() {
+    this.lastResultSignature = getSearchResultSignature(this.searchResult);
+  }
+
   @Watch('searchResult')
-  handleSearchResultChange() {
-    this.currentPage = 1;
+  handleSearchResultChange(next: Model3DSearchAttachment) {
+    const nextSignature = getSearchResultSignature(next);
+    if (nextSignature === this.lastResultSignature) return;
+    this.lastResultSignature = nextSignature;
+    const totalPages = Math.max(1, Math.ceil((next?.results?.length ?? 0) / PAGE_SIZE));
+    if (this.currentPage > totalPages) {
+      this.currentPage = totalPages;
+    } else if (this.currentPage < 1) {
+      this.currentPage = 1;
+    }
   }
 
   private markThumbFailed(url: string) {
@@ -48,6 +67,13 @@ export class LocalMindModelSearchCard {
     }
 
     const { query, results, sourcesUsed, warnings } = this.searchResult;
+    const derivedSources: string[] = [];
+    for (const item of results) {
+      if (item.source && !derivedSources.includes(item.source)) {
+        derivedSources.push(item.source);
+      }
+    }
+    const displayedSources = derivedSources.length > 0 ? derivedSources : sourcesUsed || [];
     const totalPages = Math.max(1, Math.ceil(results.length / PAGE_SIZE));
     const safePage = Math.min(Math.max(1, this.currentPage), totalPages);
     const startIdx = (safePage - 1) * PAGE_SIZE;
@@ -64,7 +90,7 @@ export class LocalMindModelSearchCard {
               <h3 class="search-title">3D Models: “{query}”</h3>
               <span class="search-subtitle">
                 {results.length} {results.length === 1 ? 'result' : 'results'}
-                {sourcesUsed?.length ? ` · via ${sourcesUsed.join(', ')}` : ''}
+                {displayedSources.length ? ` · via ${displayedSources.join(', ')}` : ''}
               </span>
             </div>
           </div>
