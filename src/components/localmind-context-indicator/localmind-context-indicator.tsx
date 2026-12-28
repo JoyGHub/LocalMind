@@ -1,10 +1,12 @@
 import { Component, Event, EventEmitter, h, Prop, State } from '@stencil/core';
 import { settingsState } from '../../services/settings.service';
+import { buildDeferredToolsCatalog, getActiveOllamaToolsSchema, getOllamaToolsSchema } from '../../services/tools';
 import type { Message, OllamaModel, ProjectSource } from '../../types/interfaces';
+import { isCloudModelName } from '../../utils/cloud-cost';
 import { planCompactionSplit } from '../../utils/compaction';
 import { calculateContextUsage, formatCompactTokens } from '../../utils/context-window';
-
-const BASE_ENABLED_TOOL_COUNT = 19;
+import { hasFileAnalysisTools } from '../../utils/conversation-files';
+import { buildChatSystemPrompt, getExpandedToolNamesFromMessages } from '../../utils/system-prompt';
 
 const RING_RADIUS = 6.5;
 const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
@@ -69,16 +71,26 @@ export class LocalMindContextIndicator {
     this.compactConversationRequested.emit();
   };
 
-  private getEnabledToolCount(): number {
-    let count = BASE_ENABLED_TOOL_COUNT;
-    if (settingsState.saveMemories) count += 1;
-    if (settingsState.readMemories) count += 2;
-    if (settingsState.imageGenEnabled) count += 1;
-    if (settingsState.upscalerEnabled) count += 1;
-    return count;
-  }
-
   render() {
+    const hasTools = Boolean(this.selectedModel?.capabilities?.includes('tools'));
+    const isCloudModel = isCloudModelName(this.selectedModel?.model, this.selectedModel);
+    const expandedToolNames = hasTools ? getExpandedToolNamesFromMessages(this.messages) : [];
+    const activeToolSchemas = hasTools
+      ? getActiveOllamaToolsSchema({ isCloudModel, expandedToolNames })
+      : [];
+    const enabledToolSchemas = hasTools ? getOllamaToolsSchema({ isCloudModel }) : [];
+    const deferredToolsCatalog = hasTools ? buildDeferredToolsCatalog({ isCloudModel }) : '';
+    const systemPromptText = buildChatSystemPrompt({
+      hasTools,
+      isCloudModel,
+      customInstructions: settingsState.instructions,
+      readMemories: settingsState.readMemories,
+      saveMemories: settingsState.saveMemories,
+      blockLocalToolsOnCloud: settingsState.blockLocalToolsOnCloud,
+      defaultUnitSystem: settingsState.defaultUnitSystem,
+      deferredToolsCatalog,
+    });
+
     const summary = calculateContextUsage({
       messages: this.messages,
       selectedModel: this.selectedModel,
@@ -87,7 +99,9 @@ export class LocalMindContextIndicator {
       attachedFiles: this.attachedFiles,
       projectSources: this.projectSources,
       customInstructions: settingsState.instructions,
-      enabledToolCount: this.getEnabledToolCount(),
+      systemPromptText,
+      toolSchemas: activeToolSchemas,
+      hasFileTools: hasTools && hasFileAnalysisTools(enabledToolSchemas),
     });
 
     const dashOffset = RING_CIRCUMFERENCE * (1 - summary.clampedPercent / 100);

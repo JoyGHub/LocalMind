@@ -391,40 +391,6 @@ export class LocalMindApp {
     this.autoScroll.scrollToBottom();
   }
 
-  @Listen('continueWorkflowRequested')
-  async handleContinueWorkflowRequested(event: CustomEvent<{ assistantMessageId: string }>) {
-    if (!this.selectedModel) {
-      Alert.error('Please select a model first.');
-      return;
-    }
-
-    const requestId = ++this.requestId;
-    this.requestIsPending = true;
-    this.isWritingAnswer = true;
-    try {
-      await chatService.continueWorkflow(
-        event.detail.assistantMessageId,
-        this.selectedModel,
-        this.thinkingLevel,
-        () => {
-          if (requestId !== this.requestId) return;
-          this.requestIsPending = false;
-          this.isWritingAnswer = false;
-        },
-        this.models,
-      );
-    } catch (error) {
-      if (requestId === this.requestId) {
-        Alert.error(error instanceof Error ? error.message : String(error));
-      }
-    } finally {
-      if (requestId === this.requestId) {
-        this.requestIsPending = false;
-        this.isWritingAnswer = false;
-      }
-    }
-  }
-
   @Listen('cancelGenerationEvent')
   handleCancelGenerationEvent() {
     this.cancelActiveRequest();

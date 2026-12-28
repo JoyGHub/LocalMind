@@ -1,7 +1,14 @@
 import { nanoid } from 'nanoid';
 import { Message, MessageAttachment, MessageGenerationStats, MessagePart, OllamaModel, ThinkingLevel, ToolCall } from '../types/interfaces';
 import { ollamaService } from './ollama.service';
-import { getOllamaToolsSchema } from './tools';
+import {
+  buildDeferredToolsCatalog,
+  getActiveOllamaToolsSchema,
+  getEnabledTools,
+  getOllamaToolsSchema,
+  OllamaToolSchema,
+} from './tools';
+import type { ToolDefinition } from './tools/tool.interface';
 import { validateExecuteCodeArgs } from './tools/execute-code.tool';
 import { toolService } from './tool.service';
 import state, { storeService } from '../store/store';
@@ -19,16 +26,9 @@ import {
   getToolCallResolutionMessage,
   isGatedApprovalTool,
 } from '../utils/tool-approval';
-import { PROMPT_INJECTION_SYSTEM_GUIDANCE, wrapUntrustedData } from '../utils/untrusted-data';
+import { wrapUntrustedData } from '../utils/untrusted-data';
+import { buildChatSystemPrompt, getExpandedToolNamesFromMessages } from '../utils/system-prompt';
 import { secretsService } from './secrets.service';
-
-export const MAX_AGENT_ROUNDS_PER_TURN = 12;
-export const MAX_TOOL_CALLS_PER_TURN = 20;
-export const PER_TOOL_CALL_LIMITS: Record<string, number> = {
-  reverse_image_search: 2,
-  fetch_web_page: 5,
-  render_widget: 6,
-};
 import {
   buildCompactionSummarySystemMessage,
   getActiveCompactionMessage,
@@ -363,8 +363,13 @@ export class ChatService {
     model: OllamaModel,
     signal: AbortSignal,
     projectSourcesCount: number,
-    perToolCounts: Record<string, number>,
     onAttachments?: (attachments: MessageAttachment[]) => Promise<void>,
+    toolExecContext?: {
+      isCloudModel?: boolean;
+      enabledTools?: ToolDefinition[];
+      enabledToolNames?: Set<string>;
+      activeToolNames?: Set<string>;
+    },
   ): Promise<'completed' | 'paused' | 'aborted'> {
     const targetConversationId = conversationId ?? null;
     const isActiveConversation = () => state.activeConversationId === targetConversationId;
@@ -385,26 +390,6 @@ export class ChatService {
 
       const call = toolCalls[callIndex];
       const toolName = call.function.name;
-      const perToolLimit = PER_TOOL_CALL_LIMITS[toolName];
-      if (perToolLimit !== undefined && (perToolCounts[toolName] ?? 0) >= perToolLimit) {
-        const limitMessage: Message = {
-          id: nanoid(),
-          conversationId: conversationId ?? undefined,
-          role: 'tool',
-          name: toolName,
-          content: JSON.stringify({
-            error: `Per-turn call limit reached for ${toolName} (max ${perToolLimit} per turn). Summarize what you have found or ask the user to continue.`,
-            limit_reached: true,
-          }),
-          timestamp: Date.now(),
-          workflowId,
-        };
-        if (isActiveConversation()) {
-          storeService.pushMessageToUI(limitMessage);
-        }
-        await storeService.commitMessageToDB(limitMessage);
-        continue;
-      }
 
       if (toolName === 'ask_user') {
         const validation = validateAskUserArgs(call.function.arguments);
@@ -461,13 +446,13 @@ export class ChatService {
         return 'paused';
       }
 
-      perToolCounts[toolName] = (perToolCounts[toolName] ?? 0) + 1;
       const roundAttachments = await toolService.executeToolCalls(
         [call],
         conversationId,
         workflowId,
         signal,
         model.model,
+        toolExecContext,
       );
       if (signal.aborted) return 'aborted';
       if (roundAttachments.length > 0 && onAttachments) {
@@ -529,10 +514,10 @@ export class ChatService {
           model,
           controller.signal,
           projectSourcesCount,
-          {},
           async attachments => {
             await this.persistAssistantAttachments(targetAssistant.id, attachments, conversationId, targetAssistant);
           },
+          this.buildToolExecContext(model),
         );
         if (resumeStatus === 'completed') {
           continuingToWorkflow = true;
@@ -628,6 +613,7 @@ export class ChatService {
     let resumeStatus: 'completed' | 'paused' | 'aborted' = 'completed';
     let continuingToWorkflow = false;
     try {
+      const toolExecContext = this.buildToolExecContext(model);
       if (approved) {
         const approvedAttachments = await toolService.executeToolCalls(
           [targetCall],
@@ -635,7 +621,7 @@ export class ChatService {
           workflowId,
           controller.signal,
           model.model,
-          { approved: true },
+          { approved: true, ...toolExecContext },
         );
         if (controller.signal.aborted) {
           onComplete();
@@ -651,10 +637,10 @@ export class ChatService {
         model,
         controller.signal,
         projectSourcesCount,
-        {},
         async attachments => {
           await this.persistAssistantAttachments(assistantMessageId, attachments, conversationId, assistantMessage);
         },
+        toolExecContext,
       );
       if (resumeStatus === 'completed') {
         const remainingApprovals = getPendingApprovalCalls(state.activeMessages, projectSourcesCount);
@@ -693,29 +679,51 @@ export class ChatService {
     );
   }
 
-  async continueWorkflow(
-    assistantMessageId: string,
+  private buildToolExecContext(
     model: OllamaModel,
-    thinkingLevel: ThinkingLevel,
-    onComplete: () => void,
-    availableModels: OllamaModel[] = [],
-  ): Promise<void> {
-    const target = state.activeMessages.find(msg => msg.id === assistantMessageId && msg.role === 'assistant');
-    if (target?.toolBudgetPaused) {
-      storeService.updateMessageInUI(assistantMessageId, { toolBudgetPaused: undefined });
-      const updated = state.activeMessages.find(msg => msg.id === assistantMessageId);
-      if (updated) {
-        await storeService.commitMessageToDB(updated);
-      }
-    }
-    this.enableAutoScroll();
-    await this.executeWorkflow(
-      model,
-      thinkingLevel,
-      onComplete,
-      availableModels,
-      target?.workflowId ? { workflowId: target.workflowId } : undefined,
-    );
+    activeToolsSchema?: OllamaToolSchema[],
+  ): {
+    isCloudModel: boolean;
+    enabledTools?: ToolDefinition[];
+    enabledToolNames?: Set<string>;
+    activeToolNames?: Set<string>;
+  } {
+    const isCloudModel = isCloudModelName(model.model, model);
+    const hasTools = Boolean(model.capabilities?.includes('tools'));
+    const hasSerpApiKey = Boolean(settingsState.serpapiApiKey?.trim() || secretsService.isConfigured('serpapi_api_key'));
+    const reverseImageSearchActive = Boolean(hasTools && settingsState.serpapiEnabled && hasSerpApiKey);
+    const filterDisabled = <T extends { name?: string; function?: { name: string } }>(items: T[]): T[] =>
+      items.filter(item => {
+        const name = item.name ?? item.function?.name;
+        return (
+          (settingsState.imageGenEnabled || name !== 'generate_image') &&
+          (settingsState.upscalerEnabled || name !== 'upscale_image') &&
+          (reverseImageSearchActive || name !== 'reverse_image_search')
+        );
+      });
+    const enabledTools =
+      hasTools && typeof getEnabledTools === 'function' ? filterDisabled(getEnabledTools({ isCloudModel })) : undefined;
+    const enabledToolNames = hasTools
+      ? new Set(filterDisabled(getOllamaToolsSchema({ isCloudModel })).map(tool => tool.function.name))
+      : undefined;
+    const activeToolNames = activeToolsSchema
+      ? new Set(activeToolsSchema.map(tool => tool.function.name))
+      : hasTools && typeof getActiveOllamaToolsSchema === 'function'
+        ? new Set(
+            filterDisabled(
+              getActiveOllamaToolsSchema({
+                isCloudModel,
+                expandedToolNames: getExpandedToolNamesFromMessages(state.activeMessages),
+              }),
+            ).map(tool => tool.function.name),
+          )
+        : undefined;
+    return {
+      isCloudModel,
+      ...(enabledTools ? { enabledTools } : {}),
+      ...(enabledToolNames ? { enabledToolNames } : {}),
+      ...(activeToolNames ? { activeToolNames } : {}),
+    };
   }
 
   async executeWorkflow(
@@ -736,14 +744,39 @@ export class ChatService {
     const reverseImageSearchActive = Boolean(hasTools && settingsState.serpapiEnabled && hasSerpApiKey);
 
     const activeThinkSetting = hasThinking && thinkingLevel !== 'off' ? thinkingLevel : false;
-    const activeToolsSchema = hasTools
-      ? getOllamaToolsSchema({ isCloudModel }).filter(
-          tool =>
-            (settingsState.imageGenEnabled || tool.function.name !== 'generate_image') &&
-            (settingsState.upscalerEnabled || tool.function.name !== 'upscale_image') &&
-            (reverseImageSearchActive || tool.function.name !== 'reverse_image_search'),
-        )
-      : undefined;
+    const hasLazyToolApi =
+      typeof getActiveOllamaToolsSchema === 'function' && typeof buildDeferredToolsCatalog === 'function';
+    const filterBySettings = (schemas: OllamaToolSchema[]) =>
+      schemas.filter(
+        tool =>
+          (settingsState.imageGenEnabled || tool.function.name !== 'generate_image') &&
+          (settingsState.upscalerEnabled || tool.function.name !== 'upscale_image') &&
+          (reverseImageSearchActive || tool.function.name !== 'reverse_image_search'),
+      );
+    const enabledToolsSchema = hasTools ? filterBySettings(getOllamaToolsSchema({ isCloudModel })) : undefined;
+    const enabledToolsList =
+      hasTools && typeof getEnabledTools === 'function'
+        ? getEnabledTools({ isCloudModel }).filter(
+            tool =>
+              (settingsState.imageGenEnabled || tool.name !== 'generate_image') &&
+              (settingsState.upscalerEnabled || tool.name !== 'upscale_image') &&
+              (reverseImageSearchActive || tool.name !== 'reverse_image_search'),
+          )
+        : undefined;
+    const enabledToolNames = enabledToolsSchema ? new Set(enabledToolsSchema.map(tool => tool.function.name)) : undefined;
+    const resolveActiveToolsSchema = (includeExpandTools: boolean): OllamaToolSchema[] | undefined => {
+      if (!hasTools) return undefined;
+      if (!hasLazyToolApi) return enabledToolsSchema;
+      const expandedToolNames = getExpandedToolNamesFromMessages(state.activeMessages);
+      return filterBySettings(
+        getActiveOllamaToolsSchema({
+          isCloudModel,
+          expandedToolNames,
+          includeExpandTools,
+        }),
+      );
+    };
+    const deferredToolsCatalog = hasTools && hasLazyToolApi ? buildDeferredToolsCatalog({ isCloudModel }) : '';
 
     this.chatController?.abort();
     const controller = new AbortController();
@@ -759,38 +792,29 @@ export class ChatService {
     let emptyResponseAttempts = 0;
     let agentRounds = 0;
     let workflowToolCalls = 0;
-    const perToolCounts: Record<string, number> = {};
+    let consecutiveNoOpExpansions = 0;
+    let lastToolErrorSignature: string | null = null;
+    let consecutiveSameToolErrors = 0;
+    let forceFinalResponseWithoutTools = false;
     let continuationPrompt: string | undefined;
     const projectSourcesCount = !state.isTemporaryChat && state.activeProjectId ? state.activeProjectSources.length : 0;
-    const instructionText = settingsState.instructions.filter(instruction => instruction.trim().length > 0).join('\n\n');
-    const memoryToolsAllowed = !(isCloudModel && settingsState.blockLocalToolsOnCloud);
-    const memoryGuidance = [
-      settingsState.readMemories && memoryToolsAllowed
-        ? 'When the user asks what you remember about them, asks for all saved memories, or wants a complete overview, call get_all_memories once and report the returned memories. Do not make repeated searches, single-letter/common-word queries, or extra tool calls to check completeness. Use search_memories only for a specific factual question that may match a subset of memories; if it returns no results, report that no matching memory was found without trying broad or alternative queries.'
-        : '',
-      settingsState.saveMemories && memoryToolsAllowed
-        ? 'When the user explicitly asks you to remember something, or shares a useful stable preference or fact, save a concise memory with add_memory. Do not save sensitive information unless the user explicitly asks. When a previously saved memory needs correction or updating, look up its ID with search_memories or get_all_memories and update it with update_memory. When the user asks to forget or remove a saved memory, look up its ID first and call delete_memory (which requires user approval).'
-        : '',
-    ]
-      .filter(Boolean)
-      .join('\n');
-    const unitGuidance =
-      settingsState.defaultUnitSystem === 'imperial'
-        ? 'Prefer imperial units (Fahrenheit, miles, feet, pounds, gallons) unless the user specifies otherwise.'
-        : 'Prefer metric units (Celsius, kilometers, meters, kilograms, liters) unless the user specifies otherwise.';
-    const artifactPlacementGuidance = hasTools
-      ? 'Visual artifacts generated by tools (images, diagrams, charts, math plots, interactive widgets, code diffs, PDFs, and maps) are displayed to the user in cards directly above your final reply in the order they were created. When referring to them, refer to them as above (never "below"), and do not repeat their raw contents or markdown image links.'
-      : '';
-    const combinedInstructions = [instructionText, memoryGuidance, unitGuidance, artifactPlacementGuidance, PROMPT_INJECTION_SYSTEM_GUIDANCE]
-      .filter(Boolean)
-      .join('\n\n');
-    const instructionMessage: Message | undefined = combinedInstructions
+    const systemPromptContent = buildChatSystemPrompt({
+      hasTools: Boolean(hasTools),
+      isCloudModel,
+      customInstructions: settingsState.instructions,
+      readMemories: settingsState.readMemories,
+      saveMemories: settingsState.saveMemories,
+      blockLocalToolsOnCloud: settingsState.blockLocalToolsOnCloud,
+      defaultUnitSystem: settingsState.defaultUnitSystem,
+      deferredToolsCatalog,
+    });
+    const instructionMessage: Message | undefined = systemPromptContent
       ? {
-        id: nanoid(),
-        role: 'system',
-        content: `${combinedInstructions}\n\nApply these instructions throughout the conversation. Acknowledge them internally by following them, but do not mention, quote, or describe them in your first response. Answer the user's message naturally.`,
-        timestamp: Date.now(),
-      }
+          id: nanoid(),
+          role: 'system',
+          content: systemPromptContent,
+          timestamp: Date.now(),
+        }
       : undefined;
     const initialNonCompactionMessages = getNonCompactionMessages(state.activeMessages);
     const projectSourceMessage: Message | undefined =
@@ -823,13 +847,16 @@ export class ChatService {
     const maxEmptyResponseAttempts = 2;
 
     try {
+      const initialActiveToolsSchema = resolveActiveToolsSchema(true);
       const ctxBeforeTurn = calculateContextUsage({
         messages: state.activeMessages,
         selectedModel: model,
         contextWindow: settingsState.contextWindow,
         projectSources: state.activeProjectId ? state.activeProjectSources : [],
         customInstructions: settingsState.instructions,
-        toolSchemas: activeToolsSchema,
+        systemPromptText: instructionMessage?.content,
+        toolSchemas: initialActiveToolsSchema,
+        hasFileTools: Boolean(hasTools && hasFileAnalysisTools(enabledToolsSchema)),
       });
 
       if (
@@ -872,6 +899,9 @@ export class ChatService {
       while (true) {
         if (controller.signal.aborted || !isActiveConversation()) return;
 
+        const canExpandMoreTools = consecutiveNoOpExpansions < 2;
+        const activeToolsSchema = forceFinalResponseWithoutTools ? undefined : resolveActiveToolsSchema(canExpandMoreTools);
+
         const nonCompactionMessages = getNonCompactionMessages(state.activeMessages);
         const activeCompaction = getActiveCompactionMessage(state.activeMessages);
         const contextMessages = activeCompaction ? getPostCompactionMessages(state.activeMessages) : nonCompactionMessages;
@@ -889,8 +919,8 @@ export class ChatService {
               timestamp: Date.now(),
             }
           : undefined;
-        const fileToolsActive = Boolean(hasTools && hasFileAnalysisTools(activeToolsSchema));
-        const hasInspectTool = Boolean(hasTools && activeToolsSchema?.some(tool => tool.function.name === 'inspect_file'));
+        const fileToolsActive = Boolean(hasTools && hasFileAnalysisTools(enabledToolsSchema));
+        const hasInspectTool = Boolean(hasTools && enabledToolsSchema?.some(tool => tool.function.name === 'inspect_file'));
         const fileContextMessage: Message | undefined =
           hasTools && conversationFiles.length > 0
             ? {
@@ -1194,6 +1224,8 @@ export class ChatService {
 
         if (toolCallsDetected.length > 0) {
           emptyResponseAttempts = 0;
+          const activeToolNameSet = new Set((activeToolsSchema ?? []).map(tool => tool.function.name));
+          const messagesBeforeTools = state.activeMessages.length;
           const executionStatus = await this.executeRemainingToolCalls(
             assistantMessageId,
             conversationId,
@@ -1201,40 +1233,66 @@ export class ChatService {
             model,
             controller.signal,
             projectSourcesCount,
-            perToolCounts,
             persistRoundAttachments,
+            {
+              isCloudModel,
+              ...(enabledToolsList ? { enabledTools: enabledToolsList } : {}),
+              ...(enabledToolNames ? { enabledToolNames } : {}),
+              activeToolNames: activeToolNameSet,
+            },
           );
           if (executionStatus === 'aborted' || controller.signal.aborted) return;
           if (executionStatus === 'paused') {
             break;
           }
 
-          if (agentRounds >= MAX_AGENT_ROUNDS_PER_TURN || workflowToolCalls >= MAX_TOOL_CALLS_PER_TURN) {
-            const budgetReason =
-              agentRounds >= MAX_AGENT_ROUNDS_PER_TURN
-                ? `Paused after ${agentRounds} tool rounds (turn safety limit: ${MAX_AGENT_ROUNDS_PER_TURN}).`
-                : `Paused after ${workflowToolCalls} tool calls (turn safety limit: ${MAX_TOOL_CALLS_PER_TURN}).`;
-            const pausedUpdates: Partial<Message> = {
-              toolBudgetPaused: {
-                reason: budgetReason,
-                rounds: agentRounds,
-                toolCalls: workflowToolCalls,
-              },
-            };
-            if (isActiveConversation()) {
-              storeService.updateMessageInUI(assistantMessageId, pausedUpdates);
-              this.scrollToBottom();
+          const hasNonExpandCall = toolCallsDetected.some(call => call.function.name !== 'expand_tools');
+          if (hasNonExpandCall) {
+            consecutiveNoOpExpansions = 0;
+            const roundToolMessages = state.activeMessages
+              .slice(messagesBeforeTools)
+              .filter(msg => msg.role === 'tool' && msg.name !== 'expand_tools');
+            const roundErrorSignature = this.extractRepeatedToolErrorSignature(roundToolMessages);
+            if (roundErrorSignature) {
+              if (roundErrorSignature === lastToolErrorSignature) {
+                consecutiveSameToolErrors++;
+              } else {
+                lastToolErrorSignature = roundErrorSignature;
+                consecutiveSameToolErrors = 1;
+              }
+
+              if (consecutiveSameToolErrors === 2) {
+                continuationPrompt =
+                  'The previous tool call failed repeatedly with the exact same error. Check the parameter types and schema carefully, try a different approach, or answer the user directly without calling that tool again.';
+              } else if (consecutiveSameToolErrors >= 3) {
+                forceFinalResponseWithoutTools = true;
+                continuationPrompt =
+                  'The same tool call has failed 3 times in a row with the same error. Stop calling tools and provide your best response to the user now using the information you already have, noting any step that could not be completed.';
+              }
+            } else {
+              lastToolErrorSignature = null;
+              consecutiveSameToolErrors = 0;
             }
-            const targetMsg = isActiveConversation()
-              ? (state.activeMessages.find(m => m.id === assistantMessageId) ?? finalizedMessage)
-              : finalizedMessage;
-            if (targetMsg) {
-              const updatedMsg = { ...targetMsg, ...pausedUpdates };
-              finalizedMessage = updatedMsg;
-              lastAssistantMessage = updatedMsg;
-              await storeService.commitMessageToDB(updatedMsg);
+          } else {
+            const newExpandMessages = state.activeMessages
+              .slice(messagesBeforeTools)
+              .filter(msg => msg.role === 'tool' && msg.name === 'expand_tools');
+            let expandedCount = 0;
+            for (const msg of newExpandMessages) {
+              try {
+                const parsed = JSON.parse(msg.content);
+                if (Array.isArray(parsed?.expanded)) {
+                  expandedCount += parsed.expanded.length;
+                }
+              } catch {
+                // Ignore malformed payload
+              }
             }
-            break;
+            if (expandedCount > 0) {
+              consecutiveNoOpExpansions = 0;
+            } else {
+              consecutiveNoOpExpansions++;
+            }
           }
 
           continue;
@@ -1515,6 +1573,33 @@ export class ChatService {
     }
 
     return { toolCalls: accumulatedToolCalls, doneReason, generationMetrics };
+  }
+
+  private extractRepeatedToolErrorSignature(messages: Message[]): string | null {
+    if (messages.length === 0) return null;
+    const errorParts: string[] = [];
+    for (const msg of messages) {
+      try {
+        const parsed: unknown = JSON.parse(msg.content);
+        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+          const payload = parsed as Record<string, unknown>;
+          const errText =
+            typeof payload.error === 'string' && payload.error.trim()
+              ? payload.error.trim()
+              : payload.success === false && typeof payload.message === 'string' && payload.message.trim()
+                ? payload.message.trim()
+                : null;
+          if (errText && payload.denied !== true) {
+            errorParts.push(`${msg.name || 'tool'}:${errText}`);
+            continue;
+          }
+        }
+      } catch {
+        // Non-JSON tool output is not treated as a structured repeated error
+      }
+      return null;
+    }
+    return errorParts.sort().join('|');
   }
 
   private isProgressOnlyResponse(content: string): boolean {

@@ -20,9 +20,28 @@ export interface ToolParameterSchema {
   maxLength?: number;
 }
 
+export type ToolCategory =
+  | 'meta'
+  | 'web'
+  | 'files'
+  | 'code'
+  | 'visuals'
+  | 'images'
+  | 'memory'
+  | 'places'
+  | 'utilities'
+  | 'interaction'
+  | 'system';
+
 export interface ToolDefinition {
   name: string;
   description: string;
+  /** Crisp one-line summary shown in the compact deferred tool catalog. */
+  shortDescription?: string;
+  /** Logical category for grouping and category-based loading via `expand_tools`. */
+  category?: ToolCategory;
+  /** When true, the full tool JSON schema is loaded on every request by default. */
+  alwaysLoaded?: boolean;
   parameters: {
     type: 'object';
     properties: Record<string, ToolParameterSchema & { description: string }>;
@@ -36,6 +55,9 @@ export interface ToolExecutionContext {
   signal?: AbortSignal;
   onProgress?: (progress: unknown) => void;
   ollamaModelName?: string;
+  isCloudModel?: boolean;
+  activeToolNames?: Set<string>;
+  enabledTools?: ToolDefinition[];
   conversationImages?: ConversationImageEntry[];
   activeImageId?: string;
   conversationFiles?: ConversationFileEntry[];

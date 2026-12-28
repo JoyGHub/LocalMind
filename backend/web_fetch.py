@@ -36,7 +36,12 @@ MAX_MAX_LENGTH = 50_000
 MAX_RESPONSE_BYTES = 2 * 1024 * 1024
 MAX_REDIRECTS = 5
 MAX_HTML_DEPTH = 128
-USER_AGENT = "LocalMind/1.0 (+https://github.com/JoyGHub/LocalMind)"
+MAX_RETRY_AFTER_WAIT_SECONDS = 3.0
+USER_AGENT = (
+  "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+  "AppleWebKit/537.36 (KHTML, like Gecko) "
+  "Chrome/131.0.0.0 Safari/537.36"
+)
 ACCEPT_HEADER = (
   "text/html,application/xhtml+xml,application/xml;q=0.9,"
   "text/markdown,text/plain;q=0.8,application/json;q=0.7,*/*;q=0.5"
@@ -562,6 +567,41 @@ def _is_text_content_type(content_type: str) -> bool:
   return False
 
 
+def _parse_retry_after_seconds(raw_value: str | None) -> float | None:
+  if not raw_value:
+    return None
+  trimmed = raw_value.strip()
+  if not trimmed:
+    return None
+  try:
+    seconds = float(trimmed)
+  except ValueError:
+    return None
+  if not math.isfinite(seconds) or seconds <= 0:
+    return None
+  return seconds
+
+
+def _http_status_error_message(status_code: int, retry_after: str | None = None) -> str:
+  base = f"HTTP error {status_code} while fetching page."
+  if status_code == 401:
+    return f"{base} This page requires authentication and cannot be fetched automatically."
+  if status_code == 403:
+    return (
+      f"{base} This website blocked automated access; "
+      "do not retry this URL—try a different source from search_web instead."
+    )
+  if status_code == 404:
+    return f"{base} Page not found; try a different URL."
+  if status_code == 429:
+    retry_note = f" (Retry-After: {retry_after.strip()})" if retry_after and retry_after.strip() else ""
+    return (
+      f"{base} This website is rate-limiting requests{retry_note}; "
+      "do not retry this URL right now—try a different source from search_web instead."
+    )
+  return base
+
+
 def _slice_content(content: str, start_index: int, max_length: int) -> dict[str, Any]:
   total_length = len(content)
   if start_index >= total_length:
@@ -624,6 +664,7 @@ def fetch_web_page(
     "User-Agent": USER_AGENT,
     "Accept": ACCEPT_HEADER,
     "Accept-Language": "en-US,en;q=0.9",
+    "Upgrade-Insecure-Requests": "1",
   }
 
   deadline = time.monotonic() + timeout
@@ -635,6 +676,7 @@ def fetch_web_page(
     response_encoding = "utf-8"
     final_url = current_url
     redirects = 0
+    retried_rate_limit = False
 
     while True:
       remaining_timeout = deadline - time.monotonic()
@@ -644,6 +686,7 @@ def fetch_web_page(
         pinned_ip=current_target.pinned_ip,
         expected_host=current_target.hostname,
       )
+      retry_delay: float | None = None
       with httpx.Client(
         follow_redirects=False,
         timeout=remaining_timeout,
@@ -668,25 +711,40 @@ def fetch_web_page(
           response_content_type = response.headers.get("content-type", "")
           response_encoding = response.encoding or "utf-8"
 
-          if response_status >= 400:
-            return error_payload(
-              f"HTTP error {response_status} while fetching page.",
-              status_code=response_status,
-              final_url=final_url,
-              content_type=response_content_type.split(";", 1)[0].strip() or None,
-            )
+          if response_status == 429 and not retried_rate_limit:
+            parsed_delay = _parse_retry_after_seconds(response.headers.get("retry-after"))
+            if (
+              parsed_delay is not None
+              and parsed_delay <= MAX_RETRY_AFTER_WAIT_SECONDS
+              and (deadline - time.monotonic()) > parsed_delay + 0.5
+            ):
+              retried_rate_limit = True
+              retry_delay = parsed_delay
 
-          if not _is_text_content_type(response_content_type):
-            mime = response_content_type.split(";", 1)[0].strip() or "unknown"
-            return error_payload(
-              f"Unsupported content type '{mime}'. Only HTML, text, Markdown, JSON, and XML pages can be read.",
-              status_code=response_status,
-              final_url=final_url,
-              content_type=mime,
-            )
+          if retry_delay is None:
+            if response_status >= 400:
+              return error_payload(
+                _http_status_error_message(response_status, response.headers.get("retry-after")),
+                status_code=response_status,
+                final_url=final_url,
+                content_type=response_content_type.split(";", 1)[0].strip() or None,
+              )
 
-          response_bytes, _ = _read_limited_response(response, MAX_RESPONSE_BYTES, deadline=deadline)
-          break
+            if not _is_text_content_type(response_content_type):
+              mime = response_content_type.split(";", 1)[0].strip() or "unknown"
+              return error_payload(
+                f"Unsupported content type '{mime}'. Only HTML, text, Markdown, JSON, and XML pages can be read.",
+                status_code=response_status,
+                final_url=final_url,
+                content_type=mime,
+              )
+
+            response_bytes, _ = _read_limited_response(response, MAX_RESPONSE_BYTES, deadline=deadline)
+            break
+
+      if retry_delay is not None:
+        time.sleep(retry_delay)
+        continue
   except ValueError as exc:
     return error_payload(str(exc), final_url=current_url)
   except httpx.TimeoutException:

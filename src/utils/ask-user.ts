@@ -14,6 +14,26 @@ export interface AskUserValidationResult {
   error?: string;
 }
 
+function parseOptionsArray(rawOptions: unknown): unknown[] | null {
+  if (Array.isArray(rawOptions)) {
+    return rawOptions;
+  }
+  if (typeof rawOptions === 'string') {
+    const trimmed = rawOptions.trim();
+    if (trimmed.startsWith('[')) {
+      try {
+        const parsed: unknown = JSON.parse(trimmed);
+        if (Array.isArray(parsed)) {
+          return parsed;
+        }
+      } catch {
+        // Fall through to type error below
+      }
+    }
+  }
+  return null;
+}
+
 export const validateAskUserArgs = (args: unknown): AskUserValidationResult => {
   if (!args || typeof args !== 'object' || Array.isArray(args)) {
     return {
@@ -31,11 +51,17 @@ export const validateAskUserArgs = (args: unknown): AskUserValidationResult => {
     };
   }
 
-  const rawOptions = record.options;
+  const parsedOptions = parseOptionsArray(record.options);
+  if (!parsedOptions) {
+    return {
+      valid: false,
+      error: `options must be a JSON array of ${ASK_USER_MIN_OPTIONS} to ${ASK_USER_MAX_OPTIONS} strings (e.g. ["Option A", "Option B"]), not a string or other type.`,
+    };
+  }
+
   if (
-    !Array.isArray(rawOptions) ||
-    rawOptions.length < ASK_USER_MIN_OPTIONS ||
-    rawOptions.length > ASK_USER_MAX_OPTIONS
+    parsedOptions.length < ASK_USER_MIN_OPTIONS ||
+    parsedOptions.length > ASK_USER_MAX_OPTIONS
   ) {
     return {
       valid: false,
@@ -46,7 +72,7 @@ export const validateAskUserArgs = (args: unknown): AskUserValidationResult => {
   const normalizedOptions: string[] = [];
   const seen = new Set<string>();
 
-  for (const item of rawOptions) {
+  for (const item of parsedOptions) {
     if (typeof item !== 'string') {
       return {
         valid: false,
@@ -80,11 +106,17 @@ export const validateAskUserArgs = (args: unknown): AskUserValidationResult => {
     normalizedOptions.push(trimmed);
   }
 
+  const rawAllowCustom = record.allow_custom;
+  const allowCustom =
+    rawAllowCustom === false || (typeof rawAllowCustom === 'string' && rawAllowCustom.trim().toLowerCase() === 'false')
+      ? false
+      : true;
+
   return {
     valid: true,
     question: rawQuestion.trim(),
     options: normalizedOptions,
-    allow_custom: record.allow_custom !== false,
+    allow_custom: allowCustom,
   };
 };
 

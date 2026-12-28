@@ -307,7 +307,6 @@ def search_nearby_places(
       if _distance_meters(latitude, longitude, place["lat"], place["lon"]) <= radius
     ])
 
-  user_location = {"lat": latitude, "lon": longitude}
   if include_details:
     for place in places:
       place["details"] = {
@@ -319,7 +318,8 @@ def search_nearby_places(
         "tags": place["tags"],
       }
   page, total_count, has_more = _prepare_results(places, latitude, longitude, offset, limit, sort_by)
-  yield _map_event(page, [longitude, latitude], user_location)
+  if False:  # pragma: no cover - keeps generator return contract for stream_tool_result
+    yield ""
   return _tool_response(
     page,
     total_count,
@@ -410,15 +410,9 @@ def search_place_by_query(
         "tags": place["tags"],
       }
 
-  user_location = {"lat": latitude, "lon": longitude} if latitude is not None and longitude is not None else None
   page, total_count, has_more = _prepare_results(places, latitude, longitude, offset, limit, sort_by)
-  if user_location:
-    center = [longitude, latitude]
-  elif places:
-    center = [places[0]["lon"], places[0]["lat"]]
-  else:
-    center = [0, 0]
-  yield _map_event(page, center, user_location)
+  if False:  # pragma: no cover - keeps generator return contract for stream_tool_result
+    yield ""
   return _tool_response(
     page,
     total_count,

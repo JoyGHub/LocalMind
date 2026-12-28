@@ -52,9 +52,18 @@ describe('tool-status', () => {
     expect(renderParts(getToolStatus({ function: { name: 'delete_memory', arguments: {} } }, 'present').parts)).toBe('Deleting a memory…');
     expect(renderParts(getToolStatus({ function: { name: 'delete_memory', arguments: {} } }, 'past').parts)).toBe('Deleted a memory');
     expect(renderParts(getToolStatus({ function: { name: 'render_diff', arguments: { title: 'Config update' } } }, 'past').parts)).toBe('Created diff Config update');
+    expect(renderParts(getToolStatus({ function: { name: 'render_map', arguments: { title: 'Lisbon Highlights' } } }, 'past').parts)).toBe('Created map Lisbon Highlights');
     expect(renderParts(getToolStatus({ function: { name: 'render_chart', arguments: { title: 'Quarterly Revenue' } } }, 'past').parts)).toBe('Created chart Quarterly Revenue');
     expect(renderParts(getToolStatus({ function: { name: 'plot_math', arguments: { title: 'Sine Wave' } } }, 'past').parts)).toBe('Plotted Sine Wave');
     expect(renderParts(getToolStatus({ function: { name: 'compress_image', arguments: { format: 'webp' } } }, 'past').parts)).toBe('Compressed image as WEBP');
+    expect(
+      renderParts(getToolStatus({ function: { name: 'expand_tools', arguments: { tools: ['get_weather'] } } }, 'present').parts),
+    ).toBe('Loading tool get_weather…');
+    expect(
+      renderParts(
+        getToolStatus({ function: { name: 'expand_tools', arguments: { tools: ['get_weather', 'calculator', 'convert_units'] } } }, 'past').parts,
+      ),
+    ).toBe('Loaded tools get_weather, calculator (+1 more)');
   });
 
   it('handles unknown tools and missing arguments cleanly', () => {

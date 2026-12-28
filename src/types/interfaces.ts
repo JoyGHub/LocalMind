@@ -42,11 +42,6 @@ export interface Message {
   workDurationMs?: number;
   isCompactionSummary?: boolean;
   compaction?: CompactionMetadata;
-  toolBudgetPaused?: {
-    reason: string;
-    rounds: number;
-    toolCalls: number;
-  };
 }
 
 export interface WidgetAttachment {

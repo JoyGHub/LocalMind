@@ -879,7 +879,7 @@ describe('localmind-message', () => {
     }
   });
 
-  it('reveals cards on toolBudgetPaused and animates only newly created cards after Continue', async () => {
+  it('reveals cards when workflow settles and animates only newly created cards if resumed', async () => {
     jest.useFakeTimers({
       doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask', 'requestAnimationFrame', 'cancelAnimationFrame'],
     });
@@ -912,14 +912,7 @@ describe('localmind-message', () => {
       await page.waitForChanges();
       expect(page.root!.shadowRoot!.querySelector('.generated-cards-block')).toBeNull();
 
-      // Hits tool budget pause -> card reveals, then banner shows after 320ms
-      const pausedMsg = {
-        ...liveMsg,
-        toolBudgetPaused: { reason: 'Paused after 20 tool calls.', rounds: 5, toolCalls: 20 },
-      };
-      page.rootInstance.message = pausedMsg;
-      page.rootInstance.workflowMessages = [pausedMsg, t1];
-      page.rootInstance.history = [pausedMsg, t1];
+      // Workflow settles -> first card reveals
       page.rootInstance.isWorkflowLive = false;
       page.rootInstance.isWritingAnswer = false;
       await page.waitForChanges();
@@ -930,12 +923,10 @@ describe('localmind-message', () => {
       firstItems[0].dispatchEvent(new Event('animationend'));
       jest.advanceTimersByTime(320);
       await page.waitForChanges();
-      expect(page.root!.shadowRoot!.querySelector('.tool-budget-banner')).not.toBeNull();
 
-      // User clicks Continue -> earlier card stays visible while new PDF is held hidden
+      // Workflow resumes -> earlier card stays visible while new PDF is held hidden
       const resumedMsg = {
         ...liveMsg,
-        toolBudgetPaused: undefined,
         attachments: [imgAtt, pdfAtt],
       };
       page.rootInstance.message = resumedMsg;

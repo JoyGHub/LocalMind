@@ -8,7 +8,7 @@ from backend.geo_tools import search_nearby_places, search_place_by_query, strea
 
 class GeoToolsTests(unittest.TestCase):
   @patch("backend.geo_tools._request_json")
-  def test_nearby_places_returns_structured_results_and_map_event(self, request_json):
+  def test_nearby_places_returns_structured_results_without_map_event(self, request_json):
     request_json.return_value = {
       "elements": [{
         "type": "way",
@@ -24,19 +24,19 @@ class GeoToolsTests(unittest.TestCase):
     }
 
     events = list(stream_tool_result(search_nearby_places(47.5, 19.0, "cafe", include_details=True)))
-    map_event = json.loads(events[0].split("data: ", 1)[1])
-    result_event = json.loads(events[1].split("data: ", 1)[1])
+    self.assertEqual(len(events), 1)
+    self.assertTrue(events[0].startswith("event: tool_result\n"))
+    result_event = json.loads(events[0].split("data: ", 1)[1])
+    place = result_event["result"]["places"][0]
 
-    self.assertTrue(events[0].startswith("event: map_widget\n"))
-    self.assertEqual(map_event["center"], [19.0, 47.5])
-    self.assertEqual(map_event["places"][0]["id"], 123)
-    self.assertEqual(map_event["places"][0]["address"], "10 Main Street")
-    self.assertEqual(map_event["places"][0]["opening_hours"], "Mo-Fr 08:00-18:00")
+    self.assertEqual(place["id"], 123)
+    self.assertEqual(place["address"], "10 Main Street")
+    self.assertEqual(place["opening_hours"], "Mo-Fr 08:00-18:00")
     self.assertEqual(result_event["result"]["status"], "ok")
-    self.assertEqual(result_event["result"]["places"][0]["distance_meters"], 0)
-    self.assertEqual(result_event["result"]["places"][0]["source"], "osm")
-    self.assertEqual(result_event["result"]["places"][0]["tags"]["name"], "Central Cafe")
-    self.assertEqual(result_event["result"]["places"][0]["details"]["phone"], "")
+    self.assertEqual(place["distance_meters"], 0)
+    self.assertEqual(place["source"], "osm")
+    self.assertEqual(place["tags"]["name"], "Central Cafe")
+    self.assertEqual(place["details"]["phone"], "")
     self.assertEqual(result_event["result"]["source"], "osm")
     self.assertEqual(result_event["result"]["parameters"]["limit"], 10)
     self.assertEqual(result_event["result"]["parameters"]["radius"], 20000)
@@ -44,7 +44,7 @@ class GeoToolsTests(unittest.TestCase):
     request_json.assert_called_once()
 
   @patch("backend.geo_tools._request_json")
-  def test_place_query_uses_photon_results(self, request_json):
+  def test_place_query_uses_photon_results_without_map_event(self, request_json):
     request_json.return_value = {
       "features": [{
         "geometry": {"coordinates": [2.3, 48.8]},
@@ -60,17 +60,16 @@ class GeoToolsTests(unittest.TestCase):
     }
 
     events = list(stream_tool_result(search_place_by_query("Central Market")))
-    map_event = json.loads(events[0].split("data: ", 1)[1])
-    place = map_event["places"][0]
+    self.assertEqual(len(events), 1)
+    self.assertTrue(events[0].startswith("event: tool_result\n"))
+    result_event = json.loads(events[0].split("data: ", 1)[1])
+    place = result_event["result"]["places"][0]
 
-    self.assertEqual(map_event["center"], [2.3, 48.8])
-    self.assertIsNone(map_event["userLocation"])
     self.assertEqual(place["id"], 456)
     self.assertEqual(place["category"], "marketplace")
     self.assertEqual(place["address"], "5 Rue Centrale, Paris")
-    result_event = json.loads(events[1].split("data: ", 1)[1])
     self.assertEqual(result_event["result"]["status"], "ok")
-    self.assertIsNone(result_event["result"]["places"][0]["distance_meters"])
+    self.assertIsNone(place["distance_meters"])
     self.assertEqual(result_event["result"]["source"], "photon")
     self.assertIn("photon.komoot.io/api/", request_json.call_args.args[0])
 
@@ -101,10 +100,10 @@ class GeoToolsTests(unittest.TestCase):
     ]
 
     events = list(stream_tool_result(search_nearby_places(45.0833, 24.1833, "restaurant", 2000, 8)))
-    map_event = json.loads(events[0].split("data: ", 1)[1])
+    result = json.loads(events[0].split("data: ", 1)[1])["result"]
 
-    self.assertEqual([place["name"] for place in map_event["places"]], ["Nearby Restaurant"])
-    self.assertEqual(map_event["places"][0]["category"], "restaurant")
+    self.assertEqual([place["name"] for place in result["places"]], ["Nearby Restaurant"])
+    self.assertEqual(result["places"][0]["category"], "restaurant")
     self.assertEqual(request_json.call_count, 2)
     self.assertIn("bbox=", request_json.call_args.args[0])
 
@@ -128,12 +127,11 @@ class GeoToolsTests(unittest.TestCase):
     }
 
     events = list(stream_tool_result(search_place_by_query("restaurant", 45.0833, 24.1833, 5)))
-    map_event = json.loads(events[0].split("data: ", 1)[1])
+    result = json.loads(events[-1].split("data: ", 1)[1])["result"]
 
-    self.assertEqual([place["name"] for place in map_event["places"]], ["Nearby Restaurant"])
+    self.assertEqual([place["name"] for place in result["places"]], ["Nearby Restaurant"])
     self.assertIn("limit=50", request_json.call_args.args[0])
     self.assertIn("bbox=", request_json.call_args.args[0])
-    result = json.loads(events[-1].split("data: ", 1)[1])["result"]
     self.assertEqual(result["total_count"], 1)
     self.assertEqual(result["parameters"]["radius"], 20000)
 

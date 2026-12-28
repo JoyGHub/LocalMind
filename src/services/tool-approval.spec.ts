@@ -292,9 +292,8 @@ describe('Code execution & package install gating and approval flow', () => {
     ).toBe(true);
   });
 
-  it('escapes closing boundary tags in untrusted data and stops tool loop at max agent rounds', async () => {
+  it('escapes closing boundary tags in untrusted data and allows unrestricted multi-round tool workflows', async () => {
     const { wrapUntrustedData } = await import('../utils/untrusted-data');
-    const { MAX_AGENT_ROUNDS_PER_TURN } = await import('./chat.service');
 
     const wrapped = wrapUntrustedData(
       'Project Sources',
@@ -306,7 +305,7 @@ describe('Code execution & package install gating and approval flow', () => {
     const closingMatches = wrapped.wrapped.match(/<\/untrusted_data_abcd1234>/g) || [];
     expect(closingMatches).toHaveLength(1);
 
-    // Verify tool loop pauses cleanly when MAX_AGENT_ROUNDS_PER_TURN is reached
+    // Verify tool loop continues past 12 rounds and 20 tool calls without pausing until the model finishes
     const model: OllamaModel = {
       model: 'qwen3:8b',
       label: 'qwen3:8b',
@@ -318,31 +317,53 @@ describe('Code execution & package install gating and approval flow', () => {
       size: 0,
     };
     state.activeMessages = [
-      { id: 'u1', conversationId: 'conv-approval', role: 'user', content: 'Loop forever', timestamp: 1 },
+      {
+        id: 'u1',
+        conversationId: 'conv-approval',
+        role: 'user',
+        content: 'Run many rounds and check https://example.com/status repeatedly',
+        timestamp: 1,
+      },
     ];
     jest.spyOn(storeService, 'commitMessageToDB').mockResolvedValue(undefined as any);
     jest.spyOn(toolService, 'executeToolCalls').mockResolvedValue([]);
-    const chatSpy = jest.spyOn(ollamaService, 'chat').mockImplementation(async () =>
-      sseStreamFromChunks([
+    let round = 0;
+    const chatSpy = jest.spyOn(ollamaService, 'chat').mockImplementation(async () => {
+      round++;
+      if (round <= 15) {
+        return sseStreamFromChunks([
+          {
+            model: 'qwen3:8b',
+            message: {
+              role: 'assistant',
+              content: '',
+              tool_calls: [
+                { function: { name: 'calculator', arguments: { expression: `${round}+1` } } },
+                { function: { name: 'fetch_web_page', arguments: { url: 'https://example.com/status' } } },
+              ],
+            },
+            done: true,
+          },
+        ]);
+      }
+      return sseStreamFromChunks([
         {
           model: 'qwen3:8b',
           message: {
             role: 'assistant',
-            content: '',
-            tool_calls: [{ function: { name: 'calculator', arguments: { expression: '1+1' } } }],
+            content: 'Finished all 15 rounds.',
           },
           done: true,
         },
-      ]),
-    );
+      ]);
+    });
 
     const onComplete = jest.fn();
     await chatService.executeWorkflow(model, 'off', onComplete, [model]);
 
-    expect(chatSpy).toHaveBeenCalledTimes(MAX_AGENT_ROUNDS_PER_TURN);
+    expect(chatSpy).toHaveBeenCalledTimes(16);
     const lastAssistant = [...state.activeMessages].reverse().find(m => m.role === 'assistant');
-    expect(lastAssistant?.toolBudgetPaused).toBeDefined();
-    expect(lastAssistant?.toolBudgetPaused?.rounds).toBe(MAX_AGENT_ROUNDS_PER_TURN);
+    expect(lastAssistant?.content).toBe('Finished all 15 rounds.');
     expect(onComplete).toHaveBeenCalledTimes(1);
   });
 

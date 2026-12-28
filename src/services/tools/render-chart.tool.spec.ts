@@ -127,6 +127,42 @@ describe('render_chart tool', () => {
     expect(missingData.error).toMatch(/requires/i);
   });
 
+  it('infers chart_type from unambiguous data shape and currency_symbol from title/labels', async () => {
+    const inferredDonut = await renderChartTool.execute({
+      title: '3-Day Lisbon Trip Budget Breakdown (EUR)',
+      subtitle: 'Total €1,005 (≈ $1,085.40)',
+      value_format: 'currency',
+      slices: [
+        { label: 'Flights', value: 300 },
+        { label: 'Hotel', value: 270 },
+      ],
+    });
+    expect(inferredDonut.status).toBe('rendered');
+    expect(inferredDonut.chartType).toBe('donut');
+    expect(inferredDonut.attachment?.currencySymbol).toBe('€');
+    expect(inferredDonut.summaryMetrics[0]?.value).toBe('€570');
+
+    const inferredBar = await renderChartTool.execute({
+      title: 'Monthly Spend (£)',
+      value_format: 'currency',
+      categories: ['Jan', 'Feb'],
+      series: [{ name: 'Spend', data: [100, 150] }],
+    });
+    expect(inferredBar.status).toBe('rendered');
+    expect(inferredBar.chartType).toBe('bar');
+    expect(inferredBar.attachment?.currencySymbol).toBe('£');
+
+    const inferredScatter = await renderChartTool.execute({
+      title: 'Height vs Weight',
+      points: [
+        { x: 170, y: 65 },
+        { x: 180, y: 75 },
+      ],
+    });
+    expect(inferredScatter.status).toBe('rendered');
+    expect(inferredScatter.chartType).toBe('scatter');
+  });
+
   it('normalizes common model argument aliases and JSON-stringified payloads', async () => {
     // `type` alias + `labels` + `values`
     const aliasBar = await renderChartTool.execute({

@@ -131,7 +131,7 @@ const fetchWebPage = async (args: Record<string, unknown>, context?: ToolExecuti
 export const fetchWebPageTool: ToolDefinition = {
   name: 'fetch_web_page',
   description:
-    'Fetch a web page by URL and extract its readable content as clean Markdown or plain text, along with page title and metadata. Use this after search_web or when the user provides a URL to read.',
+    'Fetch a web page by URL and extract its readable content as clean Markdown or plain text, along with page title and metadata. Use this after search_web or when the user provides a URL to read. If a site returns HTTP 403 or 429 (blocked or rate-limited), do not retry the same URL—try a different source URL instead.',
   parameters: {
     type: 'object',
     properties: {

@@ -1391,6 +1391,76 @@ describe('ChatService compaction integration', () => {
     expect(JSON.parse(deniedMsg.content).denied).toBe(true);
     expect(JSON.parse(deniedMsg.content).error).toMatch(/sent a new message/i);
   });
+
+  it('pauses on ask_user when options is a JSON-stringified array and breaks consecutive identical tool-error loops', async () => {
+    const makeStream = (chunk: Record<string, unknown>) =>
+      new ReadableStream<Uint8Array>({
+        start(controller) {
+          controller.enqueue(new TextEncoder().encode(`data: ${JSON.stringify(chunk)}\n\n`));
+          controller.close();
+        },
+      });
+
+    // 1. JSON-stringified options array pauses immediately instead of returning a validation error
+    mockState.activeMessages = [{ id: 'u1', conversationId: 'conv-1', role: 'user', content: 'Plan trip', timestamp: 1 }];
+    const chatSpy = jest.spyOn(ollamaService, 'chat').mockResolvedValueOnce(
+      makeStream({
+        message: {
+          content: '',
+          tool_calls: [
+            {
+              function: {
+                name: 'ask_user',
+                arguments: {
+                  question: 'Which neighborhood?',
+                  options: '["Alfama", "Baixa/Chiado"]',
+                },
+              },
+            },
+          ],
+        },
+        done: true,
+      }),
+    );
+
+    const service = new ChatService();
+    jest.spyOn(service, 'scrollToBottom').mockImplementation(() => {});
+    await service.executeWorkflow(localModel, 'off', () => {});
+
+    expect(chatSpy).toHaveBeenCalledTimes(1);
+    expect(mockState.activeMessages.some((m: any) => m.role === 'tool' && m.name === 'ask_user')).toBe(false);
+
+    // 2. Repeated identical validation errors stop looping after 3 rounds and force a no-tools final answer
+    chatSpy.mockReset();
+    mockState.activeMessages = [{ id: 'u2', conversationId: 'conv-1', role: 'user', content: 'Plan trip again', timestamp: 2 }];
+    const invalidAskCall = {
+      message: {
+        content: '',
+        tool_calls: [
+          {
+            function: {
+              name: 'ask_user',
+              arguments: { question: 'Which neighborhood?', options: 'not an array' },
+            },
+          },
+        ],
+      },
+      done: true,
+    };
+    chatSpy
+      .mockResolvedValueOnce(makeStream(invalidAskCall))
+      .mockResolvedValueOnce(makeStream(invalidAskCall))
+      .mockResolvedValueOnce(makeStream(invalidAskCall))
+      .mockResolvedValueOnce(makeStream({ message: { content: 'Which neighborhood would you prefer?' }, done: true }));
+
+    await service.executeWorkflow(localModel, 'off', () => {});
+
+    expect(chatSpy).toHaveBeenCalledTimes(4);
+    expect(chatSpy.mock.calls[2][3]).toBeDefined();
+    expect(chatSpy.mock.calls[3][3]).toBeUndefined();
+    const lastAssistant = [...mockState.activeMessages].reverse().find((m: any) => m.role === 'assistant');
+    expect(lastAssistant?.content).toBe('Which neighborhood would you prefer?');
+  });
 });
 
 describe('ChatService auto-scroll integration', () => {
@@ -1460,21 +1530,6 @@ describe('ChatService auto-scroll integration', () => {
     await service.editAndRegenerate('u1', 'New', model, 'off', () => {});
     expect(fakeController.enableAutoScroll).toHaveBeenCalledTimes(3);
 
-    // Continue workflow
-    mockState.activeMessages = [
-      {
-        id: 'a1',
-        conversationId: 'conv-1',
-        role: 'assistant',
-        content: '',
-        timestamp: 2,
-        workflowId: 'wf-1',
-        toolBudgetPaused: { reason: 'Paused', rounds: 12, toolCalls: 20 },
-      },
-    ];
-    await service.continueWorkflow('a1', model, 'off', () => {});
-    expect(fakeController.enableAutoScroll).toHaveBeenCalledTimes(4);
-
     // Submit ask_user answer
     mockState.activeMessages = [
       {
@@ -1488,7 +1543,7 @@ describe('ChatService auto-scroll integration', () => {
       },
     ];
     await service.submitUserAnswer('A', model, 'off', () => {}, 'a-ask');
-    expect(fakeController.enableAutoScroll).toHaveBeenCalledTimes(5);
+    expect(fakeController.enableAutoScroll).toHaveBeenCalledTimes(4);
 
     // Resolve tool approval (denied)
     mockState.activeMessages = [
@@ -1503,7 +1558,7 @@ describe('ChatService auto-scroll integration', () => {
       },
     ];
     await service.resolveToolApproval('a-exec', 0, false, model, 'off', () => {});
-    expect(fakeController.enableAutoScroll).toHaveBeenCalledTimes(6);
+    expect(fakeController.enableAutoScroll).toHaveBeenCalledTimes(5);
 
     service.setScrollController(null, fakeController);
   });

@@ -140,7 +140,7 @@ Database and workflow notes:
 - Temporary chats bypass normal database persistence; images and staged files are cleaned up on exit/reset/retry.
 - `localmind-app.tsx` builds a `workflowId -> Message[]` map once per render, sets grouped assistant `content` to final answer-only text (`getWorkflowAnswerText()`), and passes `workflowMessages` and `isWorkflowLive` to `localmind-message`. Copy and TTS read only the final answer text.
 - `localmind-tool-indicator` and `localmind-request-spinner` have been removed; `localmind-agent-status` and `localmind-work-summary` replace them.
-- `chat.service.ts` enforces safety budgets: `MAX_AGENT_ROUNDS_PER_TURN = 12`, `MAX_TOOL_CALLS_PER_TURN = 20` (pauses with `message.toolBudgetPaused` and a **Continue** button), `PER_TOOL_CALL_LIMITS = { reverse_image_search: 2, fetch_web_page: 5 }`, max `3` length continuations, and max `1` empty/progress-only retry.
+- `chat.service.ts` runs tool workflows without per-turn round or tool-call limits (users can manually stop long-running turns), and allows up to `3` length continuations and `2` empty/progress-only retries.
 
 ### Stencil and TypeScript conventions
 

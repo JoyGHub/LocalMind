@@ -54,6 +54,7 @@ export class LocalMindMap {
           </div>
           <div class="place-meta">
             {place.category && <span class="place-category">{place.category}</span>}
+            {place.note && <div class="place-note">{place.note}</div>}
             {place.address && <div class="place-address">{place.address}</div>}
             {place.opening_hours && <div class="place-hours">Hours: {place.opening_hours}</div>}
           </div>
@@ -64,10 +65,21 @@ export class LocalMindMap {
 
   render() {
     const hasPlaces = this.mapData.places.length > 0;
+    const hasHeader = Boolean(this.mapData.title || this.mapData.subtitle);
+    const placeCountLabel = `${this.mapData.places.length} ${this.mapData.places.length === 1 ? 'place' : 'places'}`;
 
     return (
-      <section class={{ 'map-widget': true, 'has-places': hasPlaces }} aria-label="Map and places">
+      <section class={{ 'map-widget': true, 'has-places': hasPlaces }} aria-label={this.mapData.title || 'Map and places'}>
         <link rel="stylesheet" href="/assets/maplibre-gl.css" />
+        {hasHeader && (
+          <header class="map-header">
+            <div class="map-header-text">
+              {this.mapData.title && <div class="map-title">{this.mapData.title}</div>}
+              {this.mapData.subtitle && <div class="map-subtitle">{this.mapData.subtitle}</div>}
+            </div>
+            {hasPlaces && <span class="map-count-badge">{placeCountLabel}</span>}
+          </header>
+        )}
         <div class="map-container" aria-label="Interactive map"></div>
         {hasPlaces && <div class="places-list">{this.mapData.places.map((place, index) => this.renderPlace(place, index))}</div>}
       </section>

@@ -64,9 +64,12 @@ export interface MapPlace extends MapCoordinates {
   photos?: unknown[];
   tags?: Record<string, unknown>;
   source?: string;
+  note?: string;
 }
 
 export interface MapWidgetData {
+  title?: string;
+  subtitle?: string;
   center: [number, number];
   userLocation: MapCoordinates | null;
   places: MapPlace[];
@@ -209,7 +212,7 @@ export function calculateDistanceMeters(origin: MapCoordinates, destination: Map
 }
 
 export function formatDistance(origin: MapCoordinates | null, destination: MapCoordinates): string {
-  if (!origin) return 'Distance unavailable';
+  if (!origin) return '';
   const distance = calculateDistanceMeters(origin, destination);
   return distance < 1000 ? `${Math.round(distance)} m` : `${(distance / 1000).toFixed(1)} km`;
 }

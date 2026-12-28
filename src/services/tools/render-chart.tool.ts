@@ -110,6 +110,85 @@ function normalizeChartType(raw: unknown): ChartType | null {
   return null;
 }
 
+function inferChartTypeFromArgs(args: Record<string, unknown>): ChartType | null {
+  const rawSlices = asArray(args?.slices);
+  if (rawSlices && rawSlices.length > 0) return 'donut';
+
+  const hm = asRecord(args?.heatmap);
+  if (hm && (asArray(hm.x_labels) || asArray(hm.xLabels)) && (asArray(hm.values) || asArray(hm.matrix) || asArray(hm.data))) {
+    return 'heatmap';
+  }
+
+  const rawWaterfall = asArray(args?.waterfall_items);
+  if (rawWaterfall && rawWaterfall.length > 0) return 'waterfall';
+
+  const rawBoxplot = asArray(args?.boxplot_groups) ?? asArray(args?.groups);
+  if (rawBoxplot && rawBoxplot.length > 0) return 'boxplot';
+
+  const rawScatter = asArray(args?.scatter_series);
+  const rawPoints = asArray(args?.points);
+  if ((rawScatter && rawScatter.length > 0) || (rawPoints && rawPoints.length > 0)) {
+    const samplePoints = rawPoints ?? asArray(asRecord(rawScatter?.[0])?.points) ?? [];
+    const hasBubbleSize = samplePoints.some(pt => toFiniteNumber(asRecord(pt)?.size) !== null);
+    return hasBubbleSize ? 'bubble' : 'scatter';
+  }
+
+  const rawHistogram = asArray(args?.histogram_series);
+  if (rawHistogram && rawHistogram.length > 0) return 'histogram';
+
+  const dataObj = asRecord(args?.data);
+  const dataArr = asArray(args?.data);
+  const rawCategories =
+    asArray(args?.categories) ??
+    asArray(args?.labels) ??
+    asArray(dataObj?.categories) ??
+    asArray(dataObj?.labels);
+  const rawSeries =
+    asArray(args?.series) ??
+    asArray(args?.datasets) ??
+    asArray(dataObj?.series) ??
+    asArray(dataObj?.datasets);
+  const rawValues = asArray(args?.values) ?? asArray(dataObj?.values);
+  const rawRows =
+    asArray(args?.rows) ??
+    (dataArr && dataArr.some(item => item && typeof item === 'object' && !Array.isArray(item))
+      ? dataArr
+      : undefined);
+
+  if (rawValues && rawValues.length > 0 && (!rawCategories || rawCategories.length === 0)) {
+    return 'histogram';
+  }
+  if (
+    (rawSeries && rawSeries.length > 0) ||
+    (rawRows && rawRows.length > 0) ||
+    (rawCategories && rawValues && rawValues.length > 0)
+  ) {
+    return 'bar';
+  }
+
+  return null;
+}
+
+const CURRENCY_PATTERNS: Array<{ re: RegExp; symbol: string }> = [
+  { re: /€|\bEUR\b/i, symbol: '€' },
+  { re: /£|\bGBP\b/i, symbol: '£' },
+  { re: /¥|\bJPY\b/i, symbol: '¥' },
+  { re: /₹|\bINR\b/i, symbol: '₹' },
+  { re: /₩|\bKRW\b/i, symbol: '₩' },
+  { re: /\bCHF\b/i, symbol: 'CHF ' },
+  { re: /\$|\bUSD\b/i, symbol: '$' },
+];
+
+function inferCurrencySymbol(candidates: Array<string | undefined>): string | undefined {
+  for (const text of candidates) {
+    if (!text) continue;
+    for (const { re, symbol } of CURRENCY_PATTERNS) {
+      if (re.test(text)) return symbol;
+    }
+  }
+  return undefined;
+}
+
 function normalizeReferenceLines(raw: unknown): ChartReferenceLine[] | undefined {
   const arr = asArray(raw);
   if (!arr) return undefined;
@@ -580,16 +659,21 @@ export const renderChartTool: ToolDefinition = {
 
     const rawTypeCandidate = args?.chart_type ?? args?.chartType ?? args?.type;
     const rawType = typeof rawTypeCandidate === 'string' ? rawTypeCandidate.trim().toLowerCase() : '';
+    let chartType: ChartType | null;
     if (!rawType) {
-      return {
-        error: `Missing required parameter "chart_type". Choose one of: ${Array.from(VALID_CHART_TYPES).join(', ')}.`,
-      };
-    }
-    const chartType = normalizeChartType(rawType);
-    if (!chartType) {
-      return {
-        error: `Unsupported chart_type "${String(rawTypeCandidate)}". Choose one of: ${Array.from(VALID_CHART_TYPES).join(', ')}.`,
-      };
+      chartType = inferChartTypeFromArgs(args);
+      if (!chartType) {
+        return {
+          error: `Missing required parameter "chart_type". Choose one of: ${Array.from(VALID_CHART_TYPES).join(', ')}.`,
+        };
+      }
+    } else {
+      chartType = normalizeChartType(rawType);
+      if (!chartType) {
+        return {
+          error: `Unsupported chart_type "${String(rawTypeCandidate)}". Choose one of: ${Array.from(VALID_CHART_TYPES).join(', ')}.`,
+        };
+      }
     }
 
     const subtitle = typeof args?.subtitle === 'string' && args.subtitle.trim() ? args.subtitle.trim() : undefined;
@@ -598,12 +682,15 @@ export const renderChartTool: ToolDefinition = {
     const y2Label = typeof args?.y2_label === 'string' && args.y2_label.trim() ? args.y2_label.trim() : undefined;
     const valueFormat = normalizeValueFormat(args?.value_format);
     const y2ValueFormat = normalizeValueFormat(args?.y2_value_format);
-    const currencySymbol =
+    const unit = typeof args?.unit === 'string' && args.unit.trim() ? args.unit.trim() : undefined;
+    const y2Unit = typeof args?.y2_unit === 'string' && args.y2_unit.trim() ? args.y2_unit.trim() : undefined;
+    const explicitCurrencySymbol =
       typeof args?.currency_symbol === 'string' && args.currency_symbol.trim()
         ? args.currency_symbol.trim().slice(0, 5)
         : undefined;
-    const unit = typeof args?.unit === 'string' && args.unit.trim() ? args.unit.trim() : undefined;
-    const y2Unit = typeof args?.y2_unit === 'string' && args.y2_unit.trim() ? args.y2_unit.trim() : undefined;
+    const currencySymbol =
+      explicitCurrencySymbol ??
+      (valueFormat === 'currency' ? inferCurrencySymbol([unit, yLabel, title, subtitle]) : undefined);
     const stacked = args?.stacked === true || rawType === 'stacked_bar' || rawType === 'stacked_area';
     const smooth = args?.smooth === true;
     const showValues = typeof args?.show_values === 'boolean' ? args.show_values : undefined;

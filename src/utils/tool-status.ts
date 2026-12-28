@@ -307,6 +307,8 @@ export function getToolStatus(
       return withDetail('geo-alt', isPresent ? 'Finding places matching ' : 'Found places matching ', getText(args, 'query'), 'your search', tense);
     case 'search_nearby_places':
       return withDetail('geo-alt', isPresent ? 'Finding nearby ' : 'Found nearby ', getText(args, 'category'), 'places', tense);
+    case 'render_map':
+      return withDetail('map', isPresent ? 'Creating map ' : 'Created map ', getText(args, 'title'), 'map', tense);
     case 'get_weather':
       return withDetail('cloud-sun', isPresent ? 'Getting weather for ' : 'Got weather for ', getText(args, 'location'), 'your location', tense);
     case 'get_country_info':
@@ -409,6 +411,27 @@ export function getToolStatus(
       );
     case 'install_code_module':
       return withDetail('box-seam', isPresent ? 'Installing ' : 'Installed ', getText(args, 'package'), 'package', tense);
+    case 'expand_tools': {
+      const collectList = (raw: unknown): string[] => {
+        if (Array.isArray(raw)) {
+          return raw.filter((item): item is string => typeof item === 'string' && item.trim().length > 0).map(item => item.trim());
+        }
+        if (typeof raw === 'string' && raw.trim()) {
+          return raw.split(',').map(item => item.trim()).filter(Boolean);
+        }
+        return [];
+      };
+      const payload = !isPresent ? parseResultPayload(context?.resultMessage) : null;
+      const resultExpanded = collectList(payload?.expanded);
+      const requested = [...collectList(args?.tools), ...collectList(args?.categories)];
+      const names = resultExpanded.length > 0 ? resultExpanded : requested;
+      if (names.length > 0) {
+        const preview = names.length <= 2 ? names.join(', ') : `${names.slice(0, 2).join(', ')} (+${names.length - 2} more)`;
+        const noun = names.length === 1 ? 'tool' : 'tools';
+        return withDetail('layers', isPresent ? `Loading ${noun} ` : `Loaded ${noun} `, preview, 'additional tools', tense);
+      }
+      return buildStatus('layers', [{ text: isPresent ? 'Loading additional tools' : 'Loaded additional tools' }], tense);
+    }
     case 'ask_user':
       return withDetail('question-circle', isPresent ? 'Asking ' : 'Asked ', getText(args, 'question'), 'a clarifying question', tense);
     default: {

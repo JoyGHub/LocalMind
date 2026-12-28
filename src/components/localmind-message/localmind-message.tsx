@@ -1,6 +1,7 @@
 import { Component, Element, Event, EventEmitter, h, Listen, Prop, State, Watch } from '@stencil/core';
 import { CodeExecutionSandboxMode, Message, MessageAttachment, MessagePart } from '../../types/interfaces';
 import { MarkdownService } from '../../services/markdown.service';
+import { validateAskUserArgs } from '../../utils/ask-user';
 import { collectConversationFiles } from '../../utils/conversation-files';
 import { collectConversationImages, toImageDataUri } from '../../utils/conversation-images';
 import { evaluateToolApprovalRequirement, hasUntrustedContext } from '../../utils/tool-approval';
@@ -32,7 +33,6 @@ export class LocalMindMessage {
   @Prop() projectSourcesCount: number = 0;
   @Prop() codeExecutionSandboxMode: CodeExecutionSandboxMode = 'wasm';
 
-  @Event({ bubbles: true, composed: true }) continueWorkflowRequested!: EventEmitter<{ assistantMessageId: string }>;
   @Event({ bubbles: true, composed: true }) messageContentRevealed!: EventEmitter<{ messageId: string }>;
 
   @State() isHovered = false;
@@ -412,12 +412,13 @@ export class LocalMindMessage {
   renderInteractiveCall(item: InteractiveCallItem, index: number) {
     const { call, assistantMessage, callIndex, pendingApproval, reason } = item;
     if (call.function.name === 'ask_user') {
+      const normalized = validateAskUserArgs(call.function.arguments);
       return (
         <localmind-question-card
           key={`interactive-${assistantMessage.id}-${callIndex}-${index}`}
-          question={String(call.function.arguments.question || '')}
-          options={Array.isArray(call.function.arguments.options) ? call.function.arguments.options : []}
-          allowCustom={call.function.arguments.allow_custom !== false}
+          question={normalized.question ?? String(call.function.arguments.question || '')}
+          options={normalized.options ?? (Array.isArray(call.function.arguments.options) ? call.function.arguments.options : [])}
+          allowCustom={normalized.allow_custom ?? call.function.arguments.allow_custom !== false}
           assistantMessage={assistantMessage}
           callIndex={callIndex}
           history={this.history}
@@ -733,23 +734,6 @@ export class LocalMindMessage {
             }}
           >
             {renderedAnswerParts.map((part, index) => this.renderAnswerPart(part, index))}
-          </div>
-        )}
-
-        {this.message.toolBudgetPaused && !this.isWritingAnswer && !this.isAnswerGated && (
-          <div class="tool-budget-banner" role="status">
-            <div class="tool-budget-info">
-              <sl-icon name="shield-exclamation" aria-hidden="true"></sl-icon>
-              <span>{this.message.toolBudgetPaused.reason}</span>
-            </div>
-            <sl-button
-              size="small"
-              variant="primary"
-              onClick={() => this.continueWorkflowRequested.emit({ assistantMessageId: this.message.id })}
-            >
-              <sl-icon slot="prefix" name="play-fill"></sl-icon>
-              Continue
-            </sl-button>
           </div>
         )}
 

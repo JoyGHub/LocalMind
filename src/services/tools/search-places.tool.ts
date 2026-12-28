@@ -18,7 +18,10 @@ const requestMapTool = async (
 
 export const searchNearbyPlacesTool: ToolDefinition = {
   name: 'search_nearby_places',
-  description: 'Find nearby places within a radius, return structured results, and display them on an interactive map. For "near me", use the user\'s current coordinates.',
+  description:
+    'Find nearby OpenStreetMap places within a radius and return structured place data (names, coordinates, addresses, categories, distances). ' +
+    'This tool returns data only and does not display a map; call render_map afterward if you want to show selected places on an interactive map card. ' +
+    'For "near me", use the user\'s current coordinates.',
   parameters: {
     type: 'object',
     properties: {
@@ -46,7 +49,11 @@ export const searchNearbyPlacesTool: ToolDefinition = {
 
 export const searchPlaceByQueryTool: ToolDefinition = {
   name: 'search_place_by_query',
-  description: 'Find places matching a name or address, return structured results, and show them on a map. When coordinates are supplied, only return results within the radius of those coordinates (defaults to 20 km). For "near me", use the user\'s current coordinates; for a named location, use that location\'s coordinates instead.',
+  description:
+    'Search places matching a name or address and return structured place data (names, coordinates, addresses, categories). ' +
+    'This tool returns data only and does not display a map; call render_map afterward if you want to show curated places on an interactive map card. ' +
+    'When coordinates are supplied, only return results within the radius of those coordinates (defaults to 20 km). ' +
+    'For "near me", use the user\'s current coordinates; for a named city or neighborhood, pass that location\'s coordinates when known to avoid distant false matches.',
   parameters: {
     type: 'object',
     properties: {

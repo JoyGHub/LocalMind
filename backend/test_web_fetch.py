@@ -300,6 +300,67 @@ class WebFetchSecurityAndFetchingTests(unittest.TestCase):
     self.assertEqual(super_connect.call_args.args[0], "93.184.216.34")
     self.assertEqual(super_connect.call_args.args[1], 443)
 
+  def test_sends_browser_headers_and_returns_actionable_403_and_429_errors(self):
+    resp_403 = _make_stream_response("https://blocked.example.com/page", status_code=403)
+    mock_client = MagicMock()
+    mock_client.__enter__ = MagicMock(return_value=mock_client)
+    mock_client.__exit__ = MagicMock(return_value=False)
+    mock_client.stream.return_value = resp_403
+
+    with patch("backend.web_fetch.socket.getaddrinfo", side_effect=_public_addrinfo), \
+         patch("backend.web_fetch.httpx.Client", return_value=mock_client):
+      result_403 = web_fetch.fetch_web_page("https://blocked.example.com/page")
+
+    self.assertFalse(result_403["success"])
+    self.assertEqual(result_403["status_code"], 403)
+    self.assertIn("HTTP error 403 while fetching page.", result_403["error"])
+    self.assertIn("do not retry", result_403["error"].lower())
+    sent_headers = mock_client.stream.call_args.kwargs["headers"]
+    self.assertIn("Mozilla/5.0", sent_headers["User-Agent"])
+    self.assertEqual(sent_headers["Upgrade-Insecure-Requests"], "1")
+
+    resp_429 = _make_stream_response(
+      "https://ratelimited.example.com/page",
+      status_code=429,
+      headers={"content-type": "text/html", "retry-after": "60"},
+    )
+    mock_client.stream.return_value = resp_429
+    with patch("backend.web_fetch.socket.getaddrinfo", side_effect=_public_addrinfo), \
+         patch("backend.web_fetch.httpx.Client", return_value=mock_client), \
+         patch("backend.web_fetch.time.sleep") as sleep_mock:
+      result_429 = web_fetch.fetch_web_page("https://ratelimited.example.com/page")
+
+    self.assertFalse(result_429["success"])
+    self.assertEqual(result_429["status_code"], 429)
+    self.assertIn("Retry-After: 60", result_429["error"])
+    self.assertIn("do not retry", result_429["error"].lower())
+    sleep_mock.assert_not_called()
+
+  def test_retries_once_when_429_has_short_retry_after(self):
+    resp_429 = _make_stream_response(
+      "https://example.com/busy",
+      status_code=429,
+      headers={"content-type": "text/html", "retry-after": "1"},
+    )
+    resp_ok = _make_stream_response(
+      "https://example.com/busy",
+      status_code=200,
+      chunks=[b"<html><body><p>Recovered after retry</p></body></html>"],
+    )
+    mock_client = MagicMock()
+    mock_client.__enter__ = MagicMock(return_value=mock_client)
+    mock_client.__exit__ = MagicMock(return_value=False)
+    mock_client.stream.side_effect = [resp_429, resp_ok]
+
+    with patch("backend.web_fetch.socket.getaddrinfo", side_effect=_public_addrinfo), \
+         patch("backend.web_fetch.httpx.Client", return_value=mock_client), \
+         patch("backend.web_fetch.time.sleep") as sleep_mock:
+      result = web_fetch.fetch_web_page("https://example.com/busy")
+
+    self.assertTrue(result["success"])
+    self.assertIn("Recovered after retry", result["content"])
+    sleep_mock.assert_called_once_with(1.0)
+
 
 class WebFetchRouteTests(unittest.TestCase):
   def setUp(self):

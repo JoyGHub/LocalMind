@@ -25,7 +25,6 @@
 
 | Event                        | Description | Type                                                                                            |
 | ---------------------------- | ----------- | ----------------------------------------------------------------------------------------------- |
-| `continueWorkflowRequested`  |             | `CustomEvent<{ assistantMessageId: string; }>`                                                  |
 | `editUserMessageEvent`       |             | `CustomEvent<{ messageId: string; content: string; }>`                                          |
 | `fullscreenDiagramRequested` |             | `CustomEvent<{ svg: string; title: string; fileName?: string; }>`                               |
 | `fullscreenImageRequested`   |             | `CustomEvent<{ src: string; alt: string; fileName?: string; originalDownloadLabel?: string; }>` |
@@ -77,6 +76,7 @@ graph TD;
   localmind-code-execution --> localmind-code-download
   localmind-message-actions --> localmind-message-stats
   localmind-work-summary --> localmind-file-inspection
+  localmind-work-summary --> localmind-system-info
   localmind-work-summary --> localmind-code-execution
   localmind-work-summary --> localmind-package-install-approval
   localmind-work-summary --> localmind-tool-approval-card

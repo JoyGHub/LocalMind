@@ -141,4 +141,26 @@ describe('askUserTool', () => {
       error: 'question must be a non-empty string.',
     });
   });
+
+  it('normalizes JSON-stringified options arrays and returns a clear type error for non-array strings', async () => {
+    const parsedFromString = await askUserTool.execute({
+      question: 'Which Lisbon neighborhood?',
+      options: '["Alfama", "Baixa/Chiado", "Bairro Alto"]',
+      allow_custom: 'false',
+    });
+    expect(parsedFromString).toEqual({
+      question: 'Which Lisbon neighborhood?',
+      options: ['Alfama', 'Baixa/Chiado', 'Bairro Alto'],
+      allow_custom: false,
+    });
+
+    await expect(
+      askUserTool.execute({
+        question: 'Which neighborhood?',
+        options: 'Alfama or Baixa',
+      }),
+    ).resolves.toEqual({
+      error: 'options must be a JSON array of 2 to 4 strings (e.g. ["Option A", "Option B"]), not a string or other type.',
+    });
+  });
 });

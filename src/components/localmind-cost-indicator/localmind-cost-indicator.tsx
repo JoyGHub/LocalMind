@@ -1,6 +1,7 @@
 import { Component, Event, EventEmitter, h, Prop, State } from '@stencil/core';
 import { cloudPricingService, cloudPricingState } from '../../services/cloud-pricing.service';
 import { settingsState } from '../../services/settings.service';
+import { buildDeferredToolsCatalog, getActiveOllamaToolsSchema, getOllamaToolsSchema } from '../../services/tools';
 import type { Message, OllamaModel, ProjectSource } from '../../types/interfaces';
 import {
   calculateConversationCostSummary,
@@ -9,8 +10,8 @@ import {
   isCloudModelName,
 } from '../../utils/cloud-cost';
 import { calculateContextUsage } from '../../utils/context-window';
-
-const BASE_ENABLED_TOOL_COUNT = 19;
+import { hasFileAnalysisTools } from '../../utils/conversation-files';
+import { buildChatSystemPrompt, getExpandedToolNamesFromMessages } from '../../utils/system-prompt';
 
 @Component({
   tag: 'localmind-cost-indicator',
@@ -52,15 +53,6 @@ export class LocalMindCostIndicator {
     this.dropdownEl?.addEventListener('sl-hide', this.boundHandleDropdownHide);
   }
 
-  private getEnabledToolCount(): number {
-    let count = BASE_ENABLED_TOOL_COUNT;
-    if (settingsState.saveMemories) count += 1;
-    if (settingsState.readMemories) count += 2;
-    if (settingsState.imageGenEnabled) count += 1;
-    if (settingsState.upscalerEnabled) count += 1;
-    return count;
-  }
-
   private formatPillUsd(amount?: number): string {
     if (amount === undefined || !Number.isFinite(amount)) return '—';
     const rounded = Math.abs(Math.round(amount * 10) / 10);
@@ -89,6 +81,23 @@ export class LocalMindCostIndicator {
 
     let nextInputEst: { coldUsd: number; cachedUsd: number } | null = null;
     if (activePricing) {
+      const hasTools = Boolean(this.selectedModel?.capabilities?.includes('tools'));
+      const expandedToolNames = hasTools ? getExpandedToolNamesFromMessages(this.messages) : [];
+      const activeToolSchemas = hasTools
+        ? getActiveOllamaToolsSchema({ isCloudModel: activeIsCloud, expandedToolNames })
+        : [];
+      const enabledToolSchemas = hasTools ? getOllamaToolsSchema({ isCloudModel: activeIsCloud }) : [];
+      const deferredToolsCatalog = hasTools ? buildDeferredToolsCatalog({ isCloudModel: activeIsCloud }) : '';
+      const systemPromptText = buildChatSystemPrompt({
+        hasTools,
+        isCloudModel: activeIsCloud,
+        customInstructions: settingsState.instructions,
+        readMemories: settingsState.readMemories,
+        saveMemories: settingsState.saveMemories,
+        blockLocalToolsOnCloud: settingsState.blockLocalToolsOnCloud,
+        defaultUnitSystem: settingsState.defaultUnitSystem,
+        deferredToolsCatalog,
+      });
       const ctx = calculateContextUsage({
         messages: this.messages,
         selectedModel: this.selectedModel,
@@ -97,7 +106,9 @@ export class LocalMindCostIndicator {
         attachedFiles: this.attachedFiles,
         projectSources: this.projectSources,
         customInstructions: settingsState.instructions,
-        enabledToolCount: this.getEnabledToolCount(),
+        systemPromptText,
+        toolSchemas: activeToolSchemas,
+        hasFileTools: hasTools && hasFileAnalysisTools(enabledToolSchemas),
       });
       nextInputEst = estimateNextInputCost(ctx.usedTokens + ctx.draftEstimateTokens, activePricing);
     }

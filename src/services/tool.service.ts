@@ -1,6 +1,7 @@
 import { nanoid } from 'nanoid';
 import { Message, MessageAttachment, ToolCall } from '../types/interfaces';
 import { toolRegistry } from './tools';
+import type { ToolDefinition } from './tools/tool.interface';
 import state, { storeService } from '../store/store';
 import { llmAttachmentService } from './llm-attachment.service';
 import { imageCleanupService } from './image-cleanup.service';
@@ -14,7 +15,13 @@ export class ToolService {
     workflowId?: string,
     signal?: AbortSignal,
     ollamaModelName?: string,
-    options?: { approved?: boolean },
+    options?: {
+      approved?: boolean;
+      isCloudModel?: boolean;
+      enabledTools?: ToolDefinition[];
+      enabledToolNames?: Set<string>;
+      activeToolNames?: Set<string>;
+    },
   ): Promise<MessageAttachment[]> {
     const detectedAttachments: MessageAttachment[] = [];
     const targetConversationId = conversationId ?? null;
@@ -39,6 +46,29 @@ export class ToolService {
           storeService.pushMessageToUI(unknownToolMessage);
         }
         await storeService.commitMessageToDB(unknownToolMessage);
+        continue;
+      }
+
+      if (
+        options?.enabledToolNames &&
+        call.function.name !== 'expand_tools' &&
+        !options.enabledToolNames.has(call.function.name)
+      ) {
+        const disabledToolMessage: Message = {
+          id: nanoid(),
+          conversationId: messageConversationId,
+          role: 'tool',
+          name: call.function.name,
+          content: JSON.stringify({
+            error: `Tool "${call.function.name}" is currently disabled or unavailable for this model.`,
+          }),
+          timestamp: Date.now(),
+          workflowId,
+        };
+        if (isActiveConversation()) {
+          storeService.pushMessageToUI(disabledToolMessage);
+        }
+        await storeService.commitMessageToDB(disabledToolMessage);
         continue;
       }
 
@@ -125,6 +155,9 @@ export class ToolService {
           messageId: callingMessage?.id,
           signal,
           ollamaModelName,
+          isCloudModel: options?.isCloudModel,
+          enabledTools: options?.enabledTools,
+          activeToolNames: options?.activeToolNames,
           onProgress: publishProgress,
           conversationImages,
           activeImageId,
@@ -141,6 +174,14 @@ export class ToolService {
         const message = error instanceof Error ? error.message : String(error);
         await persistToolMessage(JSON.stringify({ error: message, running: false }));
         continue;
+      }
+
+      if (call.function.name === 'expand_tools' && options?.activeToolNames && Array.isArray(toolResult?.expanded)) {
+        for (const name of toolResult.expanded) {
+          if (typeof name === 'string' && name.trim()) {
+            options.activeToolNames.add(name.trim());
+          }
+        }
       }
 
       if (signal?.aborted) {

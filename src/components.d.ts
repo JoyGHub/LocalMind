@@ -1020,7 +1020,6 @@ declare global {
         new (): HTMLLocalmindMathPlotCardElement;
     };
     interface HTMLLocalmindMessageElementEventMap {
-        "continueWorkflowRequested": { assistantMessageId: string };
         "messageContentRevealed": { messageId: string };
         "editUserMessageEvent": { messageId: string; content: string };
         "fullscreenImageRequested": {
@@ -1849,7 +1848,6 @@ declare namespace LocalJSX {
         "isWorkflowLive"?: boolean;
         "isWritingAnswer": boolean;
         "message": Message;
-        "onContinueWorkflowRequested"?: (event: LocalmindMessageCustomEvent<{ assistantMessageId: string }>) => void;
         "onEditUserMessageEvent"?: (event: LocalmindMessageCustomEvent<{ messageId: string; content: string }>) => void;
         "onFullscreenDiagramRequested"?: (event: LocalmindMessageCustomEvent<{ svg: string; title: string; fileName?: string }>) => void;
         "onFullscreenImageRequested"?: (event: LocalmindMessageCustomEvent<{

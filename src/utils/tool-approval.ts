@@ -20,6 +20,7 @@ export const APPROVAL_REQUIRED_TOOLS = new Set([
 ]);
 
 export const TOOL_RISK_TIERS: Record<string, ToolRiskTier> = {
+  expand_tools: 'read_only',
   calculator: 'read_only',
   convert_units: 'read_only',
   convert_timestamp_to_date: 'read_only',
@@ -29,6 +30,7 @@ export const TOOL_RISK_TIERS: Record<string, ToolRiskTier> = {
   plot_math: 'read_only',
   render_widget: 'read_only',
   render_diff: 'read_only',
+  render_map: 'read_only',
   compress_image: 'read_only',
   ask_user: 'read_only',
   get_country_info: 'read_only',

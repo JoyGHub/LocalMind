@@ -9,6 +9,24 @@ jest.mock('../../services/settings.service', () => ({
     readMemories: true,
     imageGenEnabled: false,
     upscalerEnabled: false,
+    codeExecutionEnabled: true,
+    codeExecutionSandboxMode: 'wasm',
+    allowPackageInstall: false,
+    geolocationEnabled: true,
+    interactiveWidgetsEnabled: true,
+    pdfGenerationEnabled: true,
+    serpapiEnabled: false,
+    serpapiApiKey: '',
+    blockLocalToolsOnCloud: false,
+    defaultUnitSystem: 'metric',
+  },
+}));
+jest.mock('../../services/tools/generate-pdf.tool', () => ({
+  generatePdfTool: {
+    name: 'generate_pdf',
+    description: 'mock pdf tool',
+    parameters: { type: 'object', properties: {}, required: [] },
+    execute: jest.fn(),
   },
 }));
 
@@ -48,6 +66,23 @@ describe('localmind-context-indicator', () => {
     expect(popoverText).toContain('Model max: 131k');
   });
 
+  it('displays the reduced lazy-loading baseline (~1.8k) on a fresh chat instead of the old full-schema size', async () => {
+    const page = await newSpecPage({
+      components: [LocalMindContextIndicator],
+      html: '<localmind-context-indicator></localmind-context-indicator>',
+    });
+    page.rootInstance.messages = [];
+    page.rootInstance.selectedModel = sampleModel;
+    page.rootInstance.contextWindow = 32000;
+    await page.waitForChanges();
+
+    const shadow = page.root!.shadowRoot!;
+    const rows = Array.from(shadow.querySelectorAll('.breakdown-section .detail-row'));
+    const systemAndToolsRow = rows.find(row => row.textContent?.includes('System & tools'));
+    expect(systemAndToolsRow).toBeDefined();
+    expect(systemAndToolsRow!.textContent).toMatch(/~1\.\dk|~2(\.0)?k/);
+  });
+
   it('displays exact usage from the last assistant message generationStats', async () => {
     const messages: Message[] = [
       { id: 'u1', role: 'user', content: 'Hello', timestamp: 1 },
@@ -85,6 +120,54 @@ describe('localmind-context-indicator', () => {
     expect(popoverText).toContain('13.4k / 32k tokens');
     expect(popoverText).toContain('Exact (last Ollama turn)');
     expect(page.root!.shadowRoot!.querySelector('.warning-banner')).toBeNull();
+  });
+
+  it('reflects exact Ollama turn tokens and updated baseline after a deferred tool is expanded', async () => {
+    const messages: Message[] = [
+      { id: 'u1', role: 'user', content: 'What is 12 * 34?', timestamp: 1 },
+      {
+        id: 'a1',
+        role: 'assistant',
+        content: '',
+        tool_calls: [{ function: { name: 'expand_tools', arguments: { tools: ['calculator'] } } }],
+        timestamp: 2,
+      },
+      {
+        id: 't1',
+        role: 'tool',
+        name: 'expand_tools',
+        content: JSON.stringify({ expanded: ['calculator'] }),
+        timestamp: 3,
+      },
+      {
+        id: 'a2',
+        role: 'assistant',
+        content: '408',
+        timestamp: 4,
+        generationStats: {
+          model: 'gemma4:26b',
+          inputTokens: 1720,
+          outputTokens: 12,
+          totalTokens: 1732,
+          toolSchemaCount: 3,
+          agentRounds: 2,
+          toolCalls: 2,
+        },
+      },
+    ];
+
+    const page = await newSpecPage({
+      components: [LocalMindContextIndicator],
+      html: '<localmind-context-indicator></localmind-context-indicator>',
+    });
+    page.rootInstance.messages = messages;
+    page.rootInstance.selectedModel = sampleModel;
+    page.rootInstance.contextWindow = 32000;
+    await page.waitForChanges();
+
+    const shadow = page.root!.shadowRoot!;
+    const usageTokens = shadow.querySelector('.usage-tokens')?.textContent?.trim();
+    expect(usageTokens).toContain('1.7k / 32k tokens');
   });
 
   it('shows warning banner at >= 85% and emits compactConversationRequested, newChatRequested, and openModelSettingsRequested', async () => {

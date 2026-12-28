@@ -43,8 +43,10 @@ export interface ContextUsageInput {
   attachedFiles?: File[];
   projectSources?: ProjectSource[];
   customInstructions?: string[];
+  systemPromptText?: string;
   toolSchemas?: unknown[];
   enabledToolCount?: number;
+  hasFileTools?: boolean;
 }
 
 const DEFAULT_CONTEXT_WINDOW = 32768;
@@ -229,12 +231,18 @@ export function estimateBaselineTokens(
   customInstructions?: string[],
   toolSchemas?: unknown[],
   enabledToolCount?: number,
+  systemPromptText?: string,
 ): number {
   let total = 0;
 
-  const instructions = customInstructions ?? [];
-  if (instructions.length > 0) {
-    total += estimateTextTokens(instructions.join('\n'));
+  if (typeof systemPromptText === 'string' && systemPromptText.trim().length > 0) {
+    // Includes system message framing + full built-in system prompt, custom instructions, and deferred tool catalog
+    total += 4 + estimateTextTokens(systemPromptText);
+  } else {
+    const instructions = customInstructions ?? [];
+    if (instructions.length > 0) {
+      total += estimateTextTokens(instructions.join('\n'));
+    }
   }
 
   // Tool schemas are only sent when the active model reports the `tools` capability
@@ -288,12 +296,13 @@ export function calculateContextUsage(input: ContextUsageInput): ContextUsageSum
     input.customInstructions,
     input.toolSchemas,
     input.enabledToolCount,
+    input.systemPromptText,
   );
   const projectSourcesEstimateTokens = estimateProjectSourcesTokens(input.projectSources);
   const hasVision = Boolean(selectedModel?.capabilities?.includes('vision'));
   const hasFileTools = Boolean(
     selectedModel?.capabilities?.includes('tools') &&
-      hasFileAnalysisTools(input.toolSchemas as Array<{ function?: { name?: string } }> | undefined),
+      (input.hasFileTools ?? hasFileAnalysisTools(input.toolSchemas as Array<{ function?: { name?: string } }> | undefined)),
   );
   const draftEstimateTokens = estimateDraftTokens(input.draftText, input.attachedFiles, hasVision, hasFileTools);
 
