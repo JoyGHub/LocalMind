@@ -808,6 +808,7 @@ export class ChatService {
       blockLocalToolsOnCloud: settingsState.blockLocalToolsOnCloud,
       defaultUnitSystem: settingsState.defaultUnitSystem,
       deferredToolsCatalog,
+      printingEnabled: printingActive,
     });
     const instructionMessage: Message | undefined = systemPromptContent
       ? {

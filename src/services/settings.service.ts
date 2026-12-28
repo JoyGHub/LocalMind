@@ -5,6 +5,7 @@ import {
   ImageGenBackendType,
   ImageGenProviderId,
   LocalMindSettings,
+  PrintingSlicerId,
   SendMessageShortcut,
   SerpApiLensType,
   SerpApiSafeSearch,
@@ -111,6 +112,14 @@ const defaultSettings: LocalMindSettings = {
   printingDefaultFilament: 'PLA',
   printingFilamentDensity: 1.24,
   printingThingiverseApiKey: '',
+  printingSlicerId: 'auto',
+  printingSlicerPath: '',
+  printingSlicerFlatpakId: '',
+  printingPrinterBrand: '',
+  printingPrinterModel: '',
+  printingMachineProfile: '',
+  printingFilamentProfile: '',
+  printingProcessProfile: '',
   ollamaCloudApiKey: '',
   blockLocalToolsOnCloud: false,
   showInlineMessageCost: true,
@@ -150,6 +159,8 @@ const webSearchResultCounts = [3, 5, 8, 10];
 const serpApiLensTypes: SerpApiLensType[] = ['all', 'visual_matches', 'exact_matches'];
 const serpApiSafeValues: SerpApiSafeSearch[] = ['active', 'off'];
 const serpApiResultCounts = [5, 8, 10, 15, 20];
+const validPrintingSlicerIds: PrintingSlicerId[] = ['auto', 'orcaslicer', 'bambustudio', 'prusaslicer', 'crealityprint', 'cura', ''];
+const validFlatpakSlicerIds = new Set(['', 'com.orcaslicer.OrcaSlicer', 'com.bambulab.BambuStudio', 'com.prusa3d.PrusaSlicer']);
 
 class SettingsService {
   storageKey!: string;
@@ -390,6 +401,25 @@ class SettingsService {
       typeof settingsState.printingThingiverseApiKey === 'string'
         ? settingsState.printingThingiverseApiKey
         : defaultSettings.printingThingiverseApiKey;
+    settingsState.printingSlicerId = validPrintingSlicerIds.includes(settingsState.printingSlicerId)
+      ? settingsState.printingSlicerId
+      : defaultSettings.printingSlicerId;
+    settingsState.printingSlicerPath =
+      typeof settingsState.printingSlicerPath === 'string'
+        ? settingsState.printingSlicerPath.trim()
+        : defaultSettings.printingSlicerPath;
+    const rawFlatpakId = typeof settingsState.printingSlicerFlatpakId === 'string' ? settingsState.printingSlicerFlatpakId.trim() : '';
+    settingsState.printingSlicerFlatpakId = validFlatpakSlicerIds.has(rawFlatpakId) ? rawFlatpakId : '';
+    settingsState.printingPrinterBrand =
+      typeof settingsState.printingPrinterBrand === 'string' ? settingsState.printingPrinterBrand.trim() : '';
+    settingsState.printingPrinterModel =
+      typeof settingsState.printingPrinterModel === 'string' ? settingsState.printingPrinterModel.trim() : '';
+    settingsState.printingMachineProfile =
+      typeof settingsState.printingMachineProfile === 'string' ? settingsState.printingMachineProfile.trim() : '';
+    settingsState.printingFilamentProfile =
+      typeof settingsState.printingFilamentProfile === 'string' ? settingsState.printingFilamentProfile.trim() : '';
+    settingsState.printingProcessProfile =
+      typeof settingsState.printingProcessProfile === 'string' ? settingsState.printingProcessProfile.trim() : '';
     settingsState.ollamaCloudApiKey =
       typeof settingsState.ollamaCloudApiKey === 'string' ? settingsState.ollamaCloudApiKey : defaultSettings.ollamaCloudApiKey;
     settingsState.blockLocalToolsOnCloud =

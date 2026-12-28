@@ -97,6 +97,7 @@ export class LocalMindCostIndicator {
         blockLocalToolsOnCloud: settingsState.blockLocalToolsOnCloud,
         defaultUnitSystem: settingsState.defaultUnitSystem,
         deferredToolsCatalog,
+        printingEnabled: settingsState.printingEnabled,
       });
       const ctx = calculateContextUsage({
         messages: this.messages,

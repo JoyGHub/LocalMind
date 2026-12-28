@@ -165,6 +165,18 @@ export const TOOL_CATALOG_METADATA: Record<string, ToolCatalogMetadata> = {
     shortDescription: 'Search Printables, Thingiverse, and 3D model sites for printable designs',
     alwaysLoaded: true,
   },
+  slice_3d_model: {
+    category: 'printing',
+    shortDescription: 'Slice a 3D model via local slicer CLI (or approximate estimate) for time and filament',
+  },
+  inspect_3mf: {
+    category: 'printing',
+    shortDescription: 'Inspect embedded slicer settings in a .3mf archive and diagnose print issues',
+  },
+  patch_3mf_settings: {
+    category: 'printing',
+    shortDescription: 'Safely patch allowlisted .3mf slicer settings into a new _fixed.3mf copy',
+  },
 
   // Memory
   search_memories: {

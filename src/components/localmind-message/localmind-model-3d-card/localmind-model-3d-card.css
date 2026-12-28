@@ -174,3 +174,20 @@
 .viewer-overlay.is-error {
   color: var(--lm-status-danger);
 }
+
+.slicer-feedback {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 10px;
+  font-size: 0.78rem;
+  line-height: 1.35;
+}
+
+.slicer-feedback.is-ok {
+  color: var(--lm-status-success-text);
+}
+
+.slicer-feedback.is-error {
+  color: var(--lm-status-danger-text, var(--lm-status-danger));
+}

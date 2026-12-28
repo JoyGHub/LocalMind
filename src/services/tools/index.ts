@@ -45,6 +45,9 @@ import { transcribeMediaTool } from './transcribe-media.tool';
 import { inspect3dModelTool } from './inspect-3d-model.tool';
 import { imageToStlTool } from './image-to-stl.tool';
 import { search3dModelsTool } from './search-3d-models.tool';
+import { slice3dModelTool } from './slice-3d-model.tool';
+import { inspect3mfTool } from './inspect-3mf.tool';
+import { patch3mfSettingsTool } from './patch-3mf-settings.tool';
 
 export const AVAILABLE_TOOLS: ToolDefinition[] = [
   expandToolsTool,
@@ -91,6 +94,9 @@ export const AVAILABLE_TOOLS: ToolDefinition[] = [
   inspect3dModelTool,
   imageToStlTool,
   search3dModelsTool,
+  slice3dModelTool,
+  inspect3mfTool,
+  patch3mfSettingsTool,
   // Planned / suggested tools:
   // searchConversationsTool, // Search past conversations & messages in IndexedDB
   // readLocalFileTool,       // Read files from a user-allowed local directory via backend
@@ -148,7 +154,14 @@ export const isToolEnabled = (tool: ToolDefinition, options?: { isCloudModel?: b
   if (tool.name === 'search_memories' || tool.name === 'get_all_memories') return settingsState.readMemories;
   if (tool.name === 'generate_image') return settingsState.imageGenEnabled;
   if (tool.name === 'upscale_image') return settingsState.upscalerEnabled;
-  if (tool.name === 'inspect_3d_model' || tool.name === 'image_to_stl' || tool.name === 'search_3d_models') {
+  if (
+    tool.name === 'inspect_3d_model' ||
+    tool.name === 'image_to_stl' ||
+    tool.name === 'search_3d_models' ||
+    tool.name === 'slice_3d_model' ||
+    tool.name === 'inspect_3mf' ||
+    tool.name === 'patch_3mf_settings'
+  ) {
     return settingsState.printingEnabled;
   }
   if (tool.name === 'reverse_image_search') {

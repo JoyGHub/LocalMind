@@ -67,11 +67,6 @@ export class LocalMindSettingsVoice {
   private unsubscribeTaskDone?: () => void;
   private suppressNextRevisionRefresh = false;
 
-  private get downloadingModelId(): string | null {
-    const keys = Object.keys(backgroundTasksState.whisperDownloads);
-    return keys.length > 0 ? keys[0] : null;
-  }
-
   private isModelDownloading(modelId: string): boolean {
     return Boolean(backgroundTasksState.whisperDownloads[modelId]);
   }

@@ -1,9 +1,11 @@
 import { Component, Element, h, Prop, State, Watch } from '@stencil/core';
 import type { Model3DAttachment } from '../../../types/interfaces';
+import { settingsState } from '../../../services/settings.service';
 import { getActiveEffectiveTheme } from '../../../services/theme.service';
 import { formatBytes } from '../../../utils/utils';
 
 const BACKEND_BASE_URL = 'http://localhost:5000';
+const OPEN_IN_SLICER_API_URL = `${BACKEND_BASE_URL}/api/printing/open-in-slicer`;
 
 const MODEL_MIME_MAP: Record<string, string> = {
   stl: 'model/stl',
@@ -34,6 +36,11 @@ export class LocalMindModel3DCard {
   @State() errorMessage = '';
   @State() wireframe = false;
   @State() busyDownload = false;
+  @State() busyOpenSlicer = false;
+  @State() slicerFeedback = '';
+  @State() slicerFeedbackOk = false;
+
+  slicerFeedbackTimer?: ReturnType<typeof setTimeout>;
 
   private canvasHostEl?: HTMLDivElement;
   private abortController?: AbortController;
@@ -61,6 +68,10 @@ export class LocalMindModel3DCard {
   disconnectedCallback() {
     this.themeObserver?.disconnect();
     this.themeObserver = undefined;
+    if (this.slicerFeedbackTimer !== undefined) {
+      clearTimeout(this.slicerFeedbackTimer);
+      this.slicerFeedbackTimer = undefined;
+    }
     this.disposeViewer();
   }
 
@@ -192,6 +203,46 @@ export class LocalMindModel3DCard {
         mat.wireframe = this.wireframe;
         mat.needsUpdate = true;
       }
+    }
+  };
+
+  handleOpenInSlicer = async () => {
+    const fileRef = this.model?.storedFileName;
+    if (!fileRef || this.busyOpenSlicer) return;
+    this.busyOpenSlicer = true;
+    this.slicerFeedback = '';
+    if (this.slicerFeedbackTimer !== undefined) {
+      clearTimeout(this.slicerFeedbackTimer);
+      this.slicerFeedbackTimer = undefined;
+    }
+    try {
+      const response = await fetch(OPEN_IN_SLICER_API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          file_ref: fileRef,
+          slicer_id: settingsState.printingSlicerId || undefined,
+          custom_path: settingsState.printingSlicerPath || undefined,
+          flatpak_app_id: settingsState.printingSlicerFlatpakId || undefined,
+        }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok || data?.error) {
+        this.slicerFeedbackOk = false;
+        this.slicerFeedback = data?.error || 'No desktop slicer detected. Configure one in Settings -> 3D Printing.';
+        return;
+      }
+      this.slicerFeedbackOk = true;
+      this.slicerFeedback = `Opened in ${data.slicerName || 'slicer'}.`;
+      this.slicerFeedbackTimer = setTimeout(() => {
+        this.slicerFeedback = '';
+        this.slicerFeedbackTimer = undefined;
+      }, 3500);
+    } catch (error: any) {
+      this.slicerFeedbackOk = false;
+      this.slicerFeedback = error?.message || 'Unable to launch desktop slicer.';
+    } finally {
+      this.busyOpenSlicer = false;
     }
   };
 
@@ -546,6 +597,19 @@ export class LocalMindModel3DCard {
                 </sl-tooltip>,
               ]
             )}
+            {settingsState.printingEnabled && this.model.storedFileName && (
+              <sl-tooltip content="Open in Slicer" placement="top">
+                <button
+                  class="model-action-button"
+                  type="button"
+                  aria-label="Open in Slicer"
+                  disabled={this.busyOpenSlicer}
+                  onClick={this.handleOpenInSlicer}
+                >
+                  <sl-icon name="box-arrow-up-right"></sl-icon>
+                </button>
+              </sl-tooltip>
+            )}
             <sl-tooltip content={`Download ${extLabel}`} placement="top">
               <button
                 class="model-action-button"
@@ -561,6 +625,16 @@ export class LocalMindModel3DCard {
         </div>
 
         {this.renderBadges()}
+
+        {this.slicerFeedback && (
+          <div
+            class={{ 'slicer-feedback': true, 'is-ok': this.slicerFeedbackOk, 'is-error': !this.slicerFeedbackOk }}
+            role={this.slicerFeedbackOk ? 'status' : 'alert'}
+          >
+            <sl-icon name={this.slicerFeedbackOk ? 'check-circle-fill' : 'exclamation-circle'} aria-hidden="true"></sl-icon>
+            <span>{this.slicerFeedback}</span>
+          </div>
+        )}
 
         <div class="viewer-stage">
           <div class="viewer-canvas-host" ref={el => (this.canvasHostEl = el as HTMLDivElement | undefined)}></div>

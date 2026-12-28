@@ -1,6 +1,83 @@
 import { Component, h, Method, State } from '@stencil/core';
+import type { PrintingSlicerId } from '../../../types/interfaces';
 import { secretsService, secretsState } from '../../../services/secrets.service';
 import { settingsService, settingsState } from '../../../services/settings.service';
+
+const SLICERS_API_URL = 'http://localhost:5000/api/printing/slicers';
+const PROFILES_API_URL = 'http://localhost:5000/api/printing/profiles';
+const PROFILES_REFRESH_API_URL = 'http://localhost:5000/api/printing/profiles/refresh';
+
+interface DetectedSlicerEntry {
+  id: string;
+  displayName: string;
+  available: boolean;
+  executablePath: string | null;
+  version: string | null;
+  source: string;
+  supportsCliSlice: boolean;
+  supportsProfileIndex: boolean;
+  error?: string;
+  installHint?: string;
+}
+
+interface ProfileMachineEntry {
+  name: string;
+  nozzle: string;
+  path: string;
+  source: string;
+}
+
+interface ProfileModelEntry {
+  nozzles: string[];
+  buildVolumeMm: { x: number; y: number; z: number } | null;
+  machines: ProfileMachineEntry[];
+}
+
+interface ProfileFilamentEntry {
+  name: string;
+  material: string;
+  density: number;
+  compatiblePrinters: string[];
+  path: string;
+  source: string;
+}
+
+interface ProfileProcessEntry {
+  name: string;
+  layerHeight: number;
+  compatiblePrinters: string[];
+  path: string;
+  source: string;
+}
+
+interface SlicerProfileIndexResponse {
+  available: boolean;
+  supportsProfileIndex: boolean;
+  slicerId?: string | null;
+  slicerName?: string | null;
+  cacheSource?: string;
+  brands: Record<string, { models: Record<string, ProfileModelEntry> }>;
+  filaments: ProfileFilamentEntry[];
+  processes: ProfileProcessEntry[];
+  counts?: { brands: number; machines: number; filaments: number; processes: number };
+  error?: string;
+}
+
+const SLICER_OPTIONS: ReadonlyArray<{ id: PrintingSlicerId; label: string }> = [
+  { id: 'auto', label: 'Auto-detect (Recommended)' },
+  { id: 'orcaslicer', label: 'OrcaSlicer' },
+  { id: 'bambustudio', label: 'Bambu Studio' },
+  { id: 'prusaslicer', label: 'PrusaSlicer' },
+  { id: 'crealityprint', label: 'Creality Print (GUI handoff only)' },
+  { id: 'cura', label: 'UltiMaker Cura (GUI handoff only)' },
+];
+
+const FLATPAK_OPTIONS: ReadonlyArray<{ id: string; label: string }> = [
+  { id: '', label: 'None / Auto' },
+  { id: 'com.orcaslicer.OrcaSlicer', label: 'OrcaSlicer (com.orcaslicer.OrcaSlicer)' },
+  { id: 'com.bambulab.BambuStudio', label: 'Bambu Studio (com.bambulab.BambuStudio)' },
+  { id: 'com.prusa3d.PrusaSlicer', label: 'PrusaSlicer (com.prusa3d.PrusaSlicer)' },
+];
 
 interface FilamentPreset {
   id: string;
@@ -51,18 +128,43 @@ export class LocalMindSettingsPrinting {
   @State() savingThingiverseKey = false;
   @State() thingiverseFeedback = '';
   @State() thingiverseFeedbackOk = false;
+  @State() slicerId: PrintingSlicerId = settingsState.printingSlicerId || 'auto';
+  @State() slicerPath: string = settingsState.printingSlicerPath || '';
+  @State() slicerFlatpakId: string = settingsState.printingSlicerFlatpakId || '';
+  @State() printerBrand: string = settingsState.printingPrinterBrand || '';
+  @State() printerModel: string = settingsState.printingPrinterModel || '';
+  @State() machineProfile: string = settingsState.printingMachineProfile || '';
+  @State() filamentProfile: string = settingsState.printingFilamentProfile || '';
+  @State() processProfile: string = settingsState.printingProcessProfile || '';
+  @State() detectedSlicers: DetectedSlicerEntry[] = [];
+  @State() activeSlicerId: string | null = null;
+  @State() slicerScanLoading = false;
+  @State() slicerFeedback = '';
+  @State() slicerFeedbackOk = false;
+  @State() profileIndex: SlicerProfileIndexResponse | null = null;
+  @State() profilesLoading = false;
 
-  private activeVerifyRequestId = 0;
-  private isDisconnected = false;
+  activeVerifyRequestId = 0;
+  activeSlicerRequestId = 0;
+  activeProfilesRequestId = 0;
+  isDisconnected = false;
 
-  private enabledSwitchEl?: HTMLElement & { checked?: boolean };
-  private volXInputEl?: HTMLElement & { value?: string };
-  private volYInputEl?: HTMLElement & { value?: string };
-  private volZInputEl?: HTMLElement & { value?: string };
-  private nozzleSelectEl?: HTMLElement & { value?: string };
-  private filamentSelectEl?: HTMLElement & { value?: string };
-  private densityInputEl?: HTMLElement & { value?: string };
-  private apiKeyInputEl?: HTMLElement & { value?: string };
+  enabledSwitchEl?: HTMLElement & { checked?: boolean };
+  volXInputEl?: HTMLElement & { value?: string };
+  volYInputEl?: HTMLElement & { value?: string };
+  volZInputEl?: HTMLElement & { value?: string };
+  nozzleSelectEl?: HTMLElement & { value?: string };
+  filamentSelectEl?: HTMLElement & { value?: string };
+  densityInputEl?: HTMLElement & { value?: string };
+  apiKeyInputEl?: HTMLElement & { value?: string };
+  slicerSelectEl?: HTMLElement & { value?: string };
+  slicerPathInputEl?: HTMLElement & { value?: string };
+  flatpakSelectEl?: HTMLElement & { value?: string };
+  brandSelectEl?: HTMLElement & { value?: string };
+  modelSelectEl?: HTMLElement & { value?: string };
+  profileNozzleSelectEl?: HTMLElement & { value?: string };
+  profileFilamentSelectEl?: HTMLElement & { value?: string };
+  profileProcessSelectEl?: HTMLElement & { value?: string };
 
   private clampDim(raw: string, fallback: number): number {
     const parsed = Number(raw);
@@ -138,15 +240,115 @@ export class LocalMindSettingsPrinting {
     settingsService.updateSetting('printingThingiverseApiKey', value);
   };
 
+  boundHandleSlicerSelectChange: EventListener = event => {
+    const val = ((event.target as HTMLSelectElement).value || 'auto') as PrintingSlicerId;
+    this.slicerId = val;
+    settingsService.updateSetting('printingSlicerId', val);
+    void this.scanSlicersAndProfiles(false);
+  };
+
+  boundHandleSlicerPathInput: EventListener = event => {
+    const val = (event.target as HTMLInputElement).value ?? '';
+    this.slicerPath = val;
+    this.slicerFeedback = '';
+    settingsService.updateSetting('printingSlicerPath', val.trim());
+  };
+
+  boundHandleFlatpakChange: EventListener = event => {
+    const val = (event.target as HTMLSelectElement).value ?? '';
+    this.slicerFlatpakId = val;
+    settingsService.updateSetting('printingSlicerFlatpakId', val);
+    void this.scanSlicersAndProfiles(false);
+  };
+
+  boundHandleBrandChange: EventListener = event => {
+    const brand = (event.target as HTMLSelectElement).value ?? '';
+    this.printerBrand = brand;
+    this.printerModel = '';
+    this.machineProfile = '';
+    settingsService.updateSetting('printingPrinterBrand', brand);
+    settingsService.updateSetting('printingPrinterModel', '');
+    settingsService.updateSetting('printingMachineProfile', '');
+  };
+
+  boundHandleModelChange: EventListener = event => {
+    const model = (event.target as HTMLSelectElement).value ?? '';
+    this.printerModel = model;
+    settingsService.updateSetting('printingPrinterModel', model);
+    const modelData = this.profileIndex?.brands?.[this.printerBrand]?.models?.[model];
+    if (modelData?.buildVolumeMm) {
+      this.buildVolumeX = modelData.buildVolumeMm.x;
+      this.buildVolumeY = modelData.buildVolumeMm.y;
+      this.buildVolumeZ = modelData.buildVolumeMm.z;
+      if (this.volXInputEl) this.volXInputEl.value = String(this.buildVolumeX);
+      if (this.volYInputEl) this.volYInputEl.value = String(this.buildVolumeY);
+      if (this.volZInputEl) this.volZInputEl.value = String(this.buildVolumeZ);
+      settingsService.updateSetting('printingBuildVolumeX', this.buildVolumeX);
+      settingsService.updateSetting('printingBuildVolumeY', this.buildVolumeY);
+      settingsService.updateSetting('printingBuildVolumeZ', this.buildVolumeZ);
+    }
+    const matchingMachine = modelData?.machines?.find(m => Number(m.nozzle) === this.nozzleDiameterMm) ?? modelData?.machines?.[0];
+    this.machineProfile = matchingMachine?.name || '';
+    settingsService.updateSetting('printingMachineProfile', this.machineProfile);
+    if (matchingMachine) {
+      const nozzleNum = Number(matchingMachine.nozzle);
+      if (Number.isFinite(nozzleNum) && nozzleNum >= 0.1 && nozzleNum <= 2.0) {
+        this.nozzleDiameterMm = nozzleNum;
+        if (this.nozzleSelectEl) this.nozzleSelectEl.value = String(nozzleNum);
+        settingsService.updateSetting('printingNozzleDiameterMm', nozzleNum);
+      }
+    }
+  };
+
+  boundHandleProfileNozzleChange: EventListener = event => {
+    const val = (event.target as HTMLSelectElement).value ?? '';
+    const num = Number(val);
+    if (Number.isFinite(num) && num >= 0.1 && num <= 2.0) {
+      this.nozzleDiameterMm = num;
+      if (this.nozzleSelectEl) this.nozzleSelectEl.value = String(num);
+      settingsService.updateSetting('printingNozzleDiameterMm', num);
+    }
+    const modelData = this.profileIndex?.brands?.[this.printerBrand]?.models?.[this.printerModel];
+    const match = modelData?.machines?.find(m => m.nozzle === val);
+    if (match) {
+      this.machineProfile = match.name;
+      settingsService.updateSetting('printingMachineProfile', match.name);
+    }
+  };
+
+  boundHandleProfileFilamentChange: EventListener = event => {
+    const name = (event.target as HTMLSelectElement).value ?? '';
+    this.filamentProfile = name;
+    settingsService.updateSetting('printingFilamentProfile', name);
+    const entry = this.profileIndex?.filaments?.find(item => item.name === name);
+    if (entry) {
+      this.defaultFilament = entry.material || this.defaultFilament;
+      this.filamentDensity = this.clampDensity(String(entry.density), this.filamentDensity);
+      if (this.filamentSelectEl) this.filamentSelectEl.value = this.defaultFilament;
+      if (this.densityInputEl) this.densityInputEl.value = String(this.filamentDensity);
+      settingsService.updateSetting('printingDefaultFilament', this.defaultFilament);
+      settingsService.updateSetting('printingFilamentDensity', this.filamentDensity);
+    }
+  };
+
+  boundHandleProfileProcessChange: EventListener = event => {
+    const name = (event.target as HTMLSelectElement).value ?? '';
+    this.processProfile = name;
+    settingsService.updateSetting('printingProcessProfile', name);
+  };
+
   componentWillLoad() {
     this.isDisconnected = false;
     this.syncFromSettings();
     void secretsService.loadStatus();
+    void this.scanSlicersAndProfiles(false);
   }
 
   disconnectedCallback() {
     this.isDisconnected = true;
     this.activeVerifyRequestId++;
+    this.activeSlicerRequestId++;
+    this.activeProfilesRequestId++;
     this.bindElementEvents(this.enabledSwitchEl, undefined, [['sl-change', this.boundHandleEnabledChange]]);
     this.bindElementEvents(this.volXInputEl, undefined, [['sl-change', this.boundHandleVolXInput]]);
     this.bindElementEvents(this.volYInputEl, undefined, [['sl-change', this.boundHandleVolYInput]]);
@@ -159,6 +361,18 @@ export class LocalMindSettingsPrinting {
       ['sl-change', this.boundHandleApiKeyInput],
       ['sl-clear', this.boundHandleApiKeyInput],
     ]);
+    this.bindElementEvents(this.slicerSelectEl, undefined, [['sl-change', this.boundHandleSlicerSelectChange]]);
+    this.bindElementEvents(this.slicerPathInputEl, undefined, [
+      ['sl-input', this.boundHandleSlicerPathInput],
+      ['sl-change', this.boundHandleSlicerPathInput],
+      ['sl-clear', this.boundHandleSlicerPathInput],
+    ]);
+    this.bindElementEvents(this.flatpakSelectEl, undefined, [['sl-change', this.boundHandleFlatpakChange]]);
+    this.bindElementEvents(this.brandSelectEl, undefined, [['sl-change', this.boundHandleBrandChange]]);
+    this.bindElementEvents(this.modelSelectEl, undefined, [['sl-change', this.boundHandleModelChange]]);
+    this.bindElementEvents(this.profileNozzleSelectEl, undefined, [['sl-change', this.boundHandleProfileNozzleChange]]);
+    this.bindElementEvents(this.profileFilamentSelectEl, undefined, [['sl-change', this.boundHandleProfileFilamentChange]]);
+    this.bindElementEvents(this.profileProcessSelectEl, undefined, [['sl-change', this.boundHandleProfileProcessChange]]);
   }
 
   @Method()
@@ -183,6 +397,14 @@ export class LocalMindSettingsPrinting {
     settingsService.updateSetting('printingDefaultFilament', this.defaultFilament);
     settingsService.updateSetting('printingFilamentDensity', density);
     settingsService.updateSetting('printingThingiverseApiKey', trimmedKey);
+    settingsService.updateSetting('printingSlicerId', this.slicerId);
+    settingsService.updateSetting('printingSlicerPath', this.slicerPath.trim());
+    settingsService.updateSetting('printingSlicerFlatpakId', this.slicerFlatpakId);
+    settingsService.updateSetting('printingPrinterBrand', this.printerBrand);
+    settingsService.updateSetting('printingPrinterModel', this.printerModel);
+    settingsService.updateSetting('printingMachineProfile', this.machineProfile);
+    settingsService.updateSetting('printingFilamentProfile', this.filamentProfile);
+    settingsService.updateSetting('printingProcessProfile', this.processProfile);
   }
 
   private bindElementEvents(
@@ -207,6 +429,353 @@ export class LocalMindSettingsPrinting {
     this.defaultFilament = settingsState.printingDefaultFilament;
     this.filamentDensity = settingsState.printingFilamentDensity;
     this.thingiverseApiKey = settingsState.printingThingiverseApiKey;
+    this.slicerId = settingsState.printingSlicerId || 'auto';
+    this.slicerPath = settingsState.printingSlicerPath || '';
+    this.slicerFlatpakId = settingsState.printingSlicerFlatpakId || '';
+    this.printerBrand = settingsState.printingPrinterBrand || '';
+    this.printerModel = settingsState.printingPrinterModel || '';
+    this.machineProfile = settingsState.printingMachineProfile || '';
+    this.filamentProfile = settingsState.printingFilamentProfile || '';
+    this.processProfile = settingsState.printingProcessProfile || '';
+  }
+
+  async scanSlicersAndProfiles(forceRefresh: boolean) {
+    const slicerReqId = ++this.activeSlicerRequestId;
+    const profilesReqId = ++this.activeProfilesRequestId;
+    this.slicerScanLoading = true;
+    this.profilesLoading = true;
+    this.slicerFeedback = '';
+
+    const params = new URLSearchParams();
+    if (this.slicerId) params.set('slicer_id', this.slicerId);
+    if (this.slicerPath.trim()) params.set('custom_path', this.slicerPath.trim());
+    if (this.slicerFlatpakId) params.set('flatpak_app_id', this.slicerFlatpakId);
+    const querySuffix = params.toString() ? `?${params.toString()}` : '';
+
+    try {
+      const slicerRes = await fetch(`${SLICERS_API_URL}${querySuffix}`);
+      const slicerData = await slicerRes.json().catch(() => ({}));
+      if (this.isDisconnected || slicerReqId !== this.activeSlicerRequestId) return;
+      if (slicerRes.ok && Array.isArray(slicerData?.slicers)) {
+        this.detectedSlicers = slicerData.slicers;
+        this.activeSlicerId = slicerData.activeSlicerId || null;
+        if (slicerData.customPathError) {
+          this.slicerFeedbackOk = false;
+          this.slicerFeedback = slicerData.customPathError;
+        } else if (forceRefresh) {
+          this.slicerFeedbackOk = Boolean(slicerData.hasAvailableSlicer);
+          this.slicerFeedback = slicerData.hasAvailableSlicer
+            ? 'Slicer scan and profile cache refreshed.'
+            : 'No desktop slicer detected. Approximate geometric estimates remain available.';
+        }
+      } else if (slicerData?.error) {
+        this.slicerFeedbackOk = false;
+        this.slicerFeedback = slicerData.error;
+      }
+    } catch (error: any) {
+      if (this.isDisconnected || slicerReqId !== this.activeSlicerRequestId) return;
+      this.slicerFeedbackOk = false;
+      this.slicerFeedback = error?.message || 'Failed to detect installed slicers.';
+    } finally {
+      if (!this.isDisconnected && slicerReqId === this.activeSlicerRequestId) {
+        this.slicerScanLoading = false;
+      }
+    }
+
+    try {
+      const profRes = forceRefresh
+        ? await fetch(PROFILES_REFRESH_API_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              slicer_id: this.slicerId || undefined,
+              custom_path: this.slicerPath.trim() || undefined,
+              flatpak_app_id: this.slicerFlatpakId || undefined,
+            }),
+          })
+        : await fetch(`${PROFILES_API_URL}${querySuffix}`);
+      const profData = await profRes.json().catch(() => ({}));
+      if (this.isDisconnected || profilesReqId !== this.activeProfilesRequestId) return;
+      if (profRes.ok && profData && typeof profData === 'object') {
+        this.profileIndex = profData as SlicerProfileIndexResponse;
+      } else if (profData?.error) {
+        this.profileIndex = null;
+        this.slicerFeedbackOk = false;
+        this.slicerFeedback = profData.error;
+      }
+    } catch {
+      if (this.isDisconnected || profilesReqId !== this.activeProfilesRequestId) return;
+      this.profileIndex = null;
+    } finally {
+      if (!this.isDisconnected && profilesReqId === this.activeProfilesRequestId) {
+        this.profilesLoading = false;
+      }
+    }
+  }
+
+  renderSlicerSection() {
+    const activeEntry = this.detectedSlicers.find(item => item.id === this.activeSlicerId);
+    const brandNames = Object.keys(this.profileIndex?.brands ?? {}).sort();
+    const modelMap = this.printerBrand ? (this.profileIndex?.brands?.[this.printerBrand]?.models ?? {}) : {};
+    const modelNames = Object.keys(modelMap).sort();
+    const selectedModelData = this.printerModel ? modelMap[this.printerModel] : undefined;
+    const nozzleChoices = selectedModelData?.nozzles ?? [];
+    const filamentChoices = this.profileIndex?.filaments ?? [];
+    const processChoices = this.profileIndex?.processes ?? [];
+    const hasProfiles = Boolean(this.profileIndex?.available && this.profileIndex?.supportsProfileIndex && brandNames.length > 0);
+
+    return (
+      <div class="settings-grid">
+        <div class="setting-row">
+          <div class="setting-card">
+            <div class="setting-info">
+              <div class="setting-title">
+                <span>Desktop slicer</span>
+                {activeEntry ? (
+                  <span class="status-badge status-connected">
+                    <sl-icon name="check-circle-fill" aria-hidden="true"></sl-icon>
+                    <span>
+                      {activeEntry.displayName}
+                      {activeEntry.version ? ` ${activeEntry.version}` : ''}
+                    </span>
+                  </span>
+                ) : (
+                  <span class="status-badge">No slicer detected</span>
+                )}
+              </div>
+              <div class="setting-description">
+                Auto-detects OrcaSlicer, Bambu Studio, PrusaSlicer, Creality Print, and UltiMaker Cura. Falls back to an approximate geometric estimator when no CLI slicer is installed.
+              </div>
+            </div>
+            <div class="setting-control">
+              <div class="api-key-control">
+                <sl-select
+                  id="printing-slicer-id"
+                  class="param-select"
+                  placement="bottom"
+                  aria-label="Preferred desktop slicer"
+                  value={this.slicerId}
+                  ref={(el: any) =>
+                    (this.slicerSelectEl = this.bindElementEvents(this.slicerSelectEl, el as HTMLElement | undefined, [
+                      ['sl-change', this.boundHandleSlicerSelectChange],
+                    ]) as (HTMLElement & { value?: string }) | undefined)
+                  }
+                >
+                  {SLICER_OPTIONS.map(opt => (
+                    <sl-option key={opt.id} value={opt.id}>
+                      {opt.label}
+                    </sl-option>
+                  ))}
+                </sl-select>
+                <sl-button
+                  class="action-btn"
+                  variant="default"
+                  loading={this.slicerScanLoading || this.profilesLoading}
+                  disabled={this.slicerScanLoading || this.profilesLoading}
+                  onClick={() => void this.scanSlicersAndProfiles(true)}
+                >
+                  Rescan
+                </sl-button>
+              </div>
+              {this.slicerFeedback && (
+                <div
+                  class={{
+                    'setting-feedback': true,
+                    success: this.slicerFeedbackOk,
+                    error: !this.slicerFeedbackOk,
+                  }}
+                  role={this.slicerFeedbackOk ? 'status' : 'alert'}
+                >
+                  <sl-icon
+                    name={this.slicerFeedbackOk ? 'check-circle-fill' : 'exclamation-circle'}
+                    aria-hidden="true"
+                  ></sl-icon>
+                  <span>{this.slicerFeedback}</span>
+                </div>
+              )}
+            </div>
+          </div>
+          <div class="reset-btn-slot reset-btn-spacer" aria-hidden="true"></div>
+        </div>
+
+        <div class="setting-row">
+          <div class="setting-card">
+            <div class="setting-info">
+              <div class="setting-title">Custom slicer executable (optional)</div>
+              <div class="setting-description">
+                Override path for portable installs, AppImages, or macOS .app bundles. Only recognized slicer executable names are accepted.
+              </div>
+            </div>
+            <div class="setting-control">
+              <sl-input
+                id="printing-slicer-path"
+                clearable
+                aria-label="Custom slicer executable path"
+                placeholder="Auto-detected when empty"
+                value={this.slicerPath}
+                ref={(el: any) =>
+                  (this.slicerPathInputEl = this.bindElementEvents(this.slicerPathInputEl, el as HTMLElement | undefined, [
+                    ['sl-input', this.boundHandleSlicerPathInput],
+                    ['sl-change', this.boundHandleSlicerPathInput],
+                    ['sl-clear', this.boundHandleSlicerPathInput],
+                  ]) as (HTMLElement & { value?: string }) | undefined)
+                }
+              ></sl-input>
+            </div>
+          </div>
+          <div class="reset-btn-slot reset-btn-spacer" aria-hidden="true"></div>
+        </div>
+
+        <div class="setting-row">
+          <div class="setting-card">
+            <div class="setting-info">
+              <div class="setting-title">Linux Flatpak app ID (optional)</div>
+              <div class="setting-description">Use a Flatpak slicer package on Linux without entering a binary path.</div>
+            </div>
+            <div class="setting-control">
+              <sl-select
+                id="printing-slicer-flatpak"
+                class="param-select"
+                placement="bottom"
+                aria-label="Linux Flatpak slicer app ID"
+                value={this.slicerFlatpakId}
+                ref={(el: any) =>
+                  (this.flatpakSelectEl = this.bindElementEvents(this.flatpakSelectEl, el as HTMLElement | undefined, [
+                    ['sl-change', this.boundHandleFlatpakChange],
+                  ]) as (HTMLElement & { value?: string }) | undefined)
+                }
+              >
+                {FLATPAK_OPTIONS.map(opt => (
+                  <sl-option key={opt.id || 'none'} value={opt.id}>
+                    {opt.label}
+                  </sl-option>
+                ))}
+              </sl-select>
+            </div>
+          </div>
+          <div class="reset-btn-slot reset-btn-spacer" aria-hidden="true"></div>
+        </div>
+
+        {hasProfiles ? (
+          <div class="setting-row">
+            <div class="setting-card">
+              <div class="setting-info">
+                <div class="setting-title">Slicer profiles</div>
+                <div class="setting-description">
+                  Loaded offline from {this.profileIndex?.slicerName || 'your slicer'}. Selecting a model or filament automatically syncs build volume and density defaults.
+                </div>
+              </div>
+              <div class="setting-control profile-select-grid">
+                <sl-select
+                  id="printing-profile-brand"
+                  class="param-select"
+                  label="Brand"
+                  clearable
+                  value={this.printerBrand}
+                  ref={(el: any) =>
+                    (this.brandSelectEl = this.bindElementEvents(this.brandSelectEl, el as HTMLElement | undefined, [
+                      ['sl-change', this.boundHandleBrandChange],
+                    ]) as (HTMLElement & { value?: string }) | undefined)
+                  }
+                >
+                  {brandNames.map(brand => (
+                    <sl-option key={brand} value={brand}>
+                      {brand}
+                    </sl-option>
+                  ))}
+                </sl-select>
+                <sl-select
+                  id="printing-profile-model"
+                  class="param-select"
+                  label="Model"
+                  clearable
+                  disabled={modelNames.length === 0}
+                  value={this.printerModel}
+                  ref={(el: any) =>
+                    (this.modelSelectEl = this.bindElementEvents(this.modelSelectEl, el as HTMLElement | undefined, [
+                      ['sl-change', this.boundHandleModelChange],
+                    ]) as (HTMLElement & { value?: string }) | undefined)
+                  }
+                >
+                  {modelNames.map(model => (
+                    <sl-option key={model} value={model}>
+                      {model}
+                    </sl-option>
+                  ))}
+                </sl-select>
+                <sl-select
+                  id="printing-profile-nozzle"
+                  class="param-select"
+                  label="Nozzle"
+                  disabled={nozzleChoices.length === 0}
+                  value={String(this.nozzleDiameterMm)}
+                  ref={(el: any) =>
+                    (this.profileNozzleSelectEl = this.bindElementEvents(
+                      this.profileNozzleSelectEl,
+                      el as HTMLElement | undefined,
+                      [['sl-change', this.boundHandleProfileNozzleChange]],
+                    ) as (HTMLElement & { value?: string }) | undefined)
+                  }
+                >
+                  {nozzleChoices.map(nozzle => (
+                    <sl-option key={nozzle} value={nozzle}>
+                      {nozzle} mm
+                    </sl-option>
+                  ))}
+                </sl-select>
+                <sl-select
+                  id="printing-profile-filament"
+                  class="param-select"
+                  label="Material / Filament"
+                  clearable
+                  disabled={filamentChoices.length === 0}
+                  value={this.filamentProfile}
+                  ref={(el: any) =>
+                    (this.profileFilamentSelectEl = this.bindElementEvents(
+                      this.profileFilamentSelectEl,
+                      el as HTMLElement | undefined,
+                      [['sl-change', this.boundHandleProfileFilamentChange]],
+                    ) as (HTMLElement & { value?: string }) | undefined)
+                  }
+                >
+                  {filamentChoices.map(item => (
+                    <sl-option key={item.name} value={item.name}>
+                      {item.name}
+                    </sl-option>
+                  ))}
+                </sl-select>
+                <sl-select
+                  id="printing-profile-process"
+                  class="param-select"
+                  label="Process"
+                  clearable
+                  disabled={processChoices.length === 0}
+                  value={this.processProfile}
+                  ref={(el: any) =>
+                    (this.profileProcessSelectEl = this.bindElementEvents(
+                      this.profileProcessSelectEl,
+                      el as HTMLElement | undefined,
+                      [['sl-change', this.boundHandleProfileProcessChange]],
+                    ) as (HTMLElement & { value?: string }) | undefined)
+                  }
+                >
+                  {processChoices.map(item => (
+                    <sl-option key={item.name} value={item.name}>
+                      {item.name}
+                    </sl-option>
+                  ))}
+                </sl-select>
+              </div>
+            </div>
+            <div class="reset-btn-slot reset-btn-spacer" aria-hidden="true"></div>
+          </div>
+        ) : (
+          <div class="setting-hint">
+            {this.profileIndex?.error || 'Install OrcaSlicer, Bambu Studio, or PrusaSlicer and click Rescan to load printer, filament, and process dropdowns offline.'}
+          </div>
+        )}
+      </div>
+    );
   }
 
   private handleResetSetting(key: ResettablePrintingSetting) {
@@ -361,6 +930,9 @@ export class LocalMindSettingsPrinting {
             {this.renderResetButton('printingEnabled')}
           </div>
         </div>
+
+        <div class="settings-subsection-header">Slicer &amp; Profiles</div>
+        {this.renderSlicerSection()}
 
         <div class="settings-subsection-header">Printer Defaults</div>
         <div class="settings-grid">

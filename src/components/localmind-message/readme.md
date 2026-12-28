@@ -50,6 +50,8 @@
 - [localmind-widget-card](localmind-widget-card)
 - [localmind-diff-card](localmind-diff-card)
 - [localmind-pdf-card](localmind-pdf-card)
+- [localmind-model-3d-card](localmind-model-3d-card)
+- [localmind-model-search-card](localmind-model-search-card)
 - [localmind-map](localmind-map)
 - [localmind-user-message-edit](localmind-user-message-edit)
 - [localmind-message-actions](localmind-message-actions)
@@ -69,6 +71,8 @@ graph TD;
   localmind-message --> localmind-widget-card
   localmind-message --> localmind-diff-card
   localmind-message --> localmind-pdf-card
+  localmind-message --> localmind-model-3d-card
+  localmind-message --> localmind-model-search-card
   localmind-message --> localmind-map
   localmind-message --> localmind-user-message-edit
   localmind-message --> localmind-message-actions

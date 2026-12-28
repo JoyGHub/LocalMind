@@ -34,6 +34,9 @@ export const TOOL_RISK_TIERS: Record<string, ToolRiskTier> = {
   compress_image: 'read_only',
   inspect_3d_model: 'read_only',
   image_to_stl: 'read_only',
+  slice_3d_model: 'read_only',
+  inspect_3mf: 'read_only',
+  patch_3mf_settings: 'read_only',
   ask_user: 'read_only',
   get_country_info: 'read_only',
   get_crypto_price: 'read_only',
@@ -80,6 +83,8 @@ const UNTRUSTED_TOOL_NAMES = new Set([
   'extract_image_text',
   'reverse_image_search',
   'inspect_3d_model',
+  'inspect_3mf',
+  'slice_3d_model',
   'search_3d_models',
 ]);
 

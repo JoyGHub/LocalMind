@@ -89,6 +89,7 @@ export class LocalMindContextIndicator {
       blockLocalToolsOnCloud: settingsState.blockLocalToolsOnCloud,
       defaultUnitSystem: settingsState.defaultUnitSystem,
       deferredToolsCatalog,
+      printingEnabled: settingsState.printingEnabled,
     });
 
     const summary = calculateContextUsage({

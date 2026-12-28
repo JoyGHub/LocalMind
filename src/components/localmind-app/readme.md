@@ -77,6 +77,7 @@ graph TD;
   localmind-settings --> localmind-settings-upscaler
   localmind-settings --> localmind-settings-web-search
   localmind-settings --> localmind-settings-serpapi
+  localmind-settings --> localmind-settings-printing
   localmind-settings --> localmind-settings-voice
   localmind-settings-web-search --> localmind-settings-web-search-provider
   localmind-settings-web-search --> localmind-settings-web-search-defaults
@@ -101,6 +102,8 @@ graph TD;
   localmind-message --> localmind-widget-card
   localmind-message --> localmind-diff-card
   localmind-message --> localmind-pdf-card
+  localmind-message --> localmind-model-3d-card
+  localmind-message --> localmind-model-search-card
   localmind-message --> localmind-map
   localmind-message --> localmind-user-message-edit
   localmind-message --> localmind-message-actions

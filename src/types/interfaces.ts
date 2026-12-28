@@ -770,6 +770,14 @@ export interface LocalMindSettings {
   printingDefaultFilament: string;
   printingFilamentDensity: number;
   printingThingiverseApiKey: string;
+  printingSlicerId: PrintingSlicerId;
+  printingSlicerPath: string;
+  printingSlicerFlatpakId: string;
+  printingPrinterBrand: string;
+  printingPrinterModel: string;
+  printingMachineProfile: string;
+  printingFilamentProfile: string;
+  printingProcessProfile: string;
   ollamaCloudApiKey: string;
   blockLocalToolsOnCloud: boolean;
   showInlineMessageCost: boolean;
@@ -778,6 +786,8 @@ export interface LocalMindSettings {
 }
 
 export type UnitSystem = 'metric' | 'imperial';
+
+export type PrintingSlicerId = 'auto' | 'orcaslicer' | 'bambustudio' | 'prusaslicer' | 'crealityprint' | 'cura' | '';
 
 export type CodeExecutionSandboxMode = 'wasm' | 'auto' | 'container' | 'local';
 

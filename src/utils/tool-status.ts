@@ -329,6 +329,30 @@ export function getToolStatus(
         'designs',
         tense,
       );
+    case 'slice_3d_model':
+      return withDetail(
+        'layers',
+        isPresent ? 'Slicing 3D model ' : 'Sliced 3D model ',
+        resolveFileDisplayLabel(getText(args, 'file_id'), context),
+        'the 3D model',
+        tense,
+      );
+    case 'inspect_3mf':
+      return withDetail(
+        'sliders',
+        isPresent ? 'Inspecting 3MF settings for ' : 'Inspected 3MF settings for ',
+        resolveFileDisplayLabel(getText(args, 'file_id'), context),
+        'the 3MF archive',
+        tense,
+      );
+    case 'patch_3mf_settings':
+      return withDetail(
+        'wrench',
+        isPresent ? 'Patching 3MF settings for ' : 'Patched 3MF settings for ',
+        resolveFileDisplayLabel(getText(args, 'file_id'), context),
+        'the 3MF archive',
+        tense,
+      );
     case 'search_place_by_query':
       return withDetail('geo-alt', isPresent ? 'Finding places matching ' : 'Found places matching ', getText(args, 'query'), 'your search', tense);
     case 'search_nearby_places':

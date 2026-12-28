@@ -189,7 +189,11 @@ export class ToolService {
         if (toolResult?.attachment?.type === 'generated-image' && toolResult.attachment.url) {
           void imageCleanupService.deleteImageRefs([toolResult.attachment.url]);
         }
-        if (toolResult?.attachment?.type === 'model-3d' && toolResult.attachment.url && call.function.name === 'image_to_stl') {
+        if (
+          toolResult?.attachment?.type === 'model-3d' &&
+          toolResult.attachment.url &&
+          (call.function.name === 'image_to_stl' || call.function.name === 'patch_3mf_settings')
+        ) {
           void fileCleanupService.deleteFileRefs([toolResult.attachment.url]);
         }
         if (call.function.name === 'extract_video_frames' && Array.isArray(toolResult?.frames)) {
@@ -209,7 +213,11 @@ export class ToolService {
           if (processedAttachment?.type === 'generated-image' && processedAttachment.url) {
             void imageCleanupService.deleteImageRefs([processedAttachment.url]);
           }
-          if (processedAttachment?.type === 'model-3d' && processedAttachment.url && call.function.name === 'image_to_stl') {
+          if (
+            processedAttachment?.type === 'model-3d' &&
+            processedAttachment.url &&
+            (call.function.name === 'image_to_stl' || call.function.name === 'patch_3mf_settings')
+          ) {
             void fileCleanupService.deleteFileRefs([processedAttachment.url]);
           }
           return detectedAttachments;
