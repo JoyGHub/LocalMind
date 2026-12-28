@@ -11,6 +11,7 @@ from fastapi.testclient import TestClient
 from backend import llm_api, tts_api
 from backend.files import readers, storage, tabular
 from backend.image_gen import generator
+from backend.speech.stt import routes as stt_routes
 from backend.upscaler import runner as upscaler_runner
 
 
@@ -25,7 +26,7 @@ class ResourceLimitsTests(unittest.TestCase):
     self.assertEqual(bad_ext.status_code, 400)
     self.assertIn("Unsupported audio file extension", bad_ext.json()["detail"])
 
-    with patch.object(tts_api, "MAX_AUDIO_UPLOAD_BYTES", 1024):
+    with patch.object(stt_routes, "MAX_AUDIO_UPLOAD_BYTES", 1024):
       too_large = client.post(
         "/api/transcribe",
         files={"file": ("clip.wav", b"0" * 2048, "audio/wav")},

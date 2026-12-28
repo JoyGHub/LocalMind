@@ -45,10 +45,10 @@ class LlmApiOllamaStatusTests(unittest.TestCase):
     }
 
     with (
-      patch("backend.llm_api.urlopen", return_value=fake_resp),
-      patch("backend.llm_api.ollama.list", return_value=fake_models),
-      patch("backend.llm_api.ollama.ps", return_value=fake_ps),
-      patch("backend.llm_api.shutil.which", return_value=None),
+      patch("backend.ollama.routes.urlopen", return_value=fake_resp),
+      patch("backend.ollama.routes.ollama.list", return_value=fake_models),
+      patch("backend.ollama.routes.ollama.ps", return_value=fake_ps),
+      patch("backend.ollama.routes.shutil.which", return_value=None),
     ):
       res = self.client.get("/api/ollama/status", headers={"Origin": "http://localhost:3333"})
 
@@ -67,8 +67,8 @@ class LlmApiOllamaStatusTests(unittest.TestCase):
 
   def test_returns_disconnected_status_when_unreachable(self):
     with (
-      patch("backend.llm_api.urlopen", side_effect=OSError("Connection refused")),
-      patch("backend.llm_api.shutil.which", return_value=None),
+      patch("backend.ollama.routes.urlopen", side_effect=OSError("Connection refused")),
+      patch("backend.ollama.routes.shutil.which", return_value=None),
     ):
       res = self.client.get("/api/ollama/status")
 

@@ -4,7 +4,9 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
+import backend.core.routes as core_routes
 import backend.llm_api as llm_api
+import backend.ollama.routes as ollama_routes
 
 
 class OpenExplorerSecurityTests(unittest.TestCase):
@@ -31,14 +33,14 @@ class OpenExplorerSecurityTests(unittest.TestCase):
             r"\\?\C:\Windows\System32\cmd.exe",
             r"\\.\pipe\something",
         ]
-        with patch.object(llm_api, "_get_allowed_explorer_roots", return_value=[self.allowed_root]), patch.object(
-            llm_api.subprocess, "Popen"
+        with patch.object(core_routes, "_get_allowed_explorer_roots", return_value=[self.allowed_root]), patch.object(
+            core_routes.subprocess, "Popen"
         ) as popen:
             for path in bad_paths:
                 with self.subTest(path=path):
                     resp = self.client.post("/api/open-explorer", json={"path": path})
                     self.assertEqual(resp.status_code, 400)
-                    self.assertEqual(resp.get_json()["error"], llm_api._EXPLORER_GENERIC_ERROR)
+                    self.assertEqual(resp.get_json()["error"], core_routes._EXPLORER_GENERIC_ERROR)
             popen.assert_not_called()
 
     def test_rejects_paths_outside_allowlisted_roots_with_uniform_error(self):
@@ -47,8 +49,8 @@ class OpenExplorerSecurityTests(unittest.TestCase):
         outside_file = Path(outside_dir.name) / "secret.txt"
         outside_file.write_text("secret", encoding="utf-8")
 
-        with patch.object(llm_api, "_get_allowed_explorer_roots", return_value=[self.allowed_root]), patch.object(
-            llm_api.subprocess, "Popen"
+        with patch.object(core_routes, "_get_allowed_explorer_roots", return_value=[self.allowed_root]), patch.object(
+            core_routes.subprocess, "Popen"
         ) as popen:
             existing_outside = self.client.post("/api/open-explorer", json={"path": str(outside_file)})
             missing_inside = self.client.post(
@@ -69,8 +71,8 @@ class OpenExplorerSecurityTests(unittest.TestCase):
             f"{self.valid_file};id",
             f"{self.valid_file}|whoami",
         ]
-        with patch.object(llm_api, "_get_allowed_explorer_roots", return_value=[self.allowed_root]), patch.object(
-            llm_api.subprocess, "Popen"
+        with patch.object(core_routes, "_get_allowed_explorer_roots", return_value=[self.allowed_root]), patch.object(
+            core_routes.subprocess, "Popen"
         ) as popen:
             for path in bad_paths:
                 resp = self.client.post("/api/open-explorer", json={"path": path})
@@ -84,8 +86,8 @@ class OpenExplorerSecurityTests(unittest.TestCase):
             popen.assert_not_called()
 
     def test_allows_valid_allowlisted_file_using_argv_list_without_shell(self):
-        with patch.object(llm_api, "_get_allowed_explorer_roots", return_value=[self.allowed_root]), patch.object(
-            llm_api.subprocess, "Popen"
+        with patch.object(core_routes, "_get_allowed_explorer_roots", return_value=[self.allowed_root]), patch.object(
+            core_routes.subprocess, "Popen"
         ) as popen:
             resp = self.client.post("/api/open-explorer", json={"path": str(self.valid_file)})
             self.assertEqual(resp.status_code, 200)
@@ -107,11 +109,11 @@ class OpenExplorerSecurityTests(unittest.TestCase):
         evil_target = Path(outside_dir.name) / "calc.exe"
         evil_target.write_bytes(b"mz")
 
-        with patch.object(llm_api, "_get_ollama_models_roots", return_value=[ollama_root]), patch.object(
-            llm_api.subprocess, "Popen"
+        with patch.object(ollama_routes, "_get_ollama_models_roots", return_value=[ollama_root]), patch.object(
+            core_routes.subprocess, "Popen"
         ) as popen:
             with patch.object(
-                llm_api.ollama,
+                ollama_routes.ollama,
                 "show",
                 return_value=SimpleNamespace(model_dump=lambda: {"modelfile": f"FROM {evil_target}\n"}),
             ):
@@ -120,7 +122,7 @@ class OpenExplorerSecurityTests(unittest.TestCase):
                 popen.assert_not_called()
 
             with patch.object(
-                llm_api.ollama,
+                ollama_routes.ollama,
                 "show",
                 return_value=SimpleNamespace(model_dump=lambda: {"modelfile": f"FROM {blob_file}\n"}),
             ):

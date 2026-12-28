@@ -463,7 +463,7 @@ class CodeExecutionEndpointTests(unittest.TestCase):
 
   def test_install_endpoint_returns_package_manager_result(self):
     with patch(
-      "backend.llm_api.install_code_module",
+      "backend.tools.routes.install_code_module",
       return_value={
         "language": "python",
         "package": "pytest",

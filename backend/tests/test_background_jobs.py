@@ -492,6 +492,7 @@ class TtsWhisperSearxngOllamaConcurrencyTests(unittest.TestCase):
 
     def test_ollama_pull_deduplicates_reports_active_reattaches_and_blocks_delete(self):
         from backend import llm_api
+        from backend.ollama import routes as ollama_routes
 
         gate = threading.Event()
         started = threading.Event()
@@ -504,7 +505,7 @@ class TtsWhisperSearxngOllamaConcurrencyTests(unittest.TestCase):
             gate.wait(timeout=5)
             yield {"status": "success"}
 
-        with patch.object(llm_api.ollama, "pull", side_effect=fake_pull):
+        with patch.object(ollama_routes.ollama, "pull", side_effect=fake_pull):
             results = {}
 
             def run_req(name, method, path, body=None):

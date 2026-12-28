@@ -3,7 +3,7 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
-from backend.tts_api import (
+from backend.speech.stt.routes import (
     delete_transcribe_model,
     list_transcribe_models,
     transcribe_status,
@@ -150,7 +150,7 @@ class TestWhisperSTTManager(unittest.TestCase):
 
 
 class TestWhisperEndpoints(unittest.TestCase):
-    @patch("backend.tts_api.whisper_manager")
+    @patch("backend.speech.stt.routes.whisper_manager")
     def test_status_endpoint(self, mock_mgr: MagicMock) -> None:
         mock_mgr.get_status.return_value = {
             "backendOnline": True,
@@ -164,7 +164,7 @@ class TestWhisperEndpoints(unittest.TestCase):
         resp = transcribe_status()
         self.assertEqual(resp["gpuName"], "NVIDIA GeForce RTX 3060")
 
-    @patch("backend.tts_api.whisper_manager")
+    @patch("backend.speech.stt.routes.whisper_manager")
     def test_models_endpoint(self, mock_mgr: MagicMock) -> None:
         mock_mgr.get_models.return_value = [{"id": "small", "installed": True}]
         resp = list_transcribe_models()

@@ -8,7 +8,7 @@ import httpx
 from PIL import Image
 
 from backend import llm_api
-from backend.tools import reverse_image_search
+from backend.tools import reverse_image_search, routes as tools_routes
 
 
 def _make_png_data_uri(width=240, height=160, mode="RGB", color=(120, 180, 240)) -> str:
@@ -246,7 +246,7 @@ class ReverseImageSearchRouteTests(unittest.TestCase):
         self.assertEqual(bad_body.status_code, 400)
 
         with patch.object(
-            llm_api,
+            tools_routes,
             "search_image_with_serpapi",
             side_effect=reverse_image_search.SerpApiError("Quota exceeded"),
         ):
@@ -258,7 +258,7 @@ class ReverseImageSearchRouteTests(unittest.TestCase):
         self.assertEqual(upstream.status_code, 502)
 
         with patch.object(
-            llm_api,
+            tools_routes,
             "search_image_with_serpapi",
             return_value={"status": "success", "totalMatches": 1},
         ):
@@ -279,7 +279,7 @@ class ReverseImageSearchRouteTests(unittest.TestCase):
         self.assertEqual(forbidden.status_code, 403)
 
         with patch.object(
-            llm_api,
+            tools_routes,
             "get_serpapi_account",
             return_value={"status": "success", "planName": "Free Plan", "totalSearchesLeft": 250},
         ):

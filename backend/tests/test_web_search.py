@@ -207,7 +207,7 @@ class WebSearchRouteTests(unittest.TestCase):
 
   def test_route_returns_provider_results(self):
     mocked_result = {"query": "facts", "source": "DuckDuckGo", "results": [], "aiAnswer": None}
-    with patch("backend.llm_api.search_web", return_value=mocked_result) as mock_search:
+    with patch("backend.tools.routes.search_web", return_value=mocked_result) as mock_search:
       response = self.client.post(
         "/api/tools/search_web",
         json={"provider": "duckduckgo", "query": "facts"},

@@ -2,31 +2,32 @@ import unittest
 from unittest.mock import MagicMock, patch
 
 from backend import llm_api
+from backend.ollama import routes as ollama_routes
 
 
 class LlmApiCloudChatTests(unittest.TestCase):
   def test_local_model_uses_default_ollama_module(self):
-    client, model = llm_api._resolve_chat_client_and_model(
+    client, model = ollama_routes._resolve_chat_client_and_model(
       "gemma3:12b",
       api_key="sk-test",
       is_cloud=False,
     )
-    self.assertIs(client, llm_api.ollama)
+    self.assertIs(client, ollama_routes.ollama)
     self.assertEqual(model, "gemma3:12b")
 
   def test_cloud_model_without_api_key_falls_back_to_local_ollama(self):
-    client, model = llm_api._resolve_chat_client_and_model(
+    client, model = ollama_routes._resolve_chat_client_and_model(
       "deepseek-v3.1:671b-cloud",
       api_key=None,
       is_cloud=True,
     )
-    self.assertIs(client, llm_api.ollama)
+    self.assertIs(client, ollama_routes.ollama)
     self.assertEqual(model, "deepseek-v3.1:671b-cloud")
 
   def test_cloud_model_with_api_key_uses_ollama_com_and_strips_suffix(self):
     fake_client = MagicMock()
-    with patch("backend.llm_api.ollama.Client", return_value=fake_client) as mock_client_cls:
-      client, model = llm_api._resolve_chat_client_and_model(
+    with patch("backend.ollama.routes.ollama.Client", return_value=fake_client) as mock_client_cls:
+      client, model = ollama_routes._resolve_chat_client_and_model(
         "gpt-oss:120b-cloud",
         api_key="sk-secret",
         is_cloud=True,
@@ -40,12 +41,12 @@ class LlmApiCloudChatTests(unittest.TestCase):
 
   def test_cloud_model_colon_cloud_suffix_and_remote_model(self):
     fake_client = MagicMock()
-    with patch("backend.llm_api.ollama.Client", return_value=fake_client) as mock_client_cls:
-      _, model_colon = llm_api._resolve_chat_client_and_model(
+    with patch("backend.ollama.routes.ollama.Client", return_value=fake_client) as mock_client_cls:
+      _, model_colon = ollama_routes._resolve_chat_client_and_model(
         "gemma4:31b:cloud",
         api_key="sk-secret",
       )
-      _, model_remote = llm_api._resolve_chat_client_and_model(
+      _, model_remote = ollama_routes._resolve_chat_client_and_model(
         "my-alias:latest",
         api_key="sk-secret",
         remote_host="https://ollama.com",
@@ -57,8 +58,8 @@ class LlmApiCloudChatTests(unittest.TestCase):
 
   def test_untrusted_remote_host_does_not_receive_api_key(self):
     fake_client = MagicMock()
-    with patch("backend.llm_api.ollama.Client", return_value=fake_client) as mock_client_cls:
-      llm_api._resolve_chat_client_and_model(
+    with patch("backend.ollama.routes.ollama.Client", return_value=fake_client) as mock_client_cls:
+      ollama_routes._resolve_chat_client_and_model(
         "gemma4:31b:cloud",
         api_key="sk-secret",
         remote_host="https://evil.example.com",
@@ -85,7 +86,7 @@ class LlmApiCloudChatTests(unittest.TestCase):
     fake_client.chat.return_value = iter([fake_chunk])
 
     test_client = llm_api.app.test_client()
-    with patch("backend.llm_api.ollama.Client", return_value=fake_client) as mock_client_cls:
+    with patch("backend.ollama.routes.ollama.Client", return_value=fake_client) as mock_client_cls:
       response = test_client.post(
         "/api/chat",
         headers={"X-Ollama-Api-Key": "sk-header-key"},
@@ -124,7 +125,7 @@ class LlmApiCloudChatTests(unittest.TestCase):
     fake_client.chat.return_value = iter([fake_chunk])
 
     test_client = llm_api.app.test_client()
-    with patch("backend.llm_api.ollama.Client", return_value=fake_client):
+    with patch("backend.ollama.routes.ollama.Client", return_value=fake_client):
       response = test_client.post(
         "/api/chat",
         headers={"X-Ollama-Api-Key": "sk-header-key"},
@@ -157,7 +158,7 @@ class LlmApiCloudChatTests(unittest.TestCase):
     fake_chunk.eval_duration = None
 
     test_client = llm_api.app.test_client()
-    with patch("backend.llm_api.ollama.chat", return_value=iter([fake_chunk])) as mock_chat:
+    with patch("backend.ollama.routes.ollama.chat", return_value=iter([fake_chunk])) as mock_chat:
       response = test_client.post(
         "/api/chat",
         json={
@@ -191,7 +192,7 @@ class LlmApiCloudChatTests(unittest.TestCase):
     fake_client.chat.return_value = iter([fake_chunk])
 
     test_client = llm_api.app.test_client()
-    with patch("backend.llm_api.ollama.Client", return_value=fake_client):
+    with patch("backend.ollama.routes.ollama.Client", return_value=fake_client):
       response = test_client.post(
         "/api/chat",
         headers={"X-Ollama-Api-Key": "sk-header-key"},

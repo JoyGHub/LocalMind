@@ -5,6 +5,7 @@ from unittest.mock import patch
 from fastapi.testclient import TestClient
 
 import backend.llm_api as llm_api
+import backend.speech.stt.routes as stt_routes
 import backend.tts_api as tts_api
 
 
@@ -178,7 +179,7 @@ class FastApiHttpSecurityTests(unittest.TestCase):
             )
             self.assertEqual(blocked.status_code, 403)
 
-            with patch.object(tts_api.whisper_manager, "unload", return_value={"unloaded": True}):
+            with patch.object(stt_routes.whisper_manager, "unload", return_value={"unloaded": True}):
                 ok = self.client.post(
                     "/api/transcribe/unload",
                     headers={

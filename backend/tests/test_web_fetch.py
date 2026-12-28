@@ -400,7 +400,7 @@ class WebFetchRouteTests(unittest.TestCase):
       "success": True,
       "error": None,
     }
-    with patch("backend.llm_api.fetch_web_page", return_value=mocked_payload) as mock_fetch:
+    with patch("backend.tools.routes.fetch_web_page", return_value=mocked_payload) as mock_fetch:
       res = self.client.post(
         "/api/tools/fetch_web_page",
         json={"url": "https://example.com", "format": "markdown", "max_length": 5000, "start_index": 0},

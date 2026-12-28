@@ -7,7 +7,7 @@ from unittest.mock import patch
 from PIL import Image, ImageDraw
 
 from backend import llm_api
-from backend.tools import ocr
+from backend.tools import ocr, routes as tools_routes
 
 
 def _make_image_data_uri(bg_color=(255, 165, 0), text_color=(255, 255, 255), text="") -> str:
@@ -79,7 +79,7 @@ class OcrModuleTests(unittest.TestCase):
         bad_body = client.post("/api/tools/extract_image_text", data="not json", content_type="text/plain")
         self.assertEqual(bad_body.status_code, 400)
 
-        with patch.object(llm_api, "extract_image_text", return_value={"status": "success", "text": "ok"}):
+        with patch.object(tools_routes, "extract_image_text", return_value={"status": "success", "text": "ok"}):
             ok_resp = client.post(
                 "/api/tools/extract_image_text",
                 json={"image_base64": _make_image_data_uri()},

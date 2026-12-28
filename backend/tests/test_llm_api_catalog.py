@@ -6,6 +6,7 @@ import unittest
 from unittest.mock import patch
 
 from backend import llm_api
+from backend.ollama import routes as ollama_routes
 from backend.ollama.catalog import CatalogCooldownError, CatalogError
 
 
@@ -20,7 +21,7 @@ class LlmApiCatalogRoutesTests(unittest.TestCase):
       "updatedAt": "2026-12-01T00:00:00Z",
       "count": 1,
     }
-    with patch.object(llm_api, "load_catalog", return_value=fake_catalog) as mock_load:
+    with patch.object(ollama_routes, "load_catalog", return_value=fake_catalog) as mock_load:
       response = self.client.get("/api/models/catalog")
 
     self.assertEqual(response.status_code, 200)
@@ -46,7 +47,7 @@ class LlmApiCatalogRoutesTests(unittest.TestCase):
       "count": 1,
       "stats": {"total": 1},
     }
-    with patch.object(llm_api, "refresh_catalog", return_value=refreshed):
+    with patch.object(ollama_routes, "refresh_catalog", return_value=refreshed):
       ok_res = self.client.post("/api/models/catalog/refresh")
 
     self.assertEqual(ok_res.status_code, 200)
@@ -60,7 +61,7 @@ class LlmApiCatalogRoutesTests(unittest.TestCase):
       },
     )
 
-    with patch.object(llm_api, "refresh_catalog", side_effect=CatalogCooldownError(12.5)):
+    with patch.object(ollama_routes, "refresh_catalog", side_effect=CatalogCooldownError(12.5)):
       cd_res = self.client.post("/api/models/catalog/refresh")
 
     self.assertEqual(cd_res.status_code, 429)
@@ -68,7 +69,7 @@ class LlmApiCatalogRoutesTests(unittest.TestCase):
     self.assertIn("error", cd_json)
     self.assertEqual(cd_json["retryAfter"], 12.5)
 
-    with patch.object(llm_api, "refresh_catalog", side_effect=CatalogError("network down")):
+    with patch.object(ollama_routes, "refresh_catalog", side_effect=CatalogError("network down")):
       err_res = self.client.post("/api/models/catalog/refresh")
 
     self.assertEqual(err_res.status_code, 502)
@@ -91,8 +92,8 @@ class LlmApiCatalogRoutesTests(unittest.TestCase):
       }
     ]
     with (
-      patch.object(llm_api, "fetch_model_tags", return_value=live_tags) as mock_fetch,
-      patch.object(llm_api, "load_catalog", return_value={"models": []}),
+      patch.object(ollama_routes, "fetch_model_tags", return_value=live_tags) as mock_fetch,
+      patch.object(ollama_routes, "load_catalog", return_value={"models": []}),
     ):
       live_res = self.client.get("/api/models/catalog/owner/model/tags")
 
@@ -119,9 +120,9 @@ class LlmApiCatalogRoutesTests(unittest.TestCase):
       }
     ]
     with (
-      patch.object(llm_api, "fetch_model_tags", return_value=fallback_tags),
+      patch.object(ollama_routes, "fetch_model_tags", return_value=fallback_tags),
       patch.object(
-        llm_api,
+        ollama_routes,
         "load_catalog",
         return_value={"models": [{"slug": "cloud-model", "cloudTags": ["cloud-model:671b-cloud"]}]},
       ),
@@ -135,8 +136,8 @@ class LlmApiCatalogRoutesTests(unittest.TestCase):
     self.assertIn("warning", fb_json)
 
     with (
-      patch.object(llm_api, "fetch_model_tags", return_value=[]),
-      patch.object(llm_api, "load_catalog", return_value={"models": []}),
+      patch.object(ollama_routes, "fetch_model_tags", return_value=[]),
+      patch.object(ollama_routes, "load_catalog", return_value={"models": []}),
     ):
       empty_res = self.client.get("/api/models/catalog/unknown-model/tags")
 
