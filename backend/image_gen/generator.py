@@ -20,6 +20,14 @@ from urllib.request import Request, urlopen
 from urllib.parse import urlsplit
 
 from backend.image_gen.catalog import CATALOG_MODELS, _active_models_dir, _format_weight_ref, iter_weight_files, supports_ref_edit_name
+from backend.image_gen.providers import get_provider
+from backend.image_gen.providers.base import (
+    ALLOWED_OUTPUT_MIMES,
+    EXT_TO_MIME,
+    GenerationCancelledError,
+    ImageGenInput,
+    ImageGenOutput,
+)
 from backend.image_gen.storage import (
     DEFAULT_GENERATED_IMAGES_DIR,
     DEFAULT_INSTALL_DIR,
@@ -39,10 +47,7 @@ MAX_INPUT_IMAGE_BYTES = 25 * 1024 * 1024
 DEFAULT_IMG2IMG_STRENGTH = 0.65
 ALLOWED_EDIT_MODES = {"auto", "img2img", "ref"}
 _CANCELLED_REQUEST_TTL_SECONDS = 60.0
-
-
-class GenerationCancelledError(RuntimeError):
-    pass
+_ASPECT_RATIO_RE = re.compile(r"^\d{1,2}:\d{1,2}$")
 
 
 @dataclass
@@ -579,6 +584,141 @@ def generate_image(payload: Dict, cancel_event: Optional[threading.Event] = None
     return _generate_image_impl(payload, effective_cancel, client_socket)
 
 
+def _save_generated_image_bytes(
+    image_bytes: bytes,
+    mime_type: str,
+    *,
+    prompt: str,
+    provider_id: str,
+    output: ImageGenOutput,
+    fallback_width: Optional[int] = None,
+    fallback_height: Optional[int] = None,
+) -> Dict[str, Any]:
+    inspected_ext = ".png"
+    inspected_size: Optional[Tuple[int, int]] = None
+    try:
+        raw_ext, inspected_size = _inspect_image_bytes(image_bytes)
+        if raw_ext in GENERATED_IMAGE_SERVED_SUFFIXES:
+            inspected_ext = raw_ext
+    except ValueError:
+        inspected_ext = ALLOWED_OUTPUT_MIMES.get(mime_type, ".png")
+
+    output_dir = _get_generated_images_dir()
+    output_dir.mkdir(parents=True, exist_ok=True)
+    ensure_data_gitignore(output_dir)
+    image_id = str(uuid.uuid4())
+    file_name = f"{image_id}{inspected_ext}"
+    output_path = output_dir / file_name
+    tmp_path = output_path.with_name(output_path.name + ".tmp")
+    try:
+        tmp_path.write_bytes(image_bytes)
+        if tmp_path.stat().st_size <= 0:
+            raise RuntimeError("Generated image output was empty.")
+        tmp_path.replace(output_path)
+    except BaseException:
+        _cleanup_partial_output(tmp_path)
+        _cleanup_partial_output(output_path)
+        raise
+
+    resolved_w = output.width or (inspected_size[0] if inspected_size else None) or fallback_width
+    resolved_h = output.height or (inspected_size[1] if inspected_size else None) or fallback_height
+
+    response: Dict[str, Any] = {
+        "imageId": image_id,
+        "fileName": file_name,
+        "imageUrl": f"/api/image-gen/images/{file_name}",
+        "prompt": prompt,
+        "modelId": output.model_id,
+        "modelName": output.model_name,
+        "provider": provider_id,
+        "width": resolved_w,
+        "height": resolved_h,
+        "mode": output.mode,
+    }
+    if output.seed is not None:
+        response["seed"] = output.seed
+    if output.steps is not None:
+        response["steps"] = output.steps
+    if output.strength is not None:
+        response["strength"] = output.strength
+    if output.cost_usd is not None:
+        response["costUsd"] = output.cost_usd
+    return response
+
+
+def _generate_with_cloud_provider(
+    provider: Any,
+    payload: Dict,
+    prompt: str,
+    cancel_event: Optional[threading.Event],
+    client_socket: Any,
+) -> Dict[str, Any]:
+    raw_inputs = _collect_raw_inputs(payload)
+    raw_aspect = payload.get("aspect_ratio")
+    aspect_ratio: Optional[str] = None
+    if raw_aspect is not None and str(raw_aspect).strip():
+        cleaned_ratio = str(raw_aspect).strip()
+        if not _ASPECT_RATIO_RE.fullmatch(cleaned_ratio):
+            raise ValueError("aspect_ratio must be formatted like '1:1' or '16:9'.")
+        aspect_ratio = cleaned_ratio
+
+    raw_width = payload.get("width")
+    raw_height = payload.get("height")
+    explicit_width = _parse_strict_int(raw_width, "width") if raw_width is not None else None
+    explicit_height = _parse_strict_int(raw_height, "height") if raw_height is not None else None
+    if explicit_width is not None and not (MIN_GEN_DIMENSION <= explicit_width <= MAX_GEN_DIMENSION):
+        raise ValueError(f"width must be between {MIN_GEN_DIMENSION} and {MAX_GEN_DIMENSION}.")
+    if explicit_height is not None and not (MIN_GEN_DIMENSION <= explicit_height <= MAX_GEN_DIMENSION):
+        raise ValueError(f"height must be between {MIN_GEN_DIMENSION} and {MAX_GEN_DIMENSION}.")
+
+    raw_strength = payload.get("strength")
+    strength: Optional[float] = None
+    if raw_strength is not None:
+        strength = _parse_strict_float(raw_strength, "strength")
+        if strength <= 0.0 or strength > 1.0:
+            raise ValueError("strength must be greater than 0 and at most 1.0.")
+
+    model_id = str(payload.get("model_id") or getattr(provider, "default_model", "") or "").strip()
+    negative_prompt = str(payload.get("negative_prompt") or "").strip() or None
+
+    input_images: List[Tuple[bytes, str, Optional[Tuple[int, int]]]] = []
+    with tempfile.TemporaryDirectory() as tmp_dir_str:
+        tmp_dir = Path(tmp_dir_str)
+        for idx, raw_input in enumerate(raw_inputs):
+            _raise_if_cancelled(cancel_event, client_socket)
+            input_path, size = _resolve_input_image(raw_input, tmp_dir, idx)
+            raw_bytes = input_path.read_bytes()
+            mime = EXT_TO_MIME.get(input_path.suffix.lower(), "image/png")
+            input_images.append((raw_bytes, mime, size))
+
+    _raise_if_cancelled(cancel_event, client_socket)
+    req = ImageGenInput(
+        prompt=prompt,
+        model_id=model_id,
+        negative_prompt=negative_prompt,
+        width=explicit_width,
+        height=explicit_height,
+        aspect_ratio=aspect_ratio,
+        input_images=input_images,
+        strength=strength,
+        edit_mode=str(payload.get("edit_mode") or "auto").strip().lower(),
+    )
+
+    # Cloud generation never unloads local Ollama VRAM and skips sdcpp binary checks.
+    output = provider.generate(req, cancel_event=cancel_event)
+    _raise_if_cancelled(cancel_event, client_socket)
+
+    return _save_generated_image_bytes(
+        output.image_bytes,
+        output.mime_type,
+        prompt=prompt,
+        provider_id=str(provider.id),
+        output=output,
+        fallback_width=explicit_width,
+        fallback_height=explicit_height,
+    )
+
+
 def _generate_image_impl(
     payload: Dict,
     cancel_event: Optional[threading.Event],
@@ -590,6 +730,20 @@ def _generate_image_impl(
     if not prompt:
         raise ValueError("Prompt is required")
 
+    provider_id = str(payload.get("provider") or "local_sdcpp").strip().lower()
+    provider = get_provider(provider_id)
+    if not provider.is_local:
+        return _generate_with_cloud_provider(provider, payload, prompt, cancel_event, client_socket)
+
+    return _generate_local_sdcpp(payload, prompt, cancel_event, client_socket)
+
+
+def _generate_local_sdcpp(
+    payload: Dict,
+    prompt: str,
+    cancel_event: Optional[threading.Event],
+    client_socket: Any,
+) -> Dict:
     model_id = str(payload.get("model_id") or "").strip()
     model = _installed_catalog_model(model_id)
 
@@ -799,6 +953,7 @@ def _generate_image_impl(
         "prompt": prompt,
         "modelId": str(model["id"]),
         "modelName": str(model["name"]),
+        "provider": "local_sdcpp",
         "width": width,
         "height": height,
         "steps": steps,

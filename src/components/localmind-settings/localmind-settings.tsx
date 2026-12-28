@@ -130,7 +130,7 @@ export class LocalMindSettings {
 
     const moduleTabs = [
       { id: 'code-execution', title: 'Code Execution', subtitle: 'Sandbox mode & playground packages', icon: 'terminal' },
-      { id: 'image-gen', title: 'Image Generation', subtitle: 'Local diffusion engine & models', icon: 'image' },
+      { id: 'image-gen', title: 'Image Generation', subtitle: 'Local & cloud image generation', icon: 'image' },
       { id: 'upscaler', title: 'Image Upscaler', subtitle: 'Local AI upscaling & models', icon: 'arrows-angle-expand' },
       { id: 'web-search', title: 'Web Search', subtitle: 'Search provider and API keys', icon: 'globe' },
       { id: 'serpapi', title: 'Reverse Image Search', subtitle: 'Google Lens via SerpApi', icon: 'camera' },

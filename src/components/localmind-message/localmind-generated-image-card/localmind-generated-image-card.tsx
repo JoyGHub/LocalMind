@@ -1,5 +1,6 @@
 import { Component, Event, EventEmitter, h, Prop, State, Watch } from '@stencil/core';
 import { MessageAttachment } from '../../../types/interfaces';
+import { formatUsd } from '../../../utils/cloud-cost';
 import { downloadImageAsFormat, downloadOriginalImage, ImageDownloadFormat } from '../../../utils/image-download';
 import { formatBytes } from '../../../utils/utils';
 
@@ -77,11 +78,14 @@ export class LocalMindGeneratedImageCard {
     if (!this.image) return null;
 
     const compression = this.image.compression;
-    const isImg2Img = this.image.mode === 'img2img' || this.image.mode === 'ref_edit';
+    const isRefEdit = this.image.mode === 'ref_edit';
+    const isImg2Img = this.image.mode === 'img2img';
+    const modeBadgeLabel = isRefEdit ? 'Reference Edit' : isImg2Img ? 'Image-to-Image' : '';
     const hasResolution = this.image.width !== undefined && this.image.height !== undefined;
     const hasSeed = this.image.seed !== undefined && this.image.seed !== null;
     const hasSteps = this.image.steps !== undefined && this.image.steps !== null;
-    const hasDetails = Boolean(this.image.modelName) || isImg2Img || hasResolution || hasSeed || hasSteps;
+    const hasCost = typeof this.image.costUsd === 'number' && Number.isFinite(this.image.costUsd);
+    const hasDetails = Boolean(this.image.modelName) || Boolean(modeBadgeLabel) || hasResolution || hasSeed || hasSteps || hasCost;
     const wasResized = Boolean(
       compression &&
         hasResolution &&
@@ -116,15 +120,15 @@ export class LocalMindGeneratedImageCard {
                       <dt class="generated-image-detail-label">Model:</dt>
                       <dd class="generated-image-detail-value">
                         {this.image.modelName}
-                        {isImg2Img && <span class="generated-image-badge generated-image-mode-badge">Image-to-Image</span>}
+                        {modeBadgeLabel && <span class="generated-image-badge generated-image-mode-badge">{modeBadgeLabel}</span>}
                       </dd>
                     </div>
                   )}
-                  {!this.image.modelName && isImg2Img && (
+                  {!this.image.modelName && modeBadgeLabel && (
                     <div class="generated-image-detail-row">
                       <dt class="generated-image-detail-label">Mode:</dt>
                       <dd class="generated-image-detail-value">
-                        <span class="generated-image-badge generated-image-mode-badge">Image-to-Image</span>
+                        <span class="generated-image-badge generated-image-mode-badge">{modeBadgeLabel}</span>
                       </dd>
                     </div>
                   )}
@@ -146,6 +150,12 @@ export class LocalMindGeneratedImageCard {
                     <div class="generated-image-detail-row">
                       <dt class="generated-image-detail-label">Steps:</dt>
                       <dd class="generated-image-detail-value">{this.image.steps}</dd>
+                    </div>
+                  )}
+                  {hasCost && (
+                    <div class="generated-image-detail-row">
+                      <dt class="generated-image-detail-label">Cost:</dt>
+                      <dd class="generated-image-detail-value">{formatUsd(this.image.costUsd)}</dd>
                     </div>
                   )}
                 </dl>

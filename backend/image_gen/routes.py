@@ -11,6 +11,7 @@ from backend.core.http_security import enforce_flask_local_request
 from backend.image_gen import generator as image_generator
 from backend.image_gen import installer
 from backend.image_gen.catalog import CATALOG_MODELS, catalog_with_disk_status, ensure_model_dirs
+from backend.image_gen.providers import get_provider, list_provider_descriptors
 from backend.image_gen.model_manager import (
     delete_all_models,
     delete_model,
@@ -222,6 +223,55 @@ def delete_generated_images_batch_route():
 @image_gen_blueprint.route("/status", methods=["GET"])
 def status():
     return jsonify(installer.get_status())
+
+
+@image_gen_blueprint.route("/providers", methods=["GET"])
+def providers_route():
+    return jsonify({"providers": list_provider_descriptors()})
+
+
+@image_gen_blueprint.route("/providers/<provider_id>/models", methods=["GET"])
+def provider_models_route(provider_id: str):
+    try:
+        provider = get_provider(provider_id)
+    except ValueError as error:
+        return jsonify({"error": str(error)}), 404
+
+    refresh = _parse_bool_flag(request.args.get("refresh", False))
+    try:
+        models_list = provider.list_models(refresh=refresh)
+        return jsonify({
+            "provider": provider.id,
+            "defaultModel": provider.default_model,
+            "models": models_list,
+        }), 200
+    except Exception as error:
+        return jsonify({"error": str(error) or "Failed to load provider models"}), 502
+
+
+@image_gen_blueprint.route("/providers/<provider_id>/test", methods=["POST"])
+def provider_test_route(provider_id: str):
+    try:
+        provider = get_provider(provider_id)
+    except ValueError as error:
+        return jsonify({"error": str(error)}), 404
+
+    data = request.get_json(silent=True)
+    if data is not None and not isinstance(data, dict):
+        return jsonify({"error": "Invalid JSON request"}), 400
+    api_key = None
+    if isinstance(data, dict) and data.get("api_key") is not None:
+        if not isinstance(data.get("api_key"), str):
+            return jsonify({"error": "api_key must be a string"}), 400
+        api_key = data["api_key"].strip() or None
+
+    try:
+        result = provider.test_connection(api_key_override=api_key)
+        return jsonify({"provider": provider.id, **result}), 200
+    except ValueError as error:
+        return jsonify({"provider": provider.id, "ok": False, "error": str(error)}), 400
+    except Exception as error:
+        return jsonify({"provider": provider.id, "ok": False, "error": str(error) or "Connection test failed"}), 502
 
 
 @image_gen_blueprint.route("/storage", methods=["POST"])

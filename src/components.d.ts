@@ -312,6 +312,7 @@ export namespace Components {
         "commitCurrentValues": () => Promise<Partial<LocalMindSettings>>;
     }
     interface LocalmindSettingsImageGen {
+        "commitCurrentValues": () => Promise<void>;
     }
     interface LocalmindSettingsInstructions {
         "commitCurrentValues": () => Promise<Partial<LocalMindSettings>>;

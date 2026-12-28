@@ -74,6 +74,35 @@ describe('localmind-generated-image-card', () => {
     expect(rows).toContain('Steps:8');
   });
 
+  it('shows Reference Edit badge and optional Cost row for cloud images', async () => {
+    const page = await newSpecPage({
+      components: [LocalMindGeneratedImageCard],
+      html: '<localmind-generated-image-card></localmind-generated-image-card>',
+    });
+
+    page.rootInstance.image = {
+      type: 'generated-image',
+      name: 'cloud.png',
+      url: 'http://localhost:5000/api/image-gen/images/cloud.png',
+      modelName: 'google/gemini-3.1-flash-image',
+      provider: 'openrouter',
+      width: 1024,
+      height: 576,
+      mode: 'ref_edit',
+      costUsd: 0.039,
+    };
+    await page.waitForChanges();
+
+    const modeBadge = page.root!.shadowRoot!.querySelector('.generated-image-mode-badge');
+    expect(modeBadge?.textContent).toBe('Reference Edit');
+
+    const rows = Array.from(page.root!.shadowRoot!.querySelectorAll('.generated-image-detail-row')).map(row => ({
+      label: row.querySelector('.generated-image-detail-label')?.textContent,
+      value: row.querySelector('.generated-image-detail-value')?.textContent,
+    }));
+    expect(rows).toContainEqual({ label: 'Cost:', value: '$0.0390' });
+  });
+
   it('emits imageClick when the media area is clicked and downloads on sl-select', async () => {
     const downloadSpy = jest.spyOn(imageDownload, 'downloadImageAsFormat').mockResolvedValue(undefined);
     const page = await newSpecPage({

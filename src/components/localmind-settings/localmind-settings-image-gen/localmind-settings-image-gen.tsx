@@ -1,22 +1,84 @@
-import { Component, h, State } from '@stencil/core';
+import { Component, h, Method, State } from '@stencil/core';
 import { Alert } from '../../../services/alert.service';
 import { backgroundTasksService, backgroundTasksState } from '../../../services/background-tasks.service';
 import { imageGenService } from '../../../services/image-gen.service';
+import { getImageGenSecretKey, secretsService, secretsState } from '../../../services/secrets.service';
 import { settingsService, settingsState } from '../../../services/settings.service';
 import {
+  CloudImageGenProviderId,
   ImageGenBackendType,
+  ImageGenCloudModel,
   ImageGenEngineStatus,
   ImageGenInstallProgress,
   ImageGenModel,
   ImageGenModelDownloadProgress,
   ImageGenModelsResponse,
   ImageGenMoveProgress,
+  ImageGenProviderId,
 } from '../../../types/interfaces';
 
-type ResettableImageGenSetting = 'imageGenEnabled' | 'unloadLlmBeforeImageGen';
+type ResettableImageGenSetting = 'imageGenEnabled' | 'unloadLlmBeforeImageGen' | 'imageGenProvider';
 
 const DEFAULT_IMAGE_GEN_ENABLED = true;
 const DEFAULT_UNLOAD_LLM = false;
+const DEFAULT_IMAGE_GEN_PROVIDER: ImageGenProviderId = 'local_sdcpp';
+
+const CLOUD_PROVIDER_META: Record<
+  CloudImageGenProviderId,
+  {
+    label: string;
+    keyUrl: string;
+    defaultModel: string;
+    description: string;
+    privacyNote: string;
+    fallbackModels: ImageGenCloudModel[];
+  }
+> = {
+  openrouter: {
+    label: 'OpenRouter',
+    keyUrl: 'https://openrouter.ai/keys',
+    defaultModel: 'google/gemini-3.1-flash-image',
+    description: 'Unified API for Gemini, OpenAI GPT Image, FLUX.2, and Seedream.',
+    privacyNote: 'Prompts and reference images are sent to OpenRouter and the selected model provider.',
+    fallbackModels: [
+      { id: 'google/gemini-3.1-flash-image', name: 'Google: Gemini 3.1 Flash Image', supportsText2Img: true, supportsRefEdit: true },
+      { id: 'google/gemini-3.1-flash-lite-image', name: 'Google: Gemini 3.1 Flash Lite Image', supportsText2Img: true, supportsRefEdit: true },
+      { id: 'google/gemini-3-pro-image', name: 'Google: Gemini 3 Pro Image', supportsText2Img: true, supportsRefEdit: true },
+      { id: 'openai/gpt-image-2.6-flare', name: 'OpenAI: GPT Image 2.6 Flare', supportsText2Img: true, supportsRefEdit: true },
+      { id: 'openai/gpt-image-2.6-sunburst', name: 'OpenAI: GPT Image 2.6 Sunburst', supportsText2Img: true, supportsRefEdit: true },
+      { id: 'black-forest-labs/flux.2-pro', name: 'FLUX.2 Pro', supportsText2Img: true, supportsRefEdit: true },
+      { id: 'bytedance-seed/seedream-4.5', name: 'ByteDance: Seedream 4.5', supportsText2Img: true, supportsRefEdit: true },
+    ],
+  },
+  openai: {
+    label: 'OpenAI',
+    keyUrl: 'https://platform.openai.com/api-keys',
+    defaultModel: 'gpt-image-2.6-flare',
+    description: 'Direct OpenAI Images API (GPT Image 2.6).',
+    privacyNote: 'Prompts and reference images are sent to OpenAI.',
+    fallbackModels: [
+      { id: 'gpt-image-2.6-flare', name: 'GPT Image 2.6 Flare', supportsText2Img: true, supportsRefEdit: true },
+      { id: 'gpt-image-2.6-sunburst', name: 'GPT Image 2.6 Sunburst', supportsText2Img: true, supportsRefEdit: true },
+    ],
+  },
+  gemini: {
+    label: 'Google Gemini',
+    keyUrl: 'https://aistudio.google.com/apikey',
+    defaultModel: 'gemini-3.1-flash-image',
+    description: 'Direct Google Gemini image generation and multi-reference editing.',
+    privacyNote: 'Prompts and reference images are sent to Google Gemini.',
+    fallbackModels: [
+      { id: 'gemini-3.1-flash-image', name: 'Gemini 3.1 Flash Image', supportsText2Img: true, supportsRefEdit: true },
+      { id: 'gemini-3.1-flash-lite-image', name: 'Gemini 3.1 Flash Lite Image', supportsText2Img: true, supportsRefEdit: true },
+      { id: 'gemini-3-pro-image', name: 'Gemini 3 Pro Image', supportsText2Img: true, supportsRefEdit: true },
+      { id: 'gemini-2.5-flash-image', name: 'Gemini 2.5 Flash Image (retires Mar 2027)', supportsText2Img: true, supportsRefEdit: true },
+    ],
+  },
+};
+
+function isCloudProviderId(provider: ImageGenProviderId): provider is CloudImageGenProviderId {
+  return provider === 'openrouter' || provider === 'openai' || provider === 'gemini';
+}
 
 const IDLE_INSTALL_STATE: ImageGenInstallProgress = {
   status: 'idle',
@@ -59,10 +121,21 @@ export class LocalMindSettingsImageGen {
   @State() changingDrive = false;
   @State() deletingAllModels = false;
   @State() selectedDrive = '';
+  @State() provider: ImageGenProviderId = settingsState.imageGenProvider || DEFAULT_IMAGE_GEN_PROVIDER;
+  @State() cloudApiKeyDraft = '';
+  @State() cloudModel = '';
+  @State() cloudModels: ImageGenCloudModel[] = [];
+  @State() cloudModelsLoading = false;
+  @State() cloudModelsError = '';
+  @State() cloudTesting = false;
+  @State() cloudTestMessage = '';
+  @State() cloudTestSucceeded = false;
   @State() private taskTick = 0;
 
   private isDisconnected = false;
   private statusRequestId = 0;
+  private cloudModelsRequestId = 0;
+  private cloudTestRequestId = 0;
   private unsubscribeTaskUpdates?: () => void;
   private unsubscribeTaskDone?: () => void;
 
@@ -102,11 +175,19 @@ export class LocalMindSettingsImageGen {
 
   private imageGenSwitchEl?: HTMLElement & { checked?: boolean };
   private unloadSwitchEl?: HTMLElement & { checked?: boolean };
+  private providerSelectEl?: HTMLElement & { value?: string };
+  private cloudApiKeyInputEl?: HTMLElement & { value?: string };
+  private cloudModelSelectEl?: HTMLElement & { value?: string };
+  private cloudModelInputEl?: HTMLElement & { value?: string };
   private driveSelectEl?: HTMLElement & { value?: string };
   private backendSelectEl?: HTMLElement & { value?: string };
 
   private boundHandleImageGenSwitch = (event: Event) => this.handleSwitchChange('imageGenEnabled', event);
   private boundHandleUnloadSwitch = (event: Event) => this.handleSwitchChange('unloadLlmBeforeImageGen', event);
+  private boundHandleProviderChange = (event: Event) => this.handleProviderChange(event);
+  private boundHandleCloudApiKeyInput = (event: Event) => this.handleCloudApiKeyInput(event);
+  private boundHandleCloudModelSelect = (event: Event) => this.handleCloudModelChange((event.target as HTMLSelectElement)?.value ?? '');
+  private boundHandleCloudModelInput = (event: Event) => this.handleCloudModelChange((event.target as HTMLInputElement)?.value ?? '');
   private boundHandleDriveChange = (event: Event) => this.handleDriveChange(event);
   private boundHandleBackendChange = (event: Event) => this.handleBackendChange(event);
 
@@ -125,6 +206,9 @@ export class LocalMindSettingsImageGen {
 
   componentWillLoad() {
     this.isDisconnected = false;
+    this.provider = settingsState.imageGenProvider || DEFAULT_IMAGE_GEN_PROVIDER;
+    this.syncCloudDraftsForProvider(this.provider);
+    void secretsService.loadStatus();
     this.unsubscribeTaskUpdates = backgroundTasksService.subscribe('image-gen', () => {
       if (!this.isDisconnected) {
         this.taskTick = (this.taskTick + 1) % 1_000_000;
@@ -136,19 +220,180 @@ export class LocalMindSettingsImageGen {
       }
     });
     void this.loadStatus();
+    if (isCloudProviderId(this.provider)) {
+      void this.loadCloudModels(this.provider, false);
+    }
   }
 
   disconnectedCallback() {
     this.isDisconnected = true;
     this.statusRequestId++;
+    this.cloudModelsRequestId++;
+    this.cloudTestRequestId++;
     this.unsubscribeTaskUpdates?.();
     this.unsubscribeTaskUpdates = undefined;
     this.unsubscribeTaskDone?.();
     this.unsubscribeTaskDone = undefined;
     this.bindElementEvents(this.imageGenSwitchEl, undefined, [['sl-change', this.boundHandleImageGenSwitch]]);
     this.bindElementEvents(this.unloadSwitchEl, undefined, [['sl-change', this.boundHandleUnloadSwitch]]);
+    this.bindElementEvents(this.providerSelectEl, undefined, [['sl-change', this.boundHandleProviderChange]]);
+    this.bindElementEvents(this.cloudApiKeyInputEl, undefined, [
+      ['sl-input', this.boundHandleCloudApiKeyInput],
+      ['sl-change', this.boundHandleCloudApiKeyInput],
+      ['sl-clear', this.boundHandleCloudApiKeyInput],
+    ]);
+    this.bindElementEvents(this.cloudModelSelectEl, undefined, [['sl-change', this.boundHandleCloudModelSelect]]);
+    this.bindElementEvents(this.cloudModelInputEl, undefined, [
+      ['sl-input', this.boundHandleCloudModelInput],
+      ['sl-change', this.boundHandleCloudModelInput],
+      ['sl-clear', this.boundHandleCloudModelInput],
+    ]);
     this.bindElementEvents(this.driveSelectEl, undefined, [['sl-change', this.boundHandleDriveChange]]);
     this.bindElementEvents(this.backendSelectEl, undefined, [['sl-change', this.boundHandleBackendChange]]);
+  }
+
+  @Method()
+  async commitCurrentValues() {
+    settingsService.updateSetting('imageGenProvider', this.provider);
+    if (isCloudProviderId(this.provider)) {
+      const trimmedKey = this.cloudApiKeyDraft.trim();
+      const trimmedModel = this.cloudModel.trim() || CLOUD_PROVIDER_META[this.provider].defaultModel;
+      this.cloudApiKeyDraft = trimmedKey;
+      this.cloudModel = trimmedModel;
+      settingsService.updateSetting('imageGenApiKeys', {
+        ...settingsState.imageGenApiKeys,
+        [this.provider]: trimmedKey,
+      });
+      settingsService.updateSetting('imageGenCloudModels', {
+        ...settingsState.imageGenCloudModels,
+        [this.provider]: trimmedModel,
+      });
+    }
+  }
+
+  private syncCloudDraftsForProvider(provider: ImageGenProviderId) {
+    this.cloudTestMessage = '';
+    this.cloudTestSucceeded = false;
+    this.cloudModelsError = '';
+    this.cloudTestRequestId++;
+    this.cloudTesting = false;
+    if (!isCloudProviderId(provider)) {
+      this.cloudApiKeyDraft = '';
+      this.cloudModel = '';
+      this.cloudModels = [];
+      return;
+    }
+    this.cloudApiKeyDraft = settingsState.imageGenApiKeys?.[provider] || '';
+    this.cloudModel = settingsState.imageGenCloudModels?.[provider] || CLOUD_PROVIDER_META[provider].defaultModel;
+    this.cloudModels = [...CLOUD_PROVIDER_META[provider].fallbackModels];
+  }
+
+  private handleProviderChange(event: Event) {
+    const next = String((event.target as HTMLSelectElement)?.value || DEFAULT_IMAGE_GEN_PROVIDER) as ImageGenProviderId;
+    if (next !== 'local_sdcpp' && !isCloudProviderId(next)) return;
+    if (isCloudProviderId(this.provider)) {
+      settingsService.updateSetting('imageGenApiKeys', {
+        ...settingsState.imageGenApiKeys,
+        [this.provider]: this.cloudApiKeyDraft.trim(),
+      });
+      if (this.cloudModel.trim()) {
+        settingsService.updateSetting('imageGenCloudModels', {
+          ...settingsState.imageGenCloudModels,
+          [this.provider]: this.cloudModel.trim(),
+        });
+      }
+    }
+    this.provider = next;
+    settingsService.updateSetting('imageGenProvider', next);
+    this.syncCloudDraftsForProvider(next);
+    if (isCloudProviderId(next)) {
+      void this.loadCloudModels(next, false);
+    }
+  }
+
+  private handleCloudApiKeyInput(event: Event) {
+    if (!isCloudProviderId(this.provider)) return;
+    const value = (event.target as HTMLInputElement)?.value ?? '';
+    this.cloudApiKeyDraft = value;
+    this.cloudTestMessage = '';
+    settingsService.updateSetting('imageGenApiKeys', {
+      ...settingsState.imageGenApiKeys,
+      [this.provider]: value,
+    });
+  }
+
+  private handleCloudModelChange(value: string) {
+    if (!isCloudProviderId(this.provider)) return;
+    this.cloudModel = value;
+    const trimmed = value.trim();
+    if (trimmed) {
+      settingsService.updateSetting('imageGenCloudModels', {
+        ...settingsState.imageGenCloudModels,
+        [this.provider]: trimmed,
+      });
+    }
+  }
+
+  private async loadCloudModels(provider: CloudImageGenProviderId, refresh = false) {
+    const requestId = ++this.cloudModelsRequestId;
+    this.cloudModelsLoading = true;
+    this.cloudModelsError = '';
+    try {
+      const response = await imageGenService.getProviderModels(provider, refresh);
+      if (this.isDisconnected || requestId !== this.cloudModelsRequestId || this.provider !== provider) return;
+      if (Array.isArray(response?.models) && response.models.length > 0) {
+        this.cloudModels = response.models;
+      } else {
+        this.cloudModels = [...CLOUD_PROVIDER_META[provider].fallbackModels];
+      }
+    } catch (error) {
+      if (this.isDisconnected || requestId !== this.cloudModelsRequestId || this.provider !== provider) return;
+      this.cloudModels = [...CLOUD_PROVIDER_META[provider].fallbackModels];
+      this.cloudModelsError = error instanceof Error ? error.message : 'Unable to fetch provider models.';
+    } finally {
+      if (!this.isDisconnected && requestId === this.cloudModelsRequestId) {
+        this.cloudModelsLoading = false;
+      }
+    }
+  }
+
+  private async handleClearCloudApiKey(provider: CloudImageGenProviderId) {
+    const secretKey = getImageGenSecretKey(provider);
+    if (!secretKey) return;
+    await secretsService.deleteSecret(secretKey);
+    if (this.isDisconnected || this.provider !== provider) return;
+    this.cloudApiKeyDraft = '';
+    if (this.cloudApiKeyInputEl) this.cloudApiKeyInputEl.value = '';
+    settingsService.updateSetting('imageGenApiKeys', {
+      ...settingsState.imageGenApiKeys,
+      [provider]: '',
+    });
+    this.cloudTestMessage = '';
+  }
+
+  private async testCloudConnection(provider: CloudImageGenProviderId) {
+    const secretKey = getImageGenSecretKey(provider);
+    const hasStored = Boolean(secretKey && secretsState.status?.[secretKey]?.configured);
+    const trimmedDraft = this.cloudApiKeyDraft.trim();
+    if (this.cloudTesting || (!trimmedDraft && !hasStored)) return;
+
+    const requestId = ++this.cloudTestRequestId;
+    this.cloudTesting = true;
+    this.cloudTestMessage = '';
+    try {
+      const result = await imageGenService.testProvider(provider, trimmedDraft || undefined);
+      if (this.isDisconnected || requestId !== this.cloudTestRequestId || this.provider !== provider) return;
+      this.cloudTestSucceeded = true;
+      this.cloudTestMessage = result.message || `Connected to ${CLOUD_PROVIDER_META[provider].label}.`;
+    } catch (error) {
+      if (this.isDisconnected || requestId !== this.cloudTestRequestId || this.provider !== provider) return;
+      this.cloudTestSucceeded = false;
+      this.cloudTestMessage = error instanceof Error ? error.message : String(error);
+    } finally {
+      if (!this.isDisconnected && requestId === this.cloudTestRequestId) {
+        this.cloudTesting = false;
+      }
+    }
   }
 
   async loadStatus() {
@@ -195,7 +440,7 @@ export class LocalMindSettingsImageGen {
     );
   }
 
-  handleSwitchChange(key: ResettableImageGenSetting, event: any) {
+  handleSwitchChange(key: 'imageGenEnabled' | 'unloadLlmBeforeImageGen', event: any) {
     settingsService.updateSetting(key, Boolean(event.target?.checked));
   }
 
@@ -203,9 +448,14 @@ export class LocalMindSettingsImageGen {
     if (key === 'imageGenEnabled') {
       if (this.imageGenSwitchEl) this.imageGenSwitchEl.checked = DEFAULT_IMAGE_GEN_ENABLED;
       settingsService.updateSetting('imageGenEnabled', DEFAULT_IMAGE_GEN_ENABLED);
-    } else {
+    } else if (key === 'unloadLlmBeforeImageGen') {
       if (this.unloadSwitchEl) this.unloadSwitchEl.checked = DEFAULT_UNLOAD_LLM;
       settingsService.updateSetting('unloadLlmBeforeImageGen', DEFAULT_UNLOAD_LLM);
+    } else {
+      this.provider = DEFAULT_IMAGE_GEN_PROVIDER;
+      if (this.providerSelectEl) this.providerSelectEl.value = DEFAULT_IMAGE_GEN_PROVIDER;
+      settingsService.updateSetting('imageGenProvider', DEFAULT_IMAGE_GEN_PROVIDER);
+      this.syncCloudDraftsForProvider(DEFAULT_IMAGE_GEN_PROVIDER);
     }
   }
 
@@ -403,6 +653,19 @@ export class LocalMindSettingsImageGen {
     }
   }
 
+  async openModelInExplorer(model: ImageGenModel) {
+    if (!model.localPath) {
+      Alert.error(`Local path is unavailable for ${model.name}.`);
+      return;
+    }
+    try {
+      await imageGenService.openModelInExplorer(model.localPath);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : `Failed to open ${model.name} in Explorer.`;
+      Alert.error(message);
+    }
+  }
+
   accelerationLabel() {
     const backend = this.status.installed ? this.status.backend : null;
     const detected = backend || this.status.detectedBackend;
@@ -459,7 +722,7 @@ export class LocalMindSettingsImageGen {
     );
   }
 
-  private renderToggleRow(title: string, description: string, checked: boolean, settingKey: ResettableImageGenSetting, hint?: string) {
+  private renderToggleRow(title: string, description: string, checked: boolean, settingKey: 'imageGenEnabled' | 'unloadLlmBeforeImageGen', hint?: string) {
     const setRef = (el: HTMLElement | undefined) => {
       if (settingKey === 'imageGenEnabled') {
         this.imageGenSwitchEl = this.bindElementEvents(this.imageGenSwitchEl, el, [['sl-change', this.boundHandleImageGenSwitch]]) as
@@ -788,6 +1051,207 @@ export class LocalMindSettingsImageGen {
     );
   }
 
+  private renderProviderRow() {
+    return (
+      <div class="setting-row">
+        <div class="setting-card">
+          <div class="setting-info">
+            <div class="setting-title">Provider</div>
+            <div class="setting-description">Choose between local stable-diffusion.cpp or a cloud image API.</div>
+          </div>
+          <div class="setting-control">
+            <sl-select
+              id="image-gen-provider"
+              class="engine-select"
+              placement="bottom"
+              value={this.provider}
+              aria-label="Image generation provider"
+              ref={(el: any) =>
+                (this.providerSelectEl = this.bindElementEvents(this.providerSelectEl, el as HTMLElement | undefined, [['sl-change', this.boundHandleProviderChange]]) as
+                  | (HTMLElement & { value?: string })
+                  | undefined)
+              }
+            >
+              <sl-option value="local_sdcpp">Local (stable-diffusion.cpp)</sl-option>
+              <sl-option value="openrouter">OpenRouter</sl-option>
+              <sl-option value="openai">OpenAI</sl-option>
+              <sl-option value="gemini">Google Gemini</sl-option>
+            </sl-select>
+          </div>
+        </div>
+        {this.renderResetButton('imageGenProvider')}
+      </div>
+    );
+  }
+
+  private renderCloudProviderSection(provider: CloudImageGenProviderId) {
+    const meta = CLOUD_PROVIDER_META[provider];
+    const secretKey = getImageGenSecretKey(provider);
+    const storedEntry = secretKey ? secretsState.status?.[secretKey] : undefined;
+    const hasStoredKey = Boolean(storedEntry?.configured);
+    const hasKey = this.cloudApiKeyDraft.trim().length > 0 || hasStoredKey;
+    const hasCurrentModelInList = this.cloudModels.some(m => m.id === this.cloudModel);
+    const modelOptions = hasCurrentModelInList || !this.cloudModel.trim()
+      ? this.cloudModels
+      : [{ id: this.cloudModel.trim(), name: this.cloudModel.trim(), supportsText2Img: true, supportsRefEdit: true }, ...this.cloudModels];
+
+    return (
+      <div class="cloud-provider-section">
+        <div class="settings-subsection-header">{meta.label} Configuration</div>
+        <div class="settings-grid">
+          <div class="setting-row">
+            <div class="setting-card api-key-card">
+              <div class="setting-info">
+                <div class="setting-title">
+                  <span>{meta.label} API key</span>
+                  <span class={{ 'status-badge': true, 'status-installed': hasKey }}>
+                    {hasKey ? <sl-icon name="check-circle-fill" aria-hidden="true"></sl-icon> : <span class="status-dot"></span>}
+                    <span>
+                      {hasStoredKey
+                        ? `Configured${storedEntry?.last4 ? ` (••••${storedEntry.last4})` : ''}`
+                        : this.cloudApiKeyDraft.trim()
+                          ? 'Unsaved'
+                          : 'Not configured'}
+                    </span>
+                  </span>
+                </div>
+                <div class="setting-description">
+                  Stored securely on this device (OS keyring).{' '}
+                  <a class="inline-link" href={meta.keyUrl} target="_blank" rel="noopener noreferrer">
+                    Get key
+                    <sl-icon name="box-arrow-up-right" aria-hidden="true"></sl-icon>
+                  </a>
+                </div>
+                <div class="setting-hint">{meta.privacyNote}</div>
+              </div>
+              <div class="setting-control">
+                <div class="api-key-control">
+                  <sl-input
+                    id="image-gen-cloud-api-key"
+                    class="api-key-input"
+                    type="password"
+                    password-toggle
+                    clearable
+                    aria-label={`${meta.label} API key`}
+                    placeholder={hasStoredKey ? 'Enter new key to replace saved key' : 'Enter API key'}
+                    value={this.cloudApiKeyDraft}
+                    ref={(el: any) =>
+                      (this.cloudApiKeyInputEl = this.bindElementEvents(this.cloudApiKeyInputEl, el as HTMLElement | undefined, [
+                        ['sl-input', this.boundHandleCloudApiKeyInput],
+                        ['sl-change', this.boundHandleCloudApiKeyInput],
+                        ['sl-clear', this.boundHandleCloudApiKeyInput],
+                      ]) as (HTMLElement & { value?: string }) | undefined)
+                    }
+                  ></sl-input>
+                  <sl-button
+                    class="cloud-action-btn"
+                    variant="default"
+                    loading={this.cloudTesting}
+                    disabled={this.cloudTesting || !hasKey}
+                    onClick={() => this.testCloudConnection(provider)}
+                  >
+                    Test
+                  </sl-button>
+                  {hasStoredKey && (
+                    <sl-button class="cloud-action-btn" variant="default" size="small" onClick={() => void this.handleClearCloudApiKey(provider)}>
+                      Remove
+                    </sl-button>
+                  )}
+                </div>
+                {this.cloudTestMessage && (
+                  <div class={{ 'setting-feedback': true, success: this.cloudTestSucceeded, error: !this.cloudTestSucceeded }} role={this.cloudTestSucceeded ? 'status' : 'alert'}>
+                    <sl-icon name={this.cloudTestSucceeded ? 'check-circle-fill' : 'exclamation-circle'} aria-hidden="true"></sl-icon>
+                    <span>{this.cloudTestMessage}</span>
+                  </div>
+                )}
+              </div>
+            </div>
+            <div class="reset-btn-slot reset-btn-spacer" aria-hidden="true"></div>
+          </div>
+
+          <div class="setting-row">
+            <div class="setting-card">
+              <div class="setting-info">
+                <div class="setting-title">
+                  <span>Model</span>
+                  {this.cloudModelsLoading && <sl-spinner></sl-spinner>}
+                </div>
+                <div class="setting-description">{meta.description}</div>
+                <div class="setting-hint">Generated and edited images are saved locally so the viewer and upscaler work unchanged.</div>
+              </div>
+              <div class="setting-control">
+                <div class="cloud-model-row">
+                  <sl-select
+                    id="image-gen-cloud-model-select"
+                    class="engine-select"
+                    placement="bottom"
+                    value={this.cloudModel}
+                    aria-label={`${meta.label} image model`}
+                    ref={(el: any) =>
+                      (this.cloudModelSelectEl = this.bindElementEvents(this.cloudModelSelectEl, el as HTMLElement | undefined, [['sl-change', this.boundHandleCloudModelSelect]]) as
+                        | (HTMLElement & { value?: string })
+                        | undefined)
+                    }
+                  >
+                    {modelOptions.map(model => (
+                      <sl-option key={model.id} value={model.id}>
+                        {model.name}
+                      </sl-option>
+                    ))}
+                  </sl-select>
+                  <sl-tooltip content="Refresh models" placement="bottom">
+                    <sl-icon-button
+                      class="refresh-btn"
+                      name="arrow-clockwise"
+                      label="Refresh cloud image models"
+                      disabled={this.cloudModelsLoading}
+                      onClick={() => void this.loadCloudModels(provider, true)}
+                    ></sl-icon-button>
+                  </sl-tooltip>
+                </div>
+                <sl-input
+                  id="image-gen-cloud-model-input"
+                  clearable
+                  aria-label="Custom model ID"
+                  placeholder={`Or enter custom model ID (default: ${meta.defaultModel})`}
+                  value={this.cloudModel}
+                  ref={(el: any) =>
+                    (this.cloudModelInputEl = this.bindElementEvents(this.cloudModelInputEl, el as HTMLElement | undefined, [
+                      ['sl-input', this.boundHandleCloudModelInput],
+                      ['sl-change', this.boundHandleCloudModelInput],
+                      ['sl-clear', this.boundHandleCloudModelInput],
+                    ]) as (HTMLElement & { value?: string }) | undefined)
+                  }
+                ></sl-input>
+                {this.cloudModelsError && (
+                  <div class="setting-feedback error" role="alert">
+                    <sl-icon name="exclamation-circle" aria-hidden="true"></sl-icon>
+                    <span>{this.cloudModelsError}</span>
+                  </div>
+                )}
+              </div>
+            </div>
+            <div class="reset-btn-slot reset-btn-spacer" aria-hidden="true"></div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  private renderModelCapabilities(model: ImageGenModel) {
+    const supportsText2Img = model.supportsText2Img !== false;
+    const supportsImg2Img = model.supportsImg2Img !== false;
+    const supportsRefEdit = model.supportsRefEdit === true;
+
+    return (
+      <div class="model-cell-capabilities">
+        {supportsText2Img && <span class="cap-pill">Text-to-Image</span>}
+        {supportsImg2Img && <span class="cap-pill">Img2Img</span>}
+        {supportsRefEdit && <span class="cap-pill cap-pill-accent">Ref Edit</span>}
+      </div>
+    );
+  }
+
   private renderModelRow(model: ImageGenModel) {
     const isDefault = settingsState.defaultImageModel === model.id;
     const downloadProgress = this.downloadingModels[model.id];
@@ -798,6 +1262,8 @@ export class LocalMindSettingsImageGen {
     const lowSpaceForModel = !model.installed && driveFreeBytes > 0 && driveFreeBytes < model.estimatedSizeBytes;
     const resolutionLabel = width && height ? `${width}×${height}` : model.defaultResolution;
     const subtitle = model.description ? `${model.family} · ${model.description}` : model.family;
+    const isWindows = this.status.platform === 'windows';
+    const downloadDisabled = isDownloading || this.installing || this.movingStorage || this.uninstalling || this.deletingAllModels;
 
     return (
       <div class={{ 'model-row': true, 'is-default': isDefault }} key={model.id}>
@@ -813,6 +1279,8 @@ export class LocalMindSettingsImageGen {
               {subtitle}
             </div>
           </div>
+
+          {this.renderModelCapabilities(model)}
 
           <div class="model-cell-meta numeric-col">
             <span class="model-primary-meta">{model.sizeLabel || this.formatBytes(model.estimatedSizeBytes)}</span>
@@ -836,42 +1304,39 @@ export class LocalMindSettingsImageGen {
           </div>
 
           <div class="model-cell-actions">
-            {model.installed ? (
-              <div class="model-action-group">
-                {!isDefault && (
-                  <sl-tooltip content="Set as default" placement="bottom">
-                    <sl-icon-button
-                      class="model-action-btn default-model-btn"
-                      name="star"
-                      label={`Set ${model.name} as default`}
-                      onClick={(event: MouseEvent) => {
-                        this.setDefaultModel(model);
-                        (event.currentTarget as HTMLElement | null)?.blur?.();
-                      }}
-                    ></sl-icon-button>
-                  </sl-tooltip>
+            <sl-dropdown placement="bottom-end" hoist class="model-options-dropdown">
+              <sl-icon-button slot="trigger" name="three-dots" class="model-action-btn" label={`Actions for ${model.name}`}></sl-icon-button>
+              <sl-menu>
+                {model.installed ? (
+                  <sl-menu-item class="default-model-btn" disabled={isDefault} onClick={() => !isDefault && this.setDefaultModel(model)}>
+                    <sl-icon slot="prefix" name={isDefault ? 'star-fill' : 'star'}></sl-icon>
+                    {isDefault ? 'Default Model' : 'Set as Default'}
+                  </sl-menu-item>
+                ) : (
+                  <sl-menu-item class="download-model-btn" disabled={downloadDisabled} onClick={() => !downloadDisabled && this.downloadModel(model)}>
+                    <sl-icon slot="prefix" name="download"></sl-icon>
+                    {isDownloading ? 'Downloading…' : 'Download'}
+                  </sl-menu-item>
                 )}
-                <sl-tooltip content="Delete" placement="bottom">
-                  <sl-icon-button
-                    class="model-action-btn delete-model-btn"
-                    name="trash"
-                    label={`Delete ${model.name}`}
-                    disabled={this.isBusy}
-                    onClick={() => this.deleteModel(model)}
-                  ></sl-icon-button>
-                </sl-tooltip>
-              </div>
-            ) : (
-              <sl-tooltip content={isDownloading ? 'Downloading…' : 'Download'} placement="bottom">
-                <sl-icon-button
-                  class="model-action-btn download-model-btn"
-                  name="download"
-                  label={`Download ${model.name}`}
-                  disabled={isDownloading || this.installing || this.movingStorage || this.uninstalling || this.deletingAllModels}
-                  onClick={() => this.downloadModel(model)}
-                ></sl-icon-button>
-              </sl-tooltip>
-            )}
+                {isWindows && (
+                  <sl-menu-item
+                    class="open-explorer-btn"
+                    disabled={!model.installed || !model.localPath}
+                    onClick={() => model.installed && model.localPath && void this.openModelInExplorer(model)}
+                  >
+                    <sl-icon slot="prefix" name="folder2-open"></sl-icon>
+                    Open in explorer
+                  </sl-menu-item>
+                )}
+                {model.installed && <sl-divider></sl-divider>}
+                {model.installed && (
+                  <sl-menu-item class="delete-model-btn" disabled={this.isBusy} onClick={() => !this.isBusy && void this.deleteModel(model)}>
+                    <sl-icon slot="prefix" name="trash"></sl-icon>
+                    Delete
+                  </sl-menu-item>
+                )}
+              </sl-menu>
+            </sl-dropdown>
           </div>
         </div>
 
@@ -928,6 +1393,7 @@ export class LocalMindSettingsImageGen {
                 <div class="models-table">
                   <div class="models-table-header">
                     <span>Model</span>
+                    <span>Capabilities</span>
                     <span class="numeric-col">Size</span>
                     <span class="numeric-col defaults-col">Defaults</span>
                     <span class="status-col">Status</span>
@@ -947,50 +1413,60 @@ export class LocalMindSettingsImageGen {
   }
 
   render() {
+    const isCloud = isCloudProviderId(this.provider);
+
     return (
       <div class="settings-section">
         <div class="settings-header">Image Generation</div>
 
         <div class="settings-grid">
-          {this.renderToggleRow('Enable image generation', 'Generate and edit images locally with stable-diffusion.cpp.', settingsState.imageGenEnabled, 'imageGenEnabled')}
-          {this.renderToggleRow(
-            'Unload LLM before generating',
-            'Frees VRAM by unloading the active Ollama model.',
-            settingsState.unloadLlmBeforeImageGen,
-            'unloadLlmBeforeImageGen',
-            'Recommended on GPUs under 24 GB VRAM.',
-          )}
+          {this.renderToggleRow('Enable image generation', 'Generate and edit images using the selected local or cloud provider.', settingsState.imageGenEnabled, 'imageGenEnabled')}
+          {this.renderProviderRow()}
+          {!isCloud &&
+            this.renderToggleRow(
+              'Unload LLM before generating',
+              'Frees VRAM by unloading the active Ollama model.',
+              settingsState.unloadLlmBeforeImageGen,
+              'unloadLlmBeforeImageGen',
+              'Recommended on GPUs under 24 GB VRAM.',
+            )}
         </div>
 
-        <div class="settings-subsection-header">Engine &amp; Storage</div>
-        <div class="settings-grid">
-          {!this.status.backendOnline && (
-            <div class="setting-row">
-              <div class="status-notice warning">
-                <sl-icon name="exclamation-triangle" aria-hidden="true"></sl-icon>
-                <span>Image generation backend is offline. Start the server on port 5000 to manage installation and models.</span>
-              </div>
-              <div class="reset-btn-slot reset-btn-spacer" aria-hidden="true"></div>
-            </div>
-          )}
-          {this.actionError && (
-            <div class="setting-row">
-              <div class="status-notice danger" role="alert">
-                <div class="status-notice-content">
-                  <sl-icon name="exclamation-octagon" aria-hidden="true"></sl-icon>
-                  <span>{this.actionError}</span>
+        {isCloud ? (
+          this.renderCloudProviderSection(this.provider as CloudImageGenProviderId)
+        ) : (
+          <div>
+            <div class="settings-subsection-header">Engine &amp; Storage</div>
+            <div class="settings-grid">
+              {!this.status.backendOnline && (
+                <div class="setting-row">
+                  <div class="status-notice warning">
+                    <sl-icon name="exclamation-triangle" aria-hidden="true"></sl-icon>
+                    <span>Image generation backend is offline. Start the server on port 5000 to manage installation and models.</span>
+                  </div>
+                  <div class="reset-btn-slot reset-btn-spacer" aria-hidden="true"></div>
                 </div>
-                <sl-button size="small" variant="default" onClick={() => this.loadStatus()}>
-                  Refresh
-                </sl-button>
-              </div>
-              <div class="reset-btn-slot reset-btn-spacer" aria-hidden="true"></div>
+              )}
+              {this.actionError && (
+                <div class="setting-row">
+                  <div class="status-notice danger" role="alert">
+                    <div class="status-notice-content">
+                      <sl-icon name="exclamation-octagon" aria-hidden="true"></sl-icon>
+                      <span>{this.actionError}</span>
+                    </div>
+                    <sl-button size="small" variant="default" onClick={() => this.loadStatus()}>
+                      Refresh
+                    </sl-button>
+                  </div>
+                  <div class="reset-btn-slot reset-btn-spacer" aria-hidden="true"></div>
+                </div>
+              )}
+              {this.renderEngineCard()}
             </div>
-          )}
-          {this.renderEngineCard()}
-        </div>
 
-        {this.renderModelsSection()}
+            {this.renderModelsSection()}
+          </div>
+        )}
       </div>
     );
   }

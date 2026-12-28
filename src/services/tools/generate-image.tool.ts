@@ -39,7 +39,7 @@ function availableImagesHint(entries: ConversationImageEntry[]): string {
 export const generateImageTool: ToolDefinition = {
   name: 'generate_image',
   description:
-    'Generate or edit an image locally using stable-diffusion.cpp. Supports both text-to-image (omit input_image) and image-to-image / editing (provide input_image with an image ID like "img_1" from the conversation). When editing or transforming an existing image, describe the full desired resulting image in prompt (preserving key details you want kept) and set strength between 0.3 and 0.85 as needed.',
+    'Generate or edit an image using the configured image generation provider (local stable-diffusion.cpp or cloud API). Supports both text-to-image (omit input_image) and image-to-image / editing (provide input_image with an image ID like "img_1" from the conversation). When editing or transforming an existing image, describe the full desired resulting image in prompt (preserving key details you want kept) and set strength between 0.3 and 0.85 as needed for local img2img.',
   parameters: {
     type: 'object',
     properties: {
@@ -137,10 +137,17 @@ export const generateImageTool: ToolDefinition = {
         '3:4': { width: 672, height: 896 },
       };
       const size = args.aspect_ratio ? dimensions[args.aspect_ratio] : undefined;
+      const activeProvider = settingsState.imageGenProvider || 'local_sdcpp';
+      const resolvedModelId =
+        activeProvider === 'local_sdcpp'
+          ? settingsState.defaultImageModel || undefined
+          : settingsState.imageGenCloudModels?.[activeProvider] || undefined;
       const requestPayload = {
         prompt: args.prompt,
         negative_prompt: args.negative_prompt,
-        model_id: settingsState.defaultImageModel || undefined,
+        ...(activeProvider !== 'local_sdcpp' ? { provider: activeProvider } : {}),
+        model_id: resolvedModelId,
+        ...(args.aspect_ratio ? { aspect_ratio: args.aspect_ratio } : {}),
         ...(size ? size : {}),
         ...(resolvedInputImage ? { input_image: resolvedInputImage } : {}),
         ...(resolvedReferenceImages.length > 0 ? { reference_images: resolvedReferenceImages } : {}),
@@ -167,12 +174,14 @@ export const generateImageTool: ToolDefinition = {
           name: result.fileName,
           prompt: result.prompt,
           modelName: result.modelName,
+          ...(result.provider ? { provider: result.provider } : {}),
           width: result.width,
           height: result.height,
-          seed: result.seed,
+          ...(result.seed !== undefined ? { seed: result.seed } : {}),
           ...(result.steps !== undefined ? { steps: result.steps } : {}),
           ...(result.mode ? { mode: result.mode } : {}),
           ...(result.strength !== undefined ? { strength: result.strength } : {}),
+          ...(result.costUsd !== undefined ? { costUsd: result.costUsd } : {}),
         },
       };
     } catch (error: any) {

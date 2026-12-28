@@ -4,6 +4,17 @@ import { newSpecPage } from '@stencil/core/testing';
 jest.mock('../../../services/settings.service', () => ({
   settingsState: {
     imageGenEnabled: true,
+    imageGenProvider: 'local_sdcpp',
+    imageGenCloudModels: {
+      openrouter: 'google/gemini-3.1-flash-image',
+      openai: 'gpt-image-2.6-flare',
+      gemini: 'gemini-3.1-flash-image',
+    },
+    imageGenApiKeys: {
+      openrouter: '',
+      openai: '',
+      gemini: '',
+    },
     unloadLlmBeforeImageGen: false,
     imageGenBackend: 'auto',
     defaultImageModel: '',
@@ -323,12 +334,13 @@ describe('localmind-settings-image-gen', () => {
     expect(warning?.textContent).toContain('Clean up C:\\');
   });
 
-  it('renders image models in a table without filter, search, or Ref edit pill and uses icon actions', async () => {
+  it('renders image models with capability pills and uses a dropdown menu with Open in explorer on Windows', async () => {
     const base = makeStatus();
     const installedStatus = makeStatus({
       installed: true,
       version: 'master-1151',
       backend: 'cuda',
+      platform: 'windows',
       storage: {
         ...base.storage!,
         engineSizeBytes: 1.3 * 1024 ** 3,
@@ -339,6 +351,7 @@ describe('localmind-settings-image-gen', () => {
       },
     });
 
+    const openExplorerSpy = jest.spyOn(imageGenService, 'openModelInExplorer').mockResolvedValue(undefined);
     jest.spyOn(imageGenService, 'getStatus').mockResolvedValue(installedStatus);
     jest.spyOn(imageGenService, 'getModels').mockResolvedValue({
       modelsDir: installedStatus.storage!.modelsDir,
@@ -353,11 +366,13 @@ describe('localmind-settings-image-gen', () => {
           sizeLabel: '2-4 GB',
           estimatedSizeBytes: 3_500_000_000,
           tags: ['Turbo', 'Fast'],
+          supportsText2Img: true,
           supportsImg2Img: true,
           supportsRefEdit: false,
           defaultSteps: 4,
           defaultCfg: 1,
           defaultResolution: '512x512',
+          localPath: 'D:\\Projects\\LocalMind\\models\\image\\checkpoints\\sd_turbo.safetensors',
           installed: true,
           isCustom: false,
         },
@@ -370,6 +385,7 @@ describe('localmind-settings-image-gen', () => {
           sizeLabel: '10-11 GB',
           estimatedSizeBytes: 10_850_000_000,
           tags: ['FLUX', 'Editing'],
+          supportsText2Img: true,
           supportsImg2Img: true,
           supportsRefEdit: true,
           defaultSteps: 20,
@@ -389,22 +405,121 @@ describe('localmind-settings-image-gen', () => {
 
     const shadow = page.root!.shadowRoot!;
     expect(shadow.querySelector('.models-table')).not.toBeNull();
-    expect(shadow.querySelector('.models-table-header')).not.toBeNull();
+    expect(shadow.querySelector('.models-table-header')?.textContent).toContain('Capabilities');
     expect(shadow.querySelector('.range-segmented')).toBeNull();
     expect(shadow.querySelector('.model-search-input')).toBeNull();
-    expect(shadow.textContent).not.toContain('Ref edit');
 
     const rows = Array.from(shadow.querySelectorAll('.model-row'));
     expect(rows).toHaveLength(2);
-    expect(shadow.querySelectorAll('.model-card')).toHaveLength(0);
+    expect(rows[0].querySelector('.model-cell-capabilities')?.textContent).toContain('Text-to-Image');
+    expect(rows[0].querySelector('.model-cell-capabilities')?.textContent).toContain('Img2Img');
+    expect(rows[0].querySelector('.model-cell-capabilities')?.textContent).not.toContain('Ref Edit');
+    expect(rows[1].querySelector('.model-cell-capabilities')?.textContent).toContain('Ref Edit');
+
     expect(rows[0].querySelector('.model-cell-status')?.textContent?.trim()).toBe('Installed');
     expect(rows[1].querySelector('.model-cell-status')?.textContent?.trim()).toBe('');
 
-    expect(rows[0].querySelector('sl-icon-button.default-model-btn')).not.toBeNull();
-    expect(rows[0].querySelector('sl-icon-button.delete-model-btn')).not.toBeNull();
-    expect(rows[0].querySelector('sl-button')).toBeNull();
-    expect(rows[1].querySelector('sl-icon-button.download-model-btn')).not.toBeNull();
-    expect(rows[1].querySelector('sl-button')).toBeNull();
+    const installedMenuItems = Array.from(rows[0].querySelectorAll('sl-menu-item'));
+    expect(rows[0].querySelector('sl-dropdown sl-icon-button[name="three-dots"]')).not.toBeNull();
+    expect(installedMenuItems.map(item => item.textContent?.trim())).toEqual([
+      'Set as Default',
+      'Open in explorer',
+      'Delete',
+    ]);
+
+    const openExplorerItem = installedMenuItems[1] as HTMLElement;
+    openExplorerItem.click();
+    await page.waitForChanges();
+    expect(openExplorerSpy).toHaveBeenCalledWith('D:\\Projects\\LocalMind\\models\\image\\checkpoints\\sd_turbo.safetensors');
+
+    const uninstalledMenuItems = Array.from(rows[1].querySelectorAll('sl-menu-item'));
+    expect(uninstalledMenuItems.map(item => item.textContent?.trim())).toEqual(['Download', 'Open in explorer']);
+    expect(uninstalledMenuItems[1].hasAttribute('disabled')).toBe(true);
+  });
+
+  it('hides Open in explorer on non-Windows platforms', async () => {
+    const installedStatus = makeStatus({
+      installed: true,
+      platform: 'macos',
+      storage: { ...makeStatus().storage!, installedModelCount: 1, hasInstalledData: true },
+    });
+    jest.spyOn(imageGenService, 'getStatus').mockResolvedValue(installedStatus);
+    jest.spyOn(imageGenService, 'getModels').mockResolvedValue({
+      modelsDir: installedStatus.storage!.modelsDir,
+      installedCount: 1,
+      models: [
+        {
+          id: 'sd-turbo',
+          name: 'SD Turbo',
+          family: 'Stable Diffusion',
+          description: 'Fast.',
+          minVramGb: 4,
+          sizeLabel: '2-4 GB',
+          estimatedSizeBytes: 3_500_000_000,
+          tags: [],
+          supportsText2Img: true,
+          supportsImg2Img: true,
+          supportsRefEdit: false,
+          defaultSteps: 4,
+          defaultCfg: 1,
+          defaultResolution: '512x512',
+          localPath: '/models/sd_turbo.safetensors',
+          installed: true,
+          isCustom: false,
+        },
+      ],
+    });
+
+    const page = await newSpecPage({
+      components: [LocalMindSettingsImageGen],
+      html: '<localmind-settings-image-gen></localmind-settings-image-gen>',
+    });
+    await page.waitForChanges();
+
+    const menuText = page.root!.shadowRoot!.querySelector('.model-row')?.textContent || '';
+    expect(menuText).not.toContain('Open in explorer');
+  });
+
+  it('switches to a cloud provider, hides local engine controls, and commits draft key/model', async () => {
+    (settingsService.updateSetting as jest.Mock).mockClear();
+    jest.spyOn(imageGenService, 'getStatus').mockResolvedValue(makeStatus());
+    const modelsSpy = jest.spyOn(imageGenService, 'getProviderModels').mockResolvedValue({
+      provider: 'openrouter',
+      defaultModel: 'google/gemini-3.1-flash-image',
+      models: [{ id: 'google/gemini-3.1-flash-image', name: 'Google: Gemini 3.1 Flash Image', supportsRefEdit: true }],
+    });
+    const testSpy = jest.spyOn(imageGenService, 'testProvider').mockResolvedValue({ ok: true, message: 'Connected to OpenRouter.' });
+
+    const page = await newSpecPage({
+      components: [LocalMindSettingsImageGen],
+      html: '<localmind-settings-image-gen></localmind-settings-image-gen>',
+    });
+    await page.waitForChanges();
+
+    const providerSelect = page.root!.shadowRoot!.querySelector('#image-gen-provider') as HTMLSelectElement;
+    providerSelect.value = 'openrouter';
+    providerSelect.dispatchEvent(new CustomEvent('sl-change', { bubbles: true }));
+    await page.waitForChanges();
+
+    const shadow = page.root!.shadowRoot!;
+    expect(modelsSpy).toHaveBeenCalledWith('openrouter', false);
+    expect(shadow.querySelector('.engine-card')).toBeNull();
+    expect(shadow.querySelector('.models-table')).toBeNull();
+    expect(shadow.querySelector('#image-gen-cloud-api-key')).not.toBeNull();
+    expect(shadow.textContent).not.toContain('Unload LLM before generating');
+
+    const keyInput = shadow.querySelector('#image-gen-cloud-api-key') as HTMLInputElement;
+    keyInput.value = '  sk-or-draft-123  ';
+    keyInput.dispatchEvent(new CustomEvent('sl-input', { bubbles: true }));
+    await page.waitForChanges();
+
+    await page.rootInstance.testCloudConnection('openrouter');
+    await page.waitForChanges();
+    expect(testSpy).toHaveBeenCalledWith('openrouter', 'sk-or-draft-123');
+    expect(shadow.textContent).toContain('Connected to OpenRouter.');
+
+    await page.rootInstance.commitCurrentValues();
+    expect(settingsService.updateSetting).toHaveBeenCalledWith('imageGenApiKeys', expect.objectContaining({ openrouter: 'sk-or-draft-123' }));
   });
 
   it('sorts the default model first, followed by other installed models, then uninstalled models', async () => {
@@ -606,11 +721,13 @@ describe('localmind-settings-image-gen', () => {
     await page.waitForChanges();
 
     const resetButtons = Array.from(page.root!.shadowRoot!.querySelectorAll<HTMLElement>('sl-icon-button.reset-default-btn'));
-    expect(resetButtons).toHaveLength(2);
+    expect(resetButtons).toHaveLength(3);
     resetButtons[0].click();
     resetButtons[1].click();
+    resetButtons[2].click();
 
     expect(settingsService.updateSetting).toHaveBeenCalledWith('imageGenEnabled', true);
+    expect(settingsService.updateSetting).toHaveBeenCalledWith('imageGenProvider', 'local_sdcpp');
     expect(settingsService.updateSetting).toHaveBeenCalledWith('unloadLlmBeforeImageGen', false);
   });
 });

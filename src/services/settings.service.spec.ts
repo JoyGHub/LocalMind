@@ -50,4 +50,23 @@ describe('settingsService', () => {
     const saved = JSON.parse(storage.get(settingsService.storageKey) || '{}');
     expect(saved.instructions).toEqual(['Be concise', 'Use bullet points']);
   });
+
+  it('never writes imageGenApiKeys into localStorage', () => {
+    settingsState.imageGenProvider = 'openrouter';
+    settingsState.imageGenApiKeys = {
+      openrouter: 'sk-or-secret-never-store',
+      openai: 'sk-oa-secret',
+      gemini: 'gm-secret',
+    };
+
+    settingsService.saveSettings();
+
+    const raw = storage.get(settingsService.storageKey) || '{}';
+    expect(raw).not.toContain('sk-or-secret-never-store');
+    expect(raw).not.toContain('sk-oa-secret');
+    expect(raw).not.toContain('gm-secret');
+    const saved = JSON.parse(raw);
+    expect(saved.imageGenApiKeys).toBeUndefined();
+    expect(saved.imageGenProvider).toBe('openrouter');
+  });
 });

@@ -1,5 +1,5 @@
 import { createStore } from '@stencil/store';
-import type { WebSearchProviderId } from '../types/interfaces';
+import type { ImageGenProviderId, WebSearchProviderId } from '../types/interfaces';
 
 export type SecretKey =
   | 'ollama_cloud_api_key'
@@ -7,7 +7,10 @@ export type SecretKey =
   | 'web_search_tavily'
   | 'web_search_brave'
   | 'web_search_serper'
-  | 'web_search_searxng';
+  | 'web_search_searxng'
+  | 'image_gen_openrouter_api_key'
+  | 'image_gen_openai_api_key'
+  | 'image_gen_gemini_api_key';
 
 export interface SecretStatusEntry {
   configured: boolean;
@@ -27,6 +30,9 @@ const EMPTY_STATUS: Record<SecretKey, SecretStatusEntry> = {
   web_search_brave: { configured: false, last4: '' },
   web_search_serper: { configured: false, last4: '' },
   web_search_searxng: { configured: false, last4: '' },
+  image_gen_openrouter_api_key: { configured: false, last4: '' },
+  image_gen_openai_api_key: { configured: false, last4: '' },
+  image_gen_gemini_api_key: { configured: false, last4: '' },
 };
 
 const { state: secretsState } = createStore<SecretsStoreState>({
@@ -47,6 +53,19 @@ export function getWebSearchSecretKey(provider: WebSearchProviderId): SecretKey 
       return 'web_search_serper';
     case 'searxng':
       return 'web_search_searxng';
+    default:
+      return null;
+  }
+}
+
+export function getImageGenSecretKey(provider: ImageGenProviderId): SecretKey | null {
+  switch (provider) {
+    case 'openrouter':
+      return 'image_gen_openrouter_api_key';
+    case 'openai':
+      return 'image_gen_openai_api_key';
+    case 'gemini':
+      return 'image_gen_gemini_api_key';
     default:
       return null;
   }

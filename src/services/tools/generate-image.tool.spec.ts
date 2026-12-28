@@ -1,10 +1,20 @@
 import { afterEach, describe, expect, it, jest } from '@jest/globals';
 
 jest.mock('../settings.service', () => ({
-  settingsState: { defaultImageModel: 'sd-turbo', unloadLlmBeforeImageGen: false },
+  settingsState: {
+    imageGenProvider: 'local_sdcpp',
+    imageGenCloudModels: {
+      openrouter: 'google/gemini-3.1-flash-image',
+      openai: 'gpt-image-2.6-flare',
+      gemini: 'gemini-3.1-flash-image',
+    },
+    defaultImageModel: 'sd-turbo',
+    unloadLlmBeforeImageGen: false,
+  },
 }));
 
 import { imageGenService } from '../image-gen.service';
+import { settingsState } from '../settings.service';
 import { generateImageTool } from './generate-image.tool';
 import type { ConversationImageEntry } from '../../utils/conversation-images';
 
@@ -142,5 +152,45 @@ describe('generateImageTool', () => {
       generateImageTool.execute({ prompt: 'cyberpunk city' }, { signal: controller.signal }),
     ).rejects.toMatchObject({ name: 'AbortError' });
     expect(spy).not.toHaveBeenCalled();
+  });
+
+  it('forwards cloud provider, aspect_ratio, and optional costUsd on attachment', async () => {
+    const prevProvider = settingsState.imageGenProvider;
+    settingsState.imageGenProvider = 'openrouter';
+    try {
+      const spy = jest.spyOn(imageGenService, 'generateImage').mockResolvedValue({
+        imageId: 'cloud-1',
+        fileName: 'cloud-1.png',
+        imageUrl: 'http://localhost:5000/api/image-gen/images/cloud-1.png',
+        prompt: 'a snowy cabin',
+        modelId: 'google/gemini-3.1-flash-image',
+        modelName: 'google/gemini-3.1-flash-image',
+        provider: 'openrouter',
+        width: 1024,
+        height: 576,
+        mode: 'txt2img',
+        costUsd: 0.039,
+      });
+
+      const result = await generateImageTool.execute(
+        { prompt: 'a snowy cabin', aspect_ratio: '16:9' },
+        { conversationImages: [] },
+      );
+
+      expect(spy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          provider: 'openrouter',
+          model_id: 'google/gemini-3.1-flash-image',
+          aspect_ratio: '16:9',
+        }),
+      );
+      expect(result.attachment).toMatchObject({
+        type: 'generated-image',
+        provider: 'openrouter',
+        costUsd: 0.039,
+      });
+    } finally {
+      settingsState.imageGenProvider = prevProvider;
+    }
   });
 });

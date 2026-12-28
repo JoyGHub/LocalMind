@@ -370,12 +370,14 @@ export type MessageAttachment =
       type: 'generated-image';
       prompt?: string;
       modelName?: string;
+      provider?: ImageGenProviderId;
       width?: number;
       height?: number;
       seed?: number;
       steps?: number;
       mode?: 'txt2img' | 'img2img' | 'ref_edit';
       strength?: number;
+      costUsd?: number;
       compression?: CompressedImageMetadata;
     }
   | PdfAttachment
@@ -669,6 +671,9 @@ export interface LocalMindSettings {
   readMemories: boolean;
   thinkingLevel: ThinkingLevel;
   imageGenEnabled: boolean;
+  imageGenProvider: ImageGenProviderId;
+  imageGenCloudModels: Record<CloudImageGenProviderId, string>;
+  imageGenApiKeys: Record<CloudImageGenProviderId, string>;
   defaultImageModel: string;
   unloadLlmBeforeImageGen: boolean;
   imageGenBackend: ImageGenBackendType;
@@ -886,6 +891,33 @@ export interface TranscribeResult {
 
 export type ImageGenBackendType = 'auto' | 'cuda' | 'vulkan' | 'metal' | 'cpu';
 
+export type CloudImageGenProviderId = 'openrouter' | 'openai' | 'gemini';
+export type ImageGenProviderId = 'local_sdcpp' | CloudImageGenProviderId;
+
+export interface ImageGenProviderInfo {
+  id: ImageGenProviderId;
+  name: string;
+  isLocal: boolean;
+  supportsRefEdit: boolean;
+  secretKey: string | null;
+  configured: boolean;
+  last4: string;
+  defaultModel: string;
+}
+
+export interface ImageGenCloudModel {
+  id: string;
+  name: string;
+  supportsText2Img?: boolean;
+  supportsRefEdit?: boolean;
+}
+
+export interface ImageGenCloudModelsResponse {
+  provider: ImageGenProviderId;
+  defaultModel: string;
+  models: ImageGenCloudModel[];
+}
+
 export interface ImageGenInstallProgress {
   status: 'idle' | 'installing' | 'error';
   stage: 'fetching_release' | 'downloading' | 'extracting' | 'completed' | 'error' | 'idle';
@@ -976,11 +1008,13 @@ export interface ImageGenModel {
   sizeLabel: string;
   estimatedSizeBytes: number;
   tags: string[];
+  supportsText2Img?: boolean;
   supportsImg2Img?: boolean;
   supportsRefEdit?: boolean;
   defaultSteps: number;
   defaultCfg: number;
   defaultResolution: string;
+  localPath?: string;
   installed: boolean;
   isCustom: boolean;
 }
@@ -997,9 +1031,11 @@ export type ImageGenEditMode = 'auto' | 'img2img' | 'ref';
 export interface ImageGenRequest {
   prompt: string;
   negative_prompt?: string;
+  provider?: ImageGenProviderId;
   model_id?: string;
   width?: number;
   height?: number;
+  aspect_ratio?: string;
   steps?: number;
   cfg_scale?: number;
   seed?: number;
@@ -1019,12 +1055,14 @@ export interface ImageGenResult {
   prompt: string;
   modelId: string;
   modelName: string;
+  provider?: ImageGenProviderId;
   width: number;
   height: number;
-  steps: number;
-  seed: number;
+  steps?: number;
+  seed?: number;
   mode?: 'txt2img' | 'img2img' | 'ref_edit';
   strength?: number;
+  costUsd?: number;
 }
 
 export type UpscalerStyle = 'general' | 'artwork' | 'anime';

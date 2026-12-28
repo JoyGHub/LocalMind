@@ -1,7 +1,9 @@
 import { createStore } from '@stencil/store';
 import {
+  CloudImageGenProviderId,
   CodeExecutionSandboxMode,
   ImageGenBackendType,
+  ImageGenProviderId,
   LocalMindSettings,
   SendMessageShortcut,
   SerpApiLensType,
@@ -17,7 +19,7 @@ import {
 } from '../types/interfaces';
 import { normalizeThemeMode, themeService } from './theme.service';
 import { DEFAULT_SNOWFALL_DENSITY, DEFAULT_SNOWFALL_MODE, normalizeSnowfallDensity, normalizeSnowfallMode } from '../utils/holiday-season';
-import { getWebSearchSecretKey, SecretKey, secretsService } from './secrets.service';
+import { getImageGenSecretKey, getWebSearchSecretKey, SecretKey, secretsService } from './secrets.service';
 
 const defaultSettings: LocalMindSettings = {
   language: 'English',
@@ -48,6 +50,17 @@ const defaultSettings: LocalMindSettings = {
   readMemories: true,
   thinkingLevel: 'off',
   imageGenEnabled: true,
+  imageGenProvider: 'local_sdcpp',
+  imageGenCloudModels: {
+    openrouter: 'google/gemini-3.1-flash-image',
+    openai: 'gpt-image-2.6-flare',
+    gemini: 'gemini-3.1-flash-image',
+  },
+  imageGenApiKeys: {
+    openrouter: '',
+    openai: '',
+    gemini: '',
+  },
   defaultImageModel: '',
   unloadLlmBeforeImageGen: false,
   imageGenBackend: 'auto',
@@ -121,6 +134,8 @@ export function normalizeSearxngEndpoint(rawEndpoint: unknown, fallback = 'http:
 
 const { state: settingsState, onChange: onSettingsChange } = createStore<LocalMindSettings>(defaultSettings);
 const webSearchProviders: WebSearchProviderId[] = ['tavily', 'brave', 'serper', 'searxng', 'duckduckgo'];
+const cloudImageGenProviders: CloudImageGenProviderId[] = ['openrouter', 'openai', 'gemini'];
+const imageGenProviders: ImageGenProviderId[] = ['local_sdcpp', ...cloudImageGenProviders];
 const webSearchDepths: WebSearchDepth[] = ['basic', 'advanced'];
 const webSearchTimeRanges: WebSearchTimeRange[] = ['any', 'day', 'week', 'month', 'year'];
 const webSearchResultCounts = [3, 5, 8, 10];
@@ -213,6 +228,24 @@ class SettingsService {
     settingsState.snowfallMode = normalizeSnowfallMode(settingsState.snowfallMode);
     settingsState.snowfallDensity = normalizeSnowfallDensity(settingsState.snowfallDensity);
     settingsState.imageGenEnabled = typeof settingsState.imageGenEnabled === 'boolean' ? settingsState.imageGenEnabled : defaultSettings.imageGenEnabled;
+    settingsState.imageGenProvider = imageGenProviders.includes(settingsState.imageGenProvider)
+      ? settingsState.imageGenProvider
+      : defaultSettings.imageGenProvider;
+    const storedCloudImageModels = settingsState.imageGenCloudModels as Partial<Record<CloudImageGenProviderId, unknown>> | undefined;
+    const normalizedCloudImageModels = { ...defaultSettings.imageGenCloudModels };
+    cloudImageGenProviders.forEach(provider => {
+      const value = storedCloudImageModels?.[provider];
+      normalizedCloudImageModels[provider] =
+        typeof value === 'string' && value.trim() ? value.trim() : defaultSettings.imageGenCloudModels[provider];
+    });
+    settingsState.imageGenCloudModels = normalizedCloudImageModels;
+    const storedImageGenApiKeys = settingsState.imageGenApiKeys as Partial<Record<CloudImageGenProviderId, unknown>> | undefined;
+    const normalizedImageGenApiKeys = { ...defaultSettings.imageGenApiKeys };
+    cloudImageGenProviders.forEach(provider => {
+      const key = storedImageGenApiKeys?.[provider];
+      normalizedImageGenApiKeys[provider] = typeof key === 'string' ? key : '';
+    });
+    settingsState.imageGenApiKeys = normalizedImageGenApiKeys;
     settingsState.defaultImageModel = typeof settingsState.defaultImageModel === 'string' ? settingsState.defaultImageModel : defaultSettings.defaultImageModel;
     settingsState.unloadLlmBeforeImageGen =
       typeof settingsState.unloadLlmBeforeImageGen === 'boolean' ? settingsState.unloadLlmBeforeImageGen : defaultSettings.unloadLlmBeforeImageGen;
@@ -342,6 +375,8 @@ class SettingsService {
     Object.assign(settingsState, defaultSettings, {
       instructions: [...defaultSettings.instructions],
       webSearchApiKeys: { ...defaultSettings.webSearchApiKeys },
+      imageGenCloudModels: { ...defaultSettings.imageGenCloudModels },
+      imageGenApiKeys: { ...defaultSettings.imageGenApiKeys },
       customCloudPricing: {},
     });
     const stored =
@@ -378,13 +413,25 @@ class SettingsService {
             }
           }
         }
+        if (storedSettings.imageGenApiKeys && typeof storedSettings.imageGenApiKeys === 'object' && !Array.isArray(storedSettings.imageGenApiKeys)) {
+          const rawMap = storedSettings.imageGenApiKeys as Record<string, unknown>;
+          for (const provider of cloudImageGenProviders) {
+            const secretKey = getImageGenSecretKey(provider);
+            const rawVal = rawMap[provider];
+            if (secretKey && typeof rawVal === 'string' && rawVal.trim()) {
+              legacySecretsToMigrate[secretKey] = rawVal.trim();
+            }
+          }
+        }
         const hadLegacySecretFields =
           'ollamaCloudApiKey' in storedSettings ||
           'serpapiApiKey' in storedSettings ||
-          'webSearchApiKeys' in storedSettings;
+          'webSearchApiKeys' in storedSettings ||
+          'imageGenApiKeys' in storedSettings;
         delete storedSettings.ollamaCloudApiKey;
         delete storedSettings.serpapiApiKey;
         delete storedSettings.webSearchApiKeys;
+        delete storedSettings.imageGenApiKeys;
 
         const instructions = Array.isArray(storedSettings.instructions)
           ? storedSettings.instructions.filter((instruction): instruction is string => typeof instruction === 'string')
@@ -427,6 +474,7 @@ class SettingsService {
     delete sanitized.ollamaCloudApiKey;
     delete sanitized.serpapiApiKey;
     delete sanitized.webSearchApiKeys;
+    delete sanitized.imageGenApiKeys;
     const dataToSave = JSON.stringify(sanitized);
     if (typeof localStorage !== 'undefined' && typeof localStorage.setItem === 'function') {
       localStorage.setItem(this.storageKey, dataToSave);
@@ -458,6 +506,13 @@ class SettingsService {
         secretUpdates[secretKey] = draft.trim();
       }
     }
+    for (const provider of cloudImageGenProviders) {
+      const secretKey = getImageGenSecretKey(provider);
+      const draft = settingsState.imageGenApiKeys?.[provider];
+      if (secretKey && typeof draft === 'string' && draft.trim()) {
+        secretUpdates[secretKey] = draft.trim();
+      }
+    }
     if (Object.keys(secretUpdates).length > 0) {
       void secretsService.saveSecrets(secretUpdates).then(ok => {
         if (!ok) return;
@@ -473,6 +528,16 @@ class SettingsService {
           }
         }
         if (changed) settingsState.webSearchApiKeys = nextDrafts;
+        const nextImageDrafts = { ...settingsState.imageGenApiKeys };
+        let imageDraftsChanged = false;
+        for (const provider of cloudImageGenProviders) {
+          const secretKey = getImageGenSecretKey(provider);
+          if (secretKey && secretUpdates[secretKey]) {
+            nextImageDrafts[provider] = '';
+            imageDraftsChanged = true;
+          }
+        }
+        if (imageDraftsChanged) settingsState.imageGenApiKeys = nextImageDrafts;
       });
     }
 

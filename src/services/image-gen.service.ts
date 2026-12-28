@@ -1,10 +1,13 @@
 import {
   ImageGenBackendType,
+  ImageGenCloudModelsResponse,
   ImageGenEngineStatus,
   ImageGenInstallProgress,
   ImageGenModelDownloadProgress,
   ImageGenModelsResponse,
   ImageGenMoveProgress,
+  ImageGenProviderId,
+  ImageGenProviderInfo,
   ImageGenRequest,
   ImageGenResult,
 } from '../types/interfaces';
@@ -95,6 +98,13 @@ class ImageGenService {
     signal?.addEventListener('abort', handleAbort, { once: true });
 
     try {
+      const activeProvider: ImageGenProviderId = request.provider || settingsState.imageGenProvider || 'local_sdcpp';
+      const isLocal = activeProvider === 'local_sdcpp';
+      const resolvedModelId = isLocal
+        ? request.model_id || settingsState.defaultImageModel || undefined
+        : request.model_id || settingsState.imageGenCloudModels?.[activeProvider] || undefined;
+      const shouldUnloadOllama = isLocal && settingsState.unloadLlmBeforeImageGen;
+
       const response = await this.raceWithAbort(
         fetch(`${this.proxyUrl}/generate`, {
           method: 'POST',
@@ -102,12 +112,13 @@ class ImageGenService {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             ...request,
+            provider: activeProvider,
             ...(requestId ? { request_id: requestId } : {}),
             ...(normalizedInputImage ? { input_image: normalizedInputImage } : {}),
             ...(normalizedReferenceImages?.length ? { reference_images: normalizedReferenceImages } : {}),
-            model_id: request.model_id || settingsState.defaultImageModel || undefined,
-            unload_ollama: settingsState.unloadLlmBeforeImageGen,
-            ...(settingsState.unloadLlmBeforeImageGen ? { ollama_model: request.ollama_model } : {}),
+            model_id: resolvedModelId,
+            unload_ollama: shouldUnloadOllama,
+            ...(shouldUnloadOllama ? { ollama_model: request.ollama_model } : {}),
           }),
         }),
         signal,
@@ -151,6 +162,54 @@ class ImageGenService {
       repoUrl: 'https://github.com/leejet/stable-diffusion.cpp',
       installState: { ...IDLE_INSTALL_STATE },
     };
+  }
+
+  async getProviders(): Promise<ImageGenProviderInfo[]> {
+    try {
+      const response = await fetch(`${this.proxyUrl}/providers`);
+      if (!response.ok) return [];
+      const payload = await response.json();
+      return Array.isArray(payload?.providers) ? payload.providers : [];
+    } catch (error) {
+      console.warn('Unable to fetch image generation providers:', error);
+      return [];
+    }
+  }
+
+  async getProviderModels(provider: ImageGenProviderId, refresh = false): Promise<ImageGenCloudModelsResponse> {
+    const query = refresh ? '?refresh=true' : '';
+    const response = await fetch(`${this.proxyUrl}/providers/${encodeURIComponent(provider)}/models${query}`);
+    if (!response.ok) {
+      throw await this.parseErrorResponse(response, `Failed to load models for ${provider} (${response.status}).`);
+    }
+    return response.json();
+  }
+
+  async testProvider(
+    provider: ImageGenProviderId,
+    draftApiKey?: string,
+  ): Promise<{ ok: boolean; message?: string; error?: string }> {
+    const response = await fetch(`${this.proxyUrl}/providers/${encodeURIComponent(provider)}/test`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(draftApiKey ? { api_key: draftApiKey } : {}),
+    });
+    const payload = await response.json().catch(() => null);
+    if (!response.ok || !payload?.ok) {
+      throw new Error(payload?.error || payload?.message || `Connection test failed (${response.status}).`);
+    }
+    return payload;
+  }
+
+  async openModelInExplorer(localPath: string): Promise<void> {
+    const response = await fetch(`${this.baseUrl}/api/open-explorer`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ path: localPath }),
+    });
+    if (!response.ok) {
+      throw await this.parseErrorResponse(response, `Failed to open File Explorer (${response.status}).`);
+    }
   }
 
   async getStatus(): Promise<ImageGenEngineStatus> {

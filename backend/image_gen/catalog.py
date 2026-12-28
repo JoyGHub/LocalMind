@@ -32,6 +32,7 @@ CATALOG_MODELS: List[Dict] = [
         "sizeLabel": "2-4 GB",
         "estimatedSizeBytes": 3_500_000_000,
         "tags": ["Turbo", "Fast"],
+        "supportsText2Img": True,
         "supportsImg2Img": True,
         "supportsRefEdit": False,
         "defaultSteps": 4,
@@ -49,11 +50,12 @@ CATALOG_MODELS: List[Dict] = [
         "id": "sdxl-turbo",
         "name": "SDXL Turbo",
         "family": "SDXL",
-        "description": "Fast SDXL generation optimized for a small step count.",
+        "description": "Fast SDXL 1.0 generation optimized for a small step count.",
         "minVramGb": 6,
         "sizeLabel": "6-7 GB",
         "estimatedSizeBytes": 7_000_000_000,
         "tags": ["Turbo", "SDXL"],
+        "supportsText2Img": True,
         "supportsImg2Img": True,
         "supportsRefEdit": False,
         "defaultSteps": 4,
@@ -76,6 +78,7 @@ CATALOG_MODELS: List[Dict] = [
         "sizeLabel": "10-11 GB",
         "estimatedSizeBytes": 10_850_000_000,
         "tags": ["FLUX", "Klein", "Text-to-Image", "Image Editing"],
+        "supportsText2Img": True,
         "supportsImg2Img": True,
         "supportsRefEdit": True,
         "defaultSteps": 20,
@@ -103,11 +106,12 @@ CATALOG_MODELS: List[Dict] = [
         "id": "z-image-turbo",
         "name": "Z-Image Turbo",
         "family": "Z-Image",
-        "description": "Turbo image generation with strong prompt adherence.",
+        "description": "Turbo image generation with strong prompt adherence (Q4_K).",
         "minVramGb": 8,
         "sizeLabel": "11-12 GB",
         "estimatedSizeBytes": 12_250_000_000,
         "tags": ["Turbo", "Photorealistic"],
+        "supportsText2Img": True,
         "supportsImg2Img": True,
         "supportsRefEdit": False,
         "defaultSteps": 9,
@@ -140,6 +144,7 @@ CATALOG_MODELS: List[Dict] = [
         "sizeLabel": "12 GB",
         "estimatedSizeBytes": 12_000_000_000,
         "tags": ["FLUX", "Schnell", "Fast"],
+        "supportsText2Img": True,
         "supportsImg2Img": True,
         "supportsRefEdit": False,
         "defaultSteps": 4,
@@ -170,13 +175,14 @@ CATALOG_MODELS: List[Dict] = [
     },
     {
         "id": "qwen-image-2.1",
-        "name": "Qwen-Image 2.1",
+        "name": "Qwen-Image",
         "family": "Qwen",
-        "description": "High-quality multimodal image generation model.",
+        "description": "High-quality text-to-image model (Qwen-Image 1.0, Q4_K_M).",
         "minVramGb": 16,
         "sizeLabel": "20 GB",
         "estimatedSizeBytes": 20_000_000_000,
         "tags": ["Qwen", "High Quality"],
+        "supportsText2Img": True,
         "supportsImg2Img": True,
         "supportsRefEdit": False,
         "defaultSteps": 20,
@@ -240,16 +246,22 @@ def catalog_with_disk_status(create_dirs: bool = True) -> List[Dict]:
     model_entries: List[Dict] = []
 
     for catalog_model in CATALOG_MODELS:
-        installed = all(
-            (models_dir / artifact["subdir"] / artifact["filename"]).is_file()
-            and (models_dir / artifact["subdir"] / artifact["filename"]).stat().st_size > 0
+        artifact_paths = [
+            models_dir / artifact["subdir"] / artifact["filename"]
             for artifact in catalog_model["files"]
+        ]
+        installed = all(
+            path.is_file() and path.stat().st_size > 0
+            for path in artifact_paths
         )
-        model_entries.append({
+        entry = {
             **catalog_model,
             "installed": installed,
             "isCustom": False,
-        })
+        }
+        if installed and artifact_paths:
+            entry["localPath"] = str(artifact_paths[0].resolve())
+        model_entries.append(entry)
 
     for path in weight_files:
         stem = path.stem
@@ -269,12 +281,14 @@ def catalog_with_disk_status(create_dirs: bool = True) -> List[Dict]:
             "sizeLabel": format_size(size_bytes),
             "estimatedSizeBytes": size_bytes,
             "tags": ["Custom", "Local"],
+            "supportsText2Img": True,
             "supportsImg2Img": True,
             "supportsRefEdit": supports_ref_edit_name(stem),
             "defaultSteps": 20,
             "defaultCfg": 7.0,
             "defaultResolution": "1024x1024",
             "files": [_format_weight_ref(path)],
+            "localPath": str(path.resolve()),
             "installed": True,
             "isCustom": True,
         })
